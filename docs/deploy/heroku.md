@@ -17,9 +17,9 @@ Keep the game app at **one web dyno**. Party rooms live in the memory of the dyn
 
 **Monthly cost** (check [Heroku pricing](https://www.heroku.com/pricing), it changes): the Eco dyno plan at US$5, Heroku Postgres Essential-0 at US$5 and Heroku Key-Value Store Mini at US$3. **US$13 a month**, which the GitHub Student credit (US$13 a month) pays for. The Eco plan is 1,000 dyno hours a month shared by every Eco dyno on the account, so it covers the game web, the game worker and the admin web together.
 
-Heroku has no spending limit to set, but nothing here is billed by use: each item has a fixed monthly price, so the bill only goes up if someone adds or upgrades something (a Basic dyno, a second dyno, a bigger database, or any add-on not made by Heroku, which the credit doesn't cover). When the 1,000 hours run out, the Eco apps sleep until the next month instead of costing more.
+Heroku has no spending limit to set, but nothing here is billed by use: each item has a fixed monthly price, so the bill only goes up if someone adds or upgrades something (a Basic dyno, a second dyno, a bigger database, or any add-on not made by Heroku, which the credit doesn't cover). When the 1,000 hours run out, the Eco apps sleep until the next month instead of costing more. The [cost guard](#cost-guard) checks all of this every three hours and tells you if anything changes.
 
-Eco dynos sleep after 30 minutes with no visits, and the worker sleeps with the web dyno. While the app sleeps, the worker's jobs (reminders and pushes, ending overdue duels, picking the Daily) wait until someone opens it, and that first visit takes a few seconds while it wakes. That is fine for testing. Before launch, move to Basic dynos, which never sleep (about US$7 each, about US$29 a month in all): `heroku ps:scale web=1:basic worker=1:basic`.
+Eco dynos sleep after 30 minutes with no visits, and the worker sleeps with the web dyno. While the app sleeps, the worker's jobs (reminders and pushes, ending overdue duels, picking the Daily) wait until someone opens it, and that first visit takes a few seconds while it wakes. That is fine for testing. Before launch, move to Basic dynos, which never sleep (about US$7 each, about US$29 a month in all): raise the cost guard's budget first, then `heroku ps:scale web=1:basic worker=1:basic`.
 
 ## Before you start
 
@@ -41,7 +41,9 @@ If the name is taken, Heroku says so; pick another and use it everywhere below. 
 
 ## 2. Set its settings
 
-Make the secret keys on your computer, from the repository folder:
+**From a phone, with no computer:** set the `HEROKU_API_KEY` secret first (steps 1 and 2 of the [cost guard](#cost-guard)). Then on GitHub open **Actions → Set up Heroku app → Run workflow**, check the app's name and run it. It makes the secret keys below, sends them straight to Heroku and sets the other settings in this step, with the app's own address. The run's log lists only the names of the settings, never their values. It fills in only what is missing, so running it again is safe. Google sign-in (below) you add yourself under the app's **Settings → Reveal Config Vars**.
+
+**From a computer:** make the secret keys from the repository folder:
 
 ```sh
 pnpm install
@@ -89,9 +91,13 @@ The build installs everything, builds the API, the web app and the light party c
 heroku ps:scale web=1:eco worker=1:eco --app sheyyousabi-staging
 ```
 
+In the dashboard instead: the app's **Resources** tab, the pencil next to each of `web` and `worker`, switch it on and **Confirm**. Both should say **Eco**; if one says Basic, check the Eco plan is subscribed (Account settings → Billing).
+
 Open the app's address: you should see the green welcome screen.
 
 ## 4. Questions and the first staff owner
+
+Both commands below also work from a phone: in the dashboard, **More → Run console**, and type the part in quotes.
 
 The questions in the repository are drafts until the team checks them (doc 04). To play them on staging anyway:
 
@@ -139,6 +145,22 @@ Open its address and sign in with Google. Add more staff on **Staff and roles**.
 - **Link previews and pictures:** paste a duel link into a WhatsApp chat: the preview shows who sent the challenge. After a duel or a Daily, **Share picture for Status** makes the picture for WhatsApp Status (on a computer it downloads).
 - **The admin console:** search the player's username or user ID; their timeline shows the game within a minute or two.
 
+## Cost guard
+
+A GitHub Action checks the Heroku account every three hours (`scripts/cost-guard.mjs`). It runs on GitHub, so it keeps checking while the Eco apps sleep and uses none of their hours.
+
+- It adds up the monthly price of everything on the account: the Eco plan, any paid dyno and every add-on. If that is over the budget (US$13 unless you change it), it switches paid dynos back to Eco, or stops them if it can't, so the bill stops growing. It never removes an add-on, because that would delete its data; it tells you instead.
+- It warns when fewer than 100 Eco hours are left, or when at this month's rate they will run out before the 1st, and when Heroku has an unpaid bill.
+- A warning opens an issue called **Heroku cost alert** in this repository that mentions you, so GitHub emails you and the GitHub app notifies you. While the problem lasts it comments again every 12 hours, and it closes the issue itself once all is well. Each run's report (every item with its price, and the Eco hours left) is under **Actions → Heroku cost guard**.
+
+To turn it on:
+
+1. On Heroku, **Account settings → API Key → Reveal**, and copy the key. It is a secret: put it only into GitHub as below, never into chat.
+2. On GitHub, in this repository: **Settings → Secrets and variables → Actions → New repository secret**, named `HEROKU_API_KEY`, with the key as its value.
+3. **Actions → Heroku cost guard → Run workflow** checks straight away. A green run means everything is within budget.
+
+Optional settings, under **Settings → Secrets and variables → Actions → Variables**: `HEROKU_MONTHLY_BUDGET` (US$, default `13`; raise it before moving to Basic dynos, or the guard moves them back), `ECO_HOURS_WARNING` (hours, default `100`) and `COST_GUARD_STOP` (`false` makes it only warn). If you regenerate the Heroku API key, update the secret too. GitHub pauses scheduled runs in a repository with no activity for 60 days; **Actions → Heroku cost guard → Enable workflow** starts it again.
+
 ## When something goes wrong
 
 | What you see | What to do |
@@ -166,4 +188,4 @@ Open its address and sign in with Google. Add more staff on **Staff and roles**.
 - **Support messages to the helpdesk:** messages players send from the app's Help screen are always in the console (**Support**). To have them emailed to your helpdesk too, set `SUPPORT_INBOX` on the game app to its inbox, e.g. `heroku config:set SUPPORT_INBOX=help@sheyyousabi.app --app sheyyousabi-staging` (Freshdesk, Zendesk and Crisp all turn emails into tickets). It uses the same Resend key as email sign-in codes. `ADMIN_WEB_URL` (default `https://admin.sheyyousabi.app`) is the console's address for the link in each email. Neither is a secret
 - **Crash and error reports (Sentry):** make a free account at sentry.io and two projects: **Node.js** (for the game app's API and worker) and **React Native** (for the Android app). Each project's **Settings → Client Keys (DSN)** shows its DSN, an address like `https://…@o….ingest.sentry.io/…`. Set the Node one as `SENTRY_DSN` on the game app (`heroku config:set SENTRY_DSN=… --app sheyyousabi-staging`), and `heroku labs:enable runtime-dyno-metadata --app sheyyousabi-staging` so each report says which build it came from. The Android build needs the React Native one as `EXPO_PUBLIC_SENTRY_DSN`. For readable stack traces from the app, also give the build `SENTRY_ORG` and `SENTRY_PROJECT` (your organisation and project slugs) and, as an EAS secret only, `SENTRY_AUTH_TOKEN` (Sentry **Settings → Auth Tokens**; it is a secret, never paste it into chat). Reports carry no names, numbers, addresses or IP addresses; players appear only as the same pseudonymous id the analytics use. Sentry is in the US, so it goes in the cross-border transfer register (doc 10 §3.2)
 - **Phone sign-in:** set the Termii or Africa's Talking keys plus `OTP_SECRET` and `TURNSTILE_SECRET` (build plan §6).
-- **Bigger:** more `web` dynos (`heroku ps:scale web=2`), a bigger Postgres plan, and the separate ingest service when events grow (set `EVENTS_IN_API=false` and point the app's `EXPO_PUBLIC_EVENTS_URL` at it).
+- **Bigger:** raise the cost guard's `HEROKU_MONTHLY_BUDGET` first, then more `web` dynos (`heroku ps:scale web=2`), a bigger Postgres plan, and the separate ingest service when events grow (set `EVENTS_IN_API=false` and point the app's `EXPO_PUBLIC_EVENTS_URL` at it).
