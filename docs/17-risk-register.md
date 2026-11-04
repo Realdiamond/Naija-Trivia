@@ -18,7 +18,7 @@
 | R12 | **Cheating undermines leaderboards / prizes** | 3 | 3 | 9 | Server-authoritative timing, no answers on client, anomaly detection, Play Integrity, phone verification for prize events | Tech lead | Accuracy z-score outliers |
 | R13 | **Data breach / NDPA non-compliance fine** | 2 | 5 | 10 | DPO, DPIA, encryption, least privilege, pen test, 72-hour breach plan, vendor DPAs | DPO | Audit findings |
 | R14 | **Competitor copies** (Quiz Money adds friend play, or a global app localises) | 3 | 3 | 9 | Speed of content and community, brand voice, leagues/campus network effects, sponsor relationships | Founder | Competitor feature launches |
-| R15 | **Name/trademark conflict** ("Sabi" is used by other Nigerian brands) | 3 | 3 | 9 | Trademark search in week 1; backup names ready ("Na Who Sabi", "Oya Quiz", "Gbas Gbos Trivia") | Founder | Search results / objections |
+| R15 | **Name/trademark conflict** ("Sabi" is used by other Nigerian brands) | 3 | 3 | 9 | Trademark search in week 1; backup names ready ("Na Shey You Sabi", "Oya Quiz", "Gbas Gbos Trivia") | Founder | Search results / objections |
 | R16 | **FX & cost inflation** (USD-billed infra, tools) | 3 | 3 | 9 | Lean infra, reserved instances once stable, Naira revenue lines, budget in USD with buffer | Founder | ₦/US$ moves > 10% |
 | R17 | **Key-person dependency** (one content lead) | 3 | 3 | 9 | Documented style guide + CMS workflow, 2nd editor by v1.1 | Founder | – |
 | R18 | **Minors' data mishandled** | 2 | 5 | 10 | Age gate, restricted mode, guardian OTP consent, no ads personalisation for 13–17, DPIA | DPO | Complaints; audit |

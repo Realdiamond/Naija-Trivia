@@ -60,7 +60,7 @@ describe('guardian consent (step 2.8d)', () => {
     });
     expect(sent.statusCode, sent.body).toBe(200);
     const message = t.sms.outbox.filter((m) => m.to === phone).at(-1)!.text;
-    expect(message).toMatch(/^A child wants to play Who Sabi\?/);
+    expect(message).toMatch(/^A child wants to play Shey You Sabi\?/);
     expect(message.length).toBeLessThanOrEqual(306); // two text messages at most
 
     // Someone else can't use the code, nor a wrong one count.
@@ -137,8 +137,8 @@ describe('guardian consent (step 2.8d)', () => {
     });
     expect(sent.statusCode, sent.body).toBe(200);
     const mail = t.email.outbox.filter((m) => m.to === parent).at(-1)!;
-    expect(mail.subject).toBe(`${emailCode(parent)}: a child wants to play Who Sabi?`);
-    expect(mail.text).toContain('help@whosabi.ng');
+    expect(mail.subject).toBe(`${emailCode(parent)}: a child wants to play Shey You Sabi?`);
+    expect(mail.text).toContain('help@sheyyousabi.app');
     const agreed = await post(player.access, '/v1/me/guardian/verify', {
       request_id: sent.json().request_id,
       code: emailCode(parent),

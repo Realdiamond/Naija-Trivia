@@ -40,7 +40,7 @@ interface Staff {
 
 async function staff(roles: AdminRole[], name = roles.join('+')): Promise<Staff> {
   const id = newId('adm');
-  const email = `phone${randomInt(1e9)}@whosabi.ng`;
+  const email = `phone${randomInt(1e9)}@sheyyousabi.app`;
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [id, email, name]);
   for (const role of roles) {
     await t.pool.query('INSERT INTO admin_role_grants (admin_id, role, granted_by) VALUES ($1, $2, $3)', [

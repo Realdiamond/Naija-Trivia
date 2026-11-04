@@ -181,9 +181,11 @@ describe("today's Daily", () => {
       coins: 20,
       score: replies.at(-1)!.running_score,
       streak: { current: 1, best: 1, freezes_left: 1, used_freeze: false },
-      share_url: 'https://whosabi.ng/daily/1',
+      share_url: 'https://sheyyousabi.app/daily/1',
     });
-    expect(r.share_text).toMatch(/^Who Sabi\? #1 6\/7 ⏱ \d+s\n🟩🟩🟩🟥🟩🟩🟩\nwhosabi\.ng\/daily\/1$/);
+    expect(r.share_text).toMatch(
+      /^Shey You Sabi\? #1 6\/7 ⏱ \d+s\n🟩🟩🟩🟥🟩🟩🟩\nsheyyousabi\.app\/daily\/1$/,
+    );
     expect(r.review).toHaveLength(7);
     expect(r.review.map((x) => x.correct)).toEqual([true, true, true, false, true, true, true]);
     expect(r.review[0]!.answer.length).toBeGreaterThan(0);

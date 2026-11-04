@@ -1,4 +1,4 @@
-# Who Sabi? — Naija trivia with friends
+# Shey You Sabi? — Naija trivia with friends
 
 One repository for the game: the Expo app (Android, iOS and web), the backend services and the packages they share. The product and design docs are in [`docs/`](docs/00-README.md); start with the README there.
 

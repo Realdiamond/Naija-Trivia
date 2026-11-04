@@ -27,8 +27,8 @@ class FakeSocket implements SocketLike {
 
 describe('party socket helpers', () => {
   it('builds the socket address from the API address, or this page when it is the same host', () => {
-    expect(socketUrl('https://api.whosabi.ng', '/v1/party/socket', 'a b')).toBe(
-      'wss://api.whosabi.ng/v1/party/socket?token=a%20b',
+    expect(socketUrl('https://api.sheyyousabi.app', '/v1/party/socket', 'a b')).toBe(
+      'wss://api.sheyyousabi.app/v1/party/socket?token=a%20b',
     );
     expect(socketUrl('', '/v1/party/socket', 't', 'http://localhost:8082')).toBe(
       'ws://localhost:8082/v1/party/socket?token=t',

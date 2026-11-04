@@ -22,12 +22,12 @@ describe('the web app from the API origin', () => {
     // About the size of the real one (Expo's styles and script tags).
     await writeFile(
       path.join(dir, 'index.html'),
-      `<!doctype html><head><title>Who Sabi?</title><style>${'#root{display:flex;flex:1}'.repeat(60)}</style></head>`,
+      `<!doctype html><head><title>Shey You Sabi?</title><style>${'#root{display:flex;flex:1}'.repeat(60)}</style></head>`,
     );
     await writeFile(path.join(dir, '_expo/static/js/entry-abc123.js'), 'console.log(1)');
     await writeFile(path.join(dir, 'favicon.ico'), 'icon');
     await writeFile(path.join(dir, 'sw.js'), "self.addEventListener('push', () => {});");
-    await writeFile(path.join(dir, 'manifest.webmanifest'), '{"name":"Who Sabi?"}');
+    await writeFile(path.join(dir, 'manifest.webmanifest'), '{"name":"Shey You Sabi?"}');
     // What scripts/precompress.mjs leaves next to a big bundle.
     await writeFile(path.join(dir, '_expo/static/js/big-def456.js'), BIG_BUNDLE);
     await writeFile(path.join(dir, '_expo/static/js/big-def456.js.br'), brotliCompressSync(BIG_BUNDLE));
@@ -41,7 +41,7 @@ describe('the web app from the API origin', () => {
       expect(res.statusCode, url).toBe(200);
       expect(res.headers['content-type']).toContain('text/html');
       expect(res.headers['cache-control']).toBe('no-cache');
-      expect(res.body).toContain('Who Sabi?');
+      expect(res.body).toContain('Shey You Sabi?');
     }
   });
 
@@ -70,7 +70,7 @@ describe('the web app from the API origin', () => {
     // Pages, and API replies of 1 KB or more; small ones aren't worth it.
     const page = await t.app.inject({ method: 'GET', url: '/welcome', headers: { 'accept-encoding': 'br' } });
     expect(page.headers['content-encoding']).toBe('br');
-    expect(brotliDecompressSync(page.rawPayload).toString()).toContain('<title>Who Sabi?</title>');
+    expect(brotliDecompressSync(page.rawPayload).toString()).toContain('<title>Shey You Sabi?</title>');
     const guest = await signInGuest(t.app);
     await t.app.inject({
       method: 'POST',
@@ -142,7 +142,7 @@ describe('party links on the web (step 2.2c)', () => {
     const res = await t.app.inject({ method: 'GET', url: '/r/K7QXM' });
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Light party');
-    expect(res.body).toContain('Join the party on Who Sabi? Room K7QXM');
+    expect(res.body).toContain('Join the party on Shey You Sabi? Room K7QXM');
     // "Sign in to keep your score" opens the same room in the full app.
     expect((await t.app.inject({ method: 'GET', url: '/r/K7QXM?app=1' })).body).toContain('Full app');
     expect((await t.app.inject({ method: 'GET', url: '/home' })).body).toContain('Full app');

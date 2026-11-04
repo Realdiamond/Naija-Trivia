@@ -44,7 +44,7 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
   return (
     <main class="page dark">
       <p class="brand">
-        Who Sabi? <span class="gold">Party</span>
+        Shey You Sabi? <span class="gold">Party</span>
       </p>
       {missing ? (
         <section class="stack">

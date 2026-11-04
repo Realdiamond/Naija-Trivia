@@ -233,7 +233,7 @@ def build():
         dv.add(f"{col['review_status']}2:{col['review_status']}5000")
 
     # Summary: counts by review status, progress to the launch target, and the difficulty mix.
-    summary["A1"] = "Who Sabi? question bank"
+    summary["A1"] = "Shey You Sabi? question bank"
     summary["A1"].font = Font(name="Arial", size=14, bold=True)
     summary["A2"] = f"Built {date.today().isoformat()} from the CSV files in docs/content/question-bank/. Counts update when you change a review_status."
     summary["A2"].font = base
@@ -269,7 +269,7 @@ def build():
                 cell.font = input_font
             else:
                 cell.font = bold if cell.row == total else base
-    summary[f"G{first}"].comment = Comment("Target from docs/04 §1: 600 approved questions per category at launch. Blue = an input you can change.", "Who Sabi?")
+    summary[f"G{first}"].comment = Comment("Target from docs/04 §1: 600 approved questions per category at launch. Blue = an input you can change.", "Shey You Sabi?")
 
     summary.append([])
     summary.append(["Difficulty mix (all questions)"] + [name for *_x, name in CATEGORIES] + ["Doc 04 target"])

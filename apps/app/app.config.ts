@@ -16,7 +16,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
  * Firebase's Android config (Firebase console → Project settings → Your apps → Android app
- * ng.whosabi.app → google-services.json). It only identifies the app to Firebase, so it lives in
+ * ng.sheyyousabi.app → google-services.json). It only identifies the app to Firebase, so it lives in
  * the repo as apps/app/google-services.json; GOOGLE_SERVICES_JSON points a build at another one.
  */
 const googleServicesFile =
@@ -24,7 +24,7 @@ const googleServicesFile =
   (existsSync('./google-services.json') ? './google-services.json' : undefined);
 
 /** The web app's domain; set LINK_HOST for a build that points somewhere else. */
-const host = process.env.LINK_HOST ?? 'whosabi.ng';
+const host = process.env.LINK_HOST ?? 'sheyyousabi.app';
 const paths = ['/d/', '/duel/', '/daily/', '/u/'];
 
 /** Google's published sample app ids: test ads only. App ids are not secret. */

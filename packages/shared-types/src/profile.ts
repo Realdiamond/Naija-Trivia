@@ -50,7 +50,7 @@ export type ProfileCard = z.infer<typeof ProfileCard>;
 export const PushKind = z.enum(['duels', 'friends', 'daily']);
 export type PushKind = z.infer<typeof PushKind>;
 
-/** Something the Who Sabi team told the player (step 2.7d): a warning, or a username taken away. */
+/** Something the Shey You Sabi team told the player (step 2.7d): a warning, or a username taken away. */
 export const PlayerNotice = z.object({
   id: z.number().int(),
   kind: z.enum(['warning', 'renamed']),
@@ -258,6 +258,6 @@ export const MyStats = z.object({
 });
 export type MyStats = z.infer<typeof MyStats>;
 
-/** A player's friend code (step 2.12): their whosabi.ng/u/{username} link, and it as a QR code (SVG). */
+/** A player's friend code (step 2.12): their sheyyousabi.app/u/{username} link, and it as a QR code (SVG). */
 export const FriendCode = z.object({ url: z.url(), svg: z.string() });
 export type FriendCode = z.infer<typeof FriendCode>;

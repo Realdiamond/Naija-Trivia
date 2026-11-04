@@ -64,7 +64,7 @@ test('from the second visit, Home offers to install the web app', async ({ page 
   await expect(page.getByTestId('greeting')).toBeVisible();
   await offerInstall(page);
   await expect(page.getByTestId('install-card')).toBeVisible();
-  await expect(page.getByTestId('install-card')).toContainText('Put Who Sabi? on your home screen');
+  await expect(page.getByTestId('install-card')).toContainText('Put Shey You Sabi? on your home screen');
   // "Not now" waits a week.
   await page.getByTestId('install-later').click();
   await expect(page.getByTestId('install-card')).toHaveCount(0);

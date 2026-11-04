@@ -1,6 +1,6 @@
 # 01 · Research & Market Analysis
 
-**Product:** *Who Sabi?* (working title), a Naija pop-culture trivia game played with friends
+**Product:** *Shey You Sabi?* (working title), a Naija pop-culture trivia game played with friends
 **Version:** 1.1 · **Date:** 15 October 2026 · **Status:** Draft for founder review · *1.1 updates §9 for the full web app*
 
 > Every figure below carries its source. Figures marked *(inferred)* are our own estimates and should be re-checked before they go into a pitch deck.
@@ -51,7 +51,7 @@
 | Insight | Implication for the product |
 |---|---|
 | Pop-culture conversation runs on Twitter/X and TikTok and is shared on WhatsApp ("Have you seen…"). | Each match ends with a shareable result card designed for WhatsApp Status and TikTok. |
-| People argue about who knows Naija culture best: Lagos vs Abuja, "Ajebo vs Ajepako", Yoruba vs Igbo jollof jokes. | Bragging rights mechanics: head-to-head rivalries, group leaderboards, and a "Who Sabi pass" share card. |
+| People argue about who knows Naija culture best: Lagos vs Abuja, "Ajebo vs Ajepako", Yoruba vs Igbo jollof jokes. | Bragging rights mechanics: head-to-head rivalries, group leaderboards, and a "Shey You Sabi pass" share card. |
 | Phones are shared, storage is tight, and people uninstall when storage runs low. | Small APK, no forced asset downloads, and "lite" image mode. |
 | Networks drop in and out, especially in danfo, BRT and campus hostels. | Turn-based async is the core mode. Live rooms must survive a 5–10 second drop. |
 | Pidgin and code-switching are normal. | Question copy may use Pidgin. UI language options: English, Pidgin, and later Yoruba, Igbo and Hausa. |

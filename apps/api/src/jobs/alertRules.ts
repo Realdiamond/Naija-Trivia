@@ -191,7 +191,7 @@ async function sendOut(
       sends.push(
         outlets.email.send({
           to,
-          subject: `Who Sabi? alert: ${title}`,
+          subject: `Shey You Sabi? alert: ${title}`,
           text: `${title}\n\n${body}`,
           html: `<p><strong>${escapeHtml(title)}</strong></p><p>${escapeHtml(body)}</p>`,
         }),

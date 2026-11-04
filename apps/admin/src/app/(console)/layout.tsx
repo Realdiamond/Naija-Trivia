@@ -45,7 +45,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
     <>
       <header className="topbar">
         <Link className="brand" href="/">
-          Who Sabi? <span>Admin</span>
+          Shey You Sabi? <span>Admin</span>
         </Link>
         {me.permissions.includes('players.search') ? (
           <form className="search" action="/players" role="search">

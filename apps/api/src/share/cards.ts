@@ -118,7 +118,7 @@ export function previewCard(headline: string, subline: string, host: string): No
         padding: '44px 72px 56px',
         justifyContent: 'space-between',
       },
-      h('div', { display: 'flex', color: '#FFFFFF', fontSize: 56, ...display }, 'Who Sabi?'),
+      h('div', { display: 'flex', color: '#FFFFFF', fontSize: 56, ...display }, 'Shey You Sabi?'),
       h(
         'div',
         { display: 'flex', flexDirection: 'column', gap: 18 },
@@ -160,7 +160,11 @@ function statusFrame(label: string, card: Node, footer: Node): Node {
     h(
       'div',
       { display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 70, gap: 8 },
-      h('div', { display: 'flex', color: '#FFFFFF', fontSize: 110, lineHeight: 1, ...display }, 'Who Sabi?'),
+      h(
+        'div',
+        { display: 'flex', color: '#FFFFFF', fontSize: 110, lineHeight: 1, ...display },
+        'Shey You Sabi?',
+      ),
       h('div', { display: 'flex', color: '#FFFFFF', fontSize: 40, letterSpacing: 4, ...body(800) }, label),
     ),
     // The card sits in the middle, clear of the bars WhatsApp draws over the top and bottom.

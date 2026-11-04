@@ -44,7 +44,7 @@ HQ Trivia showed that cheating destroys trivia economies, with bots answering 90
 | Searching in another browser tab (web) | Time with the tab hidden during each question (`tab_hidden_ms`) feeds the integrity score; speed and accuracy are compared by platform. Never an automatic ban |
 | Scripted play in a desktop browser | Turnstile at guest creation, the same server-side timing clamp, accuracy-vs-difficulty z-scores. Play Integrity doesn't exist on the web, so ranked play and prize events need a phone-verified account |
 
-**Enforcement ladder:** shadow-exclude from leaderboards → warning → ranked ban (30 days) → permanent ban. Every action is logged in `moderation_actions` with an appeal route through support (`help@whosabi.ng`). Built in step 2.7d: moderators take each step from User 360; bans longer than 30 days or for good need an admin. Built in step 2.7e: the nightly checks for accuracy against difficulty, faked clocks and searching in another tab, which raise flags for moderators.
+**Enforcement ladder:** shadow-exclude from leaderboards → warning → ranked ban (30 days) → permanent ban. Every action is logged in `moderation_actions` with an appeal route through support (`help@sheyyousabi.app`). Built in step 2.7d: moderators take each step from User 360; bans longer than 30 days or for good need an admin. Built in step 2.7e: the nightly checks for accuracy against difficulty, faked clocks and searching in another tab, which raise flags for moderators.
 
 ## 3. Privacy by design (NDPA 2023 + GAID 2025)
 
@@ -117,9 +117,9 @@ NDPA s.31 defines a child as anyone **under 18** and requires **parent or guardi
 ## 6. App store compliance checklist
 - [ ] Play Data Safety form matches the §3.1 inventory.
 - [ ] Target audience 13+, content rating via IARC (expect "Teen"/PEGI 12 because of mild references; family-safe filter available).
-- [x] Account deletion available in-app **and** via a web URL (a Google Play requirement). The web app provides the URL: `https://whosabi.ng/delete-account` (step 2.8a).
+- [x] Account deletion available in-app **and** via a web URL (a Google Play requirement). The web app provides the URL: `https://sheyyousabi.app/delete-account` (step 2.8a).
 - [ ] Web purchases (v1.1) are never mentioned or linked inside the Android and iOS apps (store anti-steering rules); re-check the rules before launch.
-- [ ] Web: cookie and consent banner, privacy policy and terms available on whosabi.ng.
+- [ ] Web: cookie and consent banner, privacy policy and terms available on sheyyousabi.app.
 - [ ] Subscription disclosure: price, period, auto-renew, and how to cancel, shown before purchase.
 - [ ] iOS: Sign in with Apple offered alongside Google, App Tracking Transparency prompt before IDFA use.
 - [ ] Permissions: no READ_SMS (use the SMS Retriever API); contacts requested only at "Find friends".

@@ -15,13 +15,13 @@ function fakeFetch(respond: (url: string, init: RequestInit) => Response) {
 describe('SMS providers', () => {
   it("sends through Termii's transactional (DND) route", async () => {
     const net = fakeFetch(() => new Response('{"message_id":"1"}', { status: 200 }));
-    const sms = new TermiiSms({ apiKey: 'k', senderId: 'WhoSabi', fetch: net.impl });
+    const sms = new TermiiSms({ apiKey: 'k', senderId: 'SheyYouSabi', fetch: net.impl });
     expect(await sms.send('+2348031234567', 'hello')).toBe('termii');
     expect(net.calls[0]!.url).toBe('https://api.ng.termii.com/api/sms/send');
     expect(JSON.parse(String(net.calls[0]!.init.body))).toEqual({
       api_key: 'k',
       to: '2348031234567',
-      from: 'WhoSabi',
+      from: 'SheyYouSabi',
       sms: 'hello',
       type: 'plain',
       channel: 'dnd',
@@ -50,7 +50,7 @@ describe('SMS providers', () => {
     const up = fakeFetch(
       () => new Response(JSON.stringify({ SMSMessageData: { Recipients: [{ statusCode: 101 }] } })),
     );
-    const termii = new TermiiSms({ apiKey: 'k', senderId: 'WhoSabi', fetch: down.impl });
+    const termii = new TermiiSms({ apiKey: 'k', senderId: 'SheyYouSabi', fetch: down.impl });
     const at = new AfricasTalkingSms({ username: 'u', apiKey: 'k', fetch: up.impl });
     expect(await new FailoverSms([termii, at], log).send('+2348031234567', 'x')).toBe('africastalking');
     await expect(

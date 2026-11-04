@@ -1,25 +1,25 @@
 {
   "expo": {
-    "name": "Who Sabi?",
-    "slug": "who-sabi",
+    "name": "Shey You Sabi?",
+    "slug": "shey-you-sabi",
     "version": "0.1.0",
-    "scheme": "whosabi",
+    "scheme": "sheyyousabi",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FFFDF7",
     "android": {
-      "package": "ng.whosabi.app",
+      "package": "ng.sheyyousabi.app",
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
     },
     "ios": {
-      "bundleIdentifier": "ng.whosabi.app",
+      "bundleIdentifier": "ng.sheyyousabi.app",
       "supportsTablet": true
     },
     "web": {
       "output": "single",
-      "name": "Who Sabi?",
-      "shortName": "Who Sabi?",
+      "name": "Shey You Sabi?",
+      "shortName": "Shey You Sabi?",
       "lang": "en",
       "themeColor": "#008751",
       "backgroundColor": "#FFFDF7"

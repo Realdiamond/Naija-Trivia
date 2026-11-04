@@ -104,8 +104,8 @@ export const SUPPORT_MACROS: readonly SupportMacro[] = [
   {
     topic: 'account',
     title: 'Delete my account',
-    en: "You can delete your account at once in the app: Settings, then \"Delete my account\". On the web, go to whosabi.ng/delete-account. If you can't sign in, reply from your account's email or phone and we'll do it within 30 days.",
-    pcm: 'You fit delete your account sharp sharp for the app: Settings, then "Delete my account". For web, go whosabi.ng/delete-account. If you no fit sign in, reply from your account email or phone and we go do am within 30 days.',
+    en: "You can delete your account at once in the app: Settings, then \"Delete my account\". On the web, go to sheyyousabi.app/delete-account. If you can't sign in, reply from your account's email or phone and we'll do it within 30 days.",
+    pcm: 'You fit delete your account sharp sharp for the app: Settings, then "Delete my account". For web, go sheyyousabi.app/delete-account. If you no fit sign in, reply from your account email or phone and we go do am within 30 days.',
   },
   {
     topic: 'ban',

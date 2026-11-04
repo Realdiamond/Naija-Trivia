@@ -47,7 +47,7 @@ beforeAll(async () => {
   const adminId = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     adminId,
-    `rescore${randomInt(1e9)}@whosabi.ng`,
+    `rescore${randomInt(1e9)}@sheyyousabi.app`,
     'Editor',
   ]);
   await t.pool.query("INSERT INTO admin_role_grants (admin_id, role, granted_by) VALUES ($1, 'editor', $2)", [

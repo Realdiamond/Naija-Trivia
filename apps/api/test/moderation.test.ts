@@ -42,7 +42,7 @@ async function staff(roles: AdminRole[], name = roles.join('+')): Promise<string
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     id,
-    `mod-${randomInt(1e9)}@whosabi.ng`,
+    `mod-${randomInt(1e9)}@sheyyousabi.app`,
     name,
   ]);
   for (const role of roles) {
@@ -223,7 +223,7 @@ describe('moderation (step 2.7d)', () => {
     });
     expect([refused.statusCode, refused.json().code]).toEqual([403, 'ACCOUNT_UNAVAILABLE']);
     expect(refused.json().detail).toBe(
-      'This account is suspended until 19 Nov 2027. To appeal, write to help@whosabi.ng.',
+      'This account is suspended until 19 Nov 2027. To appeal, write to help@sheyyousabi.app.',
     );
 
     // Sixty days on, the guest's ban has ended: they sign in again as the same guest.

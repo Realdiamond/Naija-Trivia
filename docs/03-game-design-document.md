@@ -53,7 +53,7 @@ Every mode plays the same in the Android and iOS apps and in the web app, with t
 
 ### 2.3 Daily Sabi Challenge (solo, global)
 - The same 7 questions for everyone each day, one per category plus a "boss" hard question as #7.
-- Results are a Wordle-style emoji grid: `Who Sabi? #142  6/7 ⏱ 58s 🟩🟩🟩🟥🟩🟩🟩 🔥12`
+- Results are a Wordle-style emoji grid: `Shey You Sabi? #142  6/7 ⏱ 58s 🟩🟩🟩🟥🟩🟩🟩 🔥12`
 - Nationwide percentile ("You sabi pass 82% of Naija today").
 - State leaderboard (opt-in home state): "Anambra dey lead today 👀".
 
@@ -185,7 +185,7 @@ points     = (base + speed + streak) × wahala
 | Revenge button | After a loss: "Rematch, I no gree!" | More matches per user |
 | Daily emoji grid | After the Daily | Organic reach on Status and X |
 | Group League recap | Every Sunday | Brings back lapsed group members |
-| "Who Sabi pass?" cards | After beating a friend in a category | Bragging, shown on profile |
+| "Shey You Sabi pass?" cards | After beating a friend in a category | Bragging, shown on profile |
 | Contact sync | Optional, hashed | Finds friends already on the app |
 | Referral reward | Invitee completes the first duel → both get 200 coins | Viral boost (coins only, no cash) |
 

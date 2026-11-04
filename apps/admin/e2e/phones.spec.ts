@@ -29,7 +29,7 @@ async function signIn(page: Page, email: string) {
 
 test('an owner sees the phones signed in to staff tools and signs one out', async ({ page, request }) => {
   const n = randomInt(1e9);
-  const owner = `e2e-phone-owner-${n}@whosabi.ng`;
+  const owner = `e2e-phone-owner-${n}@sheyyousabi.app`;
   const label = `E2E Tecno ${n}`;
   addStaff(owner, 'owner');
 

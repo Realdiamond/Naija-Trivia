@@ -1,7 +1,7 @@
 {
   "v": 3,
   "createdOnFiles": { "v": 1, "at": "2026-10-28T12:00:00Z" },
-  "title": "Who Sabi? App Screens",
+  "title": "Shey You Sabi? App Screens",
   "launch": { "view": "canvas" },
   "pages": [],
   "boards": {
@@ -89,7 +89,7 @@
     "about3": { "x": -520, "y": 2900, "w": 420, "size": "m", "text": "Not built yet: the Daily challenge (step 2.1), party rooms and the web party client (step 2.2), offline practice packs (step 2.8)." },
     "about4": { "x": -520, "y": 4200, "w": 420, "size": "m", "text": "Backend built: friends, blocks, profiles and usernames (step 1.2b).\n\nPlanned: leaderboards (step 2.1), coins, shop and Sabi Pass (step 2.4), Data Saver and account deletion (step 2.8)." },
     "about5": { "x": -520, "y": 5500, "w": 420, "size": "m", "text": "The web app comes from the same code as the phone app (step 1.4). On a computer the tab bar becomes a side menu and players can answer with the keys 1 to 4. The light party client for guests is step 2.2." },
-    "about6": { "x": -520, "y": 6800, "w": 420, "size": "m", "text": "admin.whosabi.ng, staff sign-in only. Search and User 360 come first (step 1.5); the other modules follow in step 2.7. Phone numbers stay masked until someone reveals them with a reason, and every look is logged." }
+    "about6": { "x": -520, "y": 6800, "w": 420, "size": "m", "text": "admin.sheyyousabi.app, staff sign-in only. Search and User 360 come first (step 1.5); the other modules follow in step 2.7. Phone numbers stay masked until someone reveals them with a reason, and every look is logged." }
   },
   "designSystems": []
 }

@@ -1,4 +1,4 @@
-// Renders every artboard of the Who Sabi? canvas to PNG, then builds a PDF with one page per row.
+// Renders every artboard of the Shey You Sabi? canvas to PNG, then builds a PDF with one page per row.
 // Usage (from the repo root): node docs/tools/render-screens.cjs docs/design/mockups <output dir>
 // Needs Playwright with Chromium. Writes <output dir>/png/*.png and <output dir>/Who-Sabi-screens.pdf.
 const fs = require('fs');

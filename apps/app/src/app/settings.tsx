@@ -58,7 +58,7 @@ export default function Settings() {
     setSaving(true);
     setNote(null);
     try {
-      await saveFromApi(routes.meExport(), `whosabi-data-${new Date().toISOString().slice(0, 10)}.json`);
+      await saveFromApi(routes.meExport(), `sheyyousabi-data-${new Date().toISOString().slice(0, 10)}.json`);
       setNote(t('settings.downloaded'));
     } catch (e) {
       setNote(errorMessage(e, t('error.network')));

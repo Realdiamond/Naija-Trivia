@@ -46,8 +46,8 @@ test('a question goes from a writer to live, an import lands, and reports get an
   request,
 }) => {
   const n = randomInt(1e9);
-  const writer = `e2e-writer-${n}@whosabi.ng`;
-  const editor = `e2e-editor-${n}@whosabi.ng`;
+  const writer = `e2e-writer-${n}@sheyyousabi.app`;
+  const editor = `e2e-editor-${n}@sheyyousabi.app`;
   addStaff(writer, 'writer');
   addStaff(editor, 'editor');
 
@@ -122,7 +122,7 @@ test('a question goes from a writer to live, an import lands, and reports get an
 
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {
   const n = randomInt(1e9);
-  const editor = `e2e-packs-${n}@whosabi.ng`;
+  const editor = `e2e-packs-${n}@sheyyousabi.app`;
   addStaff(editor, 'editor');
   await signIn(page, editor);
 

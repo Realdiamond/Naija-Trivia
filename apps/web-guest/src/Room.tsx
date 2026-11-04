@@ -60,7 +60,7 @@ export function Room({ seat, onLeave }: { seat: PartySeat; onLeave: () => void }
       <main class="page dark center">
         <h1 data-testid="party-ended">{ENDINGS[code] ?? 'We lost the connection to the room.'}</h1>
         <a class="button accent" href="/">
-          Play Who Sabi? in your browser
+          Play Shey You Sabi? in your browser
         </a>
         <a class="button ghost" href={PLAY_STORE}>
           Get the app
@@ -177,7 +177,7 @@ function Lobby({
 }) {
   const host = room.players.find((p) => p.id === room.host_id);
   const connected = room.players.filter((p) => p.connected).length;
-  const message = `Join my Who Sabi? party! Room ${room.code}: ${room.link}`;
+  const message = `Join my Shey You Sabi? party! Room ${room.code}: ${room.link}`;
   return (
     <main class="page">
       <header class="lobby-head">
@@ -424,7 +424,7 @@ function Podium({
 }) {
   const podium = view.podium!;
   const winner = podium.ranking[0];
-  const text = `${winner?.name ?? 'Someone'} won our Who Sabi? party! Join the next game in room ${code}: ${podium.share_url}`;
+  const text = `${winner?.name ?? 'Someone'} won our Shey You Sabi? party! Join the next game in room ${code}: ${podium.share_url}`;
   return (
     <main class="page dark">
       <p class="overline gold center-text">Game over · Room {code}</p>

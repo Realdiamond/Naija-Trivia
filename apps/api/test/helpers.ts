@@ -15,7 +15,7 @@ import { createPool } from '../src/db';
 import type { AdKeys } from '../src/economy/ads';
 
 export const TEST_GOOGLE_CLIENT = 'test-client.apps.googleusercontent.com';
-export const TEST_APPLE_AUDIENCE = 'ng.whosabi.app';
+export const TEST_APPLE_AUDIENCE = 'ng.sheyyousabi.app';
 export const TEST_ADMIN_GOOGLE_CLIENT = 'test-admin.apps.googleusercontent.com';
 
 /** Keeps every SMS; `down` makes it fail like a provider outage. */

@@ -54,7 +54,7 @@ describe('phone sign-in settings', () => {
       OTP_SECRET: 'o'.repeat(32),
       TURNSTILE_SECRET: 'turnstile-secret',
     });
-    expect(on.resend).toEqual({ apiKey: 're_key', from: 'Who Sabi? <codes@whosabi.ng>' });
+    expect(on.resend).toEqual({ apiKey: 're_key', from: 'Shey You Sabi? <codes@sheyyousabi.app>' });
     expect(createAuthProviders(on, silent, Date.now).email).not.toBeNull();
     // Outside production, codes go to the log.
     const dev = loadConfig({ DATABASE_URL: production.DATABASE_URL, REDIS_URL: production.REDIS_URL });
@@ -65,7 +65,7 @@ describe('phone sign-in settings', () => {
     expect(loadConfig(production).webPush).toBeUndefined();
     const key = newVapidKeys('mailto:x@y.z');
     const on = loadConfig({ ...production, VAPID_PRIVATE_KEY: key.privateKey });
-    expect(on.webPush).toEqual({ ...key, subject: 'https://whosabi.ng' });
+    expect(on.webPush).toEqual({ ...key, subject: 'https://sheyyousabi.app' });
     expect(() => loadConfig({ ...production, VAPID_PRIVATE_KEY: 'A'.repeat(43) })).toThrow(
       'VAPID_PRIVATE_KEY is not a P-256 private key',
     );

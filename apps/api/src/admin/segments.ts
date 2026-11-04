@@ -320,7 +320,7 @@ export function adminSegmentRoutes(app: FastifyInstance, deps: AppDeps, ctx: Adm
     );
     return reply
       .type('text/csv; charset=utf-8')
-      .header('content-disposition', `attachment; filename="whosabi-segment-${found.segment_id}.csv"`)
+      .header('content-disposition', `attachment; filename="sheyyousabi-segment-${found.segment_id}.csv"`)
       .send(['player,platform,home_state,age_band', ...lines].join('\n') + '\n');
   });
 }

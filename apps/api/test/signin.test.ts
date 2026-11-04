@@ -70,7 +70,7 @@ describe('phone sign-in', () => {
     expect(sent.json()).toMatchObject({ request_id: expect.stringMatching(/^otp_/), resend_after_s: 30 });
     const sms = t.sms.outbox.at(-1)!;
     expect(sms.to).toBe(phone.e164);
-    expect(sms.text).toMatch(/^Your Who Sabi\? code is \d{6}\. It expires in 5 minutes\./);
+    expect(sms.text).toMatch(/^Your Shey You Sabi\? code is \d{6}\. It expires in 5 minutes\./);
     expect(sms.text.endsWith(`\n${APP_HASH}`)).toBe(true);
 
     const res = await verifyCode(sent.json().request_id, t.sms.codeFor(phone.e164));
@@ -98,7 +98,7 @@ describe('phone sign-in', () => {
     const web = newPhone();
     expect((await sendCode(web.typed, 'web', { turnstile: 'human' })).statusCode).toBe(200);
     const webCode = t.sms.codeFor(web.e164);
-    expect(t.sms.outbox.at(-1)!.text.endsWith(`\n\n@whosabi.ng #${webCode}`)).toBe(true);
+    expect(t.sms.outbox.at(-1)!.text.endsWith(`\n\n@sheyyousabi.app #${webCode}`)).toBe(true);
     const ios = newPhone();
     await sendCode(ios.typed, 'ios');
     expect(t.sms.outbox.at(-1)!.text).not.toContain('\n');

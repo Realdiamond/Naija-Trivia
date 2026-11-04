@@ -48,13 +48,13 @@ This document turns the PRD into technical requirements: the platforms, the stac
 
 ### 4.1 Identity & accounts
 - **FR-AUTH-1:** Guest account created on first launch (`device_id` + server-issued guest JWT). On the web, the `device_id` is a random browser ID kept in IndexedDB.
-- **FR-AUTH-2:** Phone OTP. E.164 normalisation (+234), 6-digit code, TTL 5 min, max 5 sends/day/number, max 10/day/device, max 5 verify attempts per code. The client sends its platform and the server picks the SMS template: Android adds the SMS Retriever app hash; the web adds the WebOTP line `@whosabi.ng #123456` so Chrome on Android fills the code; iOS and other browsers use `autocomplete="one-time-code"`.
+- **FR-AUTH-2:** Phone OTP. E.164 normalisation (+234), 6-digit code, TTL 5 min, max 5 sends/day/number, max 10/day/device, max 5 verify attempts per code. The client sends its platform and the server picks the SMS template: Android adds the SMS Retriever app hash; the web adds the WebOTP line `@sheyyousabi.app #123456` so Chrome on Android fills the code; iOS and other browsers use `autocomplete="one-time-code"`.
 - **FR-AUTH-2a:** Email codes (build plan step 2.10), for players without Google or a phone code: the same 6-digit code, limits, human check and single use as FR-AUTH-2, a TTL of 10 minutes, sent through Resend. The address is the identity, lower-cased.
 - **FR-AUTH-3:** Google / Apple sign-in using ID-token verification on the server.
 - **FR-AUTH-4:** Guest-to-account merge keeps the guest's stats, coins and duels. Conflict rule: if the phone already has an account, guest progress is merged into it and coins are added.
 - **FR-AUTH-5:** Account deletion completes within 30 days (NDPA right to erasure). Matches are anonymised, not deleted, so opponents' history stays valid.
 - **FR-AUTH-6:** Age band captured at signup. Under 13 is blocked. 13–17 sets `restricted=true`.
-- **FR-AUTH-7:** Web sessions: the access token lives in memory only. The refresh token is an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `api.whosabi.ng/v1/auth`. Refresh calls must carry an `X-Requested-With` header from an allowed `Origin`, which blocks cross-site request forgery. The apps keep their refresh token in the device keystore (expo-secure-store).
+- **FR-AUTH-7:** Web sessions: the access token lives in memory only. The refresh token is an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `api.sheyyousabi.app/v1/auth`. Refresh calls must carry an `X-Requested-With` header from an allowed `Origin`, which blocks cross-site request forgery. The apps keep their refresh token in the device keystore (expo-secure-store).
 - **FR-AUTH-8:** One account works on every platform at once. Signing in on a new platform links it, and "Sign out everywhere" revokes every refresh-token family.
 
 ### 4.2 Content service
@@ -98,7 +98,7 @@ This document turns the PRD into technical requirements: the platforms, the stac
   4. The client matches full hashes locally.
 
   The server never receives or stores the user's contact list. Users can opt out of being discoverable (Settings → Privacy). On the web, contact discovery is off; players add friends by username, link or QR code.
-- **FR-SOC-3:** Deep links: `https://whosabi.ng/d/{token}` (duel invite), `/r/{CODE}` (party), `/u/{username}` (profile), `/daily/{n}` (Daily). Android App Links and iOS Universal Links open the app when it is installed. **Without the app, the same links open the web app**: the invitee plays their duel turn in the browser, `/daily/{n}` opens the Daily, and `/r/{CODE}` opens the light party client. **Deferred deep links** use the Play Install Referrer API (Android) and a clipboard-free server fingerprint fallback (iOS, short-lived).
+- **FR-SOC-3:** Deep links: `https://sheyyousabi.app/d/{token}` (duel invite), `/r/{CODE}` (party), `/u/{username}` (profile), `/daily/{n}` (Daily). Android App Links and iOS Universal Links open the app when it is installed. **Without the app, the same links open the web app**: the invitee plays their duel turn in the browser, `/daily/{n}` opens the Daily, and `/r/{CODE}` opens the light party client. **Deferred deep links** use the Play Install Referrer API (Android) and a clipboard-free server fingerprint fallback (iOS, short-lived).
 - **FR-SOC-4:** Share cards are rendered on device (`react-native-view-shot` in the app; a canvas on the web, shared through the Web Share API or downloaded on desktop), and the link preview uses an OG image rendered server-side (Satori/resvg) and cached on the CDN.
 
 ### 4.7 Economy & monetisation
@@ -125,7 +125,7 @@ This document turns the PRD into technical requirements: the platforms, the stac
 - **FR-ADM-6:** The console reads from the Postgres read replica, ClickHouse and Redis, never from the primary database.
 
 ### 4.10 Web app
-- **FR-WEB-1:** The web app at `whosabi.ng` is the same Expo app built for the web. Every MVP feature works there: guest play, sign-in, duels, party rooms (host and join), the Daily, practice, friends, profile, settings, share and report. Purchases and ads come to the web in v1.1 (FR-ECO-2, FR-ECO-3).
+- **FR-WEB-1:** The web app at `sheyyousabi.app` is the same Expo app built for the web. Every MVP feature works there: guest play, sign-in, duels, party rooms (host and join), the Daily, practice, friends, profile, settings, share and report. Purchases and ads come to the web in v1.1 (FR-ECO-2, FR-ECO-3).
 - **FR-WEB-2:** Platform-specific code sits behind small adapters with a `.native.ts` and a `.web.ts` version (§5.6). Shared screens never import a native-only library directly; a lint rule enforces this.
 - **FR-WEB-3:** Installable PWA: web manifest, and a service worker that caches the app shell and fonts, with practice packs kept in local storage (step 2.8g), so Practice works offline. An install prompt appears after the second session (Chrome's install prompt on Android; "Add to Home Screen" steps on iPhone).
 - **FR-WEB-4:** Layout: a phone-width game column (max 480 px) centred on bigger screens. From 1024 px, a side navigation replaces the tab bar, and leaderboards, profile and shop use two columns.

@@ -46,7 +46,7 @@ export function complianceRoutes(app: FastifyInstance, deps: AppDeps): void {
       );
       const day = new Date(now).toISOString().slice(0, 10);
       return reply
-        .header('content-disposition', `attachment; filename="whosabi-data-${day}.json"`)
+        .header('content-disposition', `attachment; filename="sheyyousabi-data-${day}.json"`)
         .header('cache-control', 'no-store')
         .type('application/json')
         .send(JSON.stringify(data, null, 2));

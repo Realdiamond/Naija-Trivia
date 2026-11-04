@@ -63,7 +63,7 @@ export function DailyShare({ id, text }: { id: number; text: string }) {
       </View>
       <SharePicture
         path={routes.shareDailyCard(id)}
-        fileName={`whosabi-daily-${id}.png`}
+        fileName={`sheyyousabi-daily-${id}.png`}
         text={text}
         onShared={() => trackEvent('daily_shared', { channel: 'status' })}
         variant="outline"

@@ -58,7 +58,7 @@ async function staff(roles: AdminRole[]): Promise<string> {
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     id,
-    `commerce-${randomInt(1e9)}@whosabi.ng`,
+    `commerce-${randomInt(1e9)}@sheyyousabi.app`,
     roles.join('+'),
   ]);
   for (const role of roles) {
@@ -164,7 +164,9 @@ describe('Commerce (step 2.7i)', () => {
       headers: bearer(finance),
     });
     expect(csv.headers['content-type']).toContain('text/csv');
-    expect(csv.headers['content-disposition']).toBe('attachment; filename="whosabi-purchases-2028-04.csv"');
+    expect(csv.headers['content-disposition']).toBe(
+      'attachment; filename="sheyyousabi-purchases-2028-04.csv"',
+    );
     const lines = csv.body.trim().split('\n');
     expect(lines[0]).toBe(
       'purchase_id,bought_at_wat,store,product_id,store_transaction_id,price,currency,coins,status,refunded_at_wat,environment,player',

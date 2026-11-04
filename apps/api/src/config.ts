@@ -18,11 +18,11 @@ const Env = z.object({
   SLACK_ALERTS_WEBHOOK_URL: z.url().optional(),
   /**
    * Where players' messages from the app's Help screen are emailed (step 2.7p): the helpdesk's
-   * inbox (Freshdesk, Zendesk and Crisp all take email), e.g. help@whosabi.ng. Through Resend.
+   * inbox (Freshdesk, Zendesk and Crisp all take email), e.g. help@sheyyousabi.app. Through Resend.
    */
   SUPPORT_INBOX: z.email().optional(),
   /** The admin console, for links in support emails to the player's page. */
-  ADMIN_WEB_URL: z.url().default('https://admin.whosabi.ng'),
+  ADMIN_WEB_URL: z.url().default('https://admin.sheyyousabi.app'),
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
   /**
@@ -49,7 +49,7 @@ const Env = z.object({
   DEFAULT_RTT_MS: z.coerce.number().int().min(0).max(5000).default(400),
   GUEST_SIGNUPS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(30),
   /** The web app; duel invite links are {PUBLIC_WEB_URL}/d/{token} (doc 09 §5). */
-  PUBLIC_WEB_URL: z.url().default('https://whosabi.ng'),
+  PUBLIC_WEB_URL: z.url().default('https://sheyyousabi.app'),
   /** HMAC key for the sign-in codes kept in Redis (32+ characters). */
   OTP_SECRET: z.string().min(32).optional(),
   /** What RevenueCat sends as its webhook's Authorization header (step 2.4d). A secret. */
@@ -57,7 +57,7 @@ const Env = z.object({
   OTP_SENDS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(20),
   /** SMS (TRD §3): Termii first, Africa's Talking as the fallback. In production, phone sign-in is on only when one is set. */
   TERMII_API_KEY: z.string().min(1).optional(),
-  TERMII_SENDER_ID: z.string().min(1).max(11).default('WhoSabi'),
+  TERMII_SENDER_ID: z.string().min(1).max(11).default('SheyYouSabi'),
   AT_USERNAME: z.string().min(1).optional(),
   AT_API_KEY: z.string().min(1).optional(),
   AT_SENDER_ID: z.string().min(1).max(11).optional(),
@@ -69,7 +69,7 @@ const Env = z.object({
   /** Resend (step 2.10): email sign-in codes are on in production once this is set. */
   RESEND_API_KEY: z.string().min(1).optional(),
   /** The sender of sign-in codes, on a domain verified in Resend. */
-  EMAIL_FROM: z.string().min(3).default('Who Sabi? <codes@whosabi.ng>'),
+  EMAIL_FROM: z.string().min(3).default('Shey You Sabi? <codes@sheyyousabi.app>'),
   /** Cloudflare Turnstile secret for code sends (required in production when phone or email sign-in is on). */
   TURNSTILE_SECRET: z.string().min(1).optional(),
   /** OAuth client ids (Android, iOS, web) whose Google ID tokens we accept; empty turns Google sign-in off. */

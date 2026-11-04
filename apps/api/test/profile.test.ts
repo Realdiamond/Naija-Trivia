@@ -49,7 +49,16 @@ describe('usernames', () => {
     for (const name of ['fuck_u', 'sh1tlord', 'fuuuck', 'b1tch', 'big_ass', 'ashawo_queen', 'Shege']) {
       expect(checkUsername(name), name).toEqual({ ok: false, reason: 'offensive' });
     }
-    for (const name of ['admin', 'Admin_01', 'support_team', 'whosabi_ng', 'the_whosabi', 'official_tolu']) {
+    for (const name of [
+      'admin',
+      'Admin_01',
+      'support_team',
+      'whosabi_ng',
+      'the_whosabi',
+      'shey_you_sabi',
+      'SheyUSabi_NG',
+      'official_tolu',
+    ]) {
       expect(checkUsername(name), name).toEqual({ ok: false, reason: 'reserved' });
     }
   });

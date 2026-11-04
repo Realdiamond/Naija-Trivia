@@ -44,7 +44,7 @@ function problemFor(
   detail?: string,
 ): Problem {
   return {
-    type: `https://whosabi.ng/errors/${code.toLowerCase().replaceAll('_', '-')}`,
+    type: `https://sheyyousabi.app/errors/${code.toLowerCase().replaceAll('_', '-')}`,
     title,
     status,
     code,

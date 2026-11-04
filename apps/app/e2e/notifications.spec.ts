@@ -15,7 +15,7 @@ test('the notifications screen says what to do and keeps each switch', async ({ 
 
   await page.getByTestId('open-notifications').click();
   await expect(page).toHaveURL(/\/notifications$/);
-  await expect(page.getByTestId('notify-status')).toContainText('blocked for Who Sabi? in this browser');
+  await expect(page.getByTestId('notify-status')).toContainText('blocked for Shey You Sabi? in this browser');
 
   const friends = page.getByRole('switch', { name: 'Friends' });
   await expect(friends).toBeChecked();

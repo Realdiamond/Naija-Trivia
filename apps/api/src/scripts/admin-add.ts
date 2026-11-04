@@ -29,7 +29,7 @@ try {
     // The system's own row, so its grants have a granter; it can never sign in.
     await client.query(
       `INSERT INTO admin_users (id, email, name, status)
-       VALUES ($1, 'system@whosabi.invalid', 'Who Sabi? system', 'removed') ON CONFLICT (id) DO NOTHING`,
+       VALUES ($1, 'system@whosabi.invalid', 'Shey You Sabi? system', 'removed') ON CONFLICT (id) DO NOTHING`,
       [SYSTEM_ADMIN_ID],
     );
     const row = await client.query<{ id: string }>(

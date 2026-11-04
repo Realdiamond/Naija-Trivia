@@ -45,7 +45,7 @@ async function staff(roles: AdminRole[]): Promise<string> {
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     id,
-    `events-${randomInt(1e9)}@whosabi.ng`,
+    `events-${randomInt(1e9)}@sheyyousabi.app`,
     'Bisi LiveOps',
   ]);
   for (const role of roles) {

@@ -27,7 +27,7 @@ beforeAll(async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'web-build-'));
   await writeFile(
     path.join(dir, 'index.html'),
-    '<!doctype html><html><head><title>Who Sabi?</title></head><body><div id="root"></div></body></html>',
+    '<!doctype html><html><head><title>Shey You Sabi?</title></head><body><div id="root"></div></body></html>',
   );
   t = await createTestApp({ WEB_APP_DIR: dir, ANDROID_CERT_SHA256: CERT, APPLE_TEAM_ID: 'AB12CD34EF' });
   share = new ShareService({
@@ -134,10 +134,10 @@ describe('link previews', () => {
     expect(page.headers['content-type']).toContain('text/html');
     expect(page.headers['cache-control']).toBe('no-cache');
     expect(page.body).toContain(
-      '<meta property="og:title" content="tolu_share don challenge you on Who Sabi?">',
+      '<meta property="og:title" content="tolu_share don challenge you on Shey You Sabi?">',
     );
     expect(page.body).toContain(
-      `<meta property="og:image" content="https://whosabi.ng/og/invite/${token}.png">`,
+      `<meta property="og:image" content="https://sheyyousabi.app/og/invite/${token}.png">`,
     );
     expect(page.body).toContain('<meta name="twitter:card" content="summary_large_image">');
     expect(page.body).toContain('<div id="root">');
@@ -145,14 +145,14 @@ describe('link previews', () => {
     // A party link says what it is, even before anyone looks the room up.
     const party = await get(null, '/r/k7qxm');
     expect(party.body).toContain(
-      '<meta property="og:title" content="Join the party on Who Sabi? Room K7QXM">',
+      '<meta property="og:title" content="Join the party on Shey You Sabi? Room K7QXM">',
     );
 
     for (const url of ['/', '/home', `/d/${'x'.repeat(22)}`]) {
       const other = await get(null, url);
       expect(other.statusCode, url).toBe(200);
       expect(other.body, url).toContain(
-        '<meta property="og:image" content="https://whosabi.ng/og/default.png">',
+        '<meta property="og:image" content="https://sheyyousabi.app/og/default.png">',
       );
     }
   });
@@ -162,15 +162,15 @@ describe('link previews', () => {
     await named(a, 'ada_code');
     const page = await get(null, '/u/ada_code');
     expect(page.statusCode).toBe(200);
-    expect(page.body).toContain('<meta property="og:title" content="Add ada_code on Who Sabi?">');
+    expect(page.body).toContain('<meta property="og:title" content="Add ada_code on Shey You Sabi?">');
     // Someone we don't know gets the game's own preview.
     expect((await get(null, '/u/nobody_here')).body).toContain(
-      '<meta property="og:image" content="https://whosabi.ng/og/default.png">',
+      '<meta property="og:image" content="https://sheyyousabi.app/og/default.png">',
     );
 
     const code = await get(a, '/v1/me/friend-code');
     expect(code.statusCode, code.body).toBe(200);
-    expect(code.json().url).toBe('https://whosabi.ng/u/ada_code');
+    expect(code.json().url).toBe('https://sheyyousabi.app/u/ada_code');
     expect(code.json().svg).toMatch(/^<svg/);
     // A guest has no username to share yet.
     expect((await get(await player(), '/v1/me/friend-code')).statusCode).toBe(403);
@@ -183,7 +183,7 @@ describe('link previews', () => {
       await post(a, '/v1/duels', { opponent: { link: true } })
     ).json() as CreateDuelResponse;
     const page = await get(null, new URL(invite_url!).pathname);
-    expect(page.body).toContain('content="Someone don challenge you on Who Sabi?"');
+    expect(page.body).toContain('content="Someone don challenge you on Shey You Sabi?"');
     expect(page.body).not.toContain('young_share');
   });
 
@@ -198,8 +198,8 @@ describe('link previews', () => {
     const html = withPageMeta('<head></head>', {
       title: 'A "quote" & <b>tag</b>',
       description: "It's $& $1",
-      image: 'https://whosabi.ng/og/default.png',
-      url: 'https://whosabi.ng/',
+      image: 'https://sheyyousabi.app/og/default.png',
+      url: 'https://sheyyousabi.app/',
     });
     expect(html).toContain('content="A &quot;quote&quot; &amp; &lt;b&gt;tag&lt;/b&gt;"');
     expect(html).toContain('content="It&#39;s $&amp; $1"');
@@ -331,7 +331,7 @@ describe('duel captions', () => {
 });
 
 describe('app links', () => {
-  it('lets the Android app open whosabi.ng links', async () => {
+  it('lets the Android app open sheyyousabi.app links', async () => {
     const res = await get(null, '/.well-known/assetlinks.json');
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual([
@@ -339,7 +339,7 @@ describe('app links', () => {
         relation: ['delegate_permission/common.handle_all_urls'],
         target: {
           namespace: 'android_app',
-          package_name: 'ng.whosabi.app',
+          package_name: 'ng.sheyyousabi.app',
           sha256_cert_fingerprints: [CERT.toUpperCase()],
         },
       },
@@ -354,7 +354,7 @@ describe('app links', () => {
       applinks: {
         details: [
           {
-            appIDs: ['AB12CD34EF.ng.whosabi.app'],
+            appIDs: ['AB12CD34EF.ng.sheyyousabi.app'],
             components: [{ '/': '/d/*' }, { '/': '/daily/*' }, { '/': '/duel/*' }, { '/': '/u/*' }],
           },
         ],

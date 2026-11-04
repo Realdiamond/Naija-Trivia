@@ -10,7 +10,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return new NextResponse(csv, {
       headers: {
         'content-type': 'text/csv; charset=utf-8',
-        'content-disposition': `attachment; filename="whosabi-segment-export-${id}.csv"`,
+        'content-disposition': `attachment; filename="sheyyousabi-segment-export-${id}.csv"`,
         'cache-control': 'no-store',
       },
     });

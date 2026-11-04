@@ -1,4 +1,4 @@
-/** API paths, relative to the base URL (e.g. https://api.whosabi.ng). */
+/** API paths, relative to the base URL (e.g. https://api.sheyyousabi.app). */
 export const API_PREFIX = '/v1';
 
 export const routes = {

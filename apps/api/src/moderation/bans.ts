@@ -6,7 +6,7 @@ import { ErrorCode } from '@whosabi/shared-types';
 import type { PoolClient } from '../db';
 import { ApiError } from '../errors';
 
-export const APPEALS_EMAIL = 'help@whosabi.ng';
+export const APPEALS_EMAIL = 'help@sheyyousabi.app';
 
 export interface BanState {
   id: string;

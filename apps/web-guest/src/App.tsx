@@ -1,5 +1,5 @@
 /**
- * whosabi.ng/r/{CODE} without the app (UX §1, mockup 29): the room's card and a nickname, then
+ * sheyyousabi.app/r/{CODE} without the app (UX §1, mockup 29): the room's card and a nickname, then
  * the game itself. A seat taken here is kept for the session, so a reload goes straight back in.
  */
 import { useState } from 'preact/hooks';
@@ -16,7 +16,7 @@ export function App() {
       <main class="page center">
         <h1>That link is not a party room.</h1>
         <a class="button" href="/">
-          Open Who Sabi?
+          Open Shey You Sabi?
         </a>
       </main>
     );

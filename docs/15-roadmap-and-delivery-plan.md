@@ -8,7 +8,7 @@
 
 ```mermaid
 gantt
-  title Who Sabi? roadmap (assumes kickoff Mon 2 Nov 2026; shift as needed)
+  title Shey You Sabi? roadmap (assumes kickoff Mon 2 Nov 2026; shift as needed)
   dateFormat  YYYY-MM-DD
   axisFormat  %d %b
   section Foundations
@@ -46,7 +46,7 @@ gantt
 | M1 "First duel" | 8 | Two internal users complete a duel against staging, one on an Android phone and one in the web app, and the duel shows on both players' admin timelines |
 | M2 Feature complete | 12 | All P0 stories done on Android, iOS and web; admin console MVP modules live (doc 18 §4); 2,000+ approved questions |
 | M3 Beta | 14 | Closed track and invite-only web build live, 500+ testers |
-| M4 Soft launch | 17 | Public Play listing in Nigeria, the web app public at whosabi.ng, iOS on TestFlight/App Store |
+| M4 Soft launch | 17 | Public Play listing in Nigeria, the web app public at sheyyousabi.app, iOS on TestFlight/App Store |
 | M5 Public launch | 21 at the earliest; timed to the next cultural moment (doc 12 §4) | Marketing push, sponsor pack live |
 | M6 v1.1 | 27 | Leagues and Sabi Pass live; web purchases and ads; admin push campaigns and experiments UI |
 | M7 v2 | ~40 | Sponsor portal and brand reports, Campus Clash season 1, local languages |

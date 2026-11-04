@@ -44,7 +44,7 @@ export default function Welcome() {
           <View style={styles.top}>
             <Logo />
             <Text variant="hero" accessibilityRole="header" style={styles.title}>
-              Who{'\n'}Sabi?
+              Shey You{'\n'}Sabi?
             </Text>
             <Text style={styles.tagline} color={colors.white}>
               {t('welcome.tagline')}

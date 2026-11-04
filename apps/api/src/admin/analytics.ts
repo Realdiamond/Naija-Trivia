@@ -1105,7 +1105,7 @@ export function adminAnalyticsRoutes(app: FastifyInstance, deps: AppDeps, ctx: A
     });
     const stamp = new Date(now + WAT).toISOString().slice(0, 16).replace('T', ' ');
     const head = [
-      `# Who Sabi? ${board} dashboard · ${data.from} to ${data.to} (WAT) · platform ${data.platform}` +
+      `# Shey You Sabi? ${board} dashboard · ${data.from} to ${data.to} (WAT) · platform ${data.platform}` +
         ('version' in data && data.version ? ` · version ${data.version}` : '') +
         ('segment' in data && data.segment ? ` · segment ${data.segment.name}` : ''),
       `# Exported by ${admin.name} <${admin.email}> at ${stamp} WAT. Reason: ${reason}`,
@@ -1113,7 +1113,10 @@ export function adminAnalyticsRoutes(app: FastifyInstance, deps: AppDeps, ctx: A
     ].map((line) => csvRow([line]));
     return reply
       .type('text/csv; charset=utf-8')
-      .header('content-disposition', `attachment; filename="whosabi-${board}-${data.from}-${data.to}.csv"`)
+      .header(
+        'content-disposition',
+        `attachment; filename="sheyyousabi-${board}-${data.from}-${data.to}.csv"`,
+      )
       .header('cache-control', 'no-store')
       .send([...head, ...boardCsv(data)].join('\n') + '\n');
   });

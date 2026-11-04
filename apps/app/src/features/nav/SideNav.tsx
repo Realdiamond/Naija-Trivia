@@ -32,7 +32,7 @@ export function SideNav() {
   const status = useSession((s) => s.status);
   return (
     <View style={styles.nav} accessibilityRole="menu">
-      <Text style={styles.brand}>Who Sabi?</Text>
+      <Text style={styles.brand}>Shey You Sabi?</Text>
       {ITEMS.filter((item) => !item.accountOnly || status === 'account').map((item) => {
         const active = isActive(item.path, pathname);
         return (

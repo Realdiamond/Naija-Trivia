@@ -1,5 +1,5 @@
 /**
- * What the Who Sabi team told the player (build plan step 2.7d): a moderator's warning on Home,
+ * What the Shey You Sabi team told the player (build plan step 2.7d): a moderator's warning on Home,
  * and why they are picking a new username. Each shows until the player says they have seen it.
  */
 import { StyleSheet, View } from 'react-native';

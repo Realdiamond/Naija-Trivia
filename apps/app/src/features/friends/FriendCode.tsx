@@ -1,6 +1,6 @@
 /**
  * The player's friend code (step 2.12): a QR code friends scan with their phone's camera, and the
- * link to send on WhatsApp. Either opens whosabi.ng/u/{username}, where they add the player.
+ * link to send on WhatsApp. Either opens sheyyousabi.app/u/{username}, where they add the player.
  */
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';

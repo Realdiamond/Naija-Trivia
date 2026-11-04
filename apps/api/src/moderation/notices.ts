@@ -1,5 +1,5 @@
 /**
- * What the Who Sabi team told a player (build plan step 2.7d): a moderator's warning, or their
+ * What the Shey You Sabi team told a player (build plan step 2.7d): a moderator's warning, or their
  * username taken away. The app shows each one until the player has seen it.
  */
 import type { PlayerNotice } from '@whosabi/shared-types';

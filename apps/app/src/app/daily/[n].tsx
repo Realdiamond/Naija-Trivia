@@ -1,5 +1,5 @@
 /**
- * A Daily's page, whosabi.ng/daily/{n} (FR-SOC-3): the result for whoever played it; for everyone
+ * A Daily's page, sheyyousabi.app/daily/{n} (FR-SOC-3): the result for whoever played it; for everyone
  * else, today's Daily to play, in the browser and as a guest if need be, like a duel link.
  */
 import { useState } from 'react';

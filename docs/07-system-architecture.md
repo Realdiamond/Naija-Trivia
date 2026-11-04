@@ -17,7 +17,7 @@ flowchart LR
 
   subgraph Edge
     CF[CloudFront CDN<br/>Lagos edge · WAF]
-    LINKS[Link service<br/>whosabi.ng/d /r /u + OG images]
+    LINKS[Link service<br/>sheyyousabi.app/d /r /u + OG images]
   end
 
   subgraph AWS["AWS (primary region) — ECS Fargate"]

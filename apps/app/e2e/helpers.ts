@@ -15,7 +15,7 @@ export async function staffHeaders(
   request: APIRequestContext,
   roles: string,
 ): Promise<Record<string, string>> {
-  const email = `e2e-staff-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-staff-${randomInt(1e9)}@sheyyousabi.app`;
   const db = new URL(process.env.TEST_PG_ADMIN_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres');
   db.pathname = '/whosabi_e2e';
   execFileSync('pnpm', ['--filter', '@whosabi/api', 'admin:add', email, 'E2E Staff', roles], {

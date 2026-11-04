@@ -25,7 +25,7 @@ const html = page(
 <div id="bottom" style="position:absolute;bottom:0;left:0;right:0">${band(W, 108)}</div>
 
 <div id="s1" class="scene" style="justify-content:center;gap:28px">
-  <div id="logo" class="display" style="font-size:186px;color:#fff;white-space:nowrap">Who Sabi?</div>
+  <div id="logo" class="display" style="font-size:186px;color:#fff;white-space:nowrap">Shey You Sabi?</div>
   <div id="tag" style="font-size:54px;color:${C.gold};font-weight:800;letter-spacing:3px">NAIJA TRIVIA DUELS 🇳🇬</div>
   <div id="line" class="display" style="font-size:100px;color:#fff;margin-top:60px">Think say you<br>sabi pass your guy?</div>
 </div>
@@ -57,7 +57,7 @@ const html = page(
 </div>
 
 <div id="s4" class="scene" style="justify-content:center;gap:44px">
-  <div id="logo4" class="display" style="font-size:150px;color:#fff;white-space:nowrap">Who Sabi?</div>
+  <div id="logo4" class="display" style="font-size:150px;color:#fff;white-space:nowrap">Shey You Sabi?</div>
   <div id="ask" class="display" style="font-size:100px;color:#fff;white-space:nowrap">Who sabi pass? 🇳🇬</div>
   <div id="chips" style="display:flex;flex-wrap:wrap;gap:20px;justify-content:center">${CATEGORIES.map(
     ([e, n, c], i) => `<span id="c${i}" class="chip" style="background:${c};font-size:44px">${e} ${n}</span>`,
@@ -180,7 +180,7 @@ for (let f = 0; f < frames; f++) {
 }
 await browser.close();
 mkdirSync(new URL('./out/', import.meta.url).pathname, { recursive: true });
-const out = new URL('./out/whosabi-status-video.mp4', import.meta.url).pathname;
+const out = new URL('./out/sheyyousabi-status-video.mp4', import.meta.url).pathname;
 execFileSync('ffmpeg', [
   '-y',
   '-loglevel',

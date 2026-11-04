@@ -242,7 +242,7 @@ export function DuelResult({ duel, onReview }: { duel: DuelView; onReview: () =>
             {played ? (
               <SharePicture
                 path={routes.shareDuelCard(duel.id)}
-                fileName={`whosabi-duel-${duel.id}.png`}
+                fileName={`sheyyousabi-duel-${duel.id}.png`}
                 text={t('share.duelText')}
                 onShared={() => trackEvent('invite_shared', { channel: 'status', context: 'duel' })}
                 variant={canRematch || bot ? 'outline' : 'accent'}

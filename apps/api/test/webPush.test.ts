@@ -110,7 +110,7 @@ const PUSH: OutgoingPush = {
 };
 
 describe('sending a web push', () => {
-  const keys = newVapidKeys('mailto:team@whosabi.ng');
+  const keys = newVapidKeys('mailto:team@sheyyousabi.app');
   const endpoint = 'https://fcm.googleapis.com/fcm/send/sub-1';
 
   function transport(status = 201) {
@@ -161,7 +161,10 @@ describe('sending a web push', () => {
       audience: 'https://fcm.googleapis.com',
       currentDate: new Date(Date.UTC(2026, 10, 2, 9)),
     });
-    expect(payload).toMatchObject({ sub: 'mailto:team@whosabi.ng', exp: Date.UTC(2026, 10, 2, 21) / 1000 });
+    expect(payload).toMatchObject({
+      sub: 'mailto:team@sheyyousabi.app',
+      exp: Date.UTC(2026, 10, 2, 21) / 1000,
+    });
 
     // The same signature serves the next message to that push service.
     await push.send({ id: 'dev_1', platform: 'web', token: endpoint, keys: tab.keys }, PUSH);

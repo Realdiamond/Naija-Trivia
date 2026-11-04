@@ -104,7 +104,7 @@ async function staff(roles: AdminRole[]): Promise<string> {
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     id,
-    `segments-${randomInt(1e9)}@whosabi.ng`,
+    `segments-${randomInt(1e9)}@sheyyousabi.app`,
     roles.join('+'),
   ]);
   for (const role of roles) {
@@ -257,7 +257,7 @@ describe('segments (step 2.7o)', () => {
     expect((await download(admin)).statusCode).toBe(403);
     const csv = await download(analyst);
     expect(csv.statusCode, csv.body).toBe(200);
-    expect(csv.headers['content-disposition']).toBe(`attachment; filename="whosabi-segment-${id}.csv"`);
+    expect(csv.headers['content-disposition']).toBe(`attachment; filename="sheyyousabi-segment-${id}.csv"`);
     const lines = csv.body.trim().split('\n');
     expect(lines[0]).toBe('player,platform,home_state,age_band');
     expect(lines.slice(1).sort()).toEqual(

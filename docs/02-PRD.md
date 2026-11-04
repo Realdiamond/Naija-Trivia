@@ -1,6 +1,6 @@
 # 02 · Product Requirements Document (PRD)
 
-**Product:** *Who Sabi?* (working title), Naija trivia with friends
+**Product:** *Shey You Sabi?* (working title), Naija trivia with friends
 **Owner:** Product lead · **Version:** 1.1 · **Date:** 15 Oct 2026
 **Related:** [01 Research](01-research-and-market-analysis.md) · [03 Game Design](03-game-design-document.md) · [06 TRD](06-TRD.md) · [18 Admin Console & Analytics](18-admin-console-and-analytics.md)
 
@@ -18,7 +18,7 @@ Nigerians love arguing about who knows Naija culture best: which Nollywood line 
 
 ## 2. Vision
 
-> **"Settle the argument."** *Who Sabi?* is the quickest way to prove you know Naija better than your friends, in a 2-minute async duel or a 10-minute party round in your WhatsApp group, on your phone or in your browser.
+> **"Settle the argument."** *Shey You Sabi?* is the quickest way to prove you know Naija better than your friends, in a 2-minute async duel or a 10-minute party round in your WhatsApp group, on your phone or in your browser.
 
 ## 3. Goals & non-goals
 
@@ -93,7 +93,7 @@ Nigerians love arguing about who knows Naija culture best: which Nollywood line 
 | F15 | Data Saver mode: no images, compressed payloads, no autoplay | P0 |
 | F16 | **Admin console**: player search and User 360 (full activity timeline and time spent), live monitor, analytics dashboards, content CMS, LiveOps (Daily, config, flags), moderation, support and compliance tools (doc 18) | P0 |
 | F17 | First-party analytics on every platform (every session, screen, answer, match and purchase, with time spent) and crash reporting | P0 |
-| F18 | **Web app** at whosabi.ng from the same codebase: guest play, sign-in, duels, party rooms, Daily, practice, friends, profile, settings, share and report; installable (PWA) with web push. Web purchases and ads arrive in v1.1 | P0 |
+| F18 | **Web app** at sheyyousabi.app from the same codebase: guest play, sign-in, duels, party rooms, Daily, practice, friends, profile, settings, share and report; installable (PWA) with web push. Web purchases and ads arrive in v1.1 | P0 |
 
 ### 5.2 v1.1: "Suya" (launch + 6 to 10 weeks)
 - **Group Leagues:** a persistent group (e.g. a WhatsApp group) with a weekly leaderboard and a bot-style recap link to post in the group.
@@ -139,7 +139,7 @@ Nigerians love arguing about who knows Naija culture best: which Nollywood line 
 
 ### Party Room (live)
 **US-5:** As a host, I can create a room, pick packs and settings, and share a link to my WhatsApp group.
-- AC1: The room code is 5 characters from an unambiguous alphabet (no 0/O/1/I). The link format is `https://whosabi.ng/r/ABCDE`.
+- AC1: The room code is 5 characters from an unambiguous alphabet (no 0/O/1/I). The link format is `https://sheyyousabi.app/r/ABCDE`.
 - AC2: Settings: number of questions (5/10/15/20), categories, timer (10/15/20 s), family-safe on or off.
 - AC3: Up to 20 players on free, 50 with Sabi Pass.
 - AC4: The host can kick players and lock the room.
@@ -168,7 +168,7 @@ Nigerians love arguing about who knows Naija culture best: which Nollywood line 
 - AC2: Data Saver mode shows ads only on Wi-Fi or when the user opts in.
 
 ### Web
-**US-11:** As a player without the app, I can open whosabi.ng or any invite link in my browser and play everything the app offers, without installing.
+**US-11:** As a player without the app, I can open sheyyousabi.app or any invite link in my browser and play everything the app offers, without installing.
 - AC1: Guest play, sign-in, duels, party rooms, the Daily and practice work on the browser matrix in doc 14, with the same rules and scores as the app.
 - AC2: A duel invite link opens straight into the challenge, and the invitee can play their turn in the browser.
 - AC3: The first screen is interactive in ≤ 6 s at p75 on a low-end Android over 3G, and in ≤ 2 s on repeat visits.
@@ -226,10 +226,10 @@ Full event taxonomy in [13 Analytics](13-analytics-and-metrics.md). Every metric
 ## 11. Open questions
 | # | Question | Owner | Default if no decision |
 |---|---|---|---|
-| Q1 | Final brand name and trademark search ("Who Sabi?" vs alternatives such as "Oya Quiz" or "Na Who Sabi") | Founder | Keep "Who Sabi?" and run the trademark search in week 1 |
+| Q1 | Final brand name and trademark search ("Shey You Sabi?" vs alternatives such as "Oya Quiz" or "Na Shey You Sabi") | Founder | Keep "Shey You Sabi?" and run the trademark search in week 1 |
 | Q2 | Music clip licensing (labels vs own recordings) | BD | Launch with text and lyric-based questions, no audio clips |
 | Q3 | iOS at launch or after? | Eng lead | Ship both, since Expo makes iOS cheap. Android gets marketing priority |
 | Q4 | Under-18 handling | Legal/DPO | 13+ rating with a restricted under-18 mode (see compliance doc) |
-| Q5 | Web app address: `whosabi.ng` or `play.whosabi.ng`? | Eng lead | `whosabi.ng`, since every invite link already uses it |
+| Q5 | Web app address: `sheyyousabi.app` or `play.sheyyousabi.app`? | Eng lead | `sheyyousabi.app`, since every invite link already uses it |
 | Q6 | Web purchases at launch or in v1.1? | Founder | v1.1, together with the Sabi Pass |
 | Q7 | Session replay in the admin console? | DPO | Off at launch; decide after the DPIA |

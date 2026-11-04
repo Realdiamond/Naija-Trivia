@@ -51,7 +51,7 @@ beforeAll(async () => {
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     id,
-    `filters-${randomInt(1e9)}@whosabi.ng`,
+    `filters-${randomInt(1e9)}@sheyyousabi.app`,
     'Analyst',
   ]);
   await t.pool.query(
@@ -167,14 +167,14 @@ describe('exporting a dashboard (step 2.7r)', () => {
     expect(res.statusCode, res.body).toBe(200);
     expect(res.headers['content-type']).toContain('text/csv');
     expect(res.headers['content-disposition']).toBe(
-      'attachment; filename="whosabi-engagement-2029-02-05-2029-02-08.csv"',
+      'attachment; filename="sheyyousabi-engagement-2029-02-05-2029-02-08.csv"',
     );
     const lines = res.body.split('\n');
     expect(lines[0]).toBe(
-      '# Who Sabi? engagement dashboard · 2029-02-05 to 2029-02-08 (WAT) · platform all · segment Katsina',
+      '# Shey You Sabi? engagement dashboard · 2029-02-05 to 2029-02-08 (WAT) · platform all · segment Katsina',
     );
     expect(lines[1]).toMatch(
-      /^# Exported by Analyst <filters-\d+@whosabi\.ng> at 2029-02-09 10:00 WAT\. Reason: Weekly KPI pack$/,
+      /^# Exported by Analyst <filters-\d+@sheyyousabi\.app> at 2029-02-09 10:00 WAT\. Reason: Weekly KPI pack$/,
     );
     expect(res.body).toContain('# summary\nname,value\ndau,');
     expect(res.body).toContain(
@@ -202,7 +202,7 @@ describe('exporting a dashboard (step 2.7r)', () => {
     const id = newId('adm');
     await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
       id,
-      `finance-${randomInt(1e9)}@whosabi.ng`,
+      `finance-${randomInt(1e9)}@sheyyousabi.app`,
       'Finance',
     ]);
     await t.pool.query(

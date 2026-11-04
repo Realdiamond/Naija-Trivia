@@ -1,4 +1,4 @@
-// Shared look for Who Sabi? awareness posts: the game's colours, fonts and pattern band.
+// Shared look for Shey You Sabi? awareness posts: the game's colours, fonts and pattern band.
 import { readFileSync } from 'node:fs';
 
 const FONTS = new URL('../../apps/api/assets/fonts', import.meta.url).pathname;

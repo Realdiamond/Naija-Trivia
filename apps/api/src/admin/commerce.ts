@@ -234,7 +234,7 @@ export function adminCommerceRoutes(app: FastifyInstance, deps: AppDeps, ctx: Ad
     );
     return reply
       .type('text/csv; charset=utf-8')
-      .header('content-disposition', `attachment; filename="whosabi-purchases-${month}.csv"`)
+      .header('content-disposition', `attachment; filename="sheyyousabi-purchases-${month}.csv"`)
       .send([header.join(','), ...lines].join('\n') + '\n');
   });
 }

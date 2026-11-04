@@ -126,7 +126,7 @@ self.addEventListener('push', (event) => {
   push =
     push && typeof push.title === 'string'
       ? push
-      : { title: 'Who Sabi?', body: '', url: '/', type: 'unknown' };
+      : { title: 'Shey You Sabi?', body: '', url: '/', type: 'unknown' };
   event.waitUntil(
     (async () => {
       await self.registration.showNotification(push.title, {

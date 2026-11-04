@@ -1,7 +1,7 @@
 {
   "name": "who-sabi",
   "private": true,
-  "description": "Who Sabi? Naija trivia with friends: apps, services and shared packages. Product and design docs live in docs/.",
+  "description": "Shey You Sabi? Naija trivia with friends: apps, services and shared packages. Product and design docs live in docs/.",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
