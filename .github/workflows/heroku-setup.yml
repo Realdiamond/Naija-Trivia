@@ -1,0 +1,36 @@
+name: Set up Heroku app
+
+# Gives a new Heroku game app its settings, secret keys included, without anyone copying a secret
+# by hand (scripts/heroku-setup.mjs, docs/deploy/heroku.md step 2). Run it from the Actions tab.
+# It only fills in what is missing, so running it twice is safe. Needs the HEROKU_API_KEY secret.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: The Heroku game app's name
+        default: sheyyousabi-staging
+        required: true
+      replace_keys:
+        description: Make new secret keys even if the app has them (signs every player out)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node scripts/heroku-setup.mjs
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP: ${{ inputs.app }}
+          REPLACE_KEYS: ${{ inputs.replace_keys }}

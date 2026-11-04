@@ -41,7 +41,9 @@ If the name is taken, Heroku says so; pick another and use it everywhere below. 
 
 ## 2. Set its settings
 
-Make the secret keys on your computer, from the repository folder:
+**From a phone, with no computer:** set the `HEROKU_API_KEY` secret first (steps 1 and 2 of the [cost guard](#cost-guard)). Then on GitHub open **Actions → Set up Heroku app → Run workflow**, check the app's name and run it. It makes the secret keys below, sends them straight to Heroku and sets the other settings in this step, with the app's own address. The run's log lists only the names of the settings, never their values. It fills in only what is missing, so running it again is safe. Google sign-in (below) you add yourself under the app's **Settings → Reveal Config Vars**.
+
+**From a computer:** make the secret keys from the repository folder:
 
 ```sh
 pnpm install
@@ -89,9 +91,13 @@ The build installs everything, builds the API, the web app and the light party c
 heroku ps:scale web=1:eco worker=1:eco --app sheyyousabi-staging
 ```
 
+In the dashboard instead: the app's **Resources** tab, the pencil next to each of `web` and `worker`, switch it on and **Confirm**. Both should say **Eco**; if one says Basic, check the Eco plan is subscribed (Account settings → Billing).
+
 Open the app's address: you should see the green welcome screen.
 
 ## 4. Questions and the first staff owner
+
+Both commands below also work from a phone: in the dashboard, **More → Run console**, and type the part in quotes.
 
 The questions in the repository are drafts until the team checks them (doc 04). To play them on staging anyway:
 
