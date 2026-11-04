@@ -1,7 +1,7 @@
 /** The Daily on Home (mockup 08): "Daily #142 dey wait · 7 questions · 12-day streak", or done for today. */
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import type { DailyToday } from '@whosabi/shared-types';
+import type { DailyToday } from '@sheyyousabi/shared-types';
 import { useT } from '../../i18n';
 import { Icon } from '../../ui/icons';
 import { Text } from '../../ui/Text';

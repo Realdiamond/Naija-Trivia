@@ -3,8 +3,14 @@
  * shows on the question it was used on. Effects are kept in canonical order and turned into the
  * player's own order when shown.
  */
-import { askNaija, displayOrder, LIFELINES, NEW_PLAYER_RATING, toDisplayIndex } from '@whosabi/game-rules';
-import type { Lifeline, QuestionLifelines } from '@whosabi/shared-types';
+import {
+  askNaija,
+  displayOrder,
+  LIFELINES,
+  NEW_PLAYER_RATING,
+  toDisplayIndex,
+} from '@sheyyousabi/game-rules';
+import type { Lifeline, QuestionLifelines } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 import type { DuelQuestion } from './questions';
 

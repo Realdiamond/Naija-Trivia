@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import { displayOrder, optionPermutation, shuffleSeed } from '@whosabi/game-rules';
-import type { AnswerResponse, ServedQuestion, StartRoundResponse } from '@whosabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import { displayOrder, optionPermutation, shuffleSeed } from '@sheyyousabi/game-rules';
+import type { AnswerResponse, ServedQuestion, StartRoundResponse } from '@sheyyousabi/shared-types';
 import { bearer, createTestApp, signInGuest } from './helpers';
 
 let t: Awaited<ReturnType<typeof createTestApp>>;

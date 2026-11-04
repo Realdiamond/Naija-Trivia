@@ -27,7 +27,7 @@
     },
     "ANALYTICS_KEY": { "description": "Key for pseudonymous analytics ids.", "generator": "secret" },
     "JWT_PRIVATE_KEY": {
-      "description": "ES256 private key (PEM) that signs sessions. Make it with: pnpm --filter @whosabi/api keys",
+      "description": "ES256 private key (PEM) that signs sessions. Make it with: pnpm --filter @sheyyousabi/api keys",
       "required": true
     },
     "JWT_PUBLIC_KEY": { "description": "The matching public key (PEM).", "required": true },

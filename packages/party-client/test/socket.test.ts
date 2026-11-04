@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PartyServerMessage } from '@whosabi/shared-types';
+import type { PartyServerMessage } from '@sheyyousabi/shared-types';
 import {
   clockOffset,
   median,

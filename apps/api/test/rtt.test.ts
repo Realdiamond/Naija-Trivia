@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { CreateDuelResponse, PingResponse, ServedQuestion } from '@whosabi/shared-types';
+import type { CreateDuelResponse, PingResponse, ServedQuestion } from '@sheyyousabi/shared-types';
 import { bearer, createTestApp, signInGuest } from './helpers';
 
 let t: Awaited<ReturnType<typeof createTestApp>>;

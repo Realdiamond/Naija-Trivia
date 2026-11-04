@@ -1,5 +1,5 @@
 /**
- * pnpm --filter @whosabi/api db:seed [path/to/questions.csv] [--live]
+ * pnpm --filter @sheyyousabi/api db:seed [path/to/questions.csv] [--live]
  * --live makes the questions playable immediately: development, and staging with SEED_LIVE_ALLOWED=yes.
  */
 import { readFile } from 'node:fs/promises';

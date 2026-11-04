@@ -11,8 +11,8 @@
  */
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Redis } from 'ioredis';
-import { watDate } from '@whosabi/game-rules';
-import { ErrorCode, type Platform } from '@whosabi/shared-types';
+import { watDate } from '@sheyyousabi/game-rules';
+import { ErrorCode, type Platform } from '@sheyyousabi/shared-types';
 import { ApiError } from '../errors';
 import type { EmailSender, OutgoingEmail } from './email';
 import type { CaptchaVerifier } from './providers';

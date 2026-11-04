@@ -1,6 +1,6 @@
 /** An approved segment export as CSV (step 2.7o): only for the one who asked; the API logs it. */
 import { NextResponse, type NextRequest } from 'next/server';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminText } from '../../../../../lib/api';
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

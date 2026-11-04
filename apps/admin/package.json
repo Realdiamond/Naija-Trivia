@@ -1,5 +1,5 @@
 {
-  "name": "@whosabi/admin",
+  "name": "@sheyyousabi/admin",
   "version": "0.1.0",
   "private": true,
   "description": "The staff admin console (Next.js): staff sign-in, roles, player search, User 360 and the audit log (doc 18).",
@@ -12,7 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@whosabi/shared-types": "workspace:*",
+    "@sheyyousabi/shared-types": "workspace:*",
     "next": "^16.4.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",

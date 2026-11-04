@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AdminTimelineEvent } from '@whosabi/shared-types';
+import type { AdminTimelineEvent } from '@sheyyousabi/shared-types';
 import { describeEvent, duration, groupSessions, watDateTime } from './format';
 
 const ev = (

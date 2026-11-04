@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../../analytics';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';

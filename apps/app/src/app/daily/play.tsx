@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import type { AnswerRequest, DailyToday } from '@whosabi/shared-types';
+import type { AnswerRequest, DailyToday } from '@sheyyousabi/shared-types';
 import { ApiError, errorMessage } from '../../api';
 import { useSession } from '../../auth/session';
 import { daily, dailyKeys, useDailyToday } from '../../features/daily/api';

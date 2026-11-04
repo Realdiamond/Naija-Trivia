@@ -6,8 +6,8 @@
 import * as Sentry from '@sentry/node';
 import Fastify from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import { ErrorCode } from '@whosabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import { ErrorCode } from '@sheyyousabi/shared-types';
 import { ApiError, registerErrorHandlers } from '../src/errors';
 import { reportError, startMonitoring } from '../src/monitoring';
 

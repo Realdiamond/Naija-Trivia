@@ -1,13 +1,13 @@
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   DailyAnswerResponse,
   DailyResult,
   DailyToday,
   LeaderboardResponse,
   ServedQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { DailyService } from '../src/daily/service';
 import { ServerEvents } from '../src/events';
 import { befriend, bearer, createTestApp, signInGuest } from './helpers';

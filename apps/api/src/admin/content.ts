@@ -18,7 +18,7 @@ import {
   type AdminQuestion,
   type AdminQuestionListResponse,
   type AdminReportsResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { QuestionBank } from '../content/bank';
 import { importQuestions } from '../content/import';

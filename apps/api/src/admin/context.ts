@@ -5,7 +5,12 @@
  * working at once; the console only hides what the server would refuse anyway.
  */
 import type { FastifyRequest } from 'fastify';
-import { ErrorCode, type AdminPermission, type AdminProfile, type AdminRole } from '@whosabi/shared-types';
+import {
+  ErrorCode,
+  type AdminPermission,
+  type AdminProfile,
+  type AdminRole,
+} from '@sheyyousabi/shared-types';
 import type { Pool } from '../db';
 import { ApiError, unauthorized } from '../errors';
 import { isActiveGrant, permissionsFor, type GrantRow } from './permissions';

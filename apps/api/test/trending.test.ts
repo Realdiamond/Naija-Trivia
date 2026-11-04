@@ -4,8 +4,8 @@
  */
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addDays, watDate } from '@whosabi/game-rules';
-import type { AdminQuestion, AdminQuestionInput, AdminRole } from '@whosabi/shared-types';
+import { addDays, watDate } from '@sheyyousabi/game-rules';
+import type { AdminQuestion, AdminQuestionInput, AdminRole } from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { newId } from '../src/ids';
@@ -38,7 +38,7 @@ async function staff(role: AdminRole): Promise<string> {
 beforeAll(async () => {
   t = await createTestApp();
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );

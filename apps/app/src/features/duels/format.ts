@@ -1,4 +1,4 @@
-import type { DuelPlayer } from '@whosabi/shared-types';
+import type { DuelPlayer } from '@sheyyousabi/shared-types';
 
 /** Whole hours left (rounded down), or minutes when under an hour; null once it has passed. */
 export function timeLeft(

@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useState, useTransition } from 'react';
-import { STATE_NAMES, type HomeState, type LiveRoom } from '@whosabi/shared-types';
+import { STATE_NAMES, type HomeState, type LiveRoom } from '@sheyyousabi/shared-types';
 import { closeRoom, loadLive, removePlayer, type LiveData } from './actions';
 
 const PLATFORMS = [

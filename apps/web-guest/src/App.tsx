@@ -3,7 +3,7 @@
  * the game itself. A seat taken here is kept for the session, so a reload goes straight back in.
  */
 import { useState } from 'preact/hooks';
-import { normaliseRoomCode } from '@whosabi/game-rules';
+import { normaliseRoomCode } from '@sheyyousabi/game-rules';
 import { seatFor } from './api';
 import { Join } from './Join';
 import { Room } from './Room';

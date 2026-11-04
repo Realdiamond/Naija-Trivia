@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { routes, type ReportReason } from '@whosabi/shared-types';
+import { routes, type ReportReason } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../../api';
 import { useT, type MessageKey } from '../../i18n';
 import { Button } from '../../ui/Button';

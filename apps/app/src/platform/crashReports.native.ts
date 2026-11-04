@@ -15,7 +15,7 @@ export function startCrashReports(): void {
   if (!DSN) return;
   Sentry.init({
     dsn: DSN,
-    release: `whosabi@${APP_VERSION}`,
+    release: `sheyyousabi@${APP_VERSION}`,
     environment: __DEV__ ? 'development' : 'production',
     sendDefaultPii: false,
     enableAutoSessionTracking: true,

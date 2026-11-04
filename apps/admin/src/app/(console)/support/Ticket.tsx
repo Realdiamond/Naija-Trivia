@@ -2,7 +2,7 @@
 /** One message to support (step 2.7p), with the answer form and the ready answers (macros) to start from. */
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
-import { SUPPORT_MACROS, type AdminSupportTicket } from '@whosabi/shared-types';
+import { SUPPORT_MACROS, type AdminSupportTicket } from '@sheyyousabi/shared-types';
 import { watDateTime } from '../../../lib/format';
 import { answerTicket, answeredByEmail, reopenTicket, type FormState } from './actions';
 

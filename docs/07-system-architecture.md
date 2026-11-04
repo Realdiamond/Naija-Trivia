@@ -100,7 +100,7 @@ For a team of 3–6 engineers, one deployable API with clear internal modules (a
 
 ## 3. Repository layout (monorepo, pnpm + Turborepo)
 ```
-who-sabi/
+shey-you-sabi/
 ├── apps/
 │   ├── app/             # Expo app: Android, iOS and the web app (Expo Router)
 │   ├── web-guest/       # Preact party client for light /r/{CODE} links

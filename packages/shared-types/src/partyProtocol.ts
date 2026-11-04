@@ -1,7 +1,7 @@
 /**
  * Party rooms' plain types and constants (API §2.7 and §3), with no runtime dependencies, so the
  * light web party client can import them without the validation library:
- * `@whosabi/shared-types/party-protocol`. The schemas the API checks requests with are in party.ts.
+ * `@sheyyousabi/shared-types/party-protocol`. The schemas the API checks requests with are in party.ts.
  */
 import type { PartySettings } from './party';
 

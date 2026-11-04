@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, SupportTopic, type MySupportTicket, type MySupportTickets } from '@whosabi/shared-types';
+import { routes, SupportTopic, type MySupportTicket, type MySupportTickets } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { useT, type MessageKey } from '../i18n';

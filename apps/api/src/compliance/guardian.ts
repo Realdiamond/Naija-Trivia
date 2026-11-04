@@ -18,7 +18,7 @@ import {
   normalizeNigerianPhone,
   type Me,
   type OtpSendResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { maskEmail, type EmailSender, type OutgoingEmail } from '../auth/email';

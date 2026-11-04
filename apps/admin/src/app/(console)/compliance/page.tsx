@@ -11,7 +11,7 @@ import {
   type AdminComplianceOverview,
   type AdminDsarResponse,
   type AdminProfile,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';
 import { EraseForm, ExportLink } from './Forms';

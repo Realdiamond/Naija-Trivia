@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ErrorCode, routes, type Me, type OtpSendResponse } from '@whosabi/shared-types';
+import { ErrorCode, routes, type Me, type OtpSendResponse } from '@sheyyousabi/shared-types';
 import { api, ApiError, errorMessage } from '../api';
 import { captchaAvailable, captchaToken } from '../auth/captcha';
 import { signOut, updateUser, useSession } from '../auth/session';

@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import type { DailyResult } from '@whosabi/shared-types';
+import type { DailyResult } from '@sheyyousabi/shared-types';
 import { ResultsBanner } from '../../ads/ResultsBanner';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';

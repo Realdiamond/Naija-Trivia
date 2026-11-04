@@ -1,6 +1,11 @@
 /** Packs and Practice requests (doc 09 §2.4, step 2.8f). */
 import { useQuery } from '@tanstack/react-query';
-import { routes, type PackUnlockResponse, type PacksResponse, type PracticeSet } from '@whosabi/shared-types';
+import {
+  routes,
+  type PackUnlockResponse,
+  type PacksResponse,
+  type PracticeSet,
+} from '@sheyyousabi/shared-types';
 import { api } from '../../api';
 
 export const practiceKeys = {

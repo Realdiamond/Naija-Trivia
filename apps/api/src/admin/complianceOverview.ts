@@ -12,7 +12,7 @@ import {
   type AdminComplianceOverview,
   type AdminRole,
   type RetentionStatus,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { parse } from '../errors';
 import { RETENTION_RULES } from '../jobs/retention';

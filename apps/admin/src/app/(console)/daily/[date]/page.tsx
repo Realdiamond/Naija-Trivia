@@ -9,7 +9,7 @@ import {
   type AdminDailyCandidates,
   type AdminDailyDay,
   type AdminDailyQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../../lib/api';
 import { UseInstead } from '../Forms';
 

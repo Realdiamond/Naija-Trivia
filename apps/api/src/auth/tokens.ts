@@ -13,16 +13,16 @@ import {
   SignJWT,
   type JWK,
 } from 'jose';
-import type { PartySeatKind, Platform } from '@whosabi/shared-types';
+import type { PartySeatKind, Platform } from '@sheyyousabi/shared-types';
 
 export const ACCESS_TTL_SECONDS = 15 * 60;
 /** A party seat lasts the evening: it also reconnects after a drop. */
 export const PARTY_SEAT_TTL_SECONDS = 12 * 3600;
 export const REFRESH_TTL_SECONDS = 30 * 24 * 3600;
-const ISSUER = 'whosabi-api';
-const AUDIENCE = 'whosabi';
+const ISSUER = 'sheyyousabi-api';
+const AUDIENCE = 'sheyyousabi';
 /** Party seats are only for the room's WebSocket, never the API (FR-PARTY-7). */
-const PARTY_AUDIENCE = 'whosabi-party';
+const PARTY_AUDIENCE = 'sheyyousabi-party';
 
 export interface AccessClaims {
   userId: string;

@@ -4,7 +4,7 @@
  */
 import { StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { routes, type PlayerNotice } from '@whosabi/shared-types';
+import { routes, type PlayerNotice } from '@sheyyousabi/shared-types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';

@@ -2,7 +2,7 @@
  * What the Shey You Sabi team told a player (build plan step 2.7d): a moderator's warning, or their
  * username taken away. The app shows each one until the player has seen it.
  */
-import type { PlayerNotice } from '@whosabi/shared-types';
+import type { PlayerNotice } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 
 const NOTICE_KINDS: Record<string, PlayerNotice['kind']> = { warn: 'warning', rename: 'renamed' };

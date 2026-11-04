@@ -11,7 +11,7 @@ import {
   type AlertChannel,
   type AlertComparison,
   type AlertMetric,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { raiseStaffAlert } from '../admin/alerts';
 import type { EmailSender } from '../auth/email';
 import type { Pool } from '../db';

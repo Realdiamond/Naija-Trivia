@@ -6,7 +6,7 @@
  */
 import type { FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
-import { ErrorCode } from '@whosabi/shared-types';
+import { ErrorCode } from '@sheyyousabi/shared-types';
 import { ApiError, conflict } from './errors';
 
 const RESULT_TTL_SECONDS = 24 * 3600;

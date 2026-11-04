@@ -4,8 +4,8 @@
  * questions in active categories that haven't expired, family-safe ones in family mode, and never
  * a question in today's Daily or one already planned (Practice sends the answers with the set).
  */
-import { PRACTICE_MIN_QUESTIONS, PRACTICE_SET_SIZE, watDate } from '@whosabi/game-rules';
-import type { PackAccess, PackSummary } from '@whosabi/shared-types';
+import { PRACTICE_MIN_QUESTIONS, PRACTICE_SET_SIZE, watDate } from '@sheyyousabi/game-rules';
+import type { PackAccess, PackSummary } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 
 type Db = Pool | PoolClient;

@@ -22,15 +22,15 @@ const admin = path.join(repo, 'apps/admin');
 const plans = {
   game: {
     build: [
-      ['pnpm', ['--filter', '@whosabi/api', 'build']],
+      ['pnpm', ['--filter', '@sheyyousabi/api', 'build']],
       // The web app talks to its own origin, so its API and event URLs are empty.
       [
         'pnpm',
-        ['--filter', '@whosabi/app', 'build:web'],
+        ['--filter', '@sheyyousabi/app', 'build:web'],
         { env: { EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_EVENTS_URL: '', EXPO_NO_TELEMETRY: '1' } },
       ],
       // The light party client for /r/{CODE} links (step 2.2c), also on this origin.
-      ['pnpm', ['--filter', '@whosabi/web-guest', 'build'], { env: { VITE_API_URL: '' } }],
+      ['pnpm', ['--filter', '@sheyyousabi/web-guest', 'build'], { env: { VITE_API_URL: '' } }],
       // Brotli and gzip copies of both, served as they are (Data Saver, step 2.8b).
       ['node', ['scripts/precompress.mjs', 'apps/app/web-build', 'apps/web-guest/dist']],
     ],
@@ -52,7 +52,7 @@ const plans = {
     worker: [['node', ['dist/worker.js'], { cwd: api }]],
   },
   admin: {
-    build: [['pnpm', ['--filter', '@whosabi/admin', 'build'], { env: { NEXT_TELEMETRY_DISABLED: '1' } }]],
+    build: [['pnpm', ['--filter', '@sheyyousabi/admin', 'build'], { env: { NEXT_TELEMETRY_DISABLED: '1' } }]],
     release: [],
     web: [
       [

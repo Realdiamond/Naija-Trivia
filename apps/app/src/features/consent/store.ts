@@ -4,7 +4,7 @@
  * are sent. The choice is saved on the device at once and sent to the server once signed in.
  */
 import { create } from 'zustand';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { setBehaviourConsent } from '../../analytics';
 import { api, onSession } from '../../api';
 import { PLATFORM } from '../../config';
@@ -12,7 +12,7 @@ import { storage } from '../../platform/storage';
 
 /** The privacy policy version the choice is given under; bump it to ask again. */
 export const POLICY_VERSION = '2026-10';
-const KEY = 'whosabi.consent';
+const KEY = 'sheyyousabi.consent';
 
 interface Choice {
   analytics: boolean;

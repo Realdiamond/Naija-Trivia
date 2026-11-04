@@ -8,7 +8,7 @@ import {
   type AdminProfile,
   type AdminSegmentsResponse,
   type SegmentRule,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { DayBars } from '../../../lib/charts';
 import { watDateTime } from '../../../lib/format';

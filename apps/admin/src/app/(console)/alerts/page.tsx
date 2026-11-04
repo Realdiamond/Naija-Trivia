@@ -8,7 +8,7 @@ import {
   routes,
   type AdminAlertRule,
   type AdminAlertRulesResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';
 import { deleteRule, switchRule } from './actions';

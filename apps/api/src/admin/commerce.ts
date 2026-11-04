@@ -6,7 +6,7 @@
  * Finance sees no names or numbers: a player is their pseudonymous id in the export.
  */
 import type { FastifyInstance } from 'fastify';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import {
   AdminCommerceExportQuery,
   AdminCommerceQuery,
@@ -14,7 +14,7 @@ import {
   type AdminPurchase,
   type CommerceTotals,
   type MoneyByCurrency,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { parse } from '../errors';
 import { writeAudit } from './audit';

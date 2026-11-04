@@ -1,7 +1,7 @@
 'use server';
 /** Compliance's changes (step 2.8a): log a data request, erase an account. The API checks who may. */
 import { revalidatePath } from 'next/cache';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
 export interface FormState {

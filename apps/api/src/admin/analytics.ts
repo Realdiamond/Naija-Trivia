@@ -9,9 +9,9 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { isEventName, TRACKING_PLAN } from '@whosabi/analytics';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import { addDays, daysBetween, isoWeekStart, watDate } from '@whosabi/game-rules';
+import { isEventName, TRACKING_PLAN } from '@sheyyousabi/analytics';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import { addDays, daysBetween, isoWeekStart, watDate } from '@sheyyousabi/game-rules';
 import {
   ANALYTICS_BOARD_PERMISSION,
   ANALYTICS_MAX_DAYS,
@@ -36,7 +36,7 @@ import {
   type RetentionBoard,
   type TechBoard,
   type SegmentDefinition,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { ApiError, notFound, parse } from '../errors';
 import { writeAudit } from './audit';

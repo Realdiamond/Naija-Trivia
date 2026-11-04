@@ -1,7 +1,7 @@
 /** Join a party with the room code the host reads out (UX §2.3). */
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { normaliseRoomCode } from '@whosabi/game-rules';
+import { normaliseRoomCode } from '@sheyyousabi/game-rules';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';

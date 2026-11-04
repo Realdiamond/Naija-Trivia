@@ -10,7 +10,7 @@ import {
   AlertRuleUpdate,
   type AdminAlertRule,
   type AdminAlertRulesResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { notFound, parse } from '../errors';
 import { newId } from '../ids';

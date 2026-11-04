@@ -7,7 +7,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { SvgXml } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
-import { routes, type FriendCode as Code } from '@whosabi/shared-types';
+import { routes, type FriendCode as Code } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../../analytics';
 import { api } from '../../api';
 import { useT } from '../../i18n';

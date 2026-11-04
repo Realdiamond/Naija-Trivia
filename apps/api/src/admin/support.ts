@@ -11,7 +11,7 @@ import {
   type AdminSupportQueue,
   type AdminSupportTicket,
   type SupportTicketStatus,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { maskEmail } from '../auth/email';
 import { notFound, parse } from '../errors';

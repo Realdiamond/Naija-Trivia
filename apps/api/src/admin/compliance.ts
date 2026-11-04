@@ -12,7 +12,7 @@ import {
   ErrorCode,
   type AdminDsar,
   type AdminDsarResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { DSAR_DAYS, eraseAccount, exportAccount } from '../compliance/erase';
 import { ApiError, notFound, parse } from '../errors';

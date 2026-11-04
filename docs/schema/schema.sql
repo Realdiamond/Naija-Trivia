@@ -757,7 +757,7 @@ CREATE TABLE push_campaigns (
   id              text PRIMARY KEY,
   name            text NOT NULL,
   segment_id      text NOT NULL REFERENCES segments(id),
-  template        jsonb NOT NULL,                      -- {"en":{"title":"..","body":".."},"pcm":{...},"deeplink":"whosabi://daily"}
+  template        jsonb NOT NULL,                      -- {"en":{"title":"..","body":".."},"pcm":{...},"deeplink":"sheyyousabi://daily"}
   send_at         timestamptz,
   status          text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','pending_approval','scheduled','sending','sent','cancelled')),
   audience_count  int,

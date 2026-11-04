@@ -6,7 +6,7 @@
  * Running score and streak are derived from the stored answers, so there are no counters to race on.
  */
 import type { Redis } from 'ioredis';
-import type { RoundMode } from '@whosabi/shared-types';
+import type { RoundMode } from '@sheyyousabi/shared-types';
 
 export const ROUND_TTL_SECONDS = 3600;
 

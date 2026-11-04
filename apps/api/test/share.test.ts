@@ -12,7 +12,7 @@ import type {
   DuelAnswerResponse,
   DuelView,
   ServedQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { duelCaption } from '../src/share/cards';
 import { ShareService } from '../src/share/service';
 import { ServerEvents } from '../src/events';

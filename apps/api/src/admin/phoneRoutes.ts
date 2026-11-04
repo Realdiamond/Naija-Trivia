@@ -19,7 +19,7 @@ import {
   type StaffAlertKind,
   type StaffAlertSettingsResponse,
   type StaffAlertsResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { ApiError, notFound, parse, unauthorized } from '../errors';
 import { alertSettings } from './alerts';

@@ -17,7 +17,7 @@ import {
   levelForXp,
   practiceXp,
   watDate,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
   PracticeResultRequest,
@@ -26,7 +26,7 @@ import {
   type PracticeQuestion,
   type PracticeResultResponse,
   type PracticeSet,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { withTransaction } from '../db';

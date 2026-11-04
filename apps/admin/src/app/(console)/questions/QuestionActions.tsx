@@ -1,7 +1,7 @@
 'use client';
 /** The workflow buttons this staff member may use now, with an optional note (required to send back). */
 import { useState, useTransition } from 'react';
-import type { QuestionAction } from '@whosabi/shared-types';
+import type { QuestionAction } from '@sheyyousabi/shared-types';
 import { ACTION_LABEL } from '../../../lib/content';
 import { moveQuestion, type FormState } from './actions';
 

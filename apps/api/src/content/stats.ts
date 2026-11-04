@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Redis } from 'ioredis';
-import { NEW_PLAYER_RATING, updateItemRating } from '@whosabi/game-rules';
+import { NEW_PLAYER_RATING, updateItemRating } from '@sheyyousabi/game-rules';
 import type { Pool, PoolClient } from '../db';
 
 export interface AnsweredForStats {

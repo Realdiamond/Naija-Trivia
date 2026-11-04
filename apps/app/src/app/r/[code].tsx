@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { normaliseRoomCode } from '@whosabi/game-rules';
+import { normaliseRoomCode } from '@sheyyousabi/game-rules';
 import { ApiError, errorMessage } from '../../api';
 import { useSession } from '../../auth/session';
 import { party, saveSeat, seatFor } from '../../features/party/api';

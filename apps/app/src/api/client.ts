@@ -12,7 +12,7 @@ import {
   type Platform,
   type PublicUser,
   type SignInResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 
 export class ApiError extends Error {
   constructor(
@@ -255,7 +255,7 @@ export class ApiClient {
       'x-platform': this.opts.platform,
       'x-app-version': this.opts.appVersion,
       // The API only accepts a cookie refresh with this header (CSRF guard, FR-AUTH-7).
-      'x-requested-with': 'whosabi',
+      'x-requested-with': 'sheyyousabi',
       ...extra,
     };
     const sessionId = this.opts.sessionId?.();

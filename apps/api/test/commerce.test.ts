@@ -4,8 +4,8 @@
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import type { AdminCommerceResponse, AdminRole } from '@whosabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import type { AdminCommerceResponse, AdminRole } from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { newId } from '../src/ids';
@@ -25,7 +25,7 @@ beforeAll(async () => {
   t.clock.t = NOW;
   sessions = new AdminSessions(t.redis, t.clock.now);
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );

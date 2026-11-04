@@ -6,7 +6,7 @@ import { useCallback, useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { routes, type DuelSummary, type Me } from '@whosabi/shared-types';
+import { routes, type DuelSummary, type Me } from '@sheyyousabi/shared-types';
 import { api } from '../api';
 import { signOut, updateUser, useSession } from '../auth/session';
 import { useDailyToday } from '../features/daily/api';

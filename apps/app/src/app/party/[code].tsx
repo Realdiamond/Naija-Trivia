@@ -5,8 +5,8 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { normaliseRoomCode } from '@whosabi/game-rules';
-import type { PartySeat } from '@whosabi/shared-types';
+import { normaliseRoomCode } from '@sheyyousabi/game-rules';
+import type { PartySeat } from '@sheyyousabi/shared-types';
 import { useSession } from '../../auth/session';
 import { forgetSeat, seatFor } from '../../features/party/api';
 import { Lobby } from '../../features/party/Lobby';

@@ -4,7 +4,7 @@
  * 22:00 WAT the day before.
  */
 import Link from 'next/link';
-import { routes, type AdminDailyCalendar, type AdminDailyDay } from '@whosabi/shared-types';
+import { routes, type AdminDailyCalendar, type AdminDailyDay } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { PlanForm } from './Forms';
 

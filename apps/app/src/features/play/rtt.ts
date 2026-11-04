@@ -1,4 +1,4 @@
-import { routes, type PingResponse, type PongResponse } from '@whosabi/shared-types';
+import { routes, type PingResponse, type PongResponse } from '@sheyyousabi/shared-types';
 import { api } from '../../api';
 
 /**

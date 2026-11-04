@@ -1,5 +1,5 @@
 /** Bring questions in from the question bank (FR-CON-6). */
-import type { AdminProfile } from '@whosabi/shared-types';
+import type { AdminProfile } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
 import { ImportForm } from './ImportForm';
 

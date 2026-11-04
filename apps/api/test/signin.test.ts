@@ -1,7 +1,12 @@
 import { createHash, randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import type { CreateDuelResponse, ListDuelsResponse, Platform, SignInResponse } from '@whosabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import type {
+  CreateDuelResponse,
+  ListDuelsResponse,
+  Platform,
+  SignInResponse,
+} from '@sheyyousabi/shared-types';
 import { befriend, bearer, createTestApp, signInGuest, TEST_GOOGLE_CLIENT } from './helpers';
 
 const APP_HASH = 'FA+9qCX9VSu';
@@ -457,7 +462,7 @@ describe('accounts and sessions', () => {
       method: 'POST',
       url: '/v1/auth/refresh',
       cookies: { ws_rt: webCookie },
-      headers: { 'x-requested-with': 'whosabi', origin: 'http://localhost:8081' },
+      headers: { 'x-requested-with': 'sheyyousabi', origin: 'http://localhost:8081' },
     });
     expect(webRefresh.statusCode).toBe(401);
   });

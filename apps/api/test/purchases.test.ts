@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import type { ShopResponse, Wallet, WalletHistory } from '@whosabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import type { ShopResponse, Wallet, WalletHistory } from '@sheyyousabi/shared-types';
 import { withTransaction } from '../src/db';
 import { spendCoins } from '../src/economy/ledger';
 import { bearer, createTestApp, signInGuest } from './helpers';

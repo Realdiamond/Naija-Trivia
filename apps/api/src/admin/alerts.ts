@@ -4,7 +4,7 @@
  * night, and listed in the Staff tab. Every kind is on until someone switches it off. When many of
  * one kind arrive together (a burst of sign-ups, say), they go out as one push.
  */
-import type { StaffAlertKind, StaffAlertSetting } from '@whosabi/shared-types';
+import type { StaffAlertKind, StaffAlertSetting } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 import type { JobDeps } from '../jobs/deps';
 import { INVALID_TOKEN, PushRejected, type OutgoingPush, type PushTransport } from '../push/transport';

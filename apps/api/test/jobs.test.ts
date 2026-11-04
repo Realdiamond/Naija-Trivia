@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId, serverEventRow } from '@whosabi/analytics/server';
-import { watDate } from '@whosabi/game-rules';
-import type { CreateDuelResponse } from '@whosabi/shared-types';
+import { pseudonymousId, serverEventRow } from '@sheyyousabi/analytics/server';
+import { watDate } from '@sheyyousabi/game-rules';
+import type { CreateDuelResponse } from '@sheyyousabi/shared-types';
 import { recordQuestionStats } from '../src/content/stats';
 import { DuelService, type DuelDeps } from '../src/duels/service';
 import { ServerEvents } from '../src/events';

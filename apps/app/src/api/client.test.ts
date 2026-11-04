@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AuthResponse } from '@whosabi/shared-types';
+import type { AuthResponse } from '@sheyyousabi/shared-types';
 import { ApiClient, ApiError, type Session, type TokenStore } from './client';
 
 const user = { id: 'u_1', username: null, status: 'guest' as const, level: 1, xp: 0 };
@@ -90,7 +90,7 @@ describe('ApiClient', () => {
       'x-platform': 'android',
       'x-app-version': '1.2.3',
       'x-session-id': 'sess-1',
-      'x-requested-with': 'whosabi',
+      'x-requested-with': 'sheyyousabi',
     });
     expect(t.calls[1]?.headers['content-type']).toBeUndefined();
   });

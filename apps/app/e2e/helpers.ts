@@ -17,8 +17,8 @@ export async function staffHeaders(
 ): Promise<Record<string, string>> {
   const email = `e2e-staff-${randomInt(1e9)}@sheyyousabi.app`;
   const db = new URL(process.env.TEST_PG_ADMIN_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres');
-  db.pathname = '/whosabi_e2e';
-  execFileSync('pnpm', ['--filter', '@whosabi/api', 'admin:add', email, 'E2E Staff', roles], {
+  db.pathname = '/sheyyousabi_e2e';
+  execFileSync('pnpm', ['--filter', '@sheyyousabi/api', 'admin:add', email, 'E2E Staff', roles], {
     cwd: path.resolve(process.cwd(), '../..'),
     env: { ...process.env, DATABASE_URL: db.toString() },
     stdio: 'ignore',

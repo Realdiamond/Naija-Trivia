@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import type { AnswerRequest, AnswerResponse, ServedQuestion } from '@whosabi/shared-types';
+import type { AnswerRequest, AnswerResponse, ServedQuestion } from '@sheyyousabi/shared-types';
 import { PLATFORM } from '../../config';
 
 export type FlowPhase = 'loading' | 'asking' | 'sending' | 'revealed' | 'error' | 'finished';

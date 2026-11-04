@@ -4,7 +4,7 @@
  */
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
-import type { WalletEntry } from '@whosabi/shared-types';
+import type { WalletEntry } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { useWallet, useWalletHistory } from '../features/economy/api';

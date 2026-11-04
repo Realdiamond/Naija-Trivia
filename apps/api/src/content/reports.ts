@@ -6,14 +6,14 @@
  * question out of rotation at once (`shouldAutoSuspend` in game-rules). Editors work through the
  * queue in the admin console: fix the question, keep it as it is, or retire it.
  */
-import { checkQuestion, shouldAutoSuspend } from '@whosabi/game-rules';
+import { checkQuestion, shouldAutoSuspend } from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
   type AdminReportGroup,
   type AdminReportsResponse,
   type QuestionStatus,
   type ReportReason,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { raiseStaffAlert } from '../admin/alerts';
 import { writeAudit } from '../admin/audit';
 import { withTransaction, type Pool } from '../db';

@@ -6,7 +6,7 @@
  * them in as a guest tied to this device (doc 09 §2.1).
  */
 import { create } from 'zustand';
-import { ErrorCode, type PublicUser } from '@whosabi/shared-types';
+import { ErrorCode, type PublicUser } from '@sheyyousabi/shared-types';
 import { ApiError, type Session } from '../api/client';
 import { api, onSession } from '../api';
 import { queryClient } from '../api/queryClient';
@@ -24,7 +24,7 @@ interface SessionState {
 
 export const useSession = create<SessionState>(() => ({ status: 'loading', user: null }));
 
-const DEVICE_KEY = 'whosabi.device';
+const DEVICE_KEY = 'sheyyousabi.device';
 
 function statusOf(session: Session | null): SessionStatus {
   if (!session) return 'signed_out';

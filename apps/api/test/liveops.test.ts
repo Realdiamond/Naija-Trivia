@@ -8,7 +8,7 @@ import type {
   ClientConfig,
   CreatePartyResponse,
   ShopResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { newId } from '../src/ids';
@@ -22,7 +22,7 @@ beforeAll(async () => {
   t = await createTestApp();
   sessions = new AdminSessions(t.redis, t.clock.now);
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );

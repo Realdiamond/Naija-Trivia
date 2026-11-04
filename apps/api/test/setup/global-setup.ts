@@ -24,7 +24,7 @@ const here = (relative: string) => fileURLToPath(new URL(relative, import.meta.u
 
 export default async function setup(project: TestProject) {
   const adminUrl = process.env.TEST_PG_ADMIN_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres';
-  const dbName = `whosabi_test_${randomBytes(4).toString('hex')}`;
+  const dbName = `sheyyousabi_test_${randomBytes(4).toString('hex')}`;
   await runAdmin(adminUrl, `CREATE DATABASE ${dbName}`);
 
   const url = new URL(adminUrl);

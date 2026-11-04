@@ -4,7 +4,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { QUESTIONS_PER_ROUND, TIEBREAK_ROUND } from '@whosabi/game-rules';
+import { QUESTIONS_PER_ROUND, TIEBREAK_ROUND } from '@sheyyousabi/game-rules';
 import {
   AnswerRequest,
   CreateDuelRequest,
@@ -20,7 +20,7 @@ import {
   type ListDuelsResponse,
   type ServedQuestion,
   type TiebreakAnswerResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { parse } from '../errors';

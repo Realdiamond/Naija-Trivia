@@ -106,7 +106,7 @@ Not in this step: reminders during a tie-break (both players answer, so there is
 `apps/app` (Expo SDK 58, Expo Router), built in three pull requests. Docs: [05 UX](05-UX-and-user-flows.md), [TRD §4.10, §5.6](06-TRD.md), [PRD US-1, US-3, US-4, US-11](02-PRD.md), the [screen designs](design/README.md).
 
 **1.4a · Foundation, taste test and sign-in ✅**
-- ✅ The Expo app for Android, iOS and the web from one codebase; the web build is a single-page app (`pnpm --filter @whosabi/app build:web`) with each screen loaded on demand
+- ✅ The Expo app for Android, iOS and the web from one codebase; the web build is a single-page app (`pnpm --filter @sheyyousabi/app build:web`) with each screen loaded on demand
 - ✅ Design tokens, fonts (Nunito, Baloo 2) and core components from the mockups: buttons, fields, the phone-width column centred on wide screens (FR-WEB-4), avatars, line icons, and the question pieces (category pill, progress, timer, answer buttons)
 - ✅ Platform adapters (TRD §5.6): key-value storage, the refresh token (Keystore/Keychain on phones, the HttpOnly cookie on the web), Google sign-in and the human check; the lint rule keeps native-only modules in `*.native.ts` files, and React hooks are linted too
 - ✅ The API client: problem+json errors, the access token renewed before it runs out and once after a 401, one shared renewal when several requests fail together (the server rotates refresh tokens and treats reuse as theft)
@@ -150,7 +150,7 @@ Left for later on purpose: changing the consent in settings (with the profile an
 
 - ✅ Staff sign-in with Google through the console's own OAuth client (`ADMIN_GOOGLE_CLIENT_IDS`), for accounts on the staff list (`admin_users`): an allow-list of personal Google accounts works, and `ADMIN_GOOGLE_DOMAIN` restricts it to a Google Workspace domain later. A development-only sign-in by email for local work and tests; production has no such route
 - ✅ Staff sessions: a random token kept only as its hash in Redis, ending 12 hours after sign-in (doc 18 §16), held by the console in an HttpOnly cookie and sent from its server only. Player tokens can't open the admin API and staff tokens can't play
-- ✅ Roles (doc 18 §3) with permissions checked on the server for every request and read fresh each time, so a removed role stops working at once. Owner, admin, finance and DPO need a second owner's approval, nobody approves their own grant, and the last owner can't be removed. `pnpm --filter @whosabi/api admin:add` adds the first owner
+- ✅ Roles (doc 18 §3) with permissions checked on the server for every request and read fresh each time, so a removed role stops working at once. Owner, admin, finance and DPO need a second owner's approval, nobody approves their own grant, and the last owner can't be removed. `pnpm --filter @sheyyousabi/api admin:add` adds the first owner
 - ✅ The audit log: every sign-in, search, look at a player, reveal and role change, reads included, with the staff member, reason and IP; searchable on its own page and per player ("Admin history")
 - ✅ Player search by username, user ID, phone number (exact, its own permission, logged without the number), guest device ID or duel ID; results masked
 - ✅ User 360: profile, masked sign-in methods, level, tier and rating, duel record, friends, latest consents, and the activity timeline grouped into sessions, in WAT with UTC on hover. A guest merged into an account shows on that account's timeline (AD-3)
@@ -166,7 +166,7 @@ Heroku in the Europe region, decided on 28 Oct 2026 instead of AWS to save cost.
 - ✅ The web app is served by the API from the same address (`WEB_APP_DIR`), with long caching for hashed bundles and the app's page for any other path. One address keeps the refresh cookie first-party, which `herokuapp.com` would otherwise block between two apps
 - ✅ The event intake runs inside the API (`EVENTS_IN_API`), so there is no ingest app to pay for; the ingest service stays for later and both share the same code
 - ✅ Heroku Postgres and Key-Value Store over TLS (`PGSSLMODE=no-verify`, `REDIS_TLS_VERIFY=false`)
-- ✅ `pnpm --filter @whosabi/api keys` makes the signing keys and analytics key as a `heroku config:set` command; keys stored with `\n` for line breaks also work
+- ✅ `pnpm --filter @sheyyousabi/api keys` makes the signing keys and analytics key as a `heroku config:set` command; keys stored with `\n` for line breaks also work
 - ✅ Staging can play the draft questions with `SEED_LIVE_ALLOWED=yes` (refused in production otherwise)
 - ✅ Rehearsed locally: the Heroku build of both apps, then the release, web and worker processes in production mode. A guest played the taste test on the same-origin web app, stayed signed in after a reload, the event batch was accepted and the worker loaded it; the console signed staff out to its Google sign-in and the API had no development sign-in
 - ✅ Tests: the web app from the API (pages, caching, API 404s untouched), events taken by the API, and Redis TLS settings
@@ -349,7 +349,7 @@ TRD §2 and FR-SOC-3, UX §1, mockup 29.
 - ✅ **`apps/web-guest`**: Preact and Vite, about **15 KB gzipped** (13 KB of script and 2 KB of styles) against a budget of 150 KB, so a party link loads fast over 3G inside WhatsApp's browser. It loads no fonts or images: the phone's own font, and initials for players
 - ✅ **What `sheyyousabi.app/r/{CODE}` opens in a browser**: the API serves the light client for party links (`/party-client/`, its files cached for a year) and the full web app for everything else. `?app=1` opens the room in the full web app instead; the light client's "Have an account? Sign in to keep your score" goes there, so a signed-in player joins as themselves. The link preview on WhatsApp is the same as before
 - ✅ The same game as the app, for a guest: whose party and who is in, a nickname (no app, no sign-up), the lobby, 3-2-1, each question on the room's clock with the Wahala Round's band, the answer with what everyone picked and the top 5, and the podium with the MVP and Share the result. Then **Get the app** (Google Play) or **Keep playing in your browser** (the full web app). Kicked, closed, full or opened elsewhere ends it with a message
-- ✅ **`packages/party-client`**: the room's WebSocket (reconnecting on the same seat, the server's clock) and what the screens show, now shared by the app and the light client. The seat is kept for the session under the same key, so a reload returns to the game. The light client imports only types from shared-types (`@whosabi/shared-types/party-protocol` and `/routes`), which keeps the validation library out of its bundle
+- ✅ **`packages/party-client`**: the room's WebSocket (reconnecting on the same seat, the server's clock) and what the screens show, now shared by the app and the light client. The seat is kept for the session under the same key, so a reload returns to the game. The light client imports only types from shared-types (`@sheyyousabi/shared-types/party-protocol` and `/routes`), which keeps the validation library out of its bundle
 - ✅ Heroku builds it with the web app (`WEB_GUEST_DIR`, deploy guide); CI builds it for the browser tests
 - ✅ Tests: the API (party links get the light client unless `?app`, other paths the web app, its files and caching); the browser (a guest opens the link in the light client, gives a nickname, plays a 5-question game with the Wahala Round to the podium, and a reload returns to the podium)
 
@@ -436,7 +436,7 @@ Doc 18 §7.2 and §8, mockup 32.
 ### Step 2.7c · Flags, kill switches and the status banner ✅
 Doc 18 §8 and §11, AD-7.
 
-- ✅ **Flags** (`feature_flags`), worked out on the server for each player: off is off for everyone; on applies to everyone without rules, or to players matching any rule (platform, app version at least, a stable share of players by their id). The rules are in `@whosabi/game-rules`
+- ✅ **Flags** (`feature_flags`), worked out on the server for each player: off is off for everyone; on applies to everyone without rules, or to players matching any rule (platform, app version at least, a stable share of players by their id). The rules are in `@sheyyousabi/game-rules`
 - ✅ **Kill switches**, on until staff switch them off: ads (rewarded videos and the ads between duels), the shop (no packs), and party rooms (no new rooms or seats, `503 FEATURE_OFF`; games already going carry on). Flipping one is announced in the staff alerts
 - ✅ **Status banner** on Home, in English or Pidgin ("Party rooms are having issues. Duels still work."), with its history in `config_history`
 - ✅ `GET /v1/config`: each API process keeps flags for 10 seconds and the app looks again every 45, so a change reaches every player within a minute (AD-7). Until it answers, kill switches count as on; the server refuses what is off anyway
@@ -457,7 +457,7 @@ Doc 18 §8 and §12, doc 10 §2.
 ### Step 2.7e · The nightly integrity checks ✅
 Doc 10 §2, doc 18 §12.
 
-- ✅ Once a night from 04:00 WAT (`jobs/integrity.ts`), over the last 7 days of duel answers, using rules in `@whosabi/game-rules`:
+- ✅ Once a night from 04:00 WAT (`jobs/integrity.ts`), over the last 7 days of duel answers, using rules in `@sheyyousabi/game-rules`:
   - **Accuracy against difficulty**: right answers against what the questions' own share of right answers predicts (questions with 50 plays or more), flagged from a z-score of 4; or 95% right on hard questions (fewer than half of players right) at a near-constant speed, the screen-reader or OCR bot pattern
   - **Faked clocks**: the app's time far below what the server saw after the round trip (a median gap of 3 seconds or more)
   - **Searching in another tab** (web): the tab hidden for 2 seconds or more on a quarter of questions, with 20 points more right answers when it was
@@ -477,7 +477,7 @@ Doc 18 §11.
 ### Step 2.7g · Remote config: game and economy values ✅
 GDD §10, doc 18 §8 and §11, TRD FR-ECO-5.
 
-- ✅ The economy, tunable without a release (the list and bounds are in `@whosabi/game-rules`): coins for a duel won, lost or drawn, the Daily (and its streak steps and most), each level reached and a rewarded video; rewarded videos that pay a day; an ad between games after every so many duels; the four lifeline prices. Timers, scoring, room sizes and the rest stay as written until their screens can take a change mid-game
+- ✅ The economy, tunable without a release (the list and bounds are in `@sheyyousabi/game-rules`): coins for a duel won, lost or drawn, the Daily (and its streak steps and most), each level reached and a rewarded video; rewarded videos that pay a day; an ad between games after every so many duels; the four lifeline prices. Timers, scoring, room sizes and the rest stay as written until their screens can take a change mid-game
 - ✅ The API and the worker (duels the Sabi Bot finishes, re-scoring) read the values in force through the same 10-second cache as the flags; a stored value outside its bounds is ignored. The apps get the ones they show or use (lifeline prices, rewarded video coins, ad pacing) in `GET /v1/config`
 - ✅ The console's LiveOps page for owners, admins and LiveOps (`liveops.config`): each value with its default, bounds and last change; a new value with a reason; **one click back** to the value before the latest change. Every change is in `config_history` and the audit log
 - Left for later: changes for one platform, app version or segment, and experiments

@@ -4,7 +4,7 @@
  */
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { AdminQuestion } from '@whosabi/shared-types';
+import type { AdminQuestion } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../../lib/api';
 import { CATEGORY_NAME, historyLabel, percent, STATUS_LABEL, STATUS_TONE } from '../../../../lib/content';
 import { watDateTime } from '../../../../lib/format';

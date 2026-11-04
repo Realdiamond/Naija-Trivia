@@ -11,7 +11,7 @@
  * `data_saver` takes over once it loads.
  */
 import { create } from 'zustand';
-import type { Me } from '@whosabi/shared-types';
+import type { Me } from '@sheyyousabi/shared-types';
 import { queryClient } from '../../api/queryClient';
 import { watchConnection } from '../../platform/connection';
 import { storage } from '../../platform/storage';

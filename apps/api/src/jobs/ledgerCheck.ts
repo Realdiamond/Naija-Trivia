@@ -5,7 +5,7 @@
  * alert for owners and admins, once a night. Nothing is corrected here: a wrong balance needs a
  * person to look at why.
  */
-import { watDate } from '@whosabi/game-rules';
+import { watDate } from '@sheyyousabi/game-rules';
 import { raiseStaffAlert } from '../admin/alerts';
 import type { JobDeps } from './deps';
 

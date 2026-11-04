@@ -11,7 +11,7 @@ import type {
   AdminQuestion,
   AdminQuestionInput,
   QuestionAction,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
 export interface FormState {

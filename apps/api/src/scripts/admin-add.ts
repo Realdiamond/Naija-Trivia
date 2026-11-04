@@ -1,12 +1,12 @@
 /**
- * pnpm --filter @whosabi/api admin:add <email> "<name>" <role>[,<role>…]
+ * pnpm --filter @sheyyousabi/api admin:add <email> "<name>" <role>[,<role>…]
  * (in production: node dist/scripts/admin-add.js …)
  *
  * Adds a staff member with roles. It is how the first owner gets in, before anyone exists to
  * approve a grant; after that, owners add staff in the console with four-eyes approval
  * (doc 18 §3). Grants made here are logged as the system's.
  */
-import { AdminRole } from '@whosabi/shared-types';
+import { AdminRole } from '@sheyyousabi/shared-types';
 import { writeAudit } from '../admin/audit';
 import { SYSTEM_ADMIN_ID } from '../admin/permissions';
 import { createPool, withTransaction } from '../db';
@@ -29,7 +29,7 @@ try {
     // The system's own row, so its grants have a granter; it can never sign in.
     await client.query(
       `INSERT INTO admin_users (id, email, name, status)
-       VALUES ($1, 'system@whosabi.invalid', 'Shey You Sabi? system', 'removed') ON CONFLICT (id) DO NOTHING`,
+       VALUES ($1, 'system@sheyyousabi.invalid', 'Shey You Sabi? system', 'removed') ON CONFLICT (id) DO NOTHING`,
       [SYSTEM_ADMIN_ID],
     );
     const row = await client.query<{ id: string }>(

@@ -2,7 +2,7 @@
 /** Staff sign-in and sign-out (doc 18 §16): the API checks the staff list and starts the session. */
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { AdminSessionResponse } from '@whosabi/shared-types';
+import type { AdminSessionResponse } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi, SESSION_COOKIE } from '../../lib/api';
 
 export interface SignInState {

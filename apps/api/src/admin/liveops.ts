@@ -7,7 +7,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { DEFAULT_CONFIG, KILL_SWITCHES, TUNABLE, tunable, type ConfigKey } from '@whosabi/game-rules';
+import { DEFAULT_CONFIG, KILL_SWITCHES, TUNABLE, tunable, type ConfigKey } from '@sheyyousabi/game-rules';
 import {
   AdminBannerUpdate,
   AdminConfigChange,
@@ -22,7 +22,7 @@ import {
   type AdminBannerResponse,
   type AdminFlag,
   type AdminFlagsResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { withTransaction, type PoolClient } from '../db';
 import { ApiError, conflict, notFound, parse } from '../errors';

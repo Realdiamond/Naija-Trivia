@@ -5,14 +5,14 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { decodeJwt } from 'jose';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   CreateDuelResponse,
   DailyToday,
   DuelAnswerResponse,
   DuelView,
   ServedQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { ServerEvents } from '../src/events';
 import { DuelService } from '../src/duels/service';
 import { queueDailyReminders } from '../src/jobs/dailyReminder';
@@ -551,8 +551,8 @@ describe('the wording', () => {
 describe('Firebase Cloud Messaging', () => {
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const account = {
-    project_id: 'who-sabi-test',
-    client_email: 'push@who-sabi-test.iam.gserviceaccount.com',
+    project_id: 'shey-you-sabi-test',
+    client_email: 'push@shey-you-sabi-test.iam.gserviceaccount.com',
     private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
     token_uri: 'https://oauth2.googleapis.com/token',
   };
@@ -586,13 +586,13 @@ describe('Firebase Cloud Messaging', () => {
   }
 
   it('signs in with the service account once and sends the v1 message', async () => {
-    const google = fakeGoogle(() => Response.json({ name: 'projects/who-sabi-test/messages/1' }));
+    const google = fakeGoogle(() => Response.json({ name: 'projects/shey-you-sabi-test/messages/1' }));
     expect(await google.fcm.send(device, push)).toBe('delivered');
     expect(await google.fcm.send(device, push)).toBe('delivered');
     expect(google.calls.map((c) => c.url)).toEqual([
       account.token_uri,
-      'https://fcm.googleapis.com/v1/projects/who-sabi-test/messages:send',
-      'https://fcm.googleapis.com/v1/projects/who-sabi-test/messages:send',
+      'https://fcm.googleapis.com/v1/projects/shey-you-sabi-test/messages:send',
+      'https://fcm.googleapis.com/v1/projects/shey-you-sabi-test/messages:send',
     ]);
     const assertion = new URLSearchParams(google.calls[0]!.body).get('assertion')!;
     expect(decodeJwt(assertion)).toMatchObject({

@@ -3,7 +3,12 @@
  * results and streaks.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import { NEW_STREAK, pickDailyQuestions, type DailyCandidate, type StreakState } from '@whosabi/game-rules';
+import {
+  NEW_STREAK,
+  pickDailyQuestions,
+  type DailyCandidate,
+  type StreakState,
+} from '@sheyyousabi/game-rules';
 import type { Pool, PoolClient } from '../db';
 
 type Db = Pool | PoolClient;

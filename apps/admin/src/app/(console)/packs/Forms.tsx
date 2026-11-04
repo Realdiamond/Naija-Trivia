@@ -1,7 +1,7 @@
 'use client';
 /** A pack's details (new or changed), and adding its questions (step 2.8f). */
 import { useActionState, useState } from 'react';
-import type { AdminPack, PackAccess } from '@whosabi/shared-types';
+import type { AdminPack, PackAccess } from '@sheyyousabi/shared-types';
 import { CATEGORY_NAME } from '../../../lib/content';
 import { addQuestions, savePack, type FormState } from './actions';
 

@@ -1,6 +1,6 @@
 /** `GET /v1/config` (step 2.7c): the flags as they apply to the caller, and the status banner. */
 import type { FastifyInstance } from 'fastify';
-import type { ClientConfig } from '@whosabi/shared-types';
+import type { ClientConfig } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { audienceOf } from './store';
 

@@ -30,20 +30,20 @@ pnpm test
 
 ```sh
 cp apps/api/.env.example apps/api/.env
-pnpm --filter @whosabi/api db:seed --live   # the seed questions, playable at once (development only)
-pnpm --filter @whosabi/api dev              # the API on http://localhost:3000
-pnpm --filter @whosabi/app web              # the app in the browser on http://localhost:8081
+pnpm --filter @sheyyousabi/api db:seed --live   # the seed questions, playable at once (development only)
+pnpm --filter @sheyyousabi/api dev              # the API on http://localhost:3000
+pnpm --filter @sheyyousabi/app web              # the app in the browser on http://localhost:8081
 ```
 
 The admin console: add yourself as an owner, then run it and sign in with the development form.
 
 ```sh
-pnpm --filter @whosabi/api admin:add you@example.com "Your Name" owner
+pnpm --filter @sheyyousabi/api admin:add you@example.com "Your Name" owner
 cp apps/admin/.env.example apps/admin/.env.local
-pnpm --filter @whosabi/admin dev            # the console on http://localhost:3002
+pnpm --filter @sheyyousabi/admin dev            # the console on http://localhost:3002
 ```
 
-Sign-in codes are not texted in development: the API writes them to its log. To try the app on an Android phone with Expo Go, copy `apps/app/.env.example` to `apps/app/.env`, set `EXPO_PUBLIC_API_URL` to your computer's address on the Wi-Fi (like `http://192.168.1.20:3000`), run `pnpm --filter @whosabi/app dev` and scan the QR code.
+Sign-in codes are not texted in development: the API writes them to its log. To try the app on an Android phone with Expo Go, copy `apps/app/.env.example` to `apps/app/.env`, set `EXPO_PUBLIC_API_URL` to your computer's address on the Wi-Fi (like `http://192.168.1.20:3000`), run `pnpm --filter @sheyyousabi/app dev` and scan the QR code.
 
 ## Deploying
 
@@ -63,6 +63,6 @@ pnpm test           # Vitest in every package
 CI also builds the web app and the admin console and runs their end-to-end tests: Playwright drives them in Chromium against the real API (`apps/app/e2e`, `apps/admin/e2e`). Locally, with Postgres and Redis running:
 
 ```sh
-EXPO_PUBLIC_API_URL=http://localhost:3100 pnpm --filter @whosabi/app build:web
-TEST_PG_ADMIN_URL=postgres://whosabi:whosabi@localhost:5432/whosabi pnpm --filter @whosabi/app e2e
+EXPO_PUBLIC_API_URL=http://localhost:3100 pnpm --filter @sheyyousabi/app build:web
+TEST_PG_ADMIN_URL=postgres://sheyyousabi:sheyyousabi@localhost:5432/sheyyousabi pnpm --filter @sheyyousabi/app e2e
 ```

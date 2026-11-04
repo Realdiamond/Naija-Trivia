@@ -4,7 +4,7 @@
 import type { FastifyInstance } from 'fastify';
 import QRCode from 'qrcode';
 import { z } from 'zod';
-import { levelForXp, NEW_PLAYER_RATING, streakOn, tierForRating, watDate } from '@whosabi/game-rules';
+import { levelForXp, NEW_PLAYER_RATING, streakOn, tierForRating, watDate } from '@sheyyousabi/game-rules';
 import {
   type MyStats,
   AgeBandRequest,
@@ -15,7 +15,7 @@ import {
   type Me,
   type PlayerNotice,
   type ProfileCard,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { isStaffPlayer } from '../admin/staffPlayer';
 import { requireAuth } from '../auth/context';

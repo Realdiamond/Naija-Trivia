@@ -4,7 +4,7 @@
  * web (Google Play's account deletion rule).
  */
 import type { FastifyInstance } from 'fastify';
-import { DeleteAccountRequest, type DeleteAccountResponse } from '@whosabi/shared-types';
+import { DeleteAccountRequest, type DeleteAccountResponse } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { REFRESH_COOKIE, REFRESH_COOKIE_PATH } from '../auth/routes';

@@ -6,8 +6,8 @@
  */
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { DEFAULT_CONFIG, KILL_SWITCHES, type GameConfig } from '@whosabi/game-rules';
-import { routes, type ClientConfig } from '@whosabi/shared-types';
+import { DEFAULT_CONFIG, KILL_SWITCHES, type GameConfig } from '@sheyyousabi/game-rules';
+import { routes, type ClientConfig } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../../analytics';
 import { api } from '../../api';
 

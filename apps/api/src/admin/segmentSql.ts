@@ -2,7 +2,7 @@
  * A segment's conditions as one SQL condition on `users u`, with its parameters. Every value is
  * a parameter; only fixed SQL is written here, so nothing a staff member types reaches the query.
  */
-import type { SegmentDefinition, SegmentRule } from '@whosabi/shared-types';
+import type { SegmentDefinition, SegmentRule } from '@sheyyousabi/shared-types';
 
 const DAY = 86_400_000;
 

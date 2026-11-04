@@ -2,7 +2,7 @@
  * Questions past their "valid until" date leave the game (doc 04 §4, FR-CON-5). Picking already
  * skips them; this marks them retired so the console shows why, with a line in their history.
  */
-import { watDate } from '@whosabi/game-rules';
+import { watDate } from '@sheyyousabi/game-rules';
 import { withTransaction } from '../db';
 import { addHistory } from '../content/bank';
 import type { JobDeps } from './deps';

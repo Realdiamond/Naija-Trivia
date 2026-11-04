@@ -2,7 +2,7 @@
  * Bans (build plan step 2.7d, doc 10 §2): a banned player can't sign in or refresh until the ban
  * ends; one with an end lifts itself the next time they try, back to the account they had.
  */
-import { ErrorCode } from '@whosabi/shared-types';
+import { ErrorCode } from '@sheyyousabi/shared-types';
 import type { PoolClient } from '../db';
 import { ApiError } from '../errors';
 

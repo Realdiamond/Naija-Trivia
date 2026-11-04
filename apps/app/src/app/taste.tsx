@@ -8,7 +8,7 @@ import {
   type AnswerResponse,
   type ServedQuestion,
   type StartRoundResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { trackEvent } from '../analytics';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';

@@ -4,7 +4,7 @@
  * A player's balance is cached on their account and can never go below zero; the nightly check
  * (jobs/ledgerCheck.ts) adds the entries up again.
  */
-import { ErrorCode, type Currency, type LedgerReason } from '@whosabi/shared-types';
+import { ErrorCode, type Currency, type LedgerReason } from '@sheyyousabi/shared-types';
 import type { PoolClient } from '../db';
 import { conflict } from '../errors';
 import { newId } from '../ids';

@@ -23,8 +23,8 @@ import {
   type FlagPlatform,
   type GameConfig,
   type XpBoost,
-} from '@whosabi/game-rules';
-import { ErrorCode, StatusBanner, type ClientConfig, type HomeBanner } from '@whosabi/shared-types';
+} from '@sheyyousabi/game-rules';
+import { ErrorCode, StatusBanner, type ClientConfig, type HomeBanner } from '@sheyyousabi/shared-types';
 import type { Pool } from '../db';
 import { ApiError } from '../errors';
 

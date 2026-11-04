@@ -6,8 +6,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { lifelineCost, LIFELINES } from '@whosabi/game-rules';
-import type { Lifeline, Wallet } from '@whosabi/shared-types';
+import { lifelineCost, LIFELINES } from '@sheyyousabi/game-rules';
+import type { Lifeline, Wallet } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { useT, type MessageKey } from '../../i18n';
 import { Text } from '../../ui/Text';

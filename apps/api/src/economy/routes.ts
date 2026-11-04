@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { timingSafeEqual } from 'node:crypto';
-import { COIN_PACKS, coinPack } from '@whosabi/game-rules';
+import { COIN_PACKS, coinPack } from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
   ShopEventRequest,
@@ -16,7 +16,7 @@ import {
   type Currency,
   type Wallet,
   type WalletHistory,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { audienceOf } from '../liveops/store';
 import { requireAuth } from '../auth/context';

@@ -14,7 +14,7 @@ import {
   type ServedQuestion,
   type TiebreakAnswerRequest,
   type TiebreakAnswerResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { api } from '../../api';
 import { answerKey } from './format';
 

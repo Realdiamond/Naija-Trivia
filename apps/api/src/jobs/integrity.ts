@@ -19,7 +19,7 @@ import {
   timingAnomaly,
   watDate,
   type IntegritySignal,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import { raiseStaffAlert } from '../admin/alerts';
 import type { JobDeps } from './deps';
 

@@ -15,7 +15,7 @@ import {
   type AdminFlagsResponse,
   type AdminLiveEventsResponse,
   type AdminProfile,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { CATEGORY_NAME } from '../../../lib/content';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';

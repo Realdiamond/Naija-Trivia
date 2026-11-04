@@ -1,6 +1,6 @@
 /** A month's purchases as CSV for finance (step 2.7i); the API logs the export. */
 import { NextResponse, type NextRequest } from 'next/server';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminText } from '../../../../lib/api';
 
 export async function GET(request: NextRequest) {

@@ -4,8 +4,8 @@
  * is online, the party rooms and what just happened. Straight from Postgres (and the rooms in
  * this process); at launch volumes each query is quick, and ClickHouse takes over in M3.
  */
-import { EVENT_STREAM_KEY } from '@whosabi/analytics/server';
-import type { ConsoleOverview, LiveFeed, LiveOnline, WeekCount } from '@whosabi/shared-types';
+import { EVENT_STREAM_KEY } from '@sheyyousabi/analytics/server';
+import type { ConsoleOverview, LiveFeed, LiveOnline, WeekCount } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import type { PartyRooms } from '../party/registry';
 

@@ -10,7 +10,7 @@ export async function startServiceWorker(): Promise<void> {
     await navigator.serviceWorker.register('/sw.js');
     const ready = await navigator.serviceWorker.ready;
     const urls = performance.getEntriesByType('resource').map((entry) => entry.name);
-    ready.active?.postMessage({ whosabi: 'cache', urls });
+    ready.active?.postMessage({ sheyyousabi: 'cache', urls });
   } catch {
     // No worker (blocked, or a private window): the app works as before, from the network.
   }

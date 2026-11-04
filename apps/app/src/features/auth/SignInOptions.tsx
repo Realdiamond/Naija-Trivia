@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import type { PublicUser } from '@whosabi/shared-types';
+import type { PublicUser } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../../api';
 import { GoogleButton, googleAvailable } from '../../auth/GoogleButton';
 import { useT } from '../../i18n';

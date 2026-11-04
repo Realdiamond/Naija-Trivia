@@ -2,8 +2,8 @@
  * Staff and roles (doc 18 §3): owners add staff and grant roles. Owner, admin, finance and DPO
  * need a second owner's approval before they work, and nobody approves their own grant.
  */
-import type { AdminProfile, AdminStaffResponse } from '@whosabi/shared-types';
-import { PRIVILEGED_ROLES } from '@whosabi/shared-types';
+import type { AdminProfile, AdminStaffResponse } from '@sheyyousabi/shared-types';
+import { PRIVILEGED_ROLES } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';
 import { AddStaffForm, GrantActions, GrantRoleForm } from './StaffForms';

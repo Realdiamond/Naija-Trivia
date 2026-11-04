@@ -1,4 +1,4 @@
-import type { Category, QuestionType } from '@whosabi/shared-types';
+import type { Category, QuestionType } from '@sheyyousabi/shared-types';
 import type { Pool } from '../db';
 
 export interface QuestionRow {

@@ -11,7 +11,7 @@ import {
   routes,
   type AdminTimelineResponse,
   type AdminUserSummary,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../../api';
 import { StaffGate } from '../../../features/staff/StaffGate';
 import { staffGet } from '../../../features/staff/session';

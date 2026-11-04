@@ -5,7 +5,7 @@
  */
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AdminRole, StaffAlertSettingsResponse, StaffAlertsResponse } from '@whosabi/shared-types';
+import type { AdminRole, StaffAlertSettingsResponse, StaffAlertsResponse } from '@sheyyousabi/shared-types';
 import { raiseStaffAlert, sendStaffAlerts } from '../src/admin/alerts';
 import { createPhoneSession } from '../src/admin/phones';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
@@ -30,7 +30,7 @@ beforeAll(async () => {
     log: t.app.log,
   };
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );

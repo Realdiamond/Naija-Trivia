@@ -19,7 +19,7 @@ import {
   type AdminSessionResponse,
   type AdminStaffMember,
   type AdminStaffResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import type { Pool } from '../db';
 import { ApiError, conflict, notFound, parse, unauthorized } from '../errors';

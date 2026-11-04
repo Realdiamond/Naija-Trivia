@@ -15,12 +15,16 @@ const output = path.join(process.cwd(), 'e2e', '.output');
 const adminUrl = process.env.TEST_PG_ADMIN_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres';
 const redisUrl = process.env.E2E_REDIS_URL ?? 'redis://127.0.0.1:6379/14';
 const databaseUrl = new URL(adminUrl);
-databaseUrl.pathname = '/whosabi_e2e';
+databaseUrl.pathname = '/sheyyousabi_e2e';
 
 const run = (args, env, stdio) =>
-  spawn('pnpm', ['--filter', '@whosabi/api', ...args], { cwd: repo, env: { ...process.env, ...env }, stdio });
+  spawn('pnpm', ['--filter', '@sheyyousabi/api', ...args], {
+    cwd: repo,
+    env: { ...process.env, ...env },
+    stdio,
+  });
 
-const reset = run(['db:e2e'], { E2E_DATABASE: 'whosabi_e2e', E2E_REDIS_URL: redisUrl }, 'inherit');
+const reset = run(['db:e2e'], { E2E_DATABASE: 'sheyyousabi_e2e', E2E_REDIS_URL: redisUrl }, 'inherit');
 const code = await new Promise((resolve) => reset.on('exit', resolve));
 if (code !== 0) process.exit(code ?? 1);
 

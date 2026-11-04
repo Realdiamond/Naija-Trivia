@@ -10,7 +10,7 @@
  *   …:built                         set once the board has been filled from Postgres
  */
 import type { Redis } from 'ioredis';
-import { addDays, dailyBoardScore } from '@whosabi/game-rules';
+import { addDays, dailyBoardScore } from '@sheyyousabi/game-rules';
 import type { Pool } from '../db';
 
 const DAY = 86_400;

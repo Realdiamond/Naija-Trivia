@@ -38,8 +38,8 @@ const app = await buildIngestApp({
   logLevel: env.LOG_LEVEL,
   verifyAccess: async (token) => {
     const { payload } = await jwtVerify(token, jwks, {
-      issuer: 'whosabi-api',
-      audience: 'whosabi',
+      issuer: 'sheyyousabi-api',
+      audience: 'sheyyousabi',
       algorithms: ['ES256'],
     });
     if (payload.typ !== 'access' || typeof payload.sub !== 'string') throw new Error('not an access token');

@@ -9,8 +9,8 @@ import { gunzipSync } from 'node:zlib';
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
-import { EventBatch } from '@whosabi/analytics';
-import { appendBatchOnce, pseudonymousId, rowsFromBatch } from '@whosabi/analytics/server';
+import { EventBatch } from '@sheyyousabi/analytics';
+import { appendBatchOnce, pseudonymousId, rowsFromBatch } from '@sheyyousabi/analytics/server';
 
 const MAX_COMPRESSED_BYTES = 64 * 1024;
 const MAX_JSON_BYTES = 1024 * 1024;

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
-import { routes, type DuelView, type Me } from '@whosabi/shared-types';
+import { routes, type DuelView, type Me } from '@sheyyousabi/shared-types';
 import { ResultsBanner } from '../../ads/ResultsBanner';
 import { useInterstitial } from '../../ads/useInterstitial';
 import { trackEvent } from '../../analytics';

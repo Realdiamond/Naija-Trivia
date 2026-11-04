@@ -12,13 +12,13 @@ import {
   shuffleSeed,
   toCanonicalIndex,
   toDisplayIndex,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
   type AnswerRequest,
   type AnswerResponse,
   type ServedQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { loadQuestion, type QuestionRow } from '../content/questions';
 import { overallRating, recordQuestionStats } from '../content/stats';

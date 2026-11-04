@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Me, Platform, SignInResponse } from '@whosabi/shared-types';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import type { Me, Platform, SignInResponse } from '@sheyyousabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import { checkUsername } from '../src/profile/usernames';
 import { bearer, createTestApp, signInGuest } from './helpers';
 

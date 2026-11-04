@@ -1,6 +1,6 @@
 /** The console's front door: the first section this staff member's roles open. */
 import { redirect } from 'next/navigation';
-import type { AdminProfile } from '@whosabi/shared-types';
+import type { AdminProfile } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../lib/api';
 
 export default async function ConsoleHome() {

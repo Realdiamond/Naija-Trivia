@@ -6,7 +6,7 @@
  * are listed in the console and can be signed out there; only the token's hash is kept.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import type { AdminProfile, AdminRole } from '@whosabi/shared-types';
+import type { AdminProfile, AdminRole } from '@sheyyousabi/shared-types';
 import type { Pool } from '../db';
 import { ulid } from '../ids';
 

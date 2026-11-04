@@ -17,12 +17,12 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: whosabi
-          POSTGRES_PASSWORD: whosabi
-          POSTGRES_DB: whosabi
+          POSTGRES_USER: sheyyousabi
+          POSTGRES_PASSWORD: sheyyousabi
+          POSTGRES_DB: sheyyousabi
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U whosabi" --health-interval 5s --health-timeout 5s --health-retries 20
+          --health-cmd "pg_isready -U sheyyousabi" --health-interval 5s --health-timeout 5s --health-retries 20
       redis:
         image: redis:7
         ports: ['6379:6379']
@@ -30,7 +30,7 @@ jobs:
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       # Integration tests create and drop their own throwaway databases with this login.
-      TEST_PG_ADMIN_URL: postgres://whosabi:whosabi@localhost:5432/whosabi
+      TEST_PG_ADMIN_URL: postgres://sheyyousabi:sheyyousabi@localhost:5432/sheyyousabi
       REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v5
@@ -45,23 +45,23 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - name: Build the web app for the end-to-end tests
-        run: pnpm --filter @whosabi/app build:web
+        run: pnpm --filter @sheyyousabi/app build:web
         env:
           EXPO_PUBLIC_API_URL: http://localhost:3100
           EXPO_PUBLIC_EVENTS_URL: http://localhost:3101
       - name: Build the light party client for the end-to-end tests
-        run: pnpm --filter @whosabi/web-guest build
+        run: pnpm --filter @sheyyousabi/web-guest build
         env:
           VITE_API_URL: http://localhost:3100
-      - run: pnpm --filter @whosabi/app exec playwright install --with-deps chromium
+      - run: pnpm --filter @sheyyousabi/app exec playwright install --with-deps chromium
       - name: End-to-end tests (the web app against the API)
-        run: pnpm --filter @whosabi/app e2e
+        run: pnpm --filter @sheyyousabi/app e2e
       - name: Build the admin console
-        run: pnpm --filter @whosabi/admin build
+        run: pnpm --filter @sheyyousabi/admin build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
       - name: End-to-end tests (the admin console against the API and worker)
-        run: pnpm --filter @whosabi/admin e2e
+        run: pnpm --filter @sheyyousabi/admin e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

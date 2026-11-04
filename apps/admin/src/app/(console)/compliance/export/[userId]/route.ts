@@ -3,7 +3,7 @@
  * API logs it before anything leaves.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../../../lib/api';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ userId: string }> }) {

@@ -4,7 +4,7 @@ import { en, pcm, type MessageKey } from './messages';
 
 export type AppLanguage = 'en' | 'pcm';
 
-const KEY = 'whosabi.lang';
+const KEY = 'sheyyousabi.lang';
 const catalogues: Record<AppLanguage, Record<MessageKey, string>> = { en, pcm };
 
 interface LanguageState {

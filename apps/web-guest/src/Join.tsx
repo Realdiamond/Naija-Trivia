@@ -1,6 +1,6 @@
 /** "You're joining Tolu's party" (mockup 29): who is in, and a nickname is all it takes. */
 import { useEffect, useState } from 'preact/hooks';
-import type { PartyRoomPreview, PartySeat } from '@whosabi/shared-types';
+import type { PartyRoomPreview, PartySeat } from '@sheyyousabi/shared-types';
 import { join, preview, RequestError, saveSeat } from './api';
 import { fullApp } from './links';
 

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, type FriendRequestResult, type ProfileCard } from '@whosabi/shared-types';
+import { routes, type FriendRequestResult, type ProfileCard } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../../api';
 import { ensureSignedIn, useSession } from '../../auth/session';
 import { SignInOptions } from '../../features/auth/SignInOptions';

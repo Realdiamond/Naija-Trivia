@@ -10,7 +10,7 @@ import {
   shuffleSeed,
   toCanonicalIndex,
   toDisplayIndex,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import type {
   AnswerRequest,
   AnswerResponse,
@@ -18,7 +18,7 @@ import type {
   PracticeQuestion,
   PracticeResultRequest,
   ServedQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 
 export interface LocalGame {
   /** Made on the device; the server pays a game once by it. */

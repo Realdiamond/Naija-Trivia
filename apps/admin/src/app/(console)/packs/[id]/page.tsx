@@ -1,6 +1,6 @@
 /** One pack (step 2.8f): its details, and the questions chosen for it. */
 import Link from 'next/link';
-import { routes, type AdminPackDetail, type AdminProfile } from '@whosabi/shared-types';
+import { routes, type AdminPackDetail, type AdminProfile } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../../lib/api';
 import { CATEGORY_NAME, STATUS_LABEL, STATUS_TONE } from '../../../../lib/content';
 import { removeQuestion } from '../actions';

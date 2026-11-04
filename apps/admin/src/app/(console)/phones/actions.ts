@@ -1,7 +1,7 @@
 'use server';
 /** Signing a staff phone out of staff tools (step 2.9a). The API checks who may. */
 import { revalidatePath } from 'next/cache';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
 export async function signOutPhone(id: string): Promise<{ error: string | null }> {

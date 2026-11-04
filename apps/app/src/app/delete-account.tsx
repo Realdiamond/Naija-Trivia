@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { routes, type DeleteAccountResponse } from '@whosabi/shared-types';
+import { routes, type DeleteAccountResponse } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { signOut, useSession } from '../auth/session';
 import { useT } from '../i18n';

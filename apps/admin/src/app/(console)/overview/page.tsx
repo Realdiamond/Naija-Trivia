@@ -9,7 +9,7 @@ import {
   type ConsoleOverview,
   type HomeState,
   type WeekCount,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
 import { BarList, DayBars, HourLines } from '../../../lib/charts';
 import { watDateTime } from '../../../lib/format';

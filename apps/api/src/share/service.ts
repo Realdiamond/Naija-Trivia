@@ -7,8 +7,8 @@
  * links cost nothing.
  */
 import type { FastifyRequest } from 'fastify';
-import { isFinished, watDate, type DuelState } from '@whosabi/game-rules';
-import { ErrorCode } from '@whosabi/shared-types';
+import { isFinished, watDate, type DuelState } from '@sheyyousabi/game-rules';
+import { ErrorCode } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { DailyService } from '../daily/service';
 import { getAnswers, getDuel, getPlayers, getRounds, playerFor, sideOf, type PlayerRow } from '../duels/repo';

@@ -1,4 +1,4 @@
-import { STATE_NAMES, type HomeState } from '@whosabi/shared-types';
+import { STATE_NAMES, type HomeState } from '@sheyyousabi/shared-types';
 
 export { STATE_NAMES };
 

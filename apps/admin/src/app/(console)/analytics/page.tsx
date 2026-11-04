@@ -25,7 +25,7 @@ import {
   type MoneyByCurrency,
   type RetentionBoard,
   type TechBoard,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { BarList, DayBars, HourHeatmap, ShareCurve } from '../../../lib/charts';
 

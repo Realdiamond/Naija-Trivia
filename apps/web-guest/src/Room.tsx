@@ -1,23 +1,23 @@
 /**
  * A party room in the light client: the same WebSocket and screen state as the app
- * (@whosabi/party-client), drawn small. The lobby, 3-2-1, each question on the room's clock,
+ * (@sheyyousabi/party-client), drawn small. The lobby, 3-2-1, each question on the room's clock,
  * the answer with what everyone picked and the top 5, then the podium.
  */
 import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks';
-import { PARTY_MIN_PLAYERS } from '@whosabi/game-rules';
+import { PARTY_MIN_PLAYERS } from '@sheyyousabi/game-rules';
 import {
   initialPartyView,
   partyReducer,
   PartySocket,
   socketUrl,
   type PartyView,
-} from '@whosabi/party-client';
+} from '@sheyyousabi/party-client';
 import type {
   PartyClientMessage,
   PartyQuestionMessage,
   PartyRoomState,
   PartySeat,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { API_URL, forgetSeat } from './api';
 import { category } from './categories';
 import { colourFor, initial } from './Join';

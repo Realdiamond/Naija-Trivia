@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ErrorCode, routes, Username, type HomeState, type Me } from '@whosabi/shared-types';
+import { ErrorCode, routes, Username, type HomeState, type Me } from '@sheyyousabi/shared-types';
 import { api, ApiError, errorMessage } from '../api';
 import { updateUser, useSession } from '../auth/session';
 import { useProfileDraft } from '../features/guardian/draft';

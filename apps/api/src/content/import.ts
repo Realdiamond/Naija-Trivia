@@ -15,14 +15,14 @@ import {
   initialItemRating,
   normaliseQuestionText,
   type DifficultyLevel,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import {
   CategoryId,
   ErrorCode,
   type AdminImportResponse,
   type AdminQuestionInput,
   type QuestionStatus,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { writeAudit } from '../admin/audit';
 import { withTransaction, type Pool } from '../db';
 import { ApiError } from '../errors';

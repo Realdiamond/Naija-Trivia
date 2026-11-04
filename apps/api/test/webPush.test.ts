@@ -6,7 +6,7 @@
 import { createDecipheriv, createECDH, hkdfSync, type ECDH } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { importJWK, jwtVerify } from 'jose';
-import type { WebPushKeyResponse } from '@whosabi/shared-types';
+import type { WebPushKeyResponse } from '@sheyyousabi/shared-types';
 import { ServerEvents } from '../src/events';
 import type { JobDeps } from '../src/jobs/deps';
 import { sendDuePushes } from '../src/push/dispatch';

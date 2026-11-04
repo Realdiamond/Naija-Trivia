@@ -10,23 +10,23 @@ import type {
   AdminSupportQueue,
   AdminSupportTicket,
   MySupportTickets,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { newId } from '../src/ids';
 import { bearer, createTestApp, signInGuest } from './helpers';
 
-const INBOX = 'help@whosabi.test';
+const INBOX = 'help@sheyyousabi.test';
 
 let t: Awaited<ReturnType<typeof createTestApp>>;
 let sessions: AdminSessions;
 const users: string[] = [];
 
 beforeAll(async () => {
-  t = await createTestApp({ SUPPORT_INBOX: INBOX, ADMIN_WEB_URL: 'https://admin.whosabi.test/' });
+  t = await createTestApp({ SUPPORT_INBOX: INBOX, ADMIN_WEB_URL: 'https://admin.sheyyousabi.test/' });
   sessions = new AdminSessions(t.redis, t.clock.now);
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
@@ -94,7 +94,7 @@ describe('writing to support (step 2.7p)', () => {
     expect(email.subject).toBe(`Coins or a purchase: a guest (${ticket.id})`);
     expect(email.text).toContain('I bought the big coin pack but the coins never came.');
     expect(email.text).toContain('App: android 1.2.0, Tecno Spark 10');
-    expect(email.text).toContain(`https://admin.whosabi.test/players/${p.user.id}?tab=support`);
+    expect(email.text).toContain(`https://admin.sheyyousabi.test/players/${p.user.id}?tab=support`);
 
     const row = await t.pool.query(
       'SELECT platform, app_version, device, emailed_at FROM support_tickets WHERE id = $1',

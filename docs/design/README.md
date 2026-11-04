@@ -34,7 +34,7 @@ Names, scores and numbers are sample data. Questions come from the seed file, so
 From the repo root, with Playwright and its Chromium installed:
 
 ```sh
-node docs/tools/render-screens.cjs docs/design/mockups /tmp/who-sabi-screens
+node docs/tools/render-screens.cjs docs/design/mockups /tmp/shey-you-sabi-screens
 ```
 
 It writes `png/*.png` and `Who-Sabi-screens.pdf` into the folder you name. The renderer shows each screen as it first opens; taps and toggles are not part of the images.

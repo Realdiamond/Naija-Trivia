@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   AdminAuditResponse,
   AdminRole,
@@ -10,7 +10,7 @@ import type {
   AdminUserSearchResponse,
   AdminUserSummary,
   SignInResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { newId } from '../src/ids';
 import { bearer, createTestApp, signInGuest, testUsername } from './helpers';
@@ -20,7 +20,7 @@ beforeAll(async () => {
   // The per-IP code limit is shared with the other test files in this run.
   t = await createTestApp({ OTP_SENDS_PER_IP_PER_HOUR: '10000' });
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );

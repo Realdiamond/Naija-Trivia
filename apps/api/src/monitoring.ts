@@ -6,7 +6,7 @@
  * analytics id (doc 18 §15), the same one the event pipeline uses.
  */
 import * as Sentry from '@sentry/node';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type { Config } from './config';
 
 export interface ErrorContext {

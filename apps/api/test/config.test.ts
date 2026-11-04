@@ -6,7 +6,7 @@ import { newVapidKeys } from '../src/push/webpush';
 
 const production = {
   NODE_ENV: 'production',
-  DATABASE_URL: 'postgres://db.example/whosabi',
+  DATABASE_URL: 'postgres://db.example/sheyyousabi',
   REDIS_URL: 'redis://cache.example:6379',
   JWT_PRIVATE_KEY: 'private-key-pem',
   JWT_PUBLIC_KEY: 'public-key-pem',
@@ -83,10 +83,10 @@ describe('phone sign-in settings', () => {
 describe('push settings', () => {
   const key = {
     type: 'service_account',
-    project_id: 'who-sabi',
+    project_id: 'shey-you-sabi',
     private_key_id: 'abc',
     private_key: '-----BEGIN PRIVATE KEY-----\nsecret-key-material\n-----END PRIVATE KEY-----\n',
-    client_email: 'firebase-adminsdk@who-sabi.iam.gserviceaccount.com',
+    client_email: 'firebase-adminsdk@shey-you-sabi.iam.gserviceaccount.com',
   };
 
   it('starts without Firebase, and reads the key file pasted whole', () => {
@@ -95,7 +95,7 @@ describe('push settings', () => {
       loadConfig({ ...production, FIREBASE_SERVICE_ACCOUNT: JSON.stringify(key, null, 2) })
         .firebaseServiceAccount,
     ).toEqual({
-      project_id: 'who-sabi',
+      project_id: 'shey-you-sabi',
       client_email: key.client_email,
       private_key: key.private_key,
       token_uri: 'https://oauth2.googleapis.com/token',

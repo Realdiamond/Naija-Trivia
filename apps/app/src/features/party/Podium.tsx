@@ -4,7 +4,7 @@
  */
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { PartyPodiumMessage } from '@whosabi/shared-types';
+import type { PartyPodiumMessage } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../../analytics';
 import { useT } from '../../i18n';
 import { canShare, shareText } from '../../platform/share';

@@ -14,7 +14,7 @@ import {
   toDisplayIndex,
   turnSide,
   type DuelSide,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import type {
   DuelNextAction,
   DuelPlayer,
@@ -26,7 +26,7 @@ import type {
   ReviewQuestion,
   RoundProgress,
   TiebreakView,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { DuelQuestion } from './questions';
 import {
   playerFor,

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { routes, type AdminUserSearchResponse } from '@whosabi/shared-types';
+import { routes, type AdminUserSearchResponse } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { StaffGate } from '../../features/staff/StaffGate';
 import { staffGet } from '../../features/staff/session';

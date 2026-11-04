@@ -7,8 +7,8 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import { restoreStreak, STREAK_RESTORE_EVERY_DAYS, watDate, type LostRun } from '@whosabi/game-rules';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import { restoreStreak, STREAK_RESTORE_EVERY_DAYS, watDate, type LostRun } from '@sheyyousabi/game-rules';
 import {
   ADMIN_GRANT_DAILY_LIMIT,
   AdminNoteRequest,
@@ -23,7 +23,7 @@ import {
   type AdminPlayerActionResponse,
   type AdminSessionsResponse,
   type Platform,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { loadStreak, saveStreak } from '../daily/repo';
 import { withTransaction, type Pool } from '../db';

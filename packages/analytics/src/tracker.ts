@@ -63,7 +63,7 @@ interface PersistedState {
   lastActivityAt: number | null;
 }
 
-export const TRACKER_STORAGE_KEY = 'whosabi.analytics.v1';
+export const TRACKER_STORAGE_KEY = 'sheyyousabi.analytics.v1';
 
 const MINUTE = 60_000;
 

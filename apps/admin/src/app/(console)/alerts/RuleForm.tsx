@@ -1,7 +1,7 @@
 'use client';
 /** A new threshold alert rule (step 2.7m): what to watch, when to alert, over how long, and where to. */
 import { useActionState } from 'react';
-import { ALERT_METRICS, type AlertChannel } from '@whosabi/shared-types';
+import { ALERT_METRICS, type AlertChannel } from '@sheyyousabi/shared-types';
 import { createRule, type FormState } from './actions';
 
 const IDLE: FormState = { done: null, error: null };

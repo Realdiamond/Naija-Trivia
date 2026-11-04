@@ -3,8 +3,8 @@
  * answer: those go to analytics. Signed-in players get their XP (GDD §5.1), and 100 coins for
  * each level it takes them to.
  */
-import { partyXp, type GameConfig } from '@whosabi/game-rules';
-import type { PartyGameResult, PartyMvp, PartySeatKind } from '@whosabi/shared-types';
+import { partyXp, type GameConfig } from '@sheyyousabi/game-rules';
+import type { PartyGameResult, PartyMvp, PartySeatKind } from '@sheyyousabi/shared-types';
 import { withTransaction, type Pool } from '../db';
 import type { CoinChange } from '../economy/ledger';
 import { rewardPlayer } from '../economy/rewards';

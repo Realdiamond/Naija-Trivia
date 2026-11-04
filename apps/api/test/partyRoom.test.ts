@@ -9,8 +9,8 @@ import {
   scoreAnswer,
   shuffleSeed,
   toDisplayIndex,
-} from '@whosabi/game-rules';
-import type { PartyServerMessage, PartySettings } from '@whosabi/shared-types';
+} from '@sheyyousabi/game-rules';
+import type { PartyServerMessage, PartySettings } from '@sheyyousabi/shared-types';
 import type { PartySeatClaims } from '../src/auth/tokens';
 import { PartyRoom, type FinishedGame, type PartyQuestion, type Scheduler } from '../src/party/room';
 

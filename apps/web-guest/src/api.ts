@@ -3,10 +3,10 @@
  * and a seat with a nickname (API §2.7). A seat is kept for the session under the same key as
  * the full web app's, so a reload, or opening the full app, finds it.
  */
-import type { Problem } from '@whosabi/shared-types';
-import type { PartyRoomPreview, PartySeat } from '@whosabi/shared-types/party-protocol';
+import type { Problem } from '@sheyyousabi/shared-types';
+import type { PartyRoomPreview, PartySeat } from '@sheyyousabi/shared-types/party-protocol';
 // Entry points with no runtime dependencies: the validation library stays out of this bundle.
-import { routes } from '@whosabi/shared-types/routes';
+import { routes } from '@sheyyousabi/shared-types/routes';
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
@@ -45,7 +45,7 @@ export const join = (code: string, nickname: string) =>
     body: JSON.stringify({ nickname }),
   });
 
-const STORE_KEY = 'whosabi.party.seats';
+const STORE_KEY = 'sheyyousabi.party.seats';
 
 function seats(): Record<string, PartySeat> {
   try {

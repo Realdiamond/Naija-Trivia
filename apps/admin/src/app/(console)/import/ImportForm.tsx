@@ -4,7 +4,7 @@
  * listed by line, so the file can be fixed in the question bank and tried again.
  */
 import { useState, useTransition } from 'react';
-import type { AdminImportResponse } from '@whosabi/shared-types';
+import type { AdminImportResponse } from '@sheyyousabi/shared-types';
 import { STATUS_LABEL } from '../../../lib/content';
 import { importCsv } from '../questions/actions';
 

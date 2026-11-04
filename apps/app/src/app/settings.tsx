@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, type Me, type UpdateMeRequest } from '@whosabi/shared-types';
+import { routes, type Me, type UpdateMeRequest } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { trackEvent } from '../analytics';
 import { signOut, useSession } from '../auth/session';

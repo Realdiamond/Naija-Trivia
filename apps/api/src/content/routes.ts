@@ -1,7 +1,7 @@
 /** Categories, and player reports on a question (doc 09 §2.4, PRD US-9). */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { QuestionReportRequest, type CategoriesResponse } from '@whosabi/shared-types';
+import { QuestionReportRequest, type CategoriesResponse } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { parse } from '../errors';

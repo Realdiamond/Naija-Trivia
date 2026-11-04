@@ -13,7 +13,7 @@
  * Raw analytics events go with the analytics loader (ANALYTICS_RETENTION_DAYS); the admin audit
  * log is kept 6 years and the app's database role cannot delete from it.
  */
-import { watDate } from '@whosabi/game-rules';
+import { watDate } from '@sheyyousabi/game-rules';
 import type { Pool } from '../db';
 import type { JobDeps } from './deps';
 
