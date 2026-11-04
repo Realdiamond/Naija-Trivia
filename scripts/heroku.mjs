@@ -1,6 +1,6 @@
 /**
  * Heroku entry points (build plan step 1.6, docs/deploy/heroku.md). One repository makes two
- * Heroku apps, told apart by WHOSABI_APP:
+ * Heroku apps, told apart by SHEYYOUSABI_APP:
  *   game   (default)  web: the API, serving the web app and the event intake from one origin;
  *                     worker: the worker; release: database migrations
  *   admin             web: the admin console
@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const app = process.env.WHOSABI_APP ?? 'game';
+const app = process.env.SHEYYOUSABI_APP ?? 'game';
 const step = process.argv[2];
 const api = path.join(repo, 'apps/api');
 const admin = path.join(repo, 'apps/admin');
@@ -73,7 +73,7 @@ const plans = {
 const plan = plans[app]?.[step];
 if (!plan) {
   console.error(
-    `Unknown WHOSABI_APP "${app}" or step "${step}". Use game|admin and build|release|web|worker.`,
+    `Unknown SHEYYOUSABI_APP "${app}" or step "${step}". Use game|admin and build|release|web|worker.`,
   );
   process.exit(1);
 }

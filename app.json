@@ -11,7 +11,7 @@
   },
   "addons": [{ "plan": "heroku-postgresql:essential-0" }, { "plan": "heroku-redis:mini" }],
   "env": {
-    "WHOSABI_APP": { "description": "Which app this is: game (this one) or admin.", "value": "game" },
+    "SHEYYOUSABI_APP": { "description": "Which app this is: game (this one) or admin.", "value": "game" },
     "NODE_ENV": { "value": "production" },
     "PGSSLMODE": {
       "description": "Heroku Postgres needs TLS with a certificate Node can't check.",

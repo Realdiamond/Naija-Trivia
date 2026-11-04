@@ -8,8 +8,8 @@ Two Heroku apps built from this one repository:
 
 | Heroku app | What it runs | Address (example) |
 |---|---|---|
-| **Game** (`WHOSABI_APP=game`) | `web`: the API, which also serves the web app, takes the analytics events and runs the party rooms; `worker`: duel expiry, turn reminders, question stats, analytics loading. Migrations run on every release | `https://sheyyousabi-staging-1234.herokuapp.com` |
-| **Admin** (`WHOSABI_APP=admin`) | `web`: the staff admin console | `https://sheyyousabi-admin-staging-5678.herokuapp.com` |
+| **Game** (`SHEYYOUSABI_APP=game`) | `web`: the API, which also serves the web app, takes the analytics events and runs the party rooms; `worker`: duel expiry, turn reminders, question stats, analytics loading. Migrations run on every release | `https://sheyyousabi-staging-1234.herokuapp.com` |
+| **Admin** (`SHEYYOUSABI_APP=admin`) | `web`: the staff admin console | `https://sheyyousabi-admin-staging-5678.herokuapp.com` |
 
 The web app and the API share one address on purpose: the sign-in cookie only works when they do, and `herokuapp.com` treats every app as a separate site.
 
@@ -48,7 +48,7 @@ It prints a `heroku config:set …` command with a new key pair, the analytics k
 
 ```sh
 heroku config:set --app sheyyousabi-staging \
-  WHOSABI_APP=game NODE_ENV=production \
+  SHEYYOUSABI_APP=game NODE_ENV=production \
   PGSSLMODE=no-verify REDIS_TLS_VERIFY=false EVENTS_IN_API=true \
   PUBLIC_WEB_URL=https://sheyyousabi-staging-1234.herokuapp.com \
   CORS_ORIGINS=https://sheyyousabi-staging-1234.herokuapp.com
@@ -109,7 +109,7 @@ heroku run --app sheyyousabi-staging \
 heroku create sheyyousabi-admin-staging --region eu
 heroku buildpacks:set heroku/nodejs --app sheyyousabi-admin-staging
 heroku config:set --app sheyyousabi-admin-staging \
-  WHOSABI_APP=admin NODE_ENV=production \
+  SHEYYOUSABI_APP=admin NODE_ENV=production \
   API_URL=https://sheyyousabi-staging-1234.herokuapp.com \
   ADMIN_GOOGLE_CLIENT_ID=5678-xyz.apps.googleusercontent.com
 heroku config:set --app sheyyousabi-staging ADMIN_GOOGLE_CLIENT_IDS=5678-xyz.apps.googleusercontent.com

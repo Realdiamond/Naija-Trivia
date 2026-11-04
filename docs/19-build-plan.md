@@ -162,7 +162,7 @@ Left for later on purpose (step 2.7): Overview and Live, analytics dashboards, t
 ### Step 1.6 · Staging on Heroku ✅
 Heroku in the Europe region, decided on 28 Oct 2026 instead of AWS to save cost. Docs: [07 §5](07-system-architecture.md) (its "leaner option"), [TRD §7](06-TRD.md), and the step-by-step [deployment guide](deploy/heroku.md).
 
-- ✅ Two Heroku apps from one repository, told apart by `WHOSABI_APP`: **game** (`web`: the API; `worker`: the worker; migrations in the release phase) and **admin** (`web`: the console). `Procfile`, `app.json` (add-ons, settings and formation for the game app) and `scripts/heroku.mjs` hold it together; `heroku-postbuild` builds only what each app needs
+- ✅ Two Heroku apps from one repository, told apart by `SHEYYOUSABI_APP`: **game** (`web`: the API; `worker`: the worker; migrations in the release phase) and **admin** (`web`: the console). `Procfile`, `app.json` (add-ons, settings and formation for the game app) and `scripts/heroku.mjs` hold it together; `heroku-postbuild` builds only what each app needs
 - ✅ The web app is served by the API from the same address (`WEB_APP_DIR`), with long caching for hashed bundles and the app's page for any other path. One address keeps the refresh cookie first-party, which `herokuapp.com` would otherwise block between two apps
 - ✅ The event intake runs inside the API (`EVENTS_IN_API`), so there is no ingest app to pay for; the ingest service stays for later and both share the same code
 - ✅ Heroku Postgres and Key-Value Store over TLS (`PGSSLMODE=no-verify`, `REDIS_TLS_VERIFY=false`)
