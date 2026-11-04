@@ -8,14 +8,18 @@ Two Heroku apps built from this one repository:
 
 | Heroku app | What it runs | Address (example) |
 |---|---|---|
-| **Game** (`WHOSABI_APP=game`) | `web`: the API, which also serves the web app, takes the analytics events and runs the party rooms; `worker`: duel expiry, turn reminders, question stats, analytics loading. Migrations run on every release | `https://sheyyousabi-staging-1234.herokuapp.com` |
-| **Admin** (`WHOSABI_APP=admin`) | `web`: the staff admin console | `https://sheyyousabi-admin-staging-5678.herokuapp.com` |
+| **Game** (`SHEYYOUSABI_APP=game`) | `web`: the API, which also serves the web app, takes the analytics events and runs the party rooms; `worker`: duel expiry, turn reminders, question stats, analytics loading. Migrations run on every release | `https://sheyyousabi-staging-1234.herokuapp.com` |
+| **Admin** (`SHEYYOUSABI_APP=admin`) | `web`: the staff admin console | `https://sheyyousabi-admin-staging-5678.herokuapp.com` |
 
 The web app and the API share one address on purpose: the sign-in cookie only works when they do, and `herokuapp.com` treats every app as a separate site.
 
-Keep the game app at **one web dyno**. Party rooms live in the memory of the dyno that runs them, and Heroku can't send a player to a particular dyno, so a second web dyno would split the rooms. One Basic dyno holds hundreds of players at once. A restart or deploy ends the rooms that are playing (players are told the room closed), so deploy when nobody is mid-party.
+Keep the game app at **one web dyno**. Party rooms live in the memory of the dyno that runs them, and Heroku can't send a player to a particular dyno, so a second web dyno would split the rooms. One dyno holds hundreds of players at once. A restart or deploy ends the rooms that are playing (players are told the room closed), so deploy when nobody is mid-party.
 
-**Monthly cost, roughly** (check [Heroku pricing](https://www.heroku.com/pricing), it changes): 3 Basic dynos (game web, game worker, admin web) at about US$7 each, Heroku Postgres Essential-0 at about US$5, and Heroku Key-Value Store Mini at about US$3. **About US$29 a month** in total. Eco dynos are cheaper but sleep when idle, which stops the worker.
+**Monthly cost** (check [Heroku pricing](https://www.heroku.com/pricing), it changes): the Eco dyno plan at US$5, Heroku Postgres Essential-0 at US$5 and Heroku Key-Value Store Mini at US$3. **US$13 a month**, which the GitHub Student credit (US$13 a month) pays for. The Eco plan is 1,000 dyno hours a month shared by every Eco dyno on the account, so it covers the game web, the game worker and the admin web together.
+
+Heroku has no spending limit to set, but nothing here is billed by use: each item has a fixed monthly price, so the bill only goes up if someone adds or upgrades something (a Basic dyno, a second dyno, a bigger database, or any add-on not made by Heroku, which the credit doesn't cover). When the 1,000 hours run out, the Eco apps sleep until the next month instead of costing more.
+
+Eco dynos sleep after 30 minutes with no visits, and the worker sleeps with the web dyno. While the app sleeps, the worker's jobs (reminders and pushes, ending overdue duels, picking the Daily) wait until someone opens it, and that first visit takes a few seconds while it wakes. That is fine for testing. Before launch, move to Basic dynos, which never sleep (about US$7 each, about US$29 a month in all): `heroku ps:scale web=1:basic worker=1:basic`.
 
 ## Before you start
 
@@ -48,7 +52,7 @@ It prints a `heroku config:set …` command with a new key pair, the analytics k
 
 ```sh
 heroku config:set --app sheyyousabi-staging \
-  WHOSABI_APP=game NODE_ENV=production \
+  SHEYYOUSABI_APP=game NODE_ENV=production \
   PGSSLMODE=no-verify REDIS_TLS_VERIFY=false EVENTS_IN_API=true \
   PUBLIC_WEB_URL=https://sheyyousabi-staging-1234.herokuapp.com \
   CORS_ORIGINS=https://sheyyousabi-staging-1234.herokuapp.com
@@ -82,7 +86,7 @@ git push heroku main
 The build installs everything, builds the API, the web app and the light party client (what party links open in a browser), and then runs the database migrations (the release phase). It takes about 5–10 minutes. Then start both processes:
 
 ```sh
-heroku ps:scale web=1:basic worker=1:basic --app sheyyousabi-staging
+heroku ps:scale web=1:eco worker=1:eco --app sheyyousabi-staging
 ```
 
 Open the app's address: you should see the green welcome screen.
@@ -109,7 +113,7 @@ heroku run --app sheyyousabi-staging \
 heroku create sheyyousabi-admin-staging --region eu
 heroku buildpacks:set heroku/nodejs --app sheyyousabi-admin-staging
 heroku config:set --app sheyyousabi-admin-staging \
-  WHOSABI_APP=admin NODE_ENV=production \
+  SHEYYOUSABI_APP=admin NODE_ENV=production \
   API_URL=https://sheyyousabi-staging-1234.herokuapp.com \
   ADMIN_GOOGLE_CLIENT_ID=5678-xyz.apps.googleusercontent.com
 heroku config:set --app sheyyousabi-staging ADMIN_GOOGLE_CLIENT_IDS=5678-xyz.apps.googleusercontent.com
@@ -122,7 +126,7 @@ Deploy the same repository to it (GitHub in the dashboard, or `git push` to its 
 ```sh
 heroku git:remote --app sheyyousabi-admin-staging --remote heroku-admin
 git push heroku-admin main
-heroku ps:scale web=1:basic --app sheyyousabi-admin-staging
+heroku ps:scale web=1:eco --app sheyyousabi-admin-staging
 ```
 
 Open its address and sign in with Google. Add more staff on **Staff and roles**.
