@@ -9,7 +9,7 @@
  *   an editor decides, and the team gets a staff alert. A flag is filed once per question and kind:
  *   an editor who keeps the question as it is won't see it again.
  */
-import { accuracyFlag, answerKeySuspect, levelsByQuintile, watDate } from '@whosabi/game-rules';
+import { accuracyFlag, answerKeySuspect, levelsByQuintile, watDate } from '@sheyyousabi/game-rules';
 import { raiseStaffAlert } from '../admin/alerts';
 import { writeAudit } from '../admin/audit';
 import { addHistory } from '../content/bank';

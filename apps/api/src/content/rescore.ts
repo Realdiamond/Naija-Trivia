@@ -23,7 +23,7 @@ import {
   scoreAnswer,
   watDate,
   type GameConfig,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import { recordResult } from '../daily/boards';
 import { rankDaily, rankWeek } from '../daily/repo';
 import { withTransaction, type PoolClient } from '../db';

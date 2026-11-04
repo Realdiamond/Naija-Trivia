@@ -7,8 +7,8 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import { addDays, watDate } from '@whosabi/game-rules';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import { addDays, watDate } from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
   SegmentDefinition,
@@ -18,7 +18,7 @@ import {
   type AdminSegment,
   type AdminSegmentExport,
   type AdminSegmentsResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import type { Pool } from '../db';
 import { ApiError, conflict, notFound, parse } from '../errors';
@@ -320,7 +320,7 @@ export function adminSegmentRoutes(app: FastifyInstance, deps: AppDeps, ctx: Adm
     );
     return reply
       .type('text/csv; charset=utf-8')
-      .header('content-disposition', `attachment; filename="whosabi-segment-${found.segment_id}.csv"`)
+      .header('content-disposition', `attachment; filename="sheyyousabi-segment-${found.segment_id}.csv"`)
       .send(['player,platform,home_state,age_band', ...lines].join('\n') + '\n');
   });
 }

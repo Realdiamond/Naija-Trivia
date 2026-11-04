@@ -1,7 +1,7 @@
 import { generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import type { RewardedAdStatus, Wallet, WalletHistory } from '@whosabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import type { RewardedAdStatus, Wallet, WalletHistory } from '@sheyyousabi/shared-types';
 import { GoogleAdKeys, type AdKeys } from '../src/economy/ads';
 import { bearer, createTestApp, signInGuest } from './helpers';
 

@@ -1,7 +1,7 @@
 # 09 · API & Realtime Protocol
 
 **Version:** 1.1 · **Date:** 15 Oct 2026 · *1.1 adds web sessions, web payments, event ingest and the admin API*
-**Base URL:** `https://api.whosabi.ng/v1` · **Realtime:** `wss://api.whosabi.ng/v1/party/socket` (party rooms, §3)
+**Base URL:** `https://api.sheyyousabi.app/v1` · **Realtime:** `wss://api.sheyyousabi.app/v1/party/socket` (party rooms, §3)
 **Source of truth:** Zod schemas in `packages/shared-types` generate the OpenAPI 3.1 spec (`/v1/openapi.json`) and the TS clients.
 
 ---
@@ -13,7 +13,7 @@
 - **Versioning:** URL major version. Additive changes don't bump it. Clients send `X-App-Version`, and the server can answer `426 Upgrade Required` with a store link.
 - **Errors** (RFC 9457 problem+json):
 ```json
-{ "type": "https://whosabi.ng/errors/turn-not-yours", "title": "It is not your turn", "status": 409,
+{ "type": "https://sheyyousabi.app/errors/turn-not-yours", "title": "It is not your turn", "status": 409,
   "code": "TURN_NOT_YOURS", "detail": "Chidi is still playing round 2.", "request_id": "req_01J..." }
 ```
 - **Pagination:** cursor based, `?cursor=…&limit=20`.
@@ -49,7 +49,7 @@ A token that is sent but expired is a `401` before the code is used, so the app 
 |---|---|---|
 | GET | `/me` | Profile, settings, age band, level with XP progress, rating and tier, `staff` (an owner or admin playing with their staff Google account: the app shows the Staff tab, step 2.9a) `push_off` (kinds of push switched off) and `notices` (step 2.7d: a moderator's warning, or the username taken away, until seen). Balances, entitlements and flags join with their steps |
 | GET | `/me/stats` | Step 2.11. The Profile's numbers: `{duels: {played, won, lost, drawn}, daily: {played, streak, best_streak}, party: {played, won}, practice: {games}, categories: [{category_id, answered, correct}]}`. Duels count once finished or forfeited; the streak is as it stands today (0 once it can't be saved); categories add up the player's duel and Daily answers, most answered first |
-| GET | `/me/friend-code` | Step 2.12. `{url, svg}`: the player's `whosabi.ng/u/{username}` link and it as a QR code (SVG) that friends scan with their phone's camera. Accounts with a username (`403 ACCOUNT_REQUIRED` otherwise); 30 a minute |
+| GET | `/me/friend-code` | Step 2.12. `{url, svg}`: the player's `sheyyousabi.app/u/{username}` link and it as a QR code (SVG) that friends scan with their phone's camera. Accounts with a username (`403 ACCOUNT_REQUIRED` otherwise); 30 a minute |
 | POST | `/me/notices/{id}/seen` | Step 2.7d. The player read a notice → `204`. A banned player can't sign in or refresh: sign-in is `403 ACCOUNT_UNAVAILABLE` saying until when and how to appeal; a ban with an end lifts itself the next time they try |
 | PATCH | `/me` | `{username?, avatar_id?, home_state?, language?, data_saver?, family_mode?, discoverable?, push_off?}`, all optional. `push_off` lists the kinds switched off, from `duels`, `friends` and `daily` (step 2.5c); the push job drops those (`muted`) on every device. `data_saver` is `true` or `false` for the player's choice, or `null` for automatic, where the app turns it on when the phone or browser says data is tight (step 2.8b); `GET /me` returns it the same way. The username needs an account and is chosen once (`USERNAME_LOCKED`; support changes it): 3–20 letters, digits or `_`, unique ignoring case (`USERNAME_TAKEN`), and filtered for offensive and official-looking names (`USERNAME_NOT_ALLOWED`). Restricted (13–17) accounts can't turn family mode off or become discoverable |
 | POST | `/me/age` | `{age_band: under_13 | 13_17 | 18_plus}`. One-time (`AGE_ALREADY_SET`; changes go through support). `under_13` is refused (`AGE_NOT_ALLOWED`). `13_17` makes the account restricted (doc 10 §3.3): family mode on, not discoverable; a guest who answers 13–17 becomes a restricted account when they sign up. A restricted account then needs a parent's or guardian's consent (`guardian: "needed"` on `/me`, step 2.8d): until it's given, a username or anything under `/friends` is refused (`GUARDIAN_CONSENT_REQUIRED`) |
@@ -309,22 +309,22 @@ A player who drops and comes back within a question gets it again, timed from wh
 ## 5. Deep links
 | URL | App route | Web fallback |
 |---|---|---|
-| `whosabi.ng/d/{token}` | `/duel/accept/{token}` | **Web app**: challenger card, then play your turn in the browser (or get the app) |
-| `whosabi.ng/r/{CODE}` | `/party/join/{CODE}` | **Web party client** (`apps/web-guest`: play in the browser with a nickname); `/r/{CODE}?app=1` opens the room in the full web app, where a signed-in player joins as themselves |
-| `whosabi.ng/u/{username}` | `/u/{username}` | **Web app** (step 2.12): the player's card; an account adds them as a friend or challenges them, a guest is asked to sign up. It is the player's friend code: the link, or the QR code of it, from `GET /v1/me/friend-code` |
-| `whosabi.ng/daily/{n}` | `/daily` | **Web app**: play today's Daily |
-| `whosabi.ng/l/{invite}` | `/league/join/{invite}` | Web app: join the league |
+| `sheyyousabi.app/d/{token}` | `/duel/accept/{token}` | **Web app**: challenger card, then play your turn in the browser (or get the app) |
+| `sheyyousabi.app/r/{CODE}` | `/party/join/{CODE}` | **Web party client** (`apps/web-guest`: play in the browser with a nickname); `/r/{CODE}?app=1` opens the room in the full web app, where a signed-in player joins as themselves |
+| `sheyyousabi.app/u/{username}` | `/u/{username}` | **Web app** (step 2.12): the player's card; an account adds them as a friend or challenges them, a guest is asked to sign up. It is the player's friend code: the link, or the QR code of it, from `GET /v1/me/friend-code` |
+| `sheyyousabi.app/daily/{n}` | `/daily` | **Web app**: play today's Daily |
+| `sheyyousabi.app/l/{invite}` | `/league/join/{invite}` | Web app: join the league |
 
 The link service serves OG tags (`og:title`, `og:description`, and `og:image` 1200×630 ≤ 300 KB) to link-preview bots, so WhatsApp shows a rich preview. People are sent on to the app if it is installed, or to the web app if not.
 
-**At launch (step 2.5a)** the API is the link service, since it serves the web app from the same origin (Heroku): every page of the web app gets its OG and Twitter tags in `index.html`. A challenge link names the challenger ("tolu don challenge you on Who Sabi?"; "Someone" for guests and 13–17s), a Daily link names the Daily, and every other page gets the game's own preview. Links to the app's paths open the installed app through Android App Links and iOS Universal Links:
+**At launch (step 2.5a)** the API is the link service, since it serves the web app from the same origin (Heroku): every page of the web app gets its OG and Twitter tags in `index.html`. A challenge link names the challenger ("tolu don challenge you on Shey You Sabi?"; "Someone" for guests and 13–17s), a Daily link names the Daily, and every other page gets the game's own preview. Links to the app's paths open the installed app through Android App Links and iOS Universal Links:
 
 | Path | Who | Returns |
 |---|---|---|
 | `GET /og/default.png`, `/og/invite/{token}.png`, `/og/daily/{n}.png` | Anyone, 60 a minute per IP | The preview pictures, 1200×630 PNG, `public` cache (5 minutes for invites, a day for the rest); 404 for invites and Dailies that don't exist (or haven't started) |
 | `GET /v1/share/duels/{id}/card.png` | The duel's two players, 20 a minute | The result for WhatsApp Status (mockup 14), 1080×1920 PNG, `private`; 409 until the duel is over |
 | `GET /v1/share/daily/{n}/card.png` | The player who finished it | Their Daily for Status: score, time, coloured squares, streak and the share beaten, never the answers; 409 until finished |
-| `GET /.well-known/assetlinks.json` | Android | The app (`ng.whosabi.app`) and its signing certificates from `ANDROID_CERT_SHA256`; an empty list while unset |
-| `GET /.well-known/apple-app-site-association` | iOS | `/d/*`, `/daily/*`, `/duel/*`, `/u/*` for `{APPLE_TEAM_ID}.ng.whosabi.app`; 404 while unset |
+| `GET /.well-known/assetlinks.json` | Android | The app (`ng.sheyyousabi.app`) and its signing certificates from `ANDROID_CERT_SHA256`; an empty list while unset |
+| `GET /.well-known/apple-app-site-association` | iOS | `/d/*`, `/daily/*`, `/duel/*`, `/u/*` for `{APPLE_TEAM_ID}.ng.sheyyousabi.app`; 404 while unset |
 
 Pictures name only players with a public name: a guest or a 13–17 shows as "Player". When the web app moves to its own origin, the edge sends `/og/` and `/.well-known/` to the API as it does `/v1/`.

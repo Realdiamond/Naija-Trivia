@@ -11,7 +11,7 @@ import type {
   PartyRevealMessage,
   PartyRoomState,
   PartyServerMessage,
-} from '@whosabi/shared-types/party-protocol';
+} from '@sheyyousabi/shared-types/party-protocol';
 import type { PartyEnd, PartySocketStatus } from './socket';
 
 export interface PartyView {

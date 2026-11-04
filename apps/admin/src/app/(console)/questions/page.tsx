@@ -3,7 +3,7 @@
  * plays. Writers see their own; editors can publish approved questions in a batch.
  */
 import Link from 'next/link';
-import type { AdminProfile, AdminQuestionListResponse, QuestionStatus } from '@whosabi/shared-types';
+import type { AdminProfile, AdminQuestionListResponse, QuestionStatus } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
 import { CATEGORY_NAME, percent, STATUS_LABEL, STATUS_TONE } from '../../../lib/content';
 import { watDateTime } from '../../../lib/format';

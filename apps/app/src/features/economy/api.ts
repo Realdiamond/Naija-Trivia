@@ -1,6 +1,6 @@
 /** The wallet (doc 09 §2.8): coins on Home, and what moved them on the Coins screen. */
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { routes, type RewardedAdStatus, type Wallet, type WalletHistory } from '@whosabi/shared-types';
+import { routes, type RewardedAdStatus, type Wallet, type WalletHistory } from '@sheyyousabi/shared-types';
 import { api } from '../../api';
 
 export const walletKeys = {

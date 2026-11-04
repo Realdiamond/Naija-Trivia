@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import type { DuelNextAction, DuelView } from '@whosabi/shared-types';
+import type { DuelNextAction, DuelView } from '@sheyyousabi/shared-types';
 import { ApiError, errorMessage } from '../../api';
 import { useSession } from '../../auth/session';
 import { duelKeys, useDuel } from '../../features/duels/api';

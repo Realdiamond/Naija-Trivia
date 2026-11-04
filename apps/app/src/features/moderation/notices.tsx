@@ -1,10 +1,10 @@
 /**
- * What the Who Sabi team told the player (build plan step 2.7d): a moderator's warning on Home,
+ * What the Shey You Sabi team told the player (build plan step 2.7d): a moderator's warning on Home,
  * and why they are picking a new username. Each shows until the player says they have seen it.
  */
 import { StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { routes, type PlayerNotice } from '@whosabi/shared-types';
+import { routes, type PlayerNotice } from '@sheyyousabi/shared-types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';

@@ -14,7 +14,7 @@ import {
   type LiveFeed,
   type LiveOnline,
   type LiveRooms,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { notFound, parse } from '../errors';
 import type { PartyRooms } from '../party/registry';

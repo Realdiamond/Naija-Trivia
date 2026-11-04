@@ -1,6 +1,6 @@
 /** A finished round, question by question (mockup 12): the right answer, both players, the fact. */
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import type { DuelView, ReviewQuestion } from '@whosabi/shared-types';
+import type { DuelView, ReviewQuestion } from '@sheyyousabi/shared-types';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/icons';

@@ -4,7 +4,7 @@
  * needed, and dismisses or marks the flag acted on. Nothing bans anyone automatically.
  */
 import Link from 'next/link';
-import { routes, type AdminIntegrityResponse } from '@whosabi/shared-types';
+import { routes, type AdminIntegrityResponse } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';
 import { Review } from './Review';

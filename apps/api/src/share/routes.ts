@@ -3,7 +3,7 @@
  *
  * - /og/…: the link-preview pictures WhatsApp and X fetch, public and cached.
  * - /v1/share/…: Status pictures of a finished duel or Daily, for the players in it only.
- * - /.well-known/…: the files that let Android and iOS open whosabi.ng links in the app.
+ * - /.well-known/…: the files that let Android and iOS open sheyyousabi.app links in the app.
  */
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import { notFound, parse } from '../errors';
 import { ShareService } from './service';
 
 /** The app's id on both stores (apps/app/app.json). */
-export const APP_ID = 'ng.whosabi.app';
+export const APP_ID = 'ng.sheyyousabi.app';
 
 const DuelParams = z.object({ duelId: z.string().min(3).max(40) });
 const DailyParams = z.object({ dailyId: z.coerce.number().int().positive().max(1_000_000) });
@@ -70,7 +70,7 @@ export function shareRoutes(app: FastifyInstance, deps: AppDeps): void {
     return png(reply, await share.dailyCard(dailyId, auth.userId, request), 'private, max-age=300');
   });
 
-  // Android App Links: whosabi.ng links open the app once it is installed, with no chooser.
+  // Android App Links: sheyyousabi.app links open the app once it is installed, with no chooser.
   app.get('/.well-known/assetlinks.json', async (_request, reply) => {
     void reply.header('cache-control', 'public, max-age=3600');
     const fingerprints = deps.config.androidCertSha256;

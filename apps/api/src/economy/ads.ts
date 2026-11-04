@@ -5,7 +5,7 @@
  * transaction id), and only the first 10 a WAT day pay.
  */
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
-import { watDate } from '@whosabi/game-rules';
+import { watDate } from '@sheyyousabi/game-rules';
 import type { AppDeps } from '../app';
 import { configOf } from '../liveops/store';
 import { withTransaction, type Pool, type PoolClient } from '../db';

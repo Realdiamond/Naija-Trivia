@@ -23,11 +23,11 @@ App
     └── Settings → Data Saver · Language · Notifications · Family mode · Privacy · Delete account
 ```
 
-**Web app** (`whosabi.ng`): the same tree as the app. On phones it looks and works like the app; from 1024 px wide, the tab bar becomes a side navigation (§3.5).
+**Web app** (`sheyyousabi.app`): the same tree as the app. On phones it looks and works like the app; from 1024 px wide, the tab bar becomes a side navigation (§3.5).
 
-**Web party client** (`whosabi.ng/r/{CODE}`): Nickname (or "Have an account?", which opens the room in the full web app to join as yourself) → Lobby → Game → Results → "Keep playing in your browser" or "Get the app".
+**Web party client** (`sheyyousabi.app/r/{CODE}`): Nickname (or "Have an account?", which opens the room in the full web app to join as yourself) → Lobby → Game → Results → "Keep playing in your browser" or "Get the app".
 
-**Admin console** (`admin.whosabi.ng`, staff only): see §8 and doc 18 §4.
+**Admin console** (`admin.sheyyousabi.app`, staff only): see §8 and doc 18 §4.
 
 ---
 
@@ -66,7 +66,7 @@ sequenceDiagram
   alt Chidi has app
     S-->>B: Push "Tolu don challenge you! 🔥"
   else Chidi not on app
-    A->>W: Share link whosabi.ng/d/{token}
+    A->>W: Share link sheyyousabi.app/d/{token}
     W-->>B: Link preview card
     B->>S: Opens link → install (deferred deep link) or web preview
   end

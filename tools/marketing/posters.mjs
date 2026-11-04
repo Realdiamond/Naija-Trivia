@@ -87,7 +87,7 @@ const teaser = page(
     ${band(W, 108)}
     <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:70px 64px 60px;text-align:center">
       <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
-        <div class="display" style="font-size:200px;color:#fff">Who Sabi?</div>
+        <div class="display" style="font-size:200px;color:#fff">Shey You Sabi?</div>
         <div style="font-size:50px;color:${C.gold};font-weight:800;letter-spacing:2px">NAIJA TRIVIA DUELS 🇳🇬</div>
       </div>
       <div class="display" style="font-size:96px;color:#fff">Think say you<br>sabi pass your guy?</div>
@@ -107,7 +107,7 @@ const square = page(
   <div style="display:flex;flex-direction:column;height:100%">
     ${band(W, 72)}
     <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:44px 56px 40px;text-align:center">
-      <div class="display" style="font-size:168px;color:#fff">Who Sabi?</div>
+      <div class="display" style="font-size:168px;color:#fff">Shey You Sabi?</div>
       <div class="display" style="font-size:74px;color:#fff">Who sabi pass? 🇳🇬</div>
       <div style="font-size:40px;color:${C.greenTint};line-height:1.3">Naija trivia duels with your people:<br>slang, Nollywood, music, food and more.</div>
       ${chips(30)}
@@ -126,7 +126,7 @@ function questionPoster(q, answer) {
     ${band(W, 108)}
     <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:60px 60px 56px">
       <div style="display:flex;align-items:center;justify-content:space-between">
-        <div class="display" style="font-size:92px;color:#fff">Who Sabi?</div>
+        <div class="display" style="font-size:92px;color:#fff">Shey You Sabi?</div>
         <span class="chip" style="background:${q.cat[2]};font-size:36px">${q.cat[0]} ${q.cat[1]}</span>
       </div>
       <div class="display" style="font-size:${answer ? 104 : 90}px;color:#fff;text-align:center;white-space:nowrap">${answer ? 'Did you sabi? ✅' : 'Who sabi this one? 🤔'}</div>
@@ -154,10 +154,10 @@ async function shoot(html, w, h, file) {
   await p.close();
   console.log(file);
 }
-await shoot(teaser, W, STATUS, 'whosabi-status-coming-soon.png');
-await shoot(square, W, W, 'whosabi-square-coming-soon.png');
+await shoot(teaser, W, STATUS, 'sheyyousabi-status-coming-soon.png');
+await shoot(square, W, W, 'sheyyousabi-square-coming-soon.png');
 for (const [i, q] of QUESTIONS.entries()) {
-  await shoot(questionPoster(q, false), W, STATUS, `whosabi-question-${i + 1}-${q.slug}.png`);
-  await shoot(questionPoster(q, true), W, STATUS, `whosabi-question-${i + 1}-${q.slug}-answer.png`);
+  await shoot(questionPoster(q, false), W, STATUS, `sheyyousabi-question-${i + 1}-${q.slug}.png`);
+  await shoot(questionPoster(q, true), W, STATUS, `sheyyousabi-question-${i + 1}-${q.slug}-answer.png`);
 }
 await browser.close();

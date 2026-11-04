@@ -18,7 +18,7 @@ import {
   normalizeNigerianPhone,
   type Me,
   type OtpSendResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { maskEmail, type EmailSender, type OutgoingEmail } from '../auth/email';
@@ -39,33 +39,33 @@ const askerKey = (requestId: string) => `guardian:asker:${requestId}`;
 
 /** Short enough for one or two text messages. */
 export function guardianText(code: string): string {
-  return `A child wants to play Who Sabi? (Naija trivia, 13+) and asked you to agree. If you do, give them this code: ${code}. It expires in 10 minutes. Not yours? Ignore this.`;
+  return `A child wants to play Shey You Sabi? (Naija trivia, 13+) and asked you to agree. If you do, give them this code: ${code}. It expires in 10 minutes. Not yours? Ignore this.`;
 }
 
 export function guardianEmail(to: string, code: string): OutgoingEmail {
   const lines = [
-    'A child in your care wants to play Who Sabi?, a Naija trivia game for ages 13 and up, and asked you to agree.',
+    'A child in your care wants to play Shey You Sabi?, a Naija trivia game for ages 13 and up, and asked you to agree.',
     '',
     'Players under 18 get a restricted account: family-safe questions only, no name on public leaderboards, never findable by their phone number, and no personalised ads.',
     '',
     `If you agree, give them this code: ${code}. It expires in 10 minutes.`,
     '',
-    'You can withdraw your consent at any time by writing to help@whosabi.ng; we then delete the account.',
+    'You can withdraw your consent at any time by writing to help@sheyyousabi.app; we then delete the account.',
     "If you don't know what this is about, ignore this email.",
   ];
   return {
     to,
-    subject: `${code}: a child wants to play Who Sabi?`,
+    subject: `${code}: a child wants to play Shey You Sabi?`,
     text: lines.join('\n'),
     html: `<!doctype html>
 <html><body style="margin:0;padding:24px;background:#FFFDF7;font-family:Arial,Helvetica,sans-serif;color:#14231B">
 <table role="presentation" width="100%" style="max-width:520px;margin:0 auto">
-<tr><td style="font-size:22px;font-weight:bold;color:#008751;padding-bottom:16px">Who Sabi?</td></tr>
+<tr><td style="font-size:22px;font-weight:bold;color:#008751;padding-bottom:16px">Shey You Sabi?</td></tr>
 <tr><td style="font-size:16px;padding-bottom:12px">${lines[0]}</td></tr>
 <tr><td style="font-size:14px;padding-bottom:12px">${lines[2]}</td></tr>
 <tr><td style="font-size:16px;padding-bottom:8px">If you agree, give them this code:</td></tr>
 <tr><td style="font-size:36px;font-weight:bold;letter-spacing:8px;padding:16px;background:#E3F3EA;border-radius:12px;text-align:center">${code}</td></tr>
-<tr><td style="font-size:14px;padding-top:16px">It expires in 10 minutes. You can withdraw your consent at any time by writing to help@whosabi.ng; we then delete the account.</td></tr>
+<tr><td style="font-size:14px;padding-top:16px">It expires in 10 minutes. You can withdraw your consent at any time by writing to help@sheyyousabi.app; we then delete the account.</td></tr>
 <tr><td style="font-size:12px;color:#5A6660;padding-top:16px">If you don't know what this is about, ignore this email.</td></tr>
 </table>
 </body></html>`,

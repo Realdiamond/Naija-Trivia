@@ -125,12 +125,12 @@ describe('the result', () => {
         totalMs: 58_400,
         grid,
         streak: 12,
-        url: 'whosabi.ng/daily/142',
+        url: 'sheyyousabi.app/daily/142',
       }),
-    ).toBe('Who Sabi? #142 6/7 ⏱ 58s\n🟩🟩🟩🟥🟩🟩🟩 🔥12\nwhosabi.ng/daily/142');
+    ).toBe('Shey You Sabi? #142 6/7 ⏱ 58s\n🟩🟩🟩🟥🟩🟩🟩 🔥12\nsheyyousabi.app/daily/142');
     expect(
       dailyShareText({ number: 1, correct: 0, total: 7, totalMs: 1, grid: 'RRRRRRR', streak: 1, url: 'x' }),
-    ).toBe('Who Sabi? #1 0/7 ⏱ 0s\n🟥🟥🟥🟥🟥🟥🟥\nx');
+    ).toBe('Shey You Sabi? #1 0/7 ⏱ 0s\n🟥🟥🟥🟥🟥🟥🟥\nx');
   });
 
   it('gives the XP from the mockup: 6 of 7 is 112', () => {

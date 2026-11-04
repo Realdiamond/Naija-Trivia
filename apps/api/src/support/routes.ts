@@ -12,7 +12,7 @@ import {
   type MySupportTicket,
   type MySupportTickets,
   type SupportTopic,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { ApiError, parse } from '../errors';

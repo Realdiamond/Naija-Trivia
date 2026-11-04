@@ -4,7 +4,7 @@
  * four a day (FR-NOT-2), dead tokens are forgotten, and a failure is tried again a few times.
  * Rows are claimed with a short lock, so several workers can share the queue.
  */
-import type { Platform } from '@whosabi/shared-types';
+import type { Platform } from '@sheyyousabi/shared-types';
 import type { JobDeps } from '../jobs/deps';
 import { DAILY_CAP, renderPush, TURN_TYPES, type PushParams, type PushType } from './messages';
 import { inQuietHours, nextSendTime, watDayStart } from './queue';

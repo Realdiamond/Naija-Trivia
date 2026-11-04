@@ -4,7 +4,7 @@
  * marked beside its option. Saving checks everything again on the server.
  */
 import { useActionState, useState } from 'react';
-import type { AdminQuestionInput } from '@whosabi/shared-types';
+import type { AdminQuestionInput } from '@sheyyousabi/shared-types';
 import { CATEGORY_NAME, DIFFICULTY_LABEL } from '../../../lib/content';
 import { saveQuestion, type FormState } from './actions';
 

@@ -45,7 +45,7 @@ import {
   type DuelOutcome,
   type DuelSide,
   type DuelSnapshot,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
   type AnswerRequest,
@@ -62,7 +62,7 @@ import {
   type ServedQuestion,
   type TiebreakAnswerRequest,
   type TiebreakAnswerResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { configOf } from '../liveops/store';
 import { overallRating, recordQuestionStats } from '../content/stats';

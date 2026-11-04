@@ -139,14 +139,14 @@ export interface DailyShare {
 
 /**
  * The share text (PRD US-8 AC2): squares, score, time and streak, never the answers.
- *   Who Sabi? #142 6/7 ⏱ 58s
+ *   Shey You Sabi? #142 6/7 ⏱ 58s
  *   🟩🟩🟩🟥🟩🟩🟩 🔥12
- *   whosabi.ng/daily/142
+ *   sheyyousabi.app/daily/142
  */
 export function dailyShareText(share: DailyShare): string {
   const seconds = Math.round(share.totalMs / 1000);
   const streak = share.streak > 1 ? ` 🔥${share.streak}` : '';
-  return `Who Sabi? #${share.number} ${share.correct}/${share.total} ⏱ ${seconds}s\n${gridEmoji(share.grid)}${streak}\n${share.url}`;
+  return `Shey You Sabi? #${share.number} ${share.correct}/${share.total} ⏱ ${seconds}s\n${gridEmoji(share.grid)}${streak}\n${share.url}`;
 }
 
 /** XP for a finished Daily (GDD §5.1): per answer, plus the finish. */

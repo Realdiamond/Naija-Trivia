@@ -5,7 +5,7 @@
  * included) are deleted, and duels, party games and Dailies stay with "Deleted player". Consent
  * records, the ledger, purchases, moderation and the audit log stay for their legal reasons.
  */
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type { Pool } from '../db';
 import { withTransaction } from '../db';
 import { newId } from '../ids';

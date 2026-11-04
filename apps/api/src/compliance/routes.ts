@@ -4,7 +4,7 @@
  * web (Google Play's account deletion rule).
  */
 import type { FastifyInstance } from 'fastify';
-import { DeleteAccountRequest, type DeleteAccountResponse } from '@whosabi/shared-types';
+import { DeleteAccountRequest, type DeleteAccountResponse } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { REFRESH_COOKIE, REFRESH_COOKIE_PATH } from '../auth/routes';
@@ -46,7 +46,7 @@ export function complianceRoutes(app: FastifyInstance, deps: AppDeps): void {
       );
       const day = new Date(now).toISOString().slice(0, 10);
       return reply
-        .header('content-disposition', `attachment; filename="whosabi-data-${day}.json"`)
+        .header('content-disposition', `attachment; filename="sheyyousabi-data-${day}.json"`)
         .header('cache-control', 'no-store')
         .type('application/json')
         .send(JSON.stringify(data, null, 2));

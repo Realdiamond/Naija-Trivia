@@ -5,8 +5,8 @@
  * than leaving a round short; the seen-history table is the TRD's fallback store until the
  * per-player Redis filters land.
  */
-import { DEFAULT_CONFIG, NEW_PLAYER_RATING, watDate } from '@whosabi/game-rules';
-import type { QuestionType } from '@whosabi/shared-types';
+import { DEFAULT_CONFIG, NEW_PLAYER_RATING, watDate } from '@sheyyousabi/game-rules';
+import type { QuestionType } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 
 type Db = Pool | PoolClient;

@@ -206,7 +206,7 @@ export const TiebreakAnswerResponse = z.object({
 });
 export type TiebreakAnswerResponse = z.infer<typeof TiebreakAnswerResponse>;
 
-/** Public preview behind whosabi.ng/d/{token} (no sign-in needed). */
+/** Public preview behind sheyyousabi.app/d/{token} (no sign-in needed). */
 export const InvitePreview = z.object({
   challenger: DuelPlayer,
   status: z.enum(['open', 'taken', 'closed']),

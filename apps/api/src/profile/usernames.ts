@@ -7,8 +7,8 @@
 
 /** Names that would look official, or claim the brand. Checked as the start of the name. */
 const RESERVED = ['admin', 'moderator', 'support', 'staff', 'official', 'sabibot'];
-/** The brand, anywhere in the name. */
-const BRAND = ['whosabi'];
+/** The brand, and the old name it replaced, anywhere in the name. */
+const BRAND = ['sheyyousabi', 'sheyousabi', 'sheyusabi', 'whosabi'];
 /** Offensive wherever they appear inside a name. */
 // prettier-ignore
 const ANYWHERE = [

@@ -5,8 +5,8 @@
  */
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { displayOrder, optionPermutation, shuffleSeed, updateItemRating } from '@whosabi/game-rules';
-import type { ServedQuestion, StartRoundResponse } from '@whosabi/shared-types';
+import { displayOrder, optionPermutation, shuffleSeed, updateItemRating } from '@sheyyousabi/game-rules';
+import type { ServedQuestion, StartRoundResponse } from '@sheyyousabi/shared-types';
 import { calibrateQuestions } from '../src/jobs/calibration';
 import type { JobDeps } from '../src/jobs/deps';
 import { flushQuestionStats } from '../src/jobs/questionStats';

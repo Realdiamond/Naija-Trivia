@@ -13,7 +13,7 @@ import {
   type AdminSessionsResponse,
   type AdminSupportTicket,
   type AdminUserSummary,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../../lib/api';
 import { BarList, DayBars } from '../../../../lib/charts';
 import { watDateTime } from '../../../../lib/format';

@@ -3,8 +3,8 @@
  * Owners and admins see everyone's and can sign any of them out, for a lost phone or someone
  * leaving; anyone else sees their own.
  */
-import type { AdminPhonesResponse } from '@whosabi/shared-types';
-import { routes } from '@whosabi/shared-types';
+import type { AdminPhonesResponse } from '@sheyyousabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';
 import { SignOutPhone } from './SignOutPhone';

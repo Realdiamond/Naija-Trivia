@@ -89,9 +89,9 @@ describe('sessions', () => {
 
     expect((await attempt({})).statusCode).toBe(403);
     expect(
-      (await attempt({ 'x-requested-with': 'whosabi', origin: 'https://evil.example' })).statusCode,
+      (await attempt({ 'x-requested-with': 'sheyyousabi', origin: 'https://evil.example' })).statusCode,
     ).toBe(403);
-    const ok = await attempt({ 'x-requested-with': 'whosabi', origin: 'http://localhost:8081' });
+    const ok = await attempt({ 'x-requested-with': 'sheyyousabi', origin: 'http://localhost:8081' });
     expect(ok.statusCode).toBe(200);
     expect(ok.json().refresh).toBeUndefined();
     expect(cookieFrom(ok.headers['set-cookie'])).not.toBe(cookie);
@@ -137,8 +137,8 @@ describe('signing keys', () => {
     expect(jwks.keys[0].d).toBeUndefined();
     const guest = await signInGuest(t.app);
     const { payload } = await jwtVerify(guest.access, createLocalJWKSet(jwks), {
-      issuer: 'whosabi-api',
-      audience: 'whosabi',
+      issuer: 'sheyyousabi-api',
+      audience: 'sheyyousabi',
       currentDate: new Date(t.clock.now()),
     });
     expect(payload.sub).toBe(guest.user.id);

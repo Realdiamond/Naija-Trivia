@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { routes, type LeaderboardEntry, type LeaderboardScope, type Me } from '@whosabi/shared-types';
+import { routes, type LeaderboardEntry, type LeaderboardScope, type Me } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { useDailyToday, useLeaderboard } from '../features/daily/api';

@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { api } from '../api';
 import { APP_VERSION } from '../config';
 import { pushTarget, type PushTarget } from '../features/push/target';

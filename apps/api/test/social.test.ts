@@ -1,6 +1,6 @@
 import { createHash, randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   CreateDuelResponse,
   DiscoveryResponse,
@@ -8,7 +8,7 @@ import type {
   FriendsResponse,
   Platform,
   SignInResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { bearer, createTestApp, signInGuest, testUsername } from './helpers';
 
 let t: Awaited<ReturnType<typeof createTestApp>>;

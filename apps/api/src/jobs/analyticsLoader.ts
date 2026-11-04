@@ -9,8 +9,8 @@
  * before acknowledging it, and another took it over) is stored once.
  */
 import { hostname } from 'node:os';
-import { EVENT_STREAM_KEY } from '@whosabi/analytics/server';
-import { addDays, watDate } from '@whosabi/game-rules';
+import { EVENT_STREAM_KEY } from '@sheyyousabi/analytics/server';
+import { addDays, watDate } from '@sheyyousabi/game-rules';
 import type { JobDeps } from './deps';
 
 const DAY = 86_400_000;

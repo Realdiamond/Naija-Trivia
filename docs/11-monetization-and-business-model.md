@@ -19,7 +19,7 @@
 | **Native banner** | Results screen only (not during gameplay) | MVP | Small revenue, hidden in Data Saver mode |
 | **Coin packs (IAP)** | Coins for lifelines and cosmetics | MVP | Google Play billing in Naira |
 | **Gems & cosmetics** | Premium outfits, emotes, button skins | v1.1 | Cosmetic only |
-| **Web purchases** | Coins, gems and the Sabi Pass bought on whosabi.ng through Paystack (card, bank transfer, USSD) | v1.1 | Paystack charges 1.5% (+ ₦100 from ₦2,500), capped at ₦2,000, against 15% in the stores; same Naira prices everywhere |
+| **Web purchases** | Coins, gems and the Sabi Pass bought on sheyyousabi.app through Paystack (card, bank transfer, USSD) | v1.1 | Paystack charges 1.5% (+ ₦100 from ₦2,500), capped at ₦2,000, against 15% in the stores; same Naira prices everywhere |
 | **Web ads** | Rewarded and interstitial ads in the web app (Google H5 Games Ads / Ad Manager) | v1.1 | Same caps and rules as the app; usually a lower eCPM than in-app |
 | **Sabi Pass (subscription)** | No interstitials, 2× Daily coins, exclusive monthly cosmetic, 50-player rooms, unlimited duels, stats deep-dive | v1.1 | Monthly or yearly |
 | **Sponsored packs & events** | Branded question pack + home takeover + share-card branding + free-to-enter airtime drop | v2 (pilot in v1.1) | B2B sales |

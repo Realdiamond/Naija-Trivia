@@ -1,7 +1,7 @@
 /** Which staff alerts reach this person's phones (step 2.9b). Everything starts on. */
 import { StyleSheet, Switch, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, type StaffAlertSettingsResponse } from '@whosabi/shared-types';
+import { routes, type StaffAlertSettingsResponse } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { StaffGate } from '../../features/staff/StaffGate';
 import { staffGet, staffSend } from '../../features/staff/session';

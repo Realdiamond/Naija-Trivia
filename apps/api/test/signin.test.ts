@@ -1,7 +1,12 @@
 import { createHash, randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import type { CreateDuelResponse, ListDuelsResponse, Platform, SignInResponse } from '@whosabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import type {
+  CreateDuelResponse,
+  ListDuelsResponse,
+  Platform,
+  SignInResponse,
+} from '@sheyyousabi/shared-types';
 import { befriend, bearer, createTestApp, signInGuest, TEST_GOOGLE_CLIENT } from './helpers';
 
 const APP_HASH = 'FA+9qCX9VSu';
@@ -70,7 +75,7 @@ describe('phone sign-in', () => {
     expect(sent.json()).toMatchObject({ request_id: expect.stringMatching(/^otp_/), resend_after_s: 30 });
     const sms = t.sms.outbox.at(-1)!;
     expect(sms.to).toBe(phone.e164);
-    expect(sms.text).toMatch(/^Your Who Sabi\? code is \d{6}\. It expires in 5 minutes\./);
+    expect(sms.text).toMatch(/^Your Shey You Sabi\? code is \d{6}\. It expires in 5 minutes\./);
     expect(sms.text.endsWith(`\n${APP_HASH}`)).toBe(true);
 
     const res = await verifyCode(sent.json().request_id, t.sms.codeFor(phone.e164));
@@ -98,7 +103,7 @@ describe('phone sign-in', () => {
     const web = newPhone();
     expect((await sendCode(web.typed, 'web', { turnstile: 'human' })).statusCode).toBe(200);
     const webCode = t.sms.codeFor(web.e164);
-    expect(t.sms.outbox.at(-1)!.text.endsWith(`\n\n@whosabi.ng #${webCode}`)).toBe(true);
+    expect(t.sms.outbox.at(-1)!.text.endsWith(`\n\n@sheyyousabi.app #${webCode}`)).toBe(true);
     const ios = newPhone();
     await sendCode(ios.typed, 'ios');
     expect(t.sms.outbox.at(-1)!.text).not.toContain('\n');
@@ -457,7 +462,7 @@ describe('accounts and sessions', () => {
       method: 'POST',
       url: '/v1/auth/refresh',
       cookies: { ws_rt: webCookie },
-      headers: { 'x-requested-with': 'whosabi', origin: 'http://localhost:8081' },
+      headers: { 'x-requested-with': 'sheyyousabi', origin: 'http://localhost:8081' },
     });
     expect(webRefresh.statusCode).toBe(401);
   });

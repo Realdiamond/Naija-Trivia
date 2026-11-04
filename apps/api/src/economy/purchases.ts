@@ -3,7 +3,7 @@
  * receipt with Google Play (or the App Store) and calls our webhook; we credit the pack's coins
  * once per store transaction and tell the staff. A refund takes back what is left of them.
  */
-import { coinPack, STORE_TAKEHOME } from '@whosabi/game-rules';
+import { coinPack, STORE_TAKEHOME } from '@sheyyousabi/game-rules';
 import type { AppDeps } from '../app';
 import { raiseStaffAlert } from '../admin/alerts';
 import { withTransaction } from '../db';

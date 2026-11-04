@@ -9,9 +9,9 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { isEventName, TRACKING_PLAN } from '@whosabi/analytics';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import { addDays, daysBetween, isoWeekStart, watDate } from '@whosabi/game-rules';
+import { isEventName, TRACKING_PLAN } from '@sheyyousabi/analytics';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import { addDays, daysBetween, isoWeekStart, watDate } from '@sheyyousabi/game-rules';
 import {
   ANALYTICS_BOARD_PERMISSION,
   ANALYTICS_MAX_DAYS,
@@ -36,7 +36,7 @@ import {
   type RetentionBoard,
   type TechBoard,
   type SegmentDefinition,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { ApiError, notFound, parse } from '../errors';
 import { writeAudit } from './audit';
@@ -1105,7 +1105,7 @@ export function adminAnalyticsRoutes(app: FastifyInstance, deps: AppDeps, ctx: A
     });
     const stamp = new Date(now + WAT).toISOString().slice(0, 16).replace('T', ' ');
     const head = [
-      `# Who Sabi? ${board} dashboard · ${data.from} to ${data.to} (WAT) · platform ${data.platform}` +
+      `# Shey You Sabi? ${board} dashboard · ${data.from} to ${data.to} (WAT) · platform ${data.platform}` +
         ('version' in data && data.version ? ` · version ${data.version}` : '') +
         ('segment' in data && data.segment ? ` · segment ${data.segment.name}` : ''),
       `# Exported by ${admin.name} <${admin.email}> at ${stamp} WAT. Reason: ${reason}`,
@@ -1113,7 +1113,10 @@ export function adminAnalyticsRoutes(app: FastifyInstance, deps: AppDeps, ctx: A
     ].map((line) => csvRow([line]));
     return reply
       .type('text/csv; charset=utf-8')
-      .header('content-disposition', `attachment; filename="whosabi-${board}-${data.from}-${data.to}.csv"`)
+      .header(
+        'content-disposition',
+        `attachment; filename="sheyyousabi-${board}-${data.from}-${data.to}.csv"`,
+      )
       .header('cache-control', 'no-store')
       .send([...head, ...boardCsv(data)].join('\n') + '\n');
   });

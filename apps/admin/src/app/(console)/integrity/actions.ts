@@ -1,7 +1,7 @@
 'use server';
 /** A moderator's decision on an integrity flag (step 2.7d). The API checks who may. */
 import { revalidatePath } from 'next/cache';
-import { routes, type AdminIntegrityReview } from '@whosabi/shared-types';
+import { routes, type AdminIntegrityReview } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
 export interface ReviewState {

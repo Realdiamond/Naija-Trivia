@@ -1,9 +1,9 @@
 /**
- * pnpm --filter @whosabi/api db:e2e
+ * pnpm --filter @sheyyousabi/api db:e2e
  * Fresh state for the app's end-to-end tests: the database dropped, created, migrated and seeded
  * with the seed questions as live, and its Redis database emptied. Development and CI only.
  *   TEST_PG_ADMIN_URL  a login that can create databases
- *   E2E_DATABASE       the database to recreate (default whosabi_e2e)
+ *   E2E_DATABASE       the database to recreate (default sheyyousabi_e2e)
  *   E2E_REDIS_URL      the Redis database to empty (default redis://127.0.0.1:6379/14)
  */
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ import { seedQuestions } from '../seed';
 
 if (process.env.NODE_ENV === 'production') throw new Error('db:e2e is for development and CI only');
 const adminUrl = process.env.TEST_PG_ADMIN_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres';
-const dbName = process.env.E2E_DATABASE ?? 'whosabi_e2e';
+const dbName = process.env.E2E_DATABASE ?? 'sheyyousabi_e2e';
 if (!/^[a-z_][a-z0-9_]*$/.test(dbName)) throw new Error(`E2E_DATABASE must be a plain name, got ${dbName}`);
 
 const admin = new pg.Client({ connectionString: adminUrl });

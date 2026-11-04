@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Who Sabi? Admin',
+  title: 'Shey You Sabi? Admin',
   robots: { index: false, follow: false },
 };
 

@@ -18,7 +18,7 @@ import {
   type AdminPlayerAction,
   type AdminPlayerActionResponse,
   type AdminSafetyResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { withTransaction, type Pool, type PoolClient } from '../db';
 import { ApiError, conflict, notFound, parse } from '../errors';

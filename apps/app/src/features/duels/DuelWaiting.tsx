@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import type { DuelView } from '@whosabi/shared-types';
+import type { DuelView } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';

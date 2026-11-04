@@ -5,7 +5,7 @@
  * notifications screen says how. Staff alerts stay on the Android app.
  */
 import { useEffect, useRef } from 'react';
-import { routes, type WebPushKeyResponse } from '@whosabi/shared-types';
+import { routes, type WebPushKeyResponse } from '@sheyyousabi/shared-types';
 import { api } from '../api';
 import { APP_VERSION } from '../config';
 import { pushTarget, type PushTarget } from '../features/push/target';
@@ -139,9 +139,9 @@ export function usePushHandlers(handlers: Handlers): void {
   useEffect(() => {
     if (!pushSupported) return;
     const onMessage = (event: MessageEvent) => {
-      const message = event.data as { whosabi?: string; type?: string; url?: string } | null;
-      if (message?.whosabi === 'open') latest.current.open(pushTarget(message));
-      if (message?.whosabi === 'push') latest.current.received(pushTarget(message));
+      const message = event.data as { sheyyousabi?: string; type?: string; url?: string } | null;
+      if (message?.sheyyousabi === 'open') latest.current.open(pushTarget(message));
+      if (message?.sheyyousabi === 'push') latest.current.received(pushTarget(message));
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     const opened = /^#push=([a-z_]{1,40})$/.exec(window.location.hash);

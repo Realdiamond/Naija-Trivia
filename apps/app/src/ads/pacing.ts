@@ -3,10 +3,10 @@
  * session on this device. Counted on the device, like the session itself; a duel counts once
  * however often its result is opened.
  */
-import { interstitialDue } from '@whosabi/game-rules';
+import { interstitialDue } from '@sheyyousabi/game-rules';
 import { storage } from '../platform/storage';
 
-const KEY = 'whosabi.ads';
+const KEY = 'sheyyousabi.ads';
 /** Duels already counted, newest last. */
 const REMEMBERED = 50;
 

@@ -9,7 +9,7 @@ import type {
   AdminUserSummary,
   Platform,
   SignInResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { ResendEmail } from '../src/auth/email';
@@ -21,7 +21,7 @@ beforeAll(async () => {
   // The per-IP code limit is shared with the other test files in this run.
   t = await createTestApp({ OTP_SENDS_PER_IP_PER_HOUR: '10000' });
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
@@ -68,7 +68,7 @@ describe('email sign-in', () => {
     expect(sent.json()).toMatchObject({ request_id: expect.stringMatching(/^eotp_/), resend_after_s: 30 });
     const message = t.email.outbox.at(-1)!;
     const code = t.email.codeFor(email);
-    expect(message).toMatchObject({ to: email, subject: `${code} is your Who Sabi? code` });
+    expect(message).toMatchObject({ to: email, subject: `${code} is your Shey You Sabi? code` });
     expect(message.text).toContain('It expires in 10 minutes.');
     expect(message.html).toContain(`>${code}</td>`);
 
@@ -187,7 +187,7 @@ describe('staff and email sign-ins', () => {
     const id = newId('adm');
     await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
       id,
-      `email-staff${randomInt(1e9)}@whosabi.ng`,
+      `email-staff${randomInt(1e9)}@sheyyousabi.app`,
       role,
     ]);
     await t.pool.query('INSERT INTO admin_role_grants (admin_id, role, granted_by) VALUES ($1, $2, $3)', [
@@ -239,13 +239,17 @@ describe('Resend', () => {
       calls.push({ url, init });
       return new Response(JSON.stringify({ id: 'email_1' }), { status });
     }) as unknown as typeof fetch;
-    const resend = new ResendEmail({ apiKey: 're_test', from: 'Who Sabi? <codes@whosabi.ng>', fetch: fake });
+    const resend = new ResendEmail({
+      apiKey: 're_test',
+      from: 'Shey You Sabi? <codes@sheyyousabi.app>',
+      fetch: fake,
+    });
     const email = { to: 'a@example.com', subject: 's', text: 't', html: '<p>h</p>' };
     expect(await resend.send(email)).toBe('resend');
     expect(calls[0]!.url).toBe('https://api.resend.com/emails');
     expect(calls[0]!.init.headers).toMatchObject({ authorization: 'Bearer re_test' });
     expect(JSON.parse(calls[0]!.init.body as string)).toEqual({
-      from: 'Who Sabi? <codes@whosabi.ng>',
+      from: 'Shey You Sabi? <codes@sheyyousabi.app>',
       to: ['a@example.com'],
       subject: 's',
       text: 't',

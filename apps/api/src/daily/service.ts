@@ -22,7 +22,7 @@ import {
   streakOn,
   tierForRating,
   watDate,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
   type AnswerRequest,
@@ -34,7 +34,7 @@ import {
   type LeaderboardResponse,
   type LeaderboardScope,
   type ServedQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { raiseStaffAlert } from '../admin/alerts';
 import type { AppDeps } from '../app';
 import { configOf } from '../liveops/store';

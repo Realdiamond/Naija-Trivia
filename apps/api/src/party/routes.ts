@@ -21,7 +21,7 @@ import {
   type PartyRoomPreview,
   type PartySeat,
   type Platform,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { PARTY_SEAT_TTL_SECONDS, type PartySeatClaims } from '../auth/tokens';

@@ -25,8 +25,8 @@ test('the web app keeps its files on the phone and opens without a connection', 
   await page.waitForFunction(
     async () => {
       if (!navigator.serviceWorker.controller) return false;
-      const files = await (await caches.open('whosabi-files-v1')).keys();
-      const shell = await (await caches.open('whosabi-shell-v1')).match('/__shell');
+      const files = await (await caches.open('sheyyousabi-files-v1')).keys();
+      const shell = await (await caches.open('sheyyousabi-shell-v1')).match('/__shell');
       return Boolean(shell) && files.some((request) => request.url.includes('/_expo/static/js/'));
     },
     undefined,
@@ -64,7 +64,7 @@ test('from the second visit, Home offers to install the web app', async ({ page 
   await expect(page.getByTestId('greeting')).toBeVisible();
   await offerInstall(page);
   await expect(page.getByTestId('install-card')).toBeVisible();
-  await expect(page.getByTestId('install-card')).toContainText('Put Who Sabi? on your home screen');
+  await expect(page.getByTestId('install-card')).toContainText('Put Shey You Sabi? on your home screen');
   // "Not now" waits a week.
   await page.getByTestId('install-later').click();
   await expect(page.getByTestId('install-card')).toHaveCount(0);

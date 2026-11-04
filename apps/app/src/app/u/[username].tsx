@@ -1,12 +1,12 @@
 /**
- * A friend code opened (step 2.12): whosabi.ng/u/{username}, from a QR code or a shared link. It
+ * A friend code opened (step 2.12): sheyyousabi.app/u/{username}, from a QR code or a shared link. It
  * shows who it is, and an account adds them or challenges them; a guest is asked to sign up first.
  */
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, type FriendRequestResult, type ProfileCard } from '@whosabi/shared-types';
+import { routes, type FriendRequestResult, type ProfileCard } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../../api';
 import { ensureSignedIn, useSession } from '../../auth/session';
 import { SignInOptions } from '../../features/auth/SignInOptions';

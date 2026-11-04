@@ -6,7 +6,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { addDays, DAILY_PLAN_DAYS, dailyEditable, watDate } from '@whosabi/game-rules';
+import { addDays, DAILY_PLAN_DAYS, dailyEditable, watDate } from '@sheyyousabi/game-rules';
 import {
   AdminDailyCandidatesQuery,
   AdminDailyPlan,
@@ -17,7 +17,7 @@ import {
   type AdminDailyDay,
   type AdminDailyPlanResponse,
   type AdminDailyQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { dailyByDate, ensureDaily, type DailyRow } from '../daily/repo';
 import { withTransaction, type Pool } from '../db';

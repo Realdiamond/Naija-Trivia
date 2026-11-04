@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, type CoinPackView, type ShopResponse } from '@whosabi/shared-types';
+import { routes, type CoinPackView, type ShopResponse } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../analytics';
 import { api } from '../api';
 import { useSession } from '../auth/session';

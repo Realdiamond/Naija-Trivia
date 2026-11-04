@@ -8,7 +8,7 @@
 
 ## 1. Purpose & principles
 
-The admin console is the one place the team uses to see and run everything in *Who Sabi?*: who is playing right now, what each player does and for how long, how the game, content and money are performing, and what staff have done. It replaces the plan in v1.0 of this pack, which split this across PostHog dashboards and a content-only CMS.
+The admin console is the one place the team uses to see and run everything in *Shey You Sabi?*: who is playing right now, what each player does and for how long, how the game, content and money are performing, and what staff have done. It replaces the plan in v1.0 of this pack, which split this across PostHog dashboards and a content-only CMS.
 
 1. **One console, everything in it.** Players, live activity, analytics, content, LiveOps, moderation, support, money and compliance. Nobody should need database access to answer a question about the game.
 2. **Every player action is recorded, with time.** Sessions, screens, answers, matches, purchases, ads and notifications, on Android, iOS and web (§2).
@@ -94,7 +94,7 @@ Staff sign in with Google Workspace SSO, with 2-step verification enforced. Role
 ## 4. Console map & phasing
 
 ```
-Admin console (admin.whosabi.ng, SSO only)
+Admin console (admin.sheyyousabi.app, SSO only)
 ├── Overview ....... live KPIs, today vs last week, alerts
 ├── Live ........... who's online, live party rooms, activity feed
 ├── Players ........ search → User 360
@@ -316,7 +316,7 @@ flowchart LR
 
 ## 16. Admin security
 
-- The console is a separate app at `admin.whosabi.ng`, not reachable from the player apps, and is never indexed by search engines.
+- The console is a separate app at `admin.sheyyousabi.app`, not reachable from the player apps, and is never indexed by search engines.
 - **Staff tools on a phone** (owner's decision, 28 Oct 2026; build plan step 2.9): owners and admins also get a Staff tab in the player app, with live numbers, player lookup and staff alerts. A phone signs in with the staff Google account for 30 days, the tab opens only with the phone's fingerprint or PIN, the session ends at once when the person loses the role or is suspended, and every staff phone is listed in the console (**Staff phones**) where it can be signed out. Revealing PII, exports and role changes stay in the console.
 - Google Workspace SSO with 2-step verification enforced; security keys for Owner, Admin, Finance and DPO. Sessions expire after 12 hours.
 - You sign in again before revealing PII, exporting, granting coins above the limit, changing roles or publishing config to production.

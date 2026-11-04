@@ -1,7 +1,7 @@
 'use server';
 /** The Daily scheduler's changes (step 2.7f): plan ahead, swap a question. The API checks who may. */
 import { revalidatePath } from 'next/cache';
-import { routes, type AdminDailyPlanResponse } from '@whosabi/shared-types';
+import { routes, type AdminDailyPlanResponse } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
 export interface FormState {

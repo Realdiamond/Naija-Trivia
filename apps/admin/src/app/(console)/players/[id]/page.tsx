@@ -9,7 +9,7 @@ import type {
   AdminProfile,
   AdminTimelineResponse,
   AdminUserSummary,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../../lib/api';
 import { describeEvent, duration, groupSessions, watDateTime, watTime } from '../../../../lib/format';
 import { Reveal } from './Reveal';

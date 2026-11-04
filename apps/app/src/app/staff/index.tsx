@@ -5,7 +5,12 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { routes, type AdminCount, type AdminOverview, type StaffAlertsResponse } from '@whosabi/shared-types';
+import {
+  routes,
+  type AdminCount,
+  type AdminOverview,
+  type StaffAlertsResponse,
+} from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { StaffGate } from '../../features/staff/StaffGate';
 import { staffGet, staffSignOut, useStaff } from '../../features/staff/session';

@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, type StaffAlert, type StaffAlertsResponse } from '@whosabi/shared-types';
+import { routes, type StaffAlert, type StaffAlertsResponse } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { pushTarget } from '../../features/push/target';
 import { StaffGate } from '../../features/staff/StaffGate';

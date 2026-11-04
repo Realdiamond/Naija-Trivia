@@ -11,12 +11,12 @@ import {
   type PracticeResultRequest,
   type PracticeResultResponse,
   type PracticeSet,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { api } from '../../api';
 import { storage } from '../../platform/storage';
 import { keepForRetry } from './game';
 
-const KEY = 'whosabi.practice';
+const KEY = 'sheyyousabi.practice';
 
 export interface SavedPack {
   pack: PackSummary;

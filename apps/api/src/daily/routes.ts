@@ -4,7 +4,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { DAILY_QUESTIONS } from '@whosabi/game-rules';
+import { DAILY_QUESTIONS } from '@sheyyousabi/game-rules';
 import {
   AnswerRequest,
   LeaderboardQuery,
@@ -13,7 +13,7 @@ import {
   type DailyToday,
   type LeaderboardResponse,
   type ServedQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { parse } from '../errors';

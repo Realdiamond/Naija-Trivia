@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PracticeQuestion } from '@whosabi/shared-types';
+import type { PracticeQuestion } from '@sheyyousabi/shared-types';
 import { keepForRetry, localGame } from './game';
 
 const question = (n: number): PracticeQuestion => ({

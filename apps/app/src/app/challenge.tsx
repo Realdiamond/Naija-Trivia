@@ -8,7 +8,7 @@ import {
   type CreateDuelRequest,
   type FriendsResponse,
   type ProfileCard,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { duelKeys, duels } from '../features/duels/api';

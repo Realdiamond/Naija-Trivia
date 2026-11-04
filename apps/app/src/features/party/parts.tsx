@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
-import type { PartyPlayer } from '@whosabi/shared-types';
+import type { PartyPlayer } from '@sheyyousabi/shared-types';
 import { useT, type MessageKey } from '../../i18n';
 import { Avatar, InitialAvatar } from '../../ui/Avatar';
 import { Text } from '../../ui/Text';

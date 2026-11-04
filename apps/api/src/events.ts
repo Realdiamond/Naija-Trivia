@@ -5,9 +5,14 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger, FastifyRequest } from 'fastify';
-import type { EventProps, ServerEventName } from '@whosabi/analytics';
-import { appendRows, pseudonymousId, serverEventRow, type RedisCommander } from '@whosabi/analytics/server';
-import type { Platform } from '@whosabi/shared-types';
+import type { EventProps, ServerEventName } from '@sheyyousabi/analytics';
+import {
+  appendRows,
+  pseudonymousId,
+  serverEventRow,
+  type RedisCommander,
+} from '@sheyyousabi/analytics/server';
+import type { Platform } from '@sheyyousabi/shared-types';
 import type { Clock } from './clock';
 
 export interface EventContext {

@@ -5,7 +5,7 @@
  * 2.7s). Every change needs a reason; apps pick it up within a minute.
  */
 import { useActionState, useState } from 'react';
-import type { AdminConfigValue, AdminFlag, StatusBanner } from '@whosabi/shared-types';
+import type { AdminConfigValue, AdminFlag, StatusBanner } from '@sheyyousabi/shared-types';
 import { CATEGORY_NAME } from '../../../lib/content';
 import {
   endEvent,

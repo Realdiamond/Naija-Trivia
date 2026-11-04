@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   AdminAuditResponse,
   AdminRole,
@@ -10,7 +10,7 @@ import type {
   AdminUserSearchResponse,
   AdminUserSummary,
   SignInResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { newId } from '../src/ids';
 import { bearer, createTestApp, signInGuest, testUsername } from './helpers';
@@ -20,7 +20,7 @@ beforeAll(async () => {
   // The per-IP code limit is shared with the other test files in this run.
   t = await createTestApp({ OTP_SENDS_PER_IP_PER_HOUR: '10000' });
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
@@ -28,7 +28,7 @@ beforeAll(async () => {
 afterAll(() => t.close());
 
 /** A staff member straight in the database, like the admin:add command. */
-async function addStaff(roles: AdminRole[], email = `staff${randomInt(1e9)}@whosabi.ng`) {
+async function addStaff(roles: AdminRole[], email = `staff${randomInt(1e9)}@sheyyousabi.app`) {
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [id, email, 'Staff']);
   for (const role of roles) {
@@ -128,7 +128,7 @@ describe('staff sign-in (doc 18 §16)', () => {
   });
 
   it('needs a Workspace account on the domain when one is set', async () => {
-    const app = await createTestApp({ ADMIN_GOOGLE_DOMAIN: 'whosabi.ng' });
+    const app = await createTestApp({ ADMIN_GOOGLE_DOMAIN: 'sheyyousabi.app' });
     try {
       const staff = await addStaff(['support']);
       const personal = await app.signAdminGoogle({ sub: 'g1', email: staff.email, email_verified: true });
@@ -136,7 +136,7 @@ describe('staff sign-in (doc 18 §16)', () => {
         sub: 'g1',
         email: staff.email,
         email_verified: true,
-        hd: 'whosabi.ng',
+        hd: 'sheyyousabi.app',
       });
       const signIn = (idToken: string) =>
         app.app.inject({ method: 'POST', url: '/admin/auth/google', payload: { id_token: idToken } });
@@ -309,7 +309,7 @@ describe('staff and roles (doc 18 §3)', () => {
   it('needs a second owner for privileged roles, and keeps the last owner', async () => {
     const first = await staffSession(['owner']);
     const added = await post(first.token, '/admin/staff', {
-      email: `new${randomInt(1e9)}@whosabi.ng`,
+      email: `new${randomInt(1e9)}@sheyyousabi.app`,
       name: 'Ngozi',
     });
     expect(added.statusCode).toBe(201);

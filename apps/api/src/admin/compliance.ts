@@ -12,7 +12,7 @@ import {
   ErrorCode,
   type AdminDsar,
   type AdminDsarResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { DSAR_DAYS, eraseAccount, exportAccount } from '../compliance/erase';
 import { ApiError, notFound, parse } from '../errors';
@@ -122,7 +122,7 @@ export function adminComplianceRoutes(app: FastifyInstance, deps: AppDeps, ctx: 
       [id, new Date(now), admin.id],
     );
     return reply
-      .header('content-disposition', `attachment; filename="whosabi-${id}.json"`)
+      .header('content-disposition', `attachment; filename="sheyyousabi-${id}.json"`)
       .header('cache-control', 'no-store')
       .type('application/json')
       .send(JSON.stringify(data, null, 2));

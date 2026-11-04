@@ -1,7 +1,7 @@
 'use server';
 /** Support's answers (step 2.7p): in the app's words, by email from the helpdesk, or open again. The API checks who may. */
 import { revalidatePath } from 'next/cache';
-import { routes, type AdminSupportTicketUpdate } from '@whosabi/shared-types';
+import { routes, type AdminSupportTicketUpdate } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
 export interface FormState {

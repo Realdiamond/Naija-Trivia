@@ -1,6 +1,6 @@
 /** Pieces shared by the duel screens: the opponent's name, the score and the three rounds. */
 import { StyleSheet, View } from 'react-native';
-import type { DuelSummary, DuelView } from '@whosabi/shared-types';
+import type { DuelSummary, DuelView } from '@sheyyousabi/shared-types';
 import { useT } from '../../i18n';
 import { Text } from '../../ui/Text';
 import { category, colors, fonts, radius } from '../../ui/theme';

@@ -1,4 +1,4 @@
--- Who Sabi? — analytics store (ClickHouse 24.8 LTS or newer)
+-- Shey You Sabi? — analytics store (ClickHouse 24.8 LTS or newer)
 -- Feeds the admin console (doc 18) and the metrics in doc 13.
 --
 -- Two kinds of events land here:

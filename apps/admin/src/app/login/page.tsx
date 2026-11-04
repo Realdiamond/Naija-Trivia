@@ -11,7 +11,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="login">
       <h1>
-        Who Sabi? <span style={{ color: 'var(--accent)' }}>Admin</span>
+        Shey You Sabi? <span style={{ color: 'var(--accent)' }}>Admin</span>
       </h1>
       <p className="muted">Staff only. Sign in with the Google account on the staff list.</p>
       {expired ? <p className="ok">Your session ended. Sign in again.</p> : null}

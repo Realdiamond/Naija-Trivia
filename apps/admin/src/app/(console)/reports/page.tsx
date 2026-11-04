@@ -4,7 +4,7 @@
  * answers within 24 hours.
  */
 import Link from 'next/link';
-import type { AdminProfile, AdminReportsResponse } from '@whosabi/shared-types';
+import type { AdminProfile, AdminReportsResponse } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
 import { CATEGORY_NAME, REASON_LABEL, STATUS_LABEL, STATUS_TONE } from '../../../lib/content';
 import { watDateTime } from '../../../lib/format';

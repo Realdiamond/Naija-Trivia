@@ -3,7 +3,7 @@
  * (step 2.8d), so it isn't lost: kept in memory only, and saved once they agree.
  */
 import { create } from 'zustand';
-import type { HomeState } from '@whosabi/shared-types';
+import type { HomeState } from '@sheyyousabi/shared-types';
 
 export interface ProfileDraft {
   username: string;

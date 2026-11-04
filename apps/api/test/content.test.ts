@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   AdminImportResponse,
   AdminQuestion,
@@ -8,7 +8,7 @@ import type {
   AdminQuestionListResponse,
   AdminReportsResponse,
   AdminRole,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { newId } from '../src/ids';
@@ -21,7 +21,7 @@ beforeAll(async () => {
   t = await createTestApp();
   sessions = new AdminSessions(t.redis, t.clock.now);
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
@@ -36,7 +36,7 @@ interface Staff {
 
 async function staff(roles: AdminRole[], name = roles.join('+')): Promise<Staff> {
   const id = newId('adm');
-  const email = `staff${randomInt(1e9)}@whosabi.ng`;
+  const email = `staff${randomInt(1e9)}@sheyyousabi.app`;
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [id, email, name]);
   for (const role of roles) {
     await t.pool.query('INSERT INTO admin_role_grants (admin_id, role, granted_by) VALUES ($1, $2, $3)', [

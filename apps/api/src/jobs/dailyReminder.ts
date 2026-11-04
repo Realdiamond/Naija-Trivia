@@ -3,7 +3,7 @@
  * Daily in the last week and haven't played today's yet, naming their streak if it is still
  * alive. It counts toward the four-a-day cap like any push that isn't about a turn.
  */
-import { addDays, isoWeek, watDate } from '@whosabi/game-rules';
+import { addDays, isoWeek, watDate } from '@sheyyousabi/game-rules';
 import { dailyByDate } from '../daily/repo';
 import type { JobDeps } from './deps';
 

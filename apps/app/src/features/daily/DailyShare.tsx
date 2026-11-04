@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../../analytics';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
@@ -63,7 +63,7 @@ export function DailyShare({ id, text }: { id: number; text: string }) {
       </View>
       <SharePicture
         path={routes.shareDailyCard(id)}
-        fileName={`whosabi-daily-${id}.png`}
+        fileName={`sheyyousabi-daily-${id}.png`}
         text={text}
         onShared={() => trackEvent('daily_shared', { channel: 'status' })}
         variant="outline"

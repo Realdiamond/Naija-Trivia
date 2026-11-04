@@ -1,6 +1,6 @@
 'use server';
 /** The Live page's calls (doc 18 §6): what is happening now, and the moderators' room actions. */
-import { routes, type LiveFeed, type LiveOnline, type LiveRooms } from '@whosabi/shared-types';
+import { routes, type LiveFeed, type LiveOnline, type LiveRooms } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
 export interface LiveData {

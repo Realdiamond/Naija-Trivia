@@ -14,8 +14,8 @@ const repo = path.resolve(process.cwd(), '../..');
 
 function addStaff(email: string, roles: string) {
   const db = new URL(process.env.TEST_PG_ADMIN_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres');
-  db.pathname = '/whosabi_e2e';
-  execFileSync('pnpm', ['--filter', '@whosabi/api', 'admin:add', email, 'E2E Staff', roles], {
+  db.pathname = '/sheyyousabi_e2e';
+  execFileSync('pnpm', ['--filter', '@sheyyousabi/api', 'admin:add', email, 'E2E Staff', roles], {
     cwd: repo,
     env: { ...process.env, DATABASE_URL: db.toString() },
     stdio: 'ignore',
@@ -64,7 +64,7 @@ test('support finds a player, sees their game, reveals the phone with a reason, 
   page,
   request,
 }) => {
-  const email = `e2e-owner-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-owner-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'owner');
   const player = await playerWhoPlayed(request);
 
@@ -128,7 +128,7 @@ test('support finds a player, sees their game, reveals the phone with a reason, 
 });
 
 test('a moderator sees the party rooms on Live and closes one, with a reason', async ({ page, request }) => {
-  const email = `e2e-mod-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-mod-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'moderator');
   // A guest opens a party room in the game.
   const guest = await (
@@ -179,7 +179,7 @@ test('support leaves a note, grants coins within the limit and signs a player ou
   page,
   request,
 }) => {
-  const email = `e2e-support-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-support-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'support');
   const guest = await (
     await request.post(`${API}/v1/auth/guest`, {
@@ -230,7 +230,7 @@ test('an on-call engineer switches party rooms off and back on, and puts up a ba
   page,
   request,
 }) => {
-  const email = `e2e-engineer-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-engineer-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'engineer');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -264,7 +264,7 @@ test('an on-call engineer switches party rooms off and back on, and puts up a ba
 });
 
 test('a moderator warns a player and bans them for a week, with reasons', async ({ page, request }) => {
-  const email = `e2e-moderator-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-moderator-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'moderator');
   const guest = await (
     await request.post(`${API}/v1/auth/guest`, {
@@ -310,7 +310,7 @@ test('a moderator warns a player and bans them for a week, with reasons', async 
 });
 
 test('LiveOps plans the Dailies and swaps a question in one, with a reason', async ({ page }) => {
-  const email = `e2e-liveops-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-liveops-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'liveops');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -339,7 +339,7 @@ test('LiveOps plans the Dailies and swaps a question in one, with a reason', asy
 });
 
 test('LiveOps changes a coin value with a reason and rolls it back', async ({ page, request }) => {
-  const email = `e2e-config-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-config-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'liveops');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -362,7 +362,7 @@ test('LiveOps changes a coin value with a reason and rolls it back', async ({ pa
 });
 
 test('LiveOps sets a lifeline price for web players only, and puts it back', async ({ page, request }) => {
-  const email = `e2e-platform-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-platform-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'liveops');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -393,7 +393,7 @@ test('LiveOps schedules a Home banner that reaches the apps at once, and ends it
   page,
   request,
 }) => {
-  const email = `e2e-events-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-events-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'liveops');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -428,7 +428,7 @@ test('LiveOps writes down an experiment, starts it for every player, and stops i
   page,
   request,
 }) => {
-  const email = `e2e-experiments-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-experiments-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'liveops');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -502,7 +502,7 @@ test('finance sees a purchase and its refund in Commerce, and downloads the mont
     (await store({ transaction_id: tx, type: 'CANCELLATION', cancel_reason: 'CUSTOMER_SUPPORT' })).status(),
   ).toBe(200);
 
-  const email = `e2e-finance-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-finance-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'finance');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -518,12 +518,12 @@ test('finance sees a purchase and its refund in Commerce, and downloads the mont
   const download = page.waitForEvent('download');
   await page.getByTestId(`export-${month}`).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe(`whosabi-purchases-${month}.csv`);
+  expect(file.suggestedFilename()).toBe(`sheyyousabi-purchases-${month}.csv`);
 });
 
 test('an analyst reads the KPI dashboards and narrows them to a platform', async ({ page, request }) => {
   await playerWhoPlayed(request);
-  const email = `e2e-analyst-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-analyst-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'analyst');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -559,7 +559,7 @@ test('an analyst reads the KPI dashboards and narrows them to a platform', async
     exportForm.getByRole('button', { name: 'Download CSV' }).click(),
   ]);
   const csv = await readFile((await download.path())!, 'utf8');
-  expect(csv).toContain('# Who Sabi? retention dashboard');
+  expect(csv).toContain('# Shey You Sabi? retention dashboard');
   expect(csv).toContain('Reason: Weekly KPI pack');
   expect(csv).toContain('# curve\nday,share');
 
@@ -589,7 +589,7 @@ test('an analyst reads the KPI dashboards and narrows them to a platform', async
 });
 
 test('finance sees Monetisation and Economy, and not the other dashboards', async ({ page }) => {
-  const email = `e2e-finance-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-finance-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'finance');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -602,7 +602,7 @@ test('finance sees Monetisation and Economy, and not the other dashboards', asyn
 });
 
 test('an owner adds an alert rule, switches it off and deletes it', async ({ page }) => {
-  const email = `e2e-alerts-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-alerts-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'owner');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -634,8 +634,8 @@ test('support logs a data request and the DPO erases the account, with reasons',
   page,
   request,
 }) => {
-  const supportEmail = `e2e-support-${randomInt(1e9)}@whosabi.ng`;
-  const dpoEmail = `e2e-dpo-${randomInt(1e9)}@whosabi.ng`;
+  const supportEmail = `e2e-support-${randomInt(1e9)}@sheyyousabi.app`;
+  const dpoEmail = `e2e-dpo-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(supportEmail, 'support');
   addStaff(dpoEmail, 'dpo');
   const guest = await (
@@ -675,7 +675,7 @@ test('support logs a data request and the DPO erases the account, with reasons',
 });
 
 test('the DPO checks what is kept and the consent rates, and records the access review', async ({ page }) => {
-  const email = `e2e-dpo-${randomInt(1e9)}@whosabi.ng`;
+  const email = `e2e-dpo-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'dpo');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
@@ -698,8 +698,8 @@ test('the DPO checks what is kept and the consent rates, and records the access 
 test('an analyst builds and saves a segment, an admin approves its export, the analyst downloads it', async ({
   page,
 }) => {
-  const analystEmail = `e2e-analyst-${randomInt(1e9)}@whosabi.ng`;
-  const adminEmail = `e2e-admin-${randomInt(1e9)}@whosabi.ng`;
+  const analystEmail = `e2e-analyst-${randomInt(1e9)}@sheyyousabi.app`;
+  const adminEmail = `e2e-admin-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(analystEmail, 'analyst');
   addStaff(adminEmail, 'admin');
   const signIn = async (email: string) => {
@@ -749,7 +749,7 @@ test('an analyst builds and saves a segment, an admin approves its export, the a
   const mine = page.getByTestId('exports').getByRole('row', { name: new RegExp(name) });
   const download = page.waitForEvent('download');
   await mine.getByRole('link', { name: 'Download CSV' }).click();
-  expect((await download).suggestedFilename()).toMatch(/^whosabi-segment-export-sx_.+\.csv$/);
+  expect((await download).suggestedFilename()).toMatch(/^sheyyousabi-segment-export-sx_.+\.csv$/);
 });
 
 test('support answers a message from the app with a ready answer, and the player reads it', async ({
@@ -770,7 +770,7 @@ test('support answers a message from the app with a ready answer, and the player
   expect(sent.status()).toBe(201);
   const ticket = await sent.json();
 
-  const email = `e2e-support-${n}@whosabi.ng`;
+  const email = `e2e-support-${n}@sheyyousabi.app`;
   addStaff(email, 'support');
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);

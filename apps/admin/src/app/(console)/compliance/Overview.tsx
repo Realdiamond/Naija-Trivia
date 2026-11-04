@@ -3,7 +3,7 @@
  * long with the retention job's last run, consent rates by purpose and platform, and the staff
  * list for the quarterly access review.
  */
-import type { AdminComplianceOverview } from '@whosabi/shared-types';
+import type { AdminComplianceOverview } from '@sheyyousabi/shared-types';
 import { watDateTime } from '../../../lib/format';
 import { AccessReviewForm } from './Forms';
 

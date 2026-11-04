@@ -1,6 +1,6 @@
 /** Player search (doc 18 §7.1): masked results, and every search goes into the audit log. */
 import Link from 'next/link';
-import type { AdminUserSearchResponse } from '@whosabi/shared-types';
+import type { AdminUserSearchResponse } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';
 

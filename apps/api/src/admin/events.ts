@@ -12,7 +12,7 @@ import {
   ErrorCode,
   type AdminLiveEvent,
   type AdminLiveEventsResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { withTransaction } from '../db';
 import { ApiError, conflict, notFound, parse } from '../errors';

@@ -1,5 +1,5 @@
 {
-  "name": "Who Sabi?",
+  "name": "Shey You Sabi?",
   "description": "Naija trivia with friends: the API, the web app and the worker (the game app). The admin console is a second app from this repository; see docs/deploy/heroku.md.",
   "repository": "https://github.com/Realdiamond/Naija-Trivia",
   "keywords": ["node", "fastify", "expo", "trivia"],
@@ -27,12 +27,12 @@
     },
     "ANALYTICS_KEY": { "description": "Key for pseudonymous analytics ids.", "generator": "secret" },
     "JWT_PRIVATE_KEY": {
-      "description": "ES256 private key (PEM) that signs sessions. Make it with: pnpm --filter @whosabi/api keys",
+      "description": "ES256 private key (PEM) that signs sessions. Make it with: pnpm --filter @sheyyousabi/api keys",
       "required": true
     },
     "JWT_PUBLIC_KEY": { "description": "The matching public key (PEM).", "required": true },
     "PUBLIC_WEB_URL": {
-      "description": "This app's address, e.g. https://whosabi-staging-xxxx.herokuapp.com (duel links use it).",
+      "description": "This app's address, e.g. https://sheyyousabi-staging-xxxx.herokuapp.com (duel links use it).",
       "required": true
     },
     "CORS_ORIGINS": { "description": "The same address as PUBLIC_WEB_URL.", "required": true },

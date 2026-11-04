@@ -14,8 +14,8 @@
  * - the API and everything else go straight to the network and are never kept.
  */
 
-const FILES = 'whosabi-files-v1';
-const SHELL = 'whosabi-shell-v1';
+const FILES = 'sheyyousabi-files-v1';
+const SHELL = 'sheyyousabi-shell-v1';
 const MAX_FILES = 150;
 const SHELL_KEY = '/__shell';
 const SLOW_PAGE_MS = 4000;
@@ -99,7 +99,7 @@ self.addEventListener('fetch', (event) => {
 // The files the page loaded before this worker took over (platform/serviceWorker.ts).
 self.addEventListener('message', (event) => {
   const data = event.data || {};
-  if (data.whosabi !== 'cache' || !Array.isArray(data.urls)) return;
+  if (data.sheyyousabi !== 'cache' || !Array.isArray(data.urls)) return;
   event.waitUntil(
     (async () => {
       const cache = await caches.open(FILES);
@@ -126,7 +126,7 @@ self.addEventListener('push', (event) => {
   push =
     push && typeof push.title === 'string'
       ? push
-      : { title: 'Who Sabi?', body: '', url: '/', type: 'unknown' };
+      : { title: 'Shey You Sabi?', body: '', url: '/', type: 'unknown' };
   event.waitUntil(
     (async () => {
       await self.registration.showNotification(push.title, {
@@ -139,7 +139,7 @@ self.addEventListener('push', (event) => {
       });
       // An open game refreshes whatever this is about.
       for (const client of await windows())
-        client.postMessage({ whosabi: 'push', type: push.type, url: push.url });
+        client.postMessage({ sheyyousabi: 'push', type: push.type, url: push.url });
     })(),
   );
 });
@@ -152,7 +152,7 @@ self.addEventListener('notificationclick', (event) => {
       const open = (await windows()).find((c) => new URL(c.url).origin === self.location.origin);
       if (open) {
         await open.focus();
-        open.postMessage({ whosabi: 'open', type, url });
+        open.postMessage({ sheyyousabi: 'open', type, url });
         return;
       }
       // A new window starts on the page itself; the hash tells the app a push opened it.

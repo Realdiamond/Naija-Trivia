@@ -1,5 +1,5 @@
 /** Words for the Content module: statuses, actions, history lines, categories and report reasons. */
-import type { QuestionAction, QuestionStatus } from '@whosabi/shared-types';
+import type { QuestionAction, QuestionStatus } from '@sheyyousabi/shared-types';
 
 export const STATUS_LABEL: Record<QuestionStatus, string> = {
   draft: 'Draft',

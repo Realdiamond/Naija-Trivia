@@ -4,7 +4,7 @@
  * locally without an SMS account. Doc 10 §5: OTP only, on a transactional route.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import { maskPhone } from '@whosabi/shared-types';
+import { maskPhone } from '@sheyyousabi/shared-types';
 
 export interface SmsSender {
   /** Sends the text and returns the name of the provider that took it; throws if none did. */

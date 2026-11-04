@@ -1,6 +1,6 @@
 /** A month's purchases as CSV for finance (step 2.7i); the API logs the export. */
 import { NextResponse, type NextRequest } from 'next/server';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminText } from '../../../../lib/api';
 
 export async function GET(request: NextRequest) {
@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse(csv, {
       headers: {
         'content-type': 'text/csv; charset=utf-8',
-        'content-disposition': `attachment; filename="whosabi-purchases-${month}.csv"`,
+        'content-disposition': `attachment; filename="sheyyousabi-purchases-${month}.csv"`,
         'cache-control': 'no-store',
       },
     });

@@ -11,8 +11,8 @@
  */
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Redis } from 'ioredis';
-import { watDate } from '@whosabi/game-rules';
-import { ErrorCode, type Platform } from '@whosabi/shared-types';
+import { watDate } from '@sheyyousabi/game-rules';
+import { ErrorCode, type Platform } from '@sheyyousabi/shared-types';
 import { ApiError } from '../errors';
 import type { EmailSender, OutgoingEmail } from './email';
 import type { CaptchaVerifier } from './providers';
@@ -201,7 +201,7 @@ const tooManyAttempts = () =>
   new ApiError(400, ErrorCode.otpTooManyAttempts, 'Too many wrong tries', 'Request a new code.');
 
 export interface PhoneTextOptions {
-  /** Host for the WebOTP line, e.g. whosabi.ng. */
+  /** Host for the WebOTP line, e.g. sheyyousabi.app. */
   webOtpDomain: string;
   smsRetrieverAppHash?: string;
 }
@@ -220,7 +220,7 @@ export function phoneChannel(sms: SmsSender, options: PhoneTextOptions): CodeCha
  * other browsers offer the code from the message through autocomplete="one-time-code".
  */
 export function phoneCodeText(code: string, platform: Platform, options: PhoneTextOptions): string {
-  const base = `Your Who Sabi? code is ${code}. It expires in 5 minutes. Don't share it with anyone.`;
+  const base = `Your Shey You Sabi? code is ${code}. It expires in 5 minutes. Don't share it with anyone.`;
   if (platform === 'android' && options.smsRetrieverAppHash) return `${base}\n${options.smsRetrieverAppHash}`;
   if (platform === 'web') return `${base}\n\n@${options.webOtpDomain} #${code}`;
   return base;
@@ -239,9 +239,9 @@ export function codeEmail(to: string, code: string): OutgoingEmail {
   const minutes = EMAIL_CODE_TTL_SECONDS / 60;
   return {
     to,
-    subject: `${code} is your Who Sabi? code`,
+    subject: `${code} is your Shey You Sabi? code`,
     text: [
-      `Your Who Sabi? code is ${code}.`,
+      `Your Shey You Sabi? code is ${code}.`,
       '',
       `Type it in the game to sign in. It expires in ${minutes} minutes. Don't share it with anyone.`,
       '',
@@ -250,7 +250,7 @@ export function codeEmail(to: string, code: string): OutgoingEmail {
     html: `<!doctype html>
 <html><body style="margin:0;padding:24px;background:#FFFDF7;font-family:Arial,Helvetica,sans-serif;color:#14231B">
 <table role="presentation" width="100%" style="max-width:480px;margin:0 auto">
-<tr><td style="font-size:22px;font-weight:bold;color:#008751;padding-bottom:16px">Who Sabi?</td></tr>
+<tr><td style="font-size:22px;font-weight:bold;color:#008751;padding-bottom:16px">Shey You Sabi?</td></tr>
 <tr><td style="font-size:16px;padding-bottom:12px">Your sign-in code is</td></tr>
 <tr><td style="font-size:36px;font-weight:bold;letter-spacing:8px;padding:16px;background:#E3F3EA;border-radius:12px;text-align:center">${code}</td></tr>
 <tr><td style="font-size:14px;padding-top:16px">Type it in the game to sign in. It expires in ${minutes} minutes. Don't share it with anyone.</td></tr>

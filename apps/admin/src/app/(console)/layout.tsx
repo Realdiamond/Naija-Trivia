@@ -1,7 +1,7 @@
 /** The signed-in console: the top bar with search, and the sections this staff member may use. */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ANALYTICS_BOARD_PERMISSION, ANALYTICS_BOARDS, type AdminProfile } from '@whosabi/shared-types';
+import { ANALYTICS_BOARD_PERMISSION, ANALYTICS_BOARDS, type AdminProfile } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../lib/api';
 import { signOut } from '../login/actions';
 import { NavLinks } from './NavLinks';
@@ -45,7 +45,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
     <>
       <header className="topbar">
         <Link className="brand" href="/">
-          Who Sabi? <span>Admin</span>
+          Shey You Sabi? <span>Admin</span>
         </Link>
         {me.permissions.includes('players.search') ? (
           <form className="search" action="/players" role="search">

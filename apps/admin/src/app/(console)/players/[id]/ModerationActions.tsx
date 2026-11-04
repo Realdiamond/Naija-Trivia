@@ -5,7 +5,7 @@
  * server holds the rules (bans over 30 days, or for good, need an admin).
  */
 import { useActionState, useState } from 'react';
-import type { AdminUserSummary } from '@whosabi/shared-types';
+import type { AdminUserSummary } from '@sheyyousabi/shared-types';
 import { playerAction, type ActionState } from './actions';
 
 const IDLE: ActionState = { done: null, error: null };

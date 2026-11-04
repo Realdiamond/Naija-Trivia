@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ScreenName } from '@whosabi/analytics';
+import { ScreenName } from '@sheyyousabi/analytics';
 import { screenName } from './screens';
 
 describe('screenName', () => {

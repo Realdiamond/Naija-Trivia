@@ -68,7 +68,7 @@ export function withPageMeta(html: string, meta: PageMeta): string {
   const tags = [
     ['name', 'description', meta.description],
     ['property', 'og:type', 'website'],
-    ['property', 'og:site_name', 'Who Sabi?'],
+    ['property', 'og:site_name', 'Shey You Sabi?'],
     ['property', 'og:title', meta.title],
     ['property', 'og:description', meta.description],
     ['property', 'og:url', meta.url],

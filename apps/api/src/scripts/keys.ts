@@ -1,5 +1,5 @@
 /**
- * pnpm --filter @whosabi/api keys [heroku-app]   (or node dist/scripts/keys.js)
+ * pnpm --filter @sheyyousabi/api keys [heroku-app]   (or node dist/scripts/keys.js)
  *
  * New secrets for a staging or production API, printed as one `heroku config:set` command: the
  * ES256 key pair that signs access tokens, the analytics key, the key for sign-in codes and the

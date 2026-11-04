@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Me, Platform, SignInResponse } from '@whosabi/shared-types';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import type { Me, Platform, SignInResponse } from '@sheyyousabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import { checkUsername } from '../src/profile/usernames';
 import { bearer, createTestApp, signInGuest } from './helpers';
 
@@ -49,7 +49,16 @@ describe('usernames', () => {
     for (const name of ['fuck_u', 'sh1tlord', 'fuuuck', 'b1tch', 'big_ass', 'ashawo_queen', 'Shege']) {
       expect(checkUsername(name), name).toEqual({ ok: false, reason: 'offensive' });
     }
-    for (const name of ['admin', 'Admin_01', 'support_team', 'whosabi_ng', 'the_whosabi', 'official_tolu']) {
+    for (const name of [
+      'admin',
+      'Admin_01',
+      'support_team',
+      'whosabi_ng',
+      'the_whosabi',
+      'shey_you_sabi',
+      'SheyUSabi_NG',
+      'official_tolu',
+    ]) {
       expect(checkUsername(name), name).toEqual({ ok: false, reason: 'reserved' });
     }
   });

@@ -4,7 +4,7 @@
 import type { FastifyInstance } from 'fastify';
 import QRCode from 'qrcode';
 import { z } from 'zod';
-import { levelForXp, NEW_PLAYER_RATING, streakOn, tierForRating, watDate } from '@whosabi/game-rules';
+import { levelForXp, NEW_PLAYER_RATING, streakOn, tierForRating, watDate } from '@sheyyousabi/game-rules';
 import {
   type MyStats,
   AgeBandRequest,
@@ -15,7 +15,7 @@ import {
   type Me,
   type PlayerNotice,
   type ProfileCard,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { isStaffPlayer } from '../admin/staffPlayer';
 import { requireAuth } from '../auth/context';
@@ -222,7 +222,7 @@ export function profileRoutes(app: FastifyInstance, deps: AppDeps): void {
     const auth = requireAuth(request);
     const { age_band: band } = parse(AgeBandRequest, request.body);
     if (band === 'under_13') {
-      throw new ApiError(403, ErrorCode.ageNotAllowed, 'Who Sabi? is for ages 13 and up');
+      throw new ApiError(403, ErrorCode.ageNotAllowed, 'Shey You Sabi? is for ages 13 and up');
     }
     await withTransaction(pool, async (client) => {
       const me = await loadMe(client, auth.userId, true);
@@ -262,9 +262,9 @@ export function profileRoutes(app: FastifyInstance, deps: AppDeps): void {
     return reply.code(204).send();
   });
 
-  /** The public profile card behind whosabi.ng/u/{username} (doc 09 §5). */
+  /** The public profile card behind sheyyousabi.app/u/{username} (doc 09 §5). */
   /**
-   * The player's friend code (step 2.12): their whosabi.ng/u/{username} link, and the same as a
+   * The player's friend code (step 2.12): their sheyyousabi.app/u/{username} link, and the same as a
    * QR code a friend scans with their phone's camera to open the page that adds them. Accounts
    * with a username only.
    */

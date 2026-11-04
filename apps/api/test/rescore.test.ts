@@ -5,8 +5,8 @@
  */
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, dailyBoardScore, isoWeek, scoreAnswer } from '@whosabi/game-rules';
-import type { AdminQuestion } from '@whosabi/shared-types';
+import { DEFAULT_CONFIG, dailyBoardScore, isoWeek, scoreAnswer } from '@sheyyousabi/game-rules';
+import type { AdminQuestion } from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { processCorrections } from '../src/content/rescore';
@@ -40,14 +40,14 @@ beforeAll(async () => {
     log: t.app.log,
   };
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
   const adminId = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     adminId,
-    `rescore${randomInt(1e9)}@whosabi.ng`,
+    `rescore${randomInt(1e9)}@sheyyousabi.app`,
     'Editor',
   ]);
   await t.pool.query("INSERT INTO admin_role_grants (admin_id, role, granted_by) VALUES ($1, 'editor', $2)", [

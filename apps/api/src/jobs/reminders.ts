@@ -5,7 +5,7 @@
  * player's language (FR-NOT-3). Tie-breaks have no single player whose turn it is (both answer),
  * so they get none.
  */
-import type { DuelState } from '@whosabi/shared-types';
+import type { DuelState } from '@sheyyousabi/shared-types';
 import { ACTIVE_STATES } from '../duels/repo';
 import { duelKey, inQuietHours, queuePush } from '../push/queue';
 import type { JobDeps } from './deps';

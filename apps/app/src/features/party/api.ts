@@ -10,7 +10,7 @@ import {
   type JoinPartyRequest,
   type PartyRoomPreview,
   type PartySeat,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { api } from '../../api';
 import { API_URL } from '../../config';
 
@@ -27,7 +27,7 @@ export const party = {
   },
 };
 
-const STORE_KEY = 'whosabi.party.seats';
+const STORE_KEY = 'sheyyousabi.party.seats';
 const seats = new Map<string, PartySeat>(readStored());
 
 export function saveSeat(seat: PartySeat): void {

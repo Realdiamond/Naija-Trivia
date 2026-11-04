@@ -10,7 +10,7 @@ import {
   type AdminProfile,
   type CommerceTotals,
   type MoneyByCurrency,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { BarList, DayBars } from '../../../lib/charts';
 import { watDateTime } from '../../../lib/format';

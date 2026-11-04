@@ -1,5 +1,5 @@
 /**
- * A party link (whosabi.ng/r/{CODE}, mockup 29): whose party it is and who is in, then a seat.
+ * A party link (sheyyousabi.app/r/{CODE}, mockup 29): whose party it is and who is in, then a seat.
  * Signed in, you join as yourself; otherwise a nickname is all it takes: no app, no sign-up
  * (TRD FR-PARTY-7).
  */
@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { normaliseRoomCode } from '@whosabi/game-rules';
+import { normaliseRoomCode } from '@sheyyousabi/game-rules';
 import { ApiError, errorMessage } from '../../api';
 import { useSession } from '../../auth/session';
 import { party, saveSeat, seatFor } from '../../features/party/api';
@@ -78,7 +78,7 @@ export default function PartyLink() {
       }
     >
       <Text variant="heading" color={colors.white}>
-        Who Sabi?{' '}
+        Shey You Sabi?{' '}
         <Text variant="heading" color={colors.gold}>
           Party
         </Text>

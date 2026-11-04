@@ -4,7 +4,7 @@
  * Each condition is one of doc 18 §9's properties or behaviours.
  */
 import { useActionState, useState } from 'react';
-import { NG_STATES, STATE_NAMES, type SegmentRule } from '@whosabi/shared-types';
+import { NG_STATES, STATE_NAMES, type SegmentRule } from '@sheyyousabi/shared-types';
 import { askExport, countDraft, saveSegment, type FormState } from './actions';
 
 const IDLE: FormState = { done: null, error: null };

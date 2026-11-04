@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   CreateDuelResponse,
   DuelAnswerResponse,
@@ -9,7 +9,7 @@ import type {
   SignInResponse,
   Wallet,
   WalletHistory,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { withTransaction } from '../src/db';
 import { DuelService } from '../src/duels/service';
 import { grantCoins, spendCoins } from '../src/economy/ledger';

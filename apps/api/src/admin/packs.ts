@@ -6,7 +6,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { watDate } from '@whosabi/game-rules';
+import { watDate } from '@sheyyousabi/game-rules';
 import {
   AdminPackInput,
   AdminPackQuestionsAdd,
@@ -15,7 +15,7 @@ import {
   type AdminPackDetail,
   type AdminPackQuestionsAdded,
   type AdminPacksResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { conflict, notFound, parse } from '../errors';
 import { newId } from '../ids';

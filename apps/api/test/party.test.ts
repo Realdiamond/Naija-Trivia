@@ -12,7 +12,7 @@ import type {
   PartyRoomPreview,
   PartySeat,
   PartyServerMessage,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { bearer, createTestApp, signInGuest } from './helpers';
 
 let t: Awaited<ReturnType<typeof createTestApp>>;

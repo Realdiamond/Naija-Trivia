@@ -25,7 +25,7 @@ import {
   toDisplayIndex,
   type PartyPhase,
   type PartyTimings,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import {
   PartyCloseCode,
   type LiveRoom,
@@ -41,7 +41,7 @@ import {
   type PartySettings,
   type Platform,
   type QuestionType,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { PartySeatClaims } from '../auth/tokens';
 
 export interface Connection {

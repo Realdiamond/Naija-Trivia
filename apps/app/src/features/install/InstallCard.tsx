@@ -1,5 +1,5 @@
 /**
- * "Put Who Sabi? on your home screen" (UX §3, TRD FR-WEB-3), on Home in the web app from the
+ * "Put Shey You Sabi? on your home screen" (UX §3, TRD FR-WEB-3), on Home in the web app from the
  * second visit on this device, never during a game. "Not now" waits a week before asking again.
  */
 import { useEffect, useState } from 'react';

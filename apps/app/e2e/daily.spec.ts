@@ -36,7 +36,7 @@ test('a guest plays the Daily, shares the grid and finds themselves on the board
   // The first day of a streak pays 20 coins (step 2.4a).
   await expect(page.getByTestId('daily-reward')).toHaveText(/^\+20 coins · \+\d+ XP$/);
   const share = await page.getByTestId('daily-share-text').textContent();
-  expect(share).toMatch(new RegExp(`^Who Sabi\\? #${id} [0-7]/7 ⏱ \\d+s`));
+  expect(share).toMatch(new RegExp(`^Shey You Sabi\\? #${id} [0-7]/7 ⏱ \\d+s`));
   expect(share).toMatch(/[🟩🟥]{7}/u);
   expect(share).toContain(`/daily/${id}`);
 
@@ -44,7 +44,7 @@ test('a guest plays the Daily, shares the grid and finds themselves on the board
   const download = page.waitForEvent('download');
   await page.getByTestId('daily-share-picture').click();
   const picture = await download;
-  expect(picture.suggestedFilename()).toBe(`whosabi-daily-${id}.png`);
+  expect(picture.suggestedFilename()).toBe(`sheyyousabi-daily-${id}.png`);
   expect((await readFile(await picture.path())).subarray(1, 4).toString('ascii')).toBe('PNG');
   await expect(page.getByTestId('daily-share-picture-note')).toContainText('Picture saved');
 

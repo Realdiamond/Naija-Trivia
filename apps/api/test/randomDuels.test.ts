@@ -4,14 +4,14 @@
  * minute the Sabi Bot takes the seat, plays its turns a little later, and the duel is unrated.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   CreateDuelResponse,
   DuelAnswerResponse,
   DuelView,
   ServedQuestion,
   TiebreakAnswerResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SABI_BOT_ID } from '../src/duels/repo';
 import { DuelService } from '../src/duels/service';
 import { ServerEvents } from '../src/events';

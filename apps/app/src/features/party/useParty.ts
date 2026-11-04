@@ -3,11 +3,11 @@
  * `partyReducer` (shared with the light web party client), and the moves the screens send back.
  */
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import { initialPartyView, partyReducer, PartySocket, socketUrl } from '@whosabi/party-client';
-import type { PartyClientMessage, PartyQuestionMessage, PartySeat } from '@whosabi/shared-types';
+import { initialPartyView, partyReducer, PartySocket, socketUrl } from '@sheyyousabi/party-client';
+import type { PartyClientMessage, PartyQuestionMessage, PartySeat } from '@sheyyousabi/shared-types';
 import { API_URL } from '../../config';
 
-export type { PartyView } from '@whosabi/party-client';
+export type { PartyView } from '@sheyyousabi/party-client';
 
 export function useParty(seat: PartySeat | null) {
   const [view, dispatch] = useReducer(partyReducer, initialPartyView);

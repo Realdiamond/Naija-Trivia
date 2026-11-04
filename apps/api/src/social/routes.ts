@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { watDate } from '@whosabi/game-rules';
+import { watDate } from '@sheyyousabi/game-rules';
 import {
   BlockRequest,
   DiscoveryRequest,
@@ -16,7 +16,7 @@ import {
   type FriendSource,
   type FriendsResponse,
   type Platform,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import type { AccessClaims } from '../auth/tokens';

@@ -1,5 +1,5 @@
 {
-  "name": "@whosabi/analytics",
+  "name": "@sheyyousabi/analytics",
   "version": "0.1.0",
   "private": true,
   "description": "The tracking plan as code, the client event tracker (sessions, screens, time spent) and server helpers for the analytics pipeline (doc 13, doc 18 §15).",

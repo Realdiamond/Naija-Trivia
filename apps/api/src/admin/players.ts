@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import {
   coinPack,
   levelForXp,
@@ -13,7 +13,7 @@ import {
   streakOn,
   tierForRating,
   watDate,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import {
   AdminAuditQuery,
   AdminRevealRequest,
@@ -27,7 +27,7 @@ import {
   type AdminUserHit,
   type AdminUserSearchResponse,
   type AdminUserSummary,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { loadStreak } from '../daily/repo';
 import { ACTIVE_STATES } from '../duels/repo';

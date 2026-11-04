@@ -2,7 +2,7 @@
  * Staff roles and what they may do (doc 18 §3). Roles combine and anything not granted is
  * denied. The console's v0 needs only a few permissions; each admin module adds its own.
  */
-import { PRIVILEGED_ROLES, type AdminPermission, type AdminRole } from '@whosabi/shared-types';
+import { PRIVILEGED_ROLES, type AdminPermission, type AdminRole } from '@sheyyousabi/shared-types';
 
 const PLAYER_SUPPORT: AdminPermission[] = [
   'players.search',

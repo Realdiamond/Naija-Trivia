@@ -1,4 +1,4 @@
-# Deploying Who Sabi? to Heroku (staging)
+# Deploying Shey You Sabi? to Heroku (staging)
 
 **Build plan step 1.6.** This guide sets up a staging copy of the game on Heroku in the Europe region, so the team can play it on real phones and computers before launch. It takes about an hour the first time. Nothing here needs a developer; you need a Heroku account with a payment card, and a terminal.
 
@@ -8,8 +8,8 @@ Two Heroku apps built from this one repository:
 
 | Heroku app | What it runs | Address (example) |
 |---|---|---|
-| **Game** (`WHOSABI_APP=game`) | `web`: the API, which also serves the web app, takes the analytics events and runs the party rooms; `worker`: duel expiry, turn reminders, question stats, analytics loading. Migrations run on every release | `https://whosabi-staging-1234.herokuapp.com` |
-| **Admin** (`WHOSABI_APP=admin`) | `web`: the staff admin console | `https://whosabi-admin-staging-5678.herokuapp.com` |
+| **Game** (`WHOSABI_APP=game`) | `web`: the API, which also serves the web app, takes the analytics events and runs the party rooms; `worker`: duel expiry, turn reminders, question stats, analytics loading. Migrations run on every release | `https://sheyyousabi-staging-1234.herokuapp.com` |
+| **Admin** (`WHOSABI_APP=admin`) | `web`: the staff admin console | `https://sheyyousabi-admin-staging-5678.herokuapp.com` |
 
 The web app and the API share one address on purpose: the sign-in cookie only works when they do, and `herokuapp.com` treats every app as a separate site.
 
@@ -27,13 +27,13 @@ Keep the game app at **one web dyno**. Party rooms live in the memory of the dyn
 ## 1. Create the game app
 
 ```sh
-heroku create whosabi-staging --region eu
-heroku addons:create heroku-postgresql:essential-0 --app whosabi-staging
-heroku addons:create heroku-redis:mini --app whosabi-staging
-heroku buildpacks:set heroku/nodejs --app whosabi-staging
+heroku create sheyyousabi-staging --region eu
+heroku addons:create heroku-postgresql:essential-0 --app sheyyousabi-staging
+heroku addons:create heroku-redis:mini --app sheyyousabi-staging
+heroku buildpacks:set heroku/nodejs --app sheyyousabi-staging
 ```
 
-If the name is taken, Heroku says so; pick another and use it everywhere below. `heroku apps:info --app whosabi-staging` shows the app's address ("Web URL").
+If the name is taken, Heroku says so; pick another and use it everywhere below. `heroku apps:info --app sheyyousabi-staging` shows the app's address ("Web URL").
 
 ## 2. Set its settings
 
@@ -41,17 +41,17 @@ Make the secret keys on your computer, from the repository folder:
 
 ```sh
 pnpm install
-pnpm --filter @whosabi/api keys whosabi-staging
+pnpm --filter @sheyyousabi/api keys sheyyousabi-staging
 ```
 
 It prints a `heroku config:set …` command with a new key pair, the analytics key, the key for sign-in codes (`OTP_SECRET`) and the web push key (`VAPID_PRIVATE_KEY`, so players on the web get notifications). **Run that command as printed**, and keep it private. Then set the rest, using your app's address:
 
 ```sh
-heroku config:set --app whosabi-staging \
+heroku config:set --app sheyyousabi-staging \
   WHOSABI_APP=game NODE_ENV=production \
   PGSSLMODE=no-verify REDIS_TLS_VERIFY=false EVENTS_IN_API=true \
-  PUBLIC_WEB_URL=https://whosabi-staging-1234.herokuapp.com \
-  CORS_ORIGINS=https://whosabi-staging-1234.herokuapp.com
+  PUBLIC_WEB_URL=https://sheyyousabi-staging-1234.herokuapp.com \
+  CORS_ORIGINS=https://sheyyousabi-staging-1234.herokuapp.com
 ```
 
 | Setting | Why |
@@ -63,7 +63,7 @@ heroku config:set --app whosabi-staging \
 Optional, for Google sign-in for players (both the same web client ID; Android and iOS client IDs join the first list later):
 
 ```sh
-heroku config:set --app whosabi-staging \
+heroku config:set --app sheyyousabi-staging \
   GOOGLE_CLIENT_IDS=1234-abc.apps.googleusercontent.com \
   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=1234-abc.apps.googleusercontent.com
 ```
@@ -75,14 +75,14 @@ heroku config:set --app whosabi-staging \
 Either connect GitHub in the Heroku dashboard (the app's **Deploy** tab → GitHub → this repository → **Enable Automatic Deploys** from `main`, then **Deploy Branch**), or push from your computer:
 
 ```sh
-heroku git:remote --app whosabi-staging
+heroku git:remote --app sheyyousabi-staging
 git push heroku main
 ```
 
 The build installs everything, builds the API, the web app and the light party client (what party links open in a browser), and then runs the database migrations (the release phase). It takes about 5–10 minutes. Then start both processes:
 
 ```sh
-heroku ps:scale web=1:basic worker=1:basic --app whosabi-staging
+heroku ps:scale web=1:basic worker=1:basic --app sheyyousabi-staging
 ```
 
 Open the app's address: you should see the green welcome screen.
@@ -92,27 +92,27 @@ Open the app's address: you should see the green welcome screen.
 The questions in the repository are drafts until the team checks them (doc 04). To play them on staging anyway:
 
 ```sh
-heroku run --app whosabi-staging \
+heroku run --app sheyyousabi-staging \
   "cd apps/api && SEED_LIVE_ALLOWED=yes node dist/scripts/seed.js --live"
 ```
 
 The Daily needs at least 7 live questions, so it appears once this has run. Never set `SEED_LIVE_ALLOWED` on the real production app. On production, questions arrive through the admin console instead: **Import** takes a category file from the question bank, a fact-checker approves each question under **Questions**, and an editor publishes them. Then make yourself the first owner of the admin console, with the Google account you will sign in with:
 
 ```sh
-heroku run --app whosabi-staging \
+heroku run --app sheyyousabi-staging \
   "cd apps/api && node dist/scripts/admin-add.js you@gmail.com 'Your Name' owner"
 ```
 
 ## 5. Create the admin app
 
 ```sh
-heroku create whosabi-admin-staging --region eu
-heroku buildpacks:set heroku/nodejs --app whosabi-admin-staging
-heroku config:set --app whosabi-admin-staging \
+heroku create sheyyousabi-admin-staging --region eu
+heroku buildpacks:set heroku/nodejs --app sheyyousabi-admin-staging
+heroku config:set --app sheyyousabi-admin-staging \
   WHOSABI_APP=admin NODE_ENV=production \
-  API_URL=https://whosabi-staging-1234.herokuapp.com \
+  API_URL=https://sheyyousabi-staging-1234.herokuapp.com \
   ADMIN_GOOGLE_CLIENT_ID=5678-xyz.apps.googleusercontent.com
-heroku config:set --app whosabi-staging ADMIN_GOOGLE_CLIENT_IDS=5678-xyz.apps.googleusercontent.com
+heroku config:set --app sheyyousabi-staging ADMIN_GOOGLE_CLIENT_IDS=5678-xyz.apps.googleusercontent.com
 ```
 
 The last line tells the API to accept that Google client for staff. If your team uses Google Workspace, also set `ADMIN_GOOGLE_DOMAIN=yourdomain.com` on the game app, so only Workspace accounts get in.
@@ -120,9 +120,9 @@ The last line tells the API to accept that Google client for staff. If your team
 Deploy the same repository to it (GitHub in the dashboard, or `git push` to its own remote) and start it:
 
 ```sh
-heroku git:remote --app whosabi-admin-staging --remote heroku-admin
+heroku git:remote --app sheyyousabi-admin-staging --remote heroku-admin
 git push heroku-admin main
-heroku ps:scale web=1:basic --app whosabi-admin-staging
+heroku ps:scale web=1:basic --app sheyyousabi-admin-staging
 ```
 
 Open its address and sign in with Google. Add more staff on **Staff and roles**.
@@ -130,7 +130,7 @@ Open its address and sign in with Google. Add more staff on **Staff and roles**.
 ## 6. Try it
 
 - **Two players, one duel (the M1 goal):** open the game's address on a computer, tap **Start playing**, then **Challenge a friend → Send a duel link**, play round 1 and send the link on WhatsApp to a phone. Open it on the phone, accept, and take turns until the result.
-- **The Android app:** on your computer, `cd apps/app`, put `EXPO_PUBLIC_API_URL=https://whosabi-staging-1234.herokuapp.com` in `.env`, run `pnpm dev`, and scan the QR code with Expo Go on an Android phone.
+- **The Android app:** on your computer, `cd apps/app`, put `EXPO_PUBLIC_API_URL=https://sheyyousabi-staging-1234.herokuapp.com` in `.env`, run `pnpm dev`, and scan the QR code with Expo Go on an Android phone.
 - **The Daily:** the orange card on Home opens today's 7 questions. Play them, share the grid on WhatsApp, and open **Leaderboards** (the trophy). A new Daily starts at midnight, Nigerian time; the worker picks it at 23:00.
 - **Link previews and pictures:** paste a duel link into a WhatsApp chat: the preview shows who sent the challenge. After a duel or a Daily, **Share picture for Status** makes the picture for WhatsApp Status (on a computer it downloads).
 - **The admin console:** search the player's username or user ID; their timeline shows the game within a minute or two.
@@ -140,7 +140,7 @@ Open its address and sign in with Google. Add more staff on **Staff and roles**.
 | What you see | What to do |
 |---|---|
 | The build fails | `heroku builds:output --app <app>` shows why. Most often a missing setting from step 2 |
-| "Release failed" | The migrations failed: `heroku releases:output --app whosabi-staging` |
+| "Release failed" | The migrations failed: `heroku releases:output --app sheyyousabi-staging` |
 | The site shows "Application error" | `heroku logs --tail --app <app>`. `Missing required production settings` means a key from step 2 is missing |
 | Signed out on every reload | `PUBLIC_WEB_URL` and `CORS_ORIGINS` must be exactly the address in the browser, with `https://` and no slash at the end |
 | No questions | Run the seed command in step 4 |
@@ -149,17 +149,17 @@ Open its address and sign in with Google. Add more staff on **Staff and roles**.
 
 ## Later
 
-- **Real production:** the same steps on new apps (for example `whosabi` and `whosabi-admin`), with new keys from step 2 and **without** `SEED_LIVE_ALLOWED`. Questions go live through the content workflow (step 2.6).
-- **Your own domain:** `heroku domains:add whosabi.ng --app whosabi`, then update `PUBLIC_WEB_URL` and `CORS_ORIGINS`. The Android app opens `whosabi.ng` links itself; for another domain, build the app with `LINK_HOST` set to it.
+- **Real production:** the same steps on new apps (for example `sheyyousabi` and `sheyyousabi-admin`), with new keys from step 2 and **without** `SEED_LIVE_ALLOWED`. Questions go live through the content workflow (step 2.6).
+- **Your own domain:** `heroku domains:add sheyyousabi.app --app sheyyousabi`, then update `PUBLIC_WEB_URL` and `CORS_ORIGINS`. The Android app opens `sheyyousabi.app` links itself; for another domain, build the app with `LINK_HOST` set to it.
 - **Staff tools on your phone:** make sure you are on the staff list as owner or admin (step 4), then in the Android app sign in with Google using that same email. A shield appears on Home: tap it, choose the same Google account again, allow notifications, and use your fingerprint or PIN from then on. Staff alerts (problems, every sign-up, payments) then come to the phone straight away, once `FIREBASE_SERVICE_ACCOUNT` is set; switch kinds off under **Alerts → Settings**. The phone stays signed in for 30 days; **Staff phones** in the console lists it and can sign it out if the phone is lost.
-- **Push notifications:** in Firebase, **Project settings → Service accounts → Generate new private key** downloads a JSON file. It is a secret: don't send it to anyone. In the Heroku dashboard, open the game app, **Settings → Reveal Config Vars**, add `FIREBASE_SERVICE_ACCOUNT` and paste the whole file as its value (or `heroku config:set FIREBASE_SERVICE_ACCOUNT="$(cat key.json)" --app whosabi-staging`), then delete the file from your computer. The worker sends real pushes from then on; until then it writes them to its log.
+- **Push notifications:** in Firebase, **Project settings → Service accounts → Generate new private key** downloads a JSON file. It is a secret: don't send it to anyone. In the Heroku dashboard, open the game app, **Settings → Reveal Config Vars**, add `FIREBASE_SERVICE_ACCOUNT` and paste the whole file as its value (or `heroku config:set FIREBASE_SERVICE_ACCOUNT="$(cat key.json)" --app sheyyousabi-staging`), then delete the file from your computer. The worker sends real pushes from then on; until then it writes them to its log.
 - **Links that open the Android app:** in Play Console, **Test and release → App integrity → App signing**, copy the **SHA-256** certificate fingerprint (it is public, not a secret) and set `ANDROID_CERT_SHA256` to it (several, comma-separated, for an upload key too). The API then serves `/.well-known/assetlinks.json`, and challenge, duel and Daily links open in the app when it is installed. `APPLE_TEAM_ID` does the same for iOS later.
-- **Email sign-in codes:** make a free account at resend.com. Under **Domains**, add the domain codes come from (for example `whosabi.ng`), put the DNS records Resend shows at your domain registrar, and wait until it says **Verified**. Then **API Keys → Create API key** with sending access. The key is a secret: paste it only into Heroku, never into chat. Set `RESEND_API_KEY` to it, `EMAIL_FROM` to the sender on that domain (the default is `Who Sabi? <codes@whosabi.ng>`), `OTP_SECRET` (already set if you ran the keys command in step 2), and the Turnstile keys below. "Continue with email" then appears in the game. The free plan sends 100 emails a day; past that, players see "We could not send the code" and can still use Google.
+- **Email sign-in codes:** make a free account at resend.com. Under **Domains**, add the domain codes come from (for example `sheyyousabi.app`), put the DNS records Resend shows at your domain registrar, and wait until it says **Verified**. Then **API Keys → Create API key** with sending access. The key is a secret: paste it only into Heroku, never into chat. Set `RESEND_API_KEY` to it, `EMAIL_FROM` to the sender on that domain (the default is `Shey You Sabi? <codes@sheyyousabi.app>`), `OTP_SECRET` (already set if you ran the keys command in step 2), and the Turnstile keys below. "Continue with email" then appears in the game. The free plan sends 100 emails a day; past that, players see "We could not send the code" and can still use Google.
 - **Turnstile (the human check before a code is sent):** in Cloudflare, **Turnstile → Add widget** for your site's domain gives a site key (public) and a secret key. Set `TURNSTILE_SECRET` to the secret and `EXPO_PUBLIC_TURNSTILE_SITE_KEY` to the site key, then deploy again. Email or phone codes need it.
-- **Ads (AdMob):** once AdMob approves the app, in AdMob **Apps → Who Sabi? → App settings** copy the **app ID** (`ca-app-pub-…~…`, not a secret). Under **Ad units**, add a **Rewarded** unit (reward: 1 "Reward"; the game pays its own 25 coins) and, in its **Server-side verification** settings, set the callback URL to `https://<your game app's address>/v1/ads/ssv` and press **Verify URL** (the API answers it). Add an **Interstitial** unit and an **Adaptive banner** unit (for results screens) too. Under **Blocking controls → Sensitive categories**, block gambling and betting (doc 11 §7). The Android build then needs `ADMOB_ANDROID_APP_ID` (the app ID), `EXPO_PUBLIC_ADMOB_REWARDED_UNIT`, `EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT` and `EXPO_PUBLIC_ADMOB_BANNER_UNIT` (the three unit IDs, also not secrets). Without them the app shows Google's test ads, which pay nothing because AdMob never calls back for them.
-- **Selling coin packs (RevenueCat):** in Play Console, **Monetize → Products → In-app products**, create four **consumable** products with the ids `coins_small`, `coins_medium`, `coins_large` and `coins_mega` (500, 1,500, 3,500 and 9,000 coins at ₦300, ₦800, ₦1,500 and ₦3,500). At revenuecat.com, make a project, add the Android app (`ng.whosabi.app`) and give RevenueCat Play's service-account credentials as its guide shows; add the four products. **API keys** gives the app's public Android key (`goog_…`, not a secret): the Android build needs it as `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`. Under **Integrations → Webhooks**, add `https://<your game app's address>/v1/webhooks/revenuecat` and type a long random value (40 letters and digits) as the **Authorization header value**. That value is a secret: put the same one into Heroku as `REVENUECAT_WEBHOOK_AUTH` and nowhere else, never into chat. **Send test event** should then answer 200. Purchases by testers (licence testers in Play Console) arrive marked as test purchases.
-- **Threshold alerts by email and Slack:** alert rules (console → **Alert rules**) always reach staff phones. For email too, set `ALERT_EMAILS` on the game app to the addresses, comma-separated (`heroku config:set ALERT_EMAILS=ops@whosabi.ng,owner@whosabi.ng --app whosabi-staging`); it uses the same Resend key as email sign-in codes. For Slack, add an **Incoming Webhook** to a channel (Slack → Apps → Incoming Webhooks) and set its URL as `SLACK_ALERTS_WEBHOOK_URL`. That URL lets anyone post into the channel, so it is a secret: set it in Heroku yourself, never paste it into chat
-- **Support messages to the helpdesk:** messages players send from the app's Help screen are always in the console (**Support**). To have them emailed to your helpdesk too, set `SUPPORT_INBOX` on the game app to its inbox, e.g. `heroku config:set SUPPORT_INBOX=help@whosabi.ng --app whosabi-staging` (Freshdesk, Zendesk and Crisp all turn emails into tickets). It uses the same Resend key as email sign-in codes. `ADMIN_WEB_URL` (default `https://admin.whosabi.ng`) is the console's address for the link in each email. Neither is a secret
-- **Crash and error reports (Sentry):** make a free account at sentry.io and two projects: **Node.js** (for the game app's API and worker) and **React Native** (for the Android app). Each project's **Settings → Client Keys (DSN)** shows its DSN, an address like `https://…@o….ingest.sentry.io/…`. Set the Node one as `SENTRY_DSN` on the game app (`heroku config:set SENTRY_DSN=… --app whosabi-staging`), and `heroku labs:enable runtime-dyno-metadata --app whosabi-staging` so each report says which build it came from. The Android build needs the React Native one as `EXPO_PUBLIC_SENTRY_DSN`. For readable stack traces from the app, also give the build `SENTRY_ORG` and `SENTRY_PROJECT` (your organisation and project slugs) and, as an EAS secret only, `SENTRY_AUTH_TOKEN` (Sentry **Settings → Auth Tokens**; it is a secret, never paste it into chat). Reports carry no names, numbers, addresses or IP addresses; players appear only as the same pseudonymous id the analytics use. Sentry is in the US, so it goes in the cross-border transfer register (doc 10 §3.2)
+- **Ads (AdMob):** once AdMob approves the app, in AdMob **Apps → Shey You Sabi? → App settings** copy the **app ID** (`ca-app-pub-…~…`, not a secret). Under **Ad units**, add a **Rewarded** unit (reward: 1 "Reward"; the game pays its own 25 coins) and, in its **Server-side verification** settings, set the callback URL to `https://<your game app's address>/v1/ads/ssv` and press **Verify URL** (the API answers it). Add an **Interstitial** unit and an **Adaptive banner** unit (for results screens) too. Under **Blocking controls → Sensitive categories**, block gambling and betting (doc 11 §7). The Android build then needs `ADMOB_ANDROID_APP_ID` (the app ID), `EXPO_PUBLIC_ADMOB_REWARDED_UNIT`, `EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT` and `EXPO_PUBLIC_ADMOB_BANNER_UNIT` (the three unit IDs, also not secrets). Without them the app shows Google's test ads, which pay nothing because AdMob never calls back for them.
+- **Selling coin packs (RevenueCat):** in Play Console, **Monetize → Products → In-app products**, create four **consumable** products with the ids `coins_small`, `coins_medium`, `coins_large` and `coins_mega` (500, 1,500, 3,500 and 9,000 coins at ₦300, ₦800, ₦1,500 and ₦3,500). At revenuecat.com, make a project, add the Android app (`ng.sheyyousabi.app`) and give RevenueCat Play's service-account credentials as its guide shows; add the four products. **API keys** gives the app's public Android key (`goog_…`, not a secret): the Android build needs it as `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`. Under **Integrations → Webhooks**, add `https://<your game app's address>/v1/webhooks/revenuecat` and type a long random value (40 letters and digits) as the **Authorization header value**. That value is a secret: put the same one into Heroku as `REVENUECAT_WEBHOOK_AUTH` and nowhere else, never into chat. **Send test event** should then answer 200. Purchases by testers (licence testers in Play Console) arrive marked as test purchases.
+- **Threshold alerts by email and Slack:** alert rules (console → **Alert rules**) always reach staff phones. For email too, set `ALERT_EMAILS` on the game app to the addresses, comma-separated (`heroku config:set ALERT_EMAILS=ops@sheyyousabi.app,owner@sheyyousabi.app --app sheyyousabi-staging`); it uses the same Resend key as email sign-in codes. For Slack, add an **Incoming Webhook** to a channel (Slack → Apps → Incoming Webhooks) and set its URL as `SLACK_ALERTS_WEBHOOK_URL`. That URL lets anyone post into the channel, so it is a secret: set it in Heroku yourself, never paste it into chat
+- **Support messages to the helpdesk:** messages players send from the app's Help screen are always in the console (**Support**). To have them emailed to your helpdesk too, set `SUPPORT_INBOX` on the game app to its inbox, e.g. `heroku config:set SUPPORT_INBOX=help@sheyyousabi.app --app sheyyousabi-staging` (Freshdesk, Zendesk and Crisp all turn emails into tickets). It uses the same Resend key as email sign-in codes. `ADMIN_WEB_URL` (default `https://admin.sheyyousabi.app`) is the console's address for the link in each email. Neither is a secret
+- **Crash and error reports (Sentry):** make a free account at sentry.io and two projects: **Node.js** (for the game app's API and worker) and **React Native** (for the Android app). Each project's **Settings → Client Keys (DSN)** shows its DSN, an address like `https://…@o….ingest.sentry.io/…`. Set the Node one as `SENTRY_DSN` on the game app (`heroku config:set SENTRY_DSN=… --app sheyyousabi-staging`), and `heroku labs:enable runtime-dyno-metadata --app sheyyousabi-staging` so each report says which build it came from. The Android build needs the React Native one as `EXPO_PUBLIC_SENTRY_DSN`. For readable stack traces from the app, also give the build `SENTRY_ORG` and `SENTRY_PROJECT` (your organisation and project slugs) and, as an EAS secret only, `SENTRY_AUTH_TOKEN` (Sentry **Settings → Auth Tokens**; it is a secret, never paste it into chat). Reports carry no names, numbers, addresses or IP addresses; players appear only as the same pseudonymous id the analytics use. Sentry is in the US, so it goes in the cross-border transfer register (doc 10 §3.2)
 - **Phone sign-in:** set the Termii or Africa's Talking keys plus `OTP_SECRET` and `TURNSTILE_SECRET` (build plan §6).
 - **Bigger:** more `web` dynos (`heroku ps:scale web=2`), a bigger Postgres plan, and the separate ingest service when events grow (set `EVENTS_IN_API=false` and point the app's `EXPO_PUBLIC_EVENTS_URL` at it).

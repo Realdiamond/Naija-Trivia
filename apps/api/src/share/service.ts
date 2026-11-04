@@ -7,8 +7,8 @@
  * links cost nothing.
  */
 import type { FastifyRequest } from 'fastify';
-import { isFinished, watDate, type DuelState } from '@whosabi/game-rules';
-import { ErrorCode } from '@whosabi/shared-types';
+import { isFinished, watDate, type DuelState } from '@sheyyousabi/game-rules';
+import { ErrorCode } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { DailyService } from '../daily/service';
 import { getAnswers, getDuel, getPlayers, getRounds, playerFor, sideOf, type PlayerRow } from '../duels/repo';
@@ -30,7 +30,7 @@ export interface PageMeta {
 export const PREVIEW = { width: 1200, height: 630 };
 export const STATUS = { width: 1080, height: 1920 };
 
-const DEFAULT_TITLE = 'Who Sabi? Naija trivia duels';
+const DEFAULT_TITLE = 'Shey You Sabi? Naija trivia duels';
 const DEFAULT_DESCRIPTION =
   'Challenge your people to Naija trivia: slang, Nollywood, music and food. Free to play.';
 
@@ -95,7 +95,7 @@ export class ShareService {
       const name = publicName(row);
       return {
         ...fallback,
-        title: `${name ?? 'Someone'} don challenge you on Who Sabi?`,
+        title: `${name ?? 'Someone'} don challenge you on Shey You Sabi?`,
         description: 'Three rounds of Naija trivia. Accept the duel and show who sabi pass.',
         image: `${this.base}/og/invite/${invite[1]}.png`,
       };
@@ -104,11 +104,11 @@ export class ShareService {
     if (party) {
       return {
         ...fallback,
-        title: `Join the party on Who Sabi? Room ${party[1]!.toUpperCase()}`,
+        title: `Join the party on Shey You Sabi? Room ${party[1]!.toUpperCase()}`,
         description: 'Naija trivia with the whole group, live. Play in your browser: no app, no sign-up.',
       };
     }
-    // A friend code (step 2.12): whosabi.ng/u/{username}.
+    // A friend code (step 2.12): sheyyousabi.app/u/{username}.
     const friend = /^\/u\/([A-Za-z0-9_]{3,20})\/?$/.exec(pathname);
     if (friend) {
       const found = await this.deps.pool.query<{ username: string }>(
@@ -119,7 +119,7 @@ export class ShareService {
       if (!name) return fallback;
       return {
         ...fallback,
-        title: `Add ${name} on Who Sabi?`,
+        title: `Add ${name} on Shey You Sabi?`,
         description: 'Naija trivia with your own people. Add them as a friend and challenge them to a duel.',
       };
     }

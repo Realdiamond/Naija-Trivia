@@ -4,7 +4,7 @@
  * orange band. A big screen, or a host in screen mode, sees the same without answering.
  */
 import { StyleSheet, View } from 'react-native';
-import type { PartyQuestionMessage, PartyRoomState } from '@whosabi/shared-types';
+import type { PartyQuestionMessage, PartyRoomState } from '@sheyyousabi/shared-types';
 import { useT, type MessageKey } from '../../i18n';
 import { CategoryPill, OptionButton, TimerBar, type OptionState } from '../../ui/game';
 import { Icon } from '../../ui/icons';

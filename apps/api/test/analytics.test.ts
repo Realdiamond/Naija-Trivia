@@ -4,7 +4,7 @@
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   AdminRole,
   ContentBoard,
@@ -17,7 +17,7 @@ import type {
   MonetisationBoard,
   RetentionBoard,
   TechBoard,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { withTransaction } from '../src/db';
@@ -41,7 +41,7 @@ beforeAll(async () => {
   t.clock.t = wat(1, 8);
   sessions = new AdminSessions(t.redis, t.clock.now);
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
@@ -86,7 +86,7 @@ async function staff(roles: AdminRole[]): Promise<string> {
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     id,
-    `analytics-${randomInt(1e9)}@whosabi.ng`,
+    `analytics-${randomInt(1e9)}@sheyyousabi.app`,
     roles.join('+'),
   ]);
   for (const role of roles) {

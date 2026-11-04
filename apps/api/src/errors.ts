@@ -1,6 +1,6 @@
 /** Errors as RFC 9457 problem+json (doc 09 §1). */
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { ErrorCode, type Problem } from '@whosabi/shared-types';
+import { ErrorCode, type Problem } from '@sheyyousabi/shared-types';
 import type { z } from 'zod';
 import { reportError } from './monitoring';
 
@@ -44,7 +44,7 @@ function problemFor(
   detail?: string,
 ): Problem {
   return {
-    type: `https://whosabi.ng/errors/${code.toLowerCase().replaceAll('_', '-')}`,
+    type: `https://sheyyousabi.app/errors/${code.toLowerCase().replaceAll('_', '-')}`,
     title,
     status,
     code,

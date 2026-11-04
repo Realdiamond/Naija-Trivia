@@ -1,6 +1,6 @@
 'use client';
 import { useActionState, useTransition, useState } from 'react';
-import { AdminRole, PRIVILEGED_ROLES } from '@whosabi/shared-types';
+import { AdminRole, PRIVILEGED_ROLES } from '@sheyyousabi/shared-types';
 import { addStaff, approveRole, grantRole, revokeRole, type StaffState } from './actions';
 
 const initial: StaffState = { message: null, error: false };

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, type HomeState, type Me, type MyStats } from '@whosabi/shared-types';
+import { routes, type HomeState, type Me, type MyStats } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { SignInOptions } from '../features/auth/SignInOptions';

@@ -3,8 +3,8 @@
  * questions none of the signed-in players has seen in 30 days first. With the Wahala Round on,
  * the last 3 are the hardest on offer (levels 4–5 first).
  */
-import { DEFAULT_CONFIG, isWahala, WAHALA_QUESTIONS, watDate } from '@whosabi/game-rules';
-import type { PartySettings } from '@whosabi/shared-types';
+import { DEFAULT_CONFIG, isWahala, WAHALA_QUESTIONS, watDate } from '@sheyyousabi/game-rules';
+import type { PartySettings } from '@sheyyousabi/shared-types';
 import type { Pool } from '../db';
 import type { PartyQuestion } from './room';
 

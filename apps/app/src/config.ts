@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform as RNPlatform } from 'react-native';
-import type { Platform } from '@whosabi/shared-types';
+import type { Platform } from '@sheyyousabi/shared-types';
 
 /**
  * Where the API and the event intake live. Set EXPO_PUBLIC_API_URL to an empty string when the

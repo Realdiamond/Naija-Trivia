@@ -9,8 +9,8 @@
  *   - known identity + a guest session    → the guest's progress moves into that account
  *   - known identity otherwise            → a plain sign-in
  */
-import { levelForXp } from '@whosabi/game-rules';
-import { ErrorCode, type Platform } from '@whosabi/shared-types';
+import { levelForXp } from '@sheyyousabi/game-rules';
+import { ErrorCode, type Platform } from '@sheyyousabi/shared-types';
 import type { PoolClient } from '../db';
 import { moveAllCoins } from '../economy/ledger';
 import { ApiError } from '../errors';

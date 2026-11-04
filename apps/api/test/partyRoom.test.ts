@@ -9,8 +9,8 @@ import {
   scoreAnswer,
   shuffleSeed,
   toDisplayIndex,
-} from '@whosabi/game-rules';
-import type { PartyServerMessage, PartySettings } from '@whosabi/shared-types';
+} from '@sheyyousabi/game-rules';
+import type { PartyServerMessage, PartySettings } from '@sheyyousabi/shared-types';
 import type { PartySeatClaims } from '../src/auth/tokens';
 import { PartyRoom, type FinishedGame, type PartyQuestion, type Scheduler } from '../src/party/room';
 
@@ -113,7 +113,7 @@ function room(settings: Partial<PartySettings> = {}, host = seat('tolu')) {
     maxPlayers: 20,
     timings: PARTY_TIMINGS,
     defaultRttMs: 200,
-    publicWebUrl: 'https://whosabi.ng',
+    publicWebUrl: 'https://sheyyousabi.app',
     newGameId: () => 'pg_game',
     scheduler: clock,
     hooks: {
@@ -233,7 +233,7 @@ describe('a party game', () => {
       ['ada', 3, 0],
     ]);
     expect(podium.mvp).toEqual({ id: 'u:tolu', name: 'tolu', correct: 5, total: 5, fastest_ms: 2000 });
-    expect(podium.share_url).toBe('https://whosabi.ng/r/K7QXM');
+    expect(podium.share_url).toBe('https://sheyyousabi.app/r/K7QXM');
     expect(finished).toHaveLength(1);
     expect(finished[0]!.ranking.map((p) => [p.id, p.answered])).toEqual([
       ['u:tolu', 5],

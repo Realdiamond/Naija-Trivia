@@ -1,7 +1,7 @@
 /**
  * Party rooms' plain types and constants (API §2.7 and §3), with no runtime dependencies, so the
  * light web party client can import them without the validation library:
- * `@whosabi/shared-types/party-protocol`. The schemas the API checks requests with are in party.ts.
+ * `@sheyyousabi/shared-types/party-protocol`. The schemas the API checks requests with are in party.ts.
  */
 import type { PartySettings } from './party';
 
@@ -22,7 +22,7 @@ export type PartySeatKind = 'app' | 'web' | 'web_guest';
 /** The public card for a room link ("You're joining ToluSabi's party · 7 people are in the lobby"). */
 export interface PartyRoomPreview {
   code: string;
-  /** The room's link to share: whosabi.ng/r/{CODE}. */
+  /** The room's link to share: sheyyousabi.app/r/{CODE}. */
   link: string;
   host: string;
   /** Still in the lobby, or already playing (late joiners come in at the next question). */
@@ -71,7 +71,7 @@ export interface PartyPlayer {
 export interface PartyRoomState {
   room_id: string;
   code: string;
-  /** The room's link to share: whosabi.ng/r/{CODE}. */
+  /** The room's link to share: sheyyousabi.app/r/{CODE}. */
   link: string;
   phase: PartyPhase;
   host_id: string;

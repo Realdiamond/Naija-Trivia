@@ -13,5 +13,5 @@ export default defineConfig({
   target: 'node22',
   clean: true,
   // The workspace packages ship TypeScript source, so they are bundled in; npm packages stay external.
-  noExternal: [/^@whosabi\//],
+  noExternal: [/^@sheyyousabi\//],
 });

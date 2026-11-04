@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import type { DuelView, ServedQuestion, TiebreakAnswerResponse } from '@whosabi/shared-types';
+import type { DuelView, ServedQuestion, TiebreakAnswerResponse } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';

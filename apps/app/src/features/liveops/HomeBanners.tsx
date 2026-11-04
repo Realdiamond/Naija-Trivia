@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import type { BannerAction, HomeBanner } from '@whosabi/shared-types';
+import type { BannerAction, HomeBanner } from '@sheyyousabi/shared-types';
 import { useLanguage, useT } from '../../i18n';
 import { storage } from '../../platform/storage';
 import { Icon } from '../../ui/icons';

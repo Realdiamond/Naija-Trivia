@@ -12,7 +12,7 @@ import {
   type EventBatch,
   type EventProps,
   type SendOutcome,
-} from '@whosabi/analytics';
+} from '@sheyyousabi/analytics';
 import { api, setAnalyticsSession } from '../api';
 import { isDataSaverOn } from '../features/dataSaver/store';
 import { APP_VERSION, EVENTS_URL, PLATFORM } from '../config';

@@ -1,4 +1,4 @@
-# Who Sabi? (working title): Naija Trivia with Friends
+# Shey You Sabi? (working title): Naija Trivia with Friends
 ### Complete product & build documentation pack · v1.1 · 15 October 2026
 
 > **The idea in one line:** a fast, fair trivia game about Nigerian slang, Nollywood, music and food that you play with your own friends, as async duels, live party rooms from a WhatsApp link, or a shareable daily challenge, on your phone or in your browser.
@@ -30,7 +30,7 @@ Read **01 → 03** to understand *why* and *what*. Engineers start at **06 → 0
 | 17 | [Risk Register](17-risk-register.md) | 22 scored risks + assumptions to validate | Founder |
 | 18 | [Admin Console & Analytics](18-admin-console-and-analytics.md) | What we track (and never track), roles, User 360 with full timeline and time spent, live monitor, dashboards, metric definitions, LiveOps, admin security, data pipeline | Founder, ops, engineering |
 | 19 | [Build Plan & Progress](19-build-plan.md) | The milestones from doc 15 split into build steps, what is already built, and what waits on the team. A living checklist, updated by every pull request | Everyone building |
-| – | [`Who-Sabi-Complete-Pack.html`](Who-Sabi-Complete-Pack.html) | All 20 docs in one page with a table of contents and rendered diagrams. Open it in any browser | Anyone who doesn't want to read Markdown |
+| – | [`Shey-You-Sabi-Complete-Pack.html`](Shey-You-Sabi-Complete-Pack.html) | All 20 docs in one page with a table of contents and rendered diagrams. Open it in any browser | Anyone who doesn't want to read Markdown |
 | – | [`tools/build-pack.sh`](tools/build-pack.sh) | Rebuilds the HTML pack from the Markdown docs (needs pandoc) | Anyone editing the docs |
 | – | [`design/`](design/README.md) | Mockups of all 32 screens (app, web and admin console) as PNGs, one PDF and their source | Everyone, design, mobile |
 | – | [`schema/schema.sql`](schema/schema.sql) | PostgreSQL 16 DDL, 52 tables (validated: loads cleanly with the seed questions, and matches the API's migrations) | Backend |
@@ -83,7 +83,7 @@ Categories are Slang & Pidgin, Nollywood, Music, Food, Sport and Mixed Naija. Th
 - [ ] Appoint an outsourced DPO
 - [ ] Hire the content lead and the first 5 writers
 - [ ] Register the Termii sender ID
-- [ ] Secure the domain (e.g. whosabi.ng) and social handles
+- [ ] Secure the domain (e.g. sheyyousabi.app) and social handles
 - [ ] Set up Google Workspace (the admin console signs staff in with it) and decide between ClickHouse Cloud and self-hosting
 
 ## Labels used in these docs
@@ -92,7 +92,7 @@ Categories are Slang & Pidgin, Nollywood, Music, Food, Sport and Mixed Naija. Th
 - **WAT**: West Africa Time (UTC+1), used for all game-day boundaries.
 
 ## What changed in v1.1 (15 October 2026)
-- **Full web app** at whosabi.ng, built from the same Expo code as the Android and iOS apps: every MVP mode in the browser, installable, with web push. Web purchases (Paystack) and web ads arrive in v1.1. Docs 02, 05, 06, 07, 09, 11, 12, 14, 15.
+- **Full web app** at sheyyousabi.app, built from the same Expo code as the Android and iOS apps: every MVP mode in the browser, installable, with web push. Web purchases (Paystack) and web ads arrive in v1.1. Docs 02, 05, 06, 07, 09, 11, 12, 14, 15.
 - **An admin console that covers everything players do**, specified in the new doc 18: User 360 with the full activity timeline and time spent, live monitor, dashboards, LiveOps, moderation, support, compliance, roles and audit.
 - **First-party analytics replaces PostHog:** a typed tracking plan, an ingest service and ClickHouse, with the new [`schema/analytics.clickhouse.sql`](schema/analytics.clickhouse.sql), tested with sample events. Docs 06, 07, 08, 13.
 - **Privacy guardrails for tracking:** what is never tracked, which data needs consent, pseudonymous analytics IDs, masked PII and audited staff access. Docs 10 and 18.

@@ -11,7 +11,7 @@ import {
   type AlertChannel,
   type AlertComparison,
   type AlertMetric,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { raiseStaffAlert } from '../admin/alerts';
 import type { EmailSender } from '../auth/email';
 import type { Pool } from '../db';
@@ -191,7 +191,7 @@ async function sendOut(
       sends.push(
         outlets.email.send({
           to,
-          subject: `Who Sabi? alert: ${title}`,
+          subject: `Shey You Sabi? alert: ${title}`,
           text: `${title}\n\n${body}`,
           html: `<p><strong>${escapeHtml(title)}</strong></p><p>${escapeHtml(body)}</p>`,
         }),

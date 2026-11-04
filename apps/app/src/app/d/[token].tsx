@@ -1,5 +1,5 @@
 /**
- * A duel link (whosabi.ng/d/{token}, mockup 28): who is challenging, then straight into the turn,
+ * A duel link (sheyyousabi.app/d/{token}, mockup 28): who is challenging, then straight into the turn,
  * as a guest if need be, with no install and no sign-up (UX §2.2, TRD FR-WEB-1).
  */
 import { useState } from 'react';

@@ -1,5 +1,5 @@
 {
-  "name": "@whosabi/ingest",
+  "name": "@sheyyousabi/ingest",
   "version": "0.1.0",
   "private": true,
   "description": "Analytics event intake: checks client batches against the tracking plan and consent, accepts each batch once, and appends it to the Redis stream (doc 18 \u00a715).",
@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@fastify/cors": "^11.3.1",
-    "@whosabi/analytics": "workspace:*",
+    "@sheyyousabi/analytics": "workspace:*",
     "fastify": "^5.12.7",
     "ioredis": "^6.0.0",
     "jose": "^6.2.12",

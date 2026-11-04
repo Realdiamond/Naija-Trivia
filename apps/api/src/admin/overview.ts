@@ -4,7 +4,7 @@
  * morning never looks worse than a whole day. Straight from Postgres; at launch volumes each
  * count is quick, and the analytics store takes over in M3.
  */
-import type { AdminCount, AdminOverview } from '@whosabi/shared-types';
+import type { AdminCount, AdminOverview } from '@sheyyousabi/shared-types';
 import type { Pool } from '../db';
 
 const HOUR = 3_600_000;

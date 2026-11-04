@@ -1,13 +1,13 @@
 # 12 · Go-To-Market Plan
 
 **Version:** 1.1 · **Date:** 15 Oct 2026
-**Positioning:** *Who Sabi? The trivia game that settles the argument.*
+**Positioning:** *Shey You Sabi? The trivia game that settles the argument.*
 **One-liner for the store:** "Prove say you sabi Naija pass your guys. Slang, Nollywood, music and food trivia you can play with friends."
 
 ---
 
 ## 1. Launch strategy in one paragraph
-Seed the game in **3–5 university campuses and 50 WhatsApp groups** during a closed beta. Make every match produce a **shareable artefact**: the duel link, the Daily emoji grid and the podium card. Use **TikTok creators** to turn "Who Sabi?" challenges into a format (street quizzes are already a popular Nigerian TikTok genre). Launch publicly on a **cultural moment** (AMVCA week, Detty December, or the Friday of a big Nollywood release; see §4), and sign a **first sponsor** for a Flash Pack before launch so revenue starts on day one. Every link opens straight into play: in the app if it's installed, otherwise in the **web app**, so nobody has to install anything to answer a challenge.
+Seed the game in **3–5 university campuses and 50 WhatsApp groups** during a closed beta. Make every match produce a **shareable artefact**: the duel link, the Daily emoji grid and the podium card. Use **TikTok creators** to turn "Shey You Sabi?" challenges into a format (street quizzes are already a popular Nigerian TikTok genre). Launch publicly on a **cultural moment** (AMVCA week, Detty December, or the Friday of a big Nollywood release; see §4), and sign a **first sponsor** for a Flash Pack before launch so revenue starts on day one. Every link opens straight into play: in the app if it's installed, otherwise in the **web app**, so nobody has to install anything to answer a challenge.
 
 ## 2. Phased plan
 
@@ -15,8 +15,8 @@ Seed the game in **3–5 university campuses and 50 WhatsApp groups** during a c
 |---|---|---|---|---|
 | **0. Pre-launch** | W-8 → W-3 | Build a waitlist and content | Landing page with the waitlist + a weekly "Sabi or Not?" quiz post on X and TikTok; recruit 30 campus ambassadors; sign 1 pilot sponsor | 10k waitlist, 3,000 approved Qs |
 | **1. Closed beta** | W-3 → W0 | Validate retention and the viral loop | 500–1,000 testers from 3 campuses (UNILAG, UI, UNN) + 50 WhatsApp groups; Play closed testing track and an invite-only web build; weekly feedback calls | D7 ≥ 15%, K ≥ 0.25, crash-free ≥ 99% |
-| **2. Soft launch** | W0 → W4 | Tune economy and ads | Open Play listing in Nigeria and the public web app at whosabi.ng; no paid UA; daily content cadence; first party nights with ambassadors | D7 ≥ 18%, ARPDAU ≥ ₦4 |
-| **3. Public launch** | W4+ (next cultural moment, §4) | Reach | Creator wave (10–20 creators), PR (TechCabal, Pulse, Zikoko, BellaNaija), "Who Sabi Live" party night with a celebrity host | 100k installs in the first 30 days |
+| **2. Soft launch** | W0 → W4 | Tune economy and ads | Open Play listing in Nigeria and the public web app at sheyyousabi.app; no paid UA; daily content cadence; first party nights with ambassadors | D7 ≥ 18%, ARPDAU ≥ ₦4 |
+| **3. Public launch** | W4+ (next cultural moment, §4) | Reach | Creator wave (10–20 creators), PR (TechCabal, Pulse, Zikoko, BellaNaija), "Shey You Sabi Live" party night with a celebrity host | 100k installs in the first 30 days |
 | **4. Scale** | M2 → M6 | Leagues, sponsorships | Group Leagues launch, Campus Clash season 1, 2+ sponsors a month, start the Ghana and diaspora packs | 250k MAU |
 
 ## 3. Channels
@@ -25,7 +25,7 @@ Seed the game in **3–5 university campuses and 50 WhatsApp groups** during a c
 - **Duel invite links** with rich previews (OG image showing the challenger's avatar and "Tolu don challenge you 🔥").
 - **Daily grid** designed for WhatsApp Status. The text version fits in one Status line.
 - **Group League recap** (v1.1) is an image built for group chats, posted by members.
-- **WhatsApp Channel** "Who Sabi Daily", with one teaser question a day linking to the app.
+- **WhatsApp Channel** "Shey You Sabi Daily", with one teaser question a day linking to the app.
 - No WhatsApp Business API messaging to users at launch (cost and consent); revisit for OTP fallback.
 
 ### 3.2 TikTok & Instagram Reels (cultural engine)
@@ -51,11 +51,11 @@ TikTok is now Nigeria's largest social platform, and 66% of urban 18–34s use i
 
 ### 3.5 Partnerships
 - **Media/content:** Zikoko (GridLocked audience overlap: co-branded "Slang of the Week" pack), Pulse, The Native (music packs), BellaNaija.
-- **Radio:** Lagos/Abuja youth stations (e.g. a weekly on-air "Who Sabi?" segment with a live room code).
+- **Radio:** Lagos/Abuja youth stations (e.g. a weekly on-air "Shey You Sabi?" segment with a live room code).
 - **Cinemas:** FilmOne and cinema chains with "What's showing?" packs on release Fridays, and QR codes in the lobby.
 
 ### 3.6 App Store Optimisation (ASO)
-- **Title:** "Who Sabi? Naija Trivia Quiz". **Short description:** "Slang, Nollywood, music & food trivia. Challenge your friends!"
+- **Title:** "Shey You Sabi? Naija Trivia Quiz". **Short description:** "Slang, Nollywood, music & food trivia. Challenge your friends!"
 - **Keywords:** Naija quiz, Nigerian trivia, Nollywood quiz, Afrobeats quiz, Pidgin game, play with friends, Nigeria game.
 - **Screenshots:** duel result banter, the Daily grid, a party room with 12 players, category tiles, and "Plays well on any phone · Small download".
 - **Feature graphic:** a group of friends with phones in a Lagos street scene, green and orange.

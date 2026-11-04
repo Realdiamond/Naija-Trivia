@@ -5,7 +5,7 @@
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { MyStats } from '@whosabi/shared-types';
+import type { MyStats } from '@sheyyousabi/shared-types';
 import { newId } from '../src/ids';
 import { bearer, createTestApp, signInGuest } from './helpers';
 

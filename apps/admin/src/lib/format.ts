@@ -2,7 +2,7 @@
  * How the console shows times and events. WAT everywhere, UTC on hover (doc 18 §17); the
  * timeline reads like the User 360 mockup: "Q1 correct in 2.1 s · +186".
  */
-import type { AdminTimelineEvent } from '@whosabi/shared-types';
+import type { AdminTimelineEvent } from '@sheyyousabi/shared-types';
 
 const WAT = 'Africa/Lagos';
 
@@ -28,7 +28,7 @@ export function watTime(iso: string): string {
 }
 
 // Shared with the Staff tab in the app (step 2.9a).
-export { describeEvent, duration } from '@whosabi/shared-types';
+export { describeEvent, duration } from '@sheyyousabi/shared-types';
 
 export interface SessionGroup {
   sessionId: string;

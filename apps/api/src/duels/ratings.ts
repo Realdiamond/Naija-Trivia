@@ -8,7 +8,7 @@ import {
   updateRating,
   type DuelSide,
   type Rating,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import type { PoolClient } from '../db';
 
 export interface RatingDeltas {

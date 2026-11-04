@@ -21,7 +21,7 @@ test('a player downloads their data, then deletes their account for good', async
   const download = page.waitForEvent('download');
   await page.getByTestId('download-data').click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^whosabi-data-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^sheyyousabi-data-\d{4}-\d{2}-\d{2}\.json$/);
   await expect(page.getByTestId('download-note')).toContainText('Your data is ready');
 
   await page.getByTestId('open-delete').click();
@@ -39,5 +39,5 @@ test('the web page for deleting an account tells a signed-out visitor how', asyn
   await page.goto('/delete-account');
   await expect(page.getByText('Delete your account')).toBeVisible();
   await expect(page.getByTestId('delete-sign-in')).toBeVisible();
-  await expect(page.getByText(/help@whosabi\.ng/)).toBeVisible();
+  await expect(page.getByText(/help@sheyyousabi\.app/)).toBeVisible();
 });

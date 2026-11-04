@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import type { AdminDsarResponse, AdminRole } from '@whosabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import type { AdminDsarResponse, AdminRole } from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { newId } from '../src/ids';
@@ -13,7 +13,7 @@ beforeAll(async () => {
   t = await createTestApp();
   sessions = new AdminSessions(t.redis, t.clock.now);
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
@@ -24,7 +24,7 @@ async function staff(roles: AdminRole[], name = roles.join('+')): Promise<{ toke
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     id,
-    `dsar-${randomInt(1e9)}@whosabi.ng`,
+    `dsar-${randomInt(1e9)}@sheyyousabi.app`,
     name,
   ]);
   for (const role of roles) {
@@ -70,7 +70,7 @@ describe("a player's own data (step 2.8a)", () => {
     const res = await t.app.inject({ method: 'GET', url: '/v1/me/export', headers: bearer(p.access) });
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-disposition']).toMatch(
-      /^attachment; filename="whosabi-data-\d{4}-\d{2}-\d{2}\.json"$/,
+      /^attachment; filename="sheyyousabi-data-\d{4}-\d{2}-\d{2}\.json"$/,
     );
     const data = res.json();
     expect(data.profile).toMatchObject({ id: p.user.id, username: p.username, home_state: 'LA' });

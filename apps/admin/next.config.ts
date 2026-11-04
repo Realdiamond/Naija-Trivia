@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   // The shared contracts ship TypeScript source.
-  transpilePackages: ['@whosabi/shared-types'],
+  transpilePackages: ['@sheyyousabi/shared-types'],
   poweredByHeader: false,
   // A question-bank category file is a few hundred kilobytes (the default limit is 1 MB).
   experimental: { serverActions: { bodySizeLimit: '3mb' } },

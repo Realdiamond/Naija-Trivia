@@ -3,7 +3,7 @@
  * fact-checks (approves or sends back), editors publish, suspend and retire. Nobody approves
  * their own question, and writers only touch their own.
  */
-import type { AdminPermission, QuestionAction, QuestionStatus } from '@whosabi/shared-types';
+import type { AdminPermission, QuestionAction, QuestionStatus } from '@sheyyousabi/shared-types';
 
 interface Transition {
   from: readonly QuestionStatus[];

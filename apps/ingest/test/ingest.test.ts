@@ -3,8 +3,8 @@ import { gzipSync } from 'node:zlib';
 import { Redis } from 'ioredis';
 import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { EventBatch } from '@whosabi/analytics';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import type { EventBatch } from '@sheyyousabi/analytics';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import { buildIngestApp } from '../src/app';
 
 const KEY = 'test-analytics-key-0123456789abcdef';
@@ -26,8 +26,8 @@ beforeAll(async () => {
     new SignJWT({ typ: 'access', plt: 'web', gst: true })
       .setProtectedHeader({ alg: 'ES256' })
       .setSubject(sub)
-      .setIssuer('whosabi-api')
-      .setAudience('whosabi')
+      .setIssuer('sheyyousabi-api')
+      .setAudience('sheyyousabi')
       .setIssuedAt(Math.floor(NOW / 1000))
       .setExpirationTime(Math.floor(NOW / 1000) + expiresInS)
       .sign(privateKey);
@@ -39,8 +39,8 @@ beforeAll(async () => {
     logLevel: 'silent',
     verifyAccess: async (token) => {
       const { payload } = await jwtVerify(token, jwks, {
-        issuer: 'whosabi-api',
-        audience: 'whosabi',
+        issuer: 'sheyyousabi-api',
+        audience: 'sheyyousabi',
         currentDate: new Date(NOW),
       });
       return { userId: payload.sub! };

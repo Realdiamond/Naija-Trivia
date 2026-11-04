@@ -9,7 +9,7 @@ import {
   type LeaderboardResponse,
   type LeaderboardScope,
   type ServedQuestion,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { api } from '../../api';
 
 export const dailyKeys = {

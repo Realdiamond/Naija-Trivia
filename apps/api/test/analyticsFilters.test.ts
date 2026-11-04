@@ -6,8 +6,8 @@
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
-import type { EngagementBoard, FunnelsBoard, GrowthBoard, RetentionBoard } from '@whosabi/shared-types';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
+import type { EngagementBoard, FunnelsBoard, GrowthBoard, RetentionBoard } from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { newId } from '../src/ids';
@@ -44,14 +44,14 @@ beforeAll(async () => {
   t = await createTestApp();
   const sessions = new AdminSessions(t.redis, t.clock.now);
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     id,
-    `filters-${randomInt(1e9)}@whosabi.ng`,
+    `filters-${randomInt(1e9)}@sheyyousabi.app`,
     'Analyst',
   ]);
   await t.pool.query(
@@ -167,14 +167,14 @@ describe('exporting a dashboard (step 2.7r)', () => {
     expect(res.statusCode, res.body).toBe(200);
     expect(res.headers['content-type']).toContain('text/csv');
     expect(res.headers['content-disposition']).toBe(
-      'attachment; filename="whosabi-engagement-2029-02-05-2029-02-08.csv"',
+      'attachment; filename="sheyyousabi-engagement-2029-02-05-2029-02-08.csv"',
     );
     const lines = res.body.split('\n');
     expect(lines[0]).toBe(
-      '# Who Sabi? engagement dashboard · 2029-02-05 to 2029-02-08 (WAT) · platform all · segment Katsina',
+      '# Shey You Sabi? engagement dashboard · 2029-02-05 to 2029-02-08 (WAT) · platform all · segment Katsina',
     );
     expect(lines[1]).toMatch(
-      /^# Exported by Analyst <filters-\d+@whosabi\.ng> at 2029-02-09 10:00 WAT\. Reason: Weekly KPI pack$/,
+      /^# Exported by Analyst <filters-\d+@sheyyousabi\.app> at 2029-02-09 10:00 WAT\. Reason: Weekly KPI pack$/,
     );
     expect(res.body).toContain('# summary\nname,value\ndau,');
     expect(res.body).toContain(
@@ -202,7 +202,7 @@ describe('exporting a dashboard (step 2.7r)', () => {
     const id = newId('adm');
     await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
       id,
-      `finance-${randomInt(1e9)}@whosabi.ng`,
+      `finance-${randomInt(1e9)}@sheyyousabi.app`,
       'Finance',
     ]);
     await t.pool.query(

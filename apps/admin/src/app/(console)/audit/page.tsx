@@ -1,6 +1,6 @@
 /** The audit log (doc 18 §16): every staff view and action, newest first. Reading it is logged too. */
 import Link from 'next/link';
-import type { AdminAuditResponse } from '@whosabi/shared-types';
+import type { AdminAuditResponse } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';
 

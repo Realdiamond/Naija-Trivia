@@ -7,7 +7,7 @@ import {
   AlertMetric,
   routes,
   type AlertRuleInput,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
 export interface FormState {

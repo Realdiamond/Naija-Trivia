@@ -1,5 +1,5 @@
 /** How the Packs pages describe a pack (step 2.8f). */
-import type { AdminPack } from '@whosabi/shared-types';
+import type { AdminPack } from '@sheyyousabi/shared-types';
 
 /** Players need this many questions in a pack before it shows (PRACTICE_MIN_QUESTIONS). */
 export const MIN_QUESTIONS = 10;

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { routes } from '@whosabi/shared-types';
+import { routes } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { ensureSignedIn } from '../auth/session';
 import { useLanguage, useT, type AppLanguage } from '../i18n';
@@ -44,7 +44,7 @@ export default function Welcome() {
           <View style={styles.top}>
             <Logo />
             <Text variant="hero" accessibilityRole="header" style={styles.title}>
-              Who{'\n'}Sabi?
+              Shey You{'\n'}Sabi?
             </Text>
             <Text style={styles.tagline} color={colors.white}>
               {t('welcome.tagline')}

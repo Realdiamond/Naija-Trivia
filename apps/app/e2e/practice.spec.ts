@@ -18,7 +18,7 @@ async function playPractice(page: Page) {
 
 const waiting = (page: Page) =>
   page.evaluate(() => {
-    const saved = JSON.parse(localStorage.getItem('whosabi.practice') ?? '{}') as { queue?: unknown[] };
+    const saved = JSON.parse(localStorage.getItem('sheyyousabi.practice') ?? '{}') as { queue?: unknown[] };
     return saved.queue?.length ?? 0;
   });
 
@@ -45,8 +45,8 @@ test('a pack practised online plays again offline, and the game is sent once bac
   await page.waitForFunction(
     async () => {
       if (!navigator.serviceWorker.controller) return false;
-      const files = await (await caches.open('whosabi-files-v1')).keys();
-      const shell = await (await caches.open('whosabi-shell-v1')).match('/__shell');
+      const files = await (await caches.open('sheyyousabi-files-v1')).keys();
+      const shell = await (await caches.open('sheyyousabi-shell-v1')).match('/__shell');
       return Boolean(shell) && files.some((request) => request.url.includes('/_expo/static/js/'));
     },
     undefined,

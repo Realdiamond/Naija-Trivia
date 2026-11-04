@@ -5,7 +5,7 @@
  */
 import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
-import { routes, type AdminProfile, type AdminSessionResponse } from '@whosabi/shared-types';
+import { routes, type AdminProfile, type AdminSessionResponse } from '@sheyyousabi/shared-types';
 import { ApiError } from '../../api/client';
 import { googleIdToken } from '../../auth/GoogleButton';
 import { API_URL } from '../../config';

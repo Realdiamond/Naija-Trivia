@@ -9,7 +9,7 @@ import type {
   AdminAlertRulesResponse,
   AdminRole,
   AlertRuleInput,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { DevEmail } from '../src/auth/email';
@@ -31,7 +31,7 @@ beforeAll(async () => {
   t.clock.t = NOW;
   sessions = new AdminSessions(t.redis, t.clock.now);
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
@@ -48,7 +48,7 @@ async function staff(roles: AdminRole[]): Promise<string> {
   const id = newId('adm');
   await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
     id,
-    `alerts-${randomInt(1e9)}@whosabi.ng`,
+    `alerts-${randomInt(1e9)}@sheyyousabi.app`,
     roles.join('+'),
   ]);
   for (const role of roles) {
@@ -88,7 +88,7 @@ const slack: Array<{ url: string; body: { text: string } }> = [];
 const email = new DevEmail();
 const outlets: AlertOutlets = {
   email,
-  emailTo: ['ops@whosabi.ng', 'owner@whosabi.ng'],
+  emailTo: ['ops@sheyyousabi.app', 'owner@sheyyousabi.app'],
   slackWebhookUrl: 'https://hooks.slack.test/services/x',
   fetch: (async (url: string, init: RequestInit) => {
     slack.push({ url, body: JSON.parse(String(init.body)) as { text: string } });
@@ -231,8 +231,8 @@ describe('threshold alerts (step 2.7m)', () => {
       },
     ]);
     expect(email.outbox.map((m) => [m.to, m.subject])).toEqual([
-      ['ops@whosabi.ng', 'Who Sabi? alert: Sign-in codes verified: 50%, below 85%'],
-      ['owner@whosabi.ng', 'Who Sabi? alert: Sign-in codes verified: 50%, below 85%'],
+      ['ops@sheyyousabi.app', 'Shey You Sabi? alert: Sign-in codes verified: 50%, below 85%'],
+      ['owner@sheyyousabi.app', 'Shey You Sabi? alert: Sign-in codes verified: 50%, below 85%'],
     ]);
 
     // The same minute again: nothing is checked twice. A minute on: checked, but no new alert.

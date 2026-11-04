@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import type { PackSummary } from '@whosabi/shared-types';
+import type { PackSummary } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { useSession } from '../../auth/session';
 import { useWallet, walletKeys } from '../../features/economy/api';

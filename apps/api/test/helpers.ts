@@ -3,8 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { inject } from 'vitest';
-import type { PartyTimings } from '@whosabi/game-rules';
-import type { AuthResponse, Platform } from '@whosabi/shared-types';
+import type { PartyTimings } from '@sheyyousabi/game-rules';
+import type { AuthResponse, Platform } from '@sheyyousabi/shared-types';
 import { buildApp } from '../src/app';
 import { APPLE_ISSUERS, GOOGLE_ISSUERS, idTokenVerifier, type AuthProviders } from '../src/auth/providers';
 import { DevEmail } from '../src/auth/email';
@@ -15,7 +15,7 @@ import { createPool } from '../src/db';
 import type { AdKeys } from '../src/economy/ads';
 
 export const TEST_GOOGLE_CLIENT = 'test-client.apps.googleusercontent.com';
-export const TEST_APPLE_AUDIENCE = 'ng.whosabi.app';
+export const TEST_APPLE_AUDIENCE = 'ng.sheyyousabi.app';
 export const TEST_ADMIN_GOOGLE_CLIENT = 'test-admin.apps.googleusercontent.com';
 
 /** Keeps every SMS; `down` makes it fail like a provider outage. */

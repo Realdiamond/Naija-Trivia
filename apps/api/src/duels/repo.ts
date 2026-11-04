@@ -3,8 +3,8 @@
  * last up to 48 h, so nothing about a duel lives only in Redis. Times are written from the
  * app's clock, never the database's `now()`, so tests control them exactly.
  */
-import type { DuelSide, DuelSnapshot, DuelState } from '@whosabi/game-rules';
-import type { DuelSource, Platform } from '@whosabi/shared-types';
+import type { DuelSide, DuelSnapshot, DuelState } from '@sheyyousabi/game-rules';
+import type { DuelSource, Platform } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 
 type Db = Pool | PoolClient;

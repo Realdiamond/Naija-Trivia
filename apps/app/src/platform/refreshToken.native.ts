@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-const KEY = 'whosabi.refresh';
+const KEY = 'sheyyousabi.refresh';
 
 /** The refresh token in the Keystore (Android) or Keychain (iOS), sent in request bodies. */
 export const refreshToken = {

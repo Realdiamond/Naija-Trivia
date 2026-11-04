@@ -4,7 +4,7 @@
  * reads in the app, or by email from the helpdesk and mark it answered. Support, admins and owners.
  */
 import Link from 'next/link';
-import { routes, SUPPORT_MACROS, type AdminSupportQueue } from '@whosabi/shared-types';
+import { routes, SUPPORT_MACROS, type AdminSupportQueue } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { Ticket, TOPIC_LABEL } from './Ticket';
 

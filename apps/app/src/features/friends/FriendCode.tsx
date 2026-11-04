@@ -1,13 +1,13 @@
 /**
  * The player's friend code (step 2.12): a QR code friends scan with their phone's camera, and the
- * link to send on WhatsApp. Either opens whosabi.ng/u/{username}, where they add the player.
+ * link to send on WhatsApp. Either opens sheyyousabi.app/u/{username}, where they add the player.
  */
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { SvgXml } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
-import { routes, type FriendCode as Code } from '@whosabi/shared-types';
+import { routes, type FriendCode as Code } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../../analytics';
 import { api } from '../../api';
 import { useT } from '../../i18n';

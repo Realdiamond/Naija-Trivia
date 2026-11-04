@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   CreateDuelResponse,
   DuelAnswerResponse,
@@ -7,7 +7,7 @@ import type {
   LifelineResponse,
   ServedQuestion,
   Wallet,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { withTransaction } from '../src/db';
 import { grantCoins } from '../src/economy/ledger';
 import { befriend, bearer, createTestApp, signInGuest } from './helpers';

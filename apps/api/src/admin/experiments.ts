@@ -14,7 +14,7 @@ import {
   ErrorCode,
   type AdminExperiment,
   type AdminExperimentsResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { conflict, notFound, parse } from '../errors';
 import { writeAudit } from './audit';

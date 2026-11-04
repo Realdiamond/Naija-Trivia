@@ -12,7 +12,7 @@ import {
   watDate,
   type DifficultyLevel,
   type QuestionDraft,
-} from '@whosabi/game-rules';
+} from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
   type AdminBulkPublishResponse,
@@ -22,7 +22,7 @@ import {
   type AdminQuestionListResponse,
   type QuestionAction,
   type QuestionStatus,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { z } from 'zod';
 import { writeAudit } from '../admin/audit';
 import { withTransaction, type Pool, type PoolClient } from '../db';

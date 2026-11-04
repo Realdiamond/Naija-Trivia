@@ -2,7 +2,7 @@
 /** Approved questions with tick boxes, so an editor publishes a checked batch at once. */
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import type { AdminQuestionRow } from '@whosabi/shared-types';
+import type { AdminQuestionRow } from '@sheyyousabi/shared-types';
 import { CATEGORY_NAME } from '../../../lib/content';
 import { publishMany, type FormState } from './actions';
 

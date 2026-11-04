@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Switch, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, type Me, type PushKind } from '@whosabi/shared-types';
+import { routes, type Me, type PushKind } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { useT, type MessageKey } from '../i18n';

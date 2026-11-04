@@ -22,7 +22,7 @@ import {
   type OtpSendResponse,
   type Platform,
   type SignInResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { raiseStaffAlert } from '../admin/alerts';
 import { linkStaffPlayer } from '../admin/phones';

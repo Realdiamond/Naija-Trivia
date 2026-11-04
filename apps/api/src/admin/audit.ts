@@ -1,6 +1,6 @@
 /** The append-only audit log (doc 18 §8, §16): every staff view and action, reads included. */
 import type { z } from 'zod';
-import type { AdminAuditEntry, AdminAuditQuery, AdminAuditResponse } from '@whosabi/shared-types';
+import type { AdminAuditEntry, AdminAuditQuery, AdminAuditResponse } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 
 export interface AuditEntry {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pseudonymousId } from '@whosabi/analytics/server';
+import { pseudonymousId } from '@sheyyousabi/analytics/server';
 import type {
   CreateDuelResponse,
   DuelAnswerResponse,
@@ -10,7 +10,7 @@ import type {
   Platform,
   ServedQuestion,
   TiebreakAnswerResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { DuelService } from '../src/duels/service';
 import { ServerEvents } from '../src/events';
 import { befriend, bearer, createTestApp, signInGuest } from './helpers';
@@ -386,7 +386,7 @@ describe('invite links', () => {
   it('shares a link, previews it publicly and lets one friend take the challenge', async () => {
     const a = await player();
     const { duel, invite_url } = await createDuel(a, { link: true });
-    expect(invite_url).toMatch(/^https:\/\/whosabi\.ng\/d\/[A-Za-z0-9_-]{22}$/);
+    expect(invite_url).toMatch(/^https:\/\/sheyyousabi\.app\/d\/[A-Za-z0-9_-]{22}$/);
     expect(duel).toMatchObject({ source: 'link', opponent: null, invite_url });
     const token = invite_url!.split('/d/')[1]!;
     const preview = (await req(null, 'GET', `/v1/invites/${token}`)).json() as InvitePreview;

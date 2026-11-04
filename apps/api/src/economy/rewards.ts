@@ -2,8 +2,8 @@
  * What a game pays (GDD §5.1): XP, which moves the player's level, coins, and 100 coins for each
  * level reached. Written in the caller's transaction, with the game's own result.
  */
-import { levelForXp, levelUpCoins, type GameConfig } from '@whosabi/game-rules';
-import type { LedgerReason } from '@whosabi/shared-types';
+import { levelForXp, levelUpCoins, type GameConfig } from '@sheyyousabi/game-rules';
+import type { LedgerReason } from '@sheyyousabi/shared-types';
 import type { PoolClient } from '../db';
 import { grantCoins, type CoinChange } from './ledger';
 

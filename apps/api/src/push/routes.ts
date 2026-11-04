@@ -8,7 +8,7 @@ import {
   ForgetDeviceRequest,
   RegisterDeviceRequest,
   type WebPushKeyResponse,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { withTransaction } from '../db';

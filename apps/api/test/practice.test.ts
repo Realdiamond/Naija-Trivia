@@ -16,7 +16,7 @@ import type {
   PacksResponse,
   PracticeResultResponse,
   PracticeSet,
-} from '@whosabi/shared-types';
+} from '@sheyyousabi/shared-types';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { withTransaction } from '../src/db';
@@ -89,7 +89,7 @@ beforeAll(async () => {
   t = await createTestApp();
   sessions = new AdminSessions(t.redis, t.clock.now);
   await t.pool.query(
-    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@whosabi.invalid', 'System', 'removed')
+    `INSERT INTO admin_users (id, email, name, status) VALUES ($1, 'system@sheyyousabi.invalid', 'System', 'removed')
      ON CONFLICT (id) DO NOTHING`,
     [SYSTEM_ADMIN_ID],
   );
@@ -419,7 +419,7 @@ describe('packs in the console', () => {
     const id = newId('adm');
     await t.pool.query('INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)', [
       id,
-      `packs-${randomInt(1e9)}@whosabi.ng`,
+      `packs-${randomInt(1e9)}@sheyyousabi.app`,
       roles.join('+'),
     ]);
     for (const role of roles) {

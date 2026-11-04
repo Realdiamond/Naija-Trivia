@@ -16,8 +16,8 @@ import {
   PARTY_TIMINGS,
   ROOM_CODE_RESERVED_MS,
   type PartyTimings,
-} from '@whosabi/game-rules';
-import type { PartySettings } from '@whosabi/shared-types';
+} from '@sheyyousabi/game-rules';
+import type { PartySettings } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { configOf } from '../liveops/store';
 import type { PartySeatClaims } from '../auth/tokens';

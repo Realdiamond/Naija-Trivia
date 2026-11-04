@@ -1,7 +1,7 @@
 'use server';
 /** Segments (step 2.7o): count one being built, save it, delete it, ask to export it, decide on an export. */
 import { revalidatePath } from 'next/cache';
-import { routes, SegmentDefinition } from '@whosabi/shared-types';
+import { routes, SegmentDefinition } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
 export interface FormState {

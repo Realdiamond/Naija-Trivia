@@ -4,7 +4,7 @@
  * coins. Everyone in Content sees them; editors make and change them.
  */
 import Link from 'next/link';
-import { routes, type AdminPacksResponse, type AdminProfile } from '@whosabi/shared-types';
+import { routes, type AdminPacksResponse, type AdminProfile } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { CATEGORY_NAME } from '../../../lib/content';
 import { watDateTime } from '../../../lib/format';
