@@ -171,7 +171,7 @@ Heroku in the Europe region, decided on 28 Oct 2026 instead of AWS to save cost.
 - ✅ Rehearsed locally: the Heroku build of both apps, then the release, web and worker processes in production mode. A guest played the taste test on the same-origin web app, stayed signed in after a reload, the event batch was accepted and the worker loaded it; the console signed staff out to its Google sign-in and the API had no development sign-in
 - ✅ Tests: the web app from the API (pages, caching, API 404s untouched), events taken by the API, and Redis TLS settings
 
-To do by the team (§6): create the two apps and deploy them by following the [guide](deploy/heroku.md). About US$29 a month at Basic dynos.
+To do by the team (§6): create the two apps and deploy them by following the [guide](deploy/heroku.md). US$13 a month on Eco dynos (the GitHub Student credit), about US$29 at Basic dynos.
 
 ## 4. Milestone M2: "Feature complete" (doc 15, week 12)
 **Done when:** every P0 story works on Android, iOS and web; the admin console's MVP modules are live (doc 18 §4); 2,000+ approved questions.
@@ -698,7 +698,7 @@ These are for the team, not pull requests, and some steps wait on them.
 | Resend account and a sending domain, Turnstile keys | To switch email sign-in on (2.10 is built) | Free plans. Add the domain's DNS records Resend shows; the API key is a secret and goes into Heroku as `RESEND_API_KEY`. Turnstile (Cloudflare) gives a public site key for the web build and a secret for the API ([deploy guide](deploy/heroku.md#later)) |
 | Apple Developer Program and Apple sign-in ids | iOS build (2.8) | US$99 a year; `APPLE_AUDIENCES`. Not needed for Android or the web |
 | Expo account (EAS Build) | 1.4 | The free tier builds the Android app; its token goes in CI |
-| Heroku account and the two staging apps | 1.6 | Europe region, about US$29 a month; follow [deploy/heroku.md](deploy/heroku.md). ClickHouse waits until daily players reach the thousands |
+| Heroku account and the two staging apps | 1.6 | Europe region, US$13 a month on Eco dynos (about US$29 at Basic); follow [deploy/heroku.md](deploy/heroku.md). ClickHouse waits until daily players reach the thousands |
 | Staff Google accounts for the admin console | 1.5 | Google Workspace, or an allow-list of personal Google accounts. Also a Google OAuth web client for the console (`ADMIN_GOOGLE_CLIENT_IDS` on the API, `ADMIN_GOOGLE_CLIENT_ID` on the console) |
 | Termii sender ID (and Africa's Talking), Turnstile keys | Only when phone sign-in is switched on | Not needed for launch. Registration and NCC approval take weeks. Then set `TERMII_API_KEY`, `TERMII_SENDER_ID` (and `AT_USERNAME`, `AT_API_KEY`), `OTP_SECRET`, `TURNSTILE_SECRET` and the app's `SMS_RETRIEVER_APP_HASH` |
 | Firebase project (FCM) | 2.5b, before the Android build | Free. Add an Android app with package `ng.sheyyousabi.app` and send the developers its `google-services.json` (it identifies the app, not a secret: it goes in the repo). Then **Project settings → Service accounts → Generate new private key**: that file **is** a secret, so it goes straight into the game app's Heroku settings as `FIREBASE_SERVICE_ACCOUNT`, never into chat ([deploy guide](deploy/heroku.md#later)) |

@@ -6,8 +6,8 @@
   "stack": "heroku-24",
   "buildpacks": [{ "url": "heroku/nodejs" }],
   "formation": {
-    "web": { "quantity": 1, "size": "basic" },
-    "worker": { "quantity": 1, "size": "basic" }
+    "web": { "quantity": 1, "size": "eco" },
+    "worker": { "quantity": 1, "size": "eco" }
   },
   "addons": [{ "plan": "heroku-postgresql:essential-0" }, { "plan": "heroku-redis:mini" }],
   "env": {
