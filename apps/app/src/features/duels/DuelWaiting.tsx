@@ -10,6 +10,7 @@ import type { DuelView } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
+import { Dialog } from '../../ui/Dialog';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { colors } from '../../ui/theme';
@@ -24,6 +25,8 @@ export function DuelWaiting({ duel }: { duel: DuelView }) {
   const name = useOpponentName(duel);
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  // Cancelling ends the duel for both, so it asks first.
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const left = timeLeft(duel.turn_deadline, Date.now());
   const time = !left
@@ -84,7 +87,13 @@ export function DuelWaiting({ duel }: { duel: DuelView }) {
       {duel.opponent ? <PushPrompt reason="duel" name={name} /> : null}
       {canCancel ? (
         <View style={styles.cancel}>
-          <Button label={t('duel.cancel')} variant="link" loading={busy} onPress={() => void cancel()} />
+          <Button
+            label={t('duel.cancel')}
+            variant="link"
+            loading={busy}
+            onPress={() => setConfirming(true)}
+            testID="duel-cancel"
+          />
         </View>
       ) : null}
       {error ? (
@@ -92,6 +101,19 @@ export function DuelWaiting({ duel }: { duel: DuelView }) {
           {error}
         </Text>
       ) : null}
+      <Dialog
+        visible={confirming}
+        title={t('duel.cancelTitle')}
+        body={t('duel.cancelBody')}
+        confirmLabel={t('duel.cancel')}
+        cancelLabel={t('duel.keep')}
+        onConfirm={() => {
+          setConfirming(false);
+          void cancel();
+        }}
+        onCancel={() => setConfirming(false)}
+        testID="cancel-dialog"
+      />
     </Screen>
   );
 }

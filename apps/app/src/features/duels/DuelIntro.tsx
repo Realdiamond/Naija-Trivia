@@ -7,6 +7,7 @@ import { errorMessage } from '../../api';
 import { useT } from '../../i18n';
 import { InitialAvatar } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
+import { Dialog } from '../../ui/Dialog';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { colors } from '../../ui/theme';
@@ -19,6 +20,8 @@ export function DuelIntro({ duel, onPlay }: { duel: DuelView; onPlay: () => void
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Declining ends the duel for good, so it asks first.
+  const [confirming, setConfirming] = useState(false);
 
   const decline = async () => {
     setBusy(true);
@@ -48,7 +51,8 @@ export function DuelIntro({ duel, onPlay }: { duel: DuelView; onPlay: () => void
             label={t('duel.decline')}
             variant="link"
             loading={busy}
-            onPress={() => void decline()}
+            onPress={() => setConfirming(true)}
+            style={styles.decline}
             testID="intro-decline"
           />
         </>
@@ -70,8 +74,25 @@ export function DuelIntro({ duel, onPlay }: { duel: DuelView; onPlay: () => void
           {error}
         </Text>
       ) : null}
+      <Dialog
+        visible={confirming}
+        title={t('duel.declineTitle')}
+        body={t('duel.declineBody', { name })}
+        confirmLabel={t('duel.decline')}
+        cancelLabel={t('duel.keep')}
+        onConfirm={() => {
+          setConfirming(false);
+          void decline();
+        }}
+        onCancel={() => setConfirming(false)}
+        testID="decline-dialog"
+      />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ top: { alignItems: 'center', gap: 12, marginVertical: 16 } });
+const styles = StyleSheet.create({
+  // Well away from Play, so a slip doesn't decline.
+  decline: { marginTop: 12 },
+  top: { alignItems: 'center', gap: 12, marginVertical: 16 },
+});

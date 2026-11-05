@@ -39,7 +39,10 @@ test('friends by username, a direct challenge, and a decline', async ({ browser 
   await expect(chidi.getByText('Your turn')).toBeVisible();
   await chidi.locator('[data-testid^="turn-"]').first().click();
   await expect(chidi.getByTestId('intro-play')).toBeVisible();
+  // Declining asks first, since it can't be undone.
   await chidi.getByTestId('intro-decline').click();
+  await expect(chidi.getByTestId('decline-dialog')).toBeVisible();
+  await chidi.getByTestId('decline-dialog').getByRole('button', { name: 'Decline' }).click();
   await expect(chidi.getByTestId('result-title')).toHaveText('You declined this duel');
 
   await tolu.goto('/home');
