@@ -3,7 +3,8 @@
  * computer and nobody copying a secret by hand. GitHub Actions runs it from the "Set up and deploy
  * Heroku app" button with the same HEROKU_API_KEY secret as the cost guard. In order:
  *
- *  1. Checks the Eco plan is on before anything that starts a dyno, so nothing runs on Basic.
+ *  1. Checks the Eco plan looks on before anything that starts a dyno (and step 4 stops the dynos
+ *     at once if Heroku then refuses Eco, so nothing stays on Basic).
  *  2. Adds Heroku Postgres (Essential 0) and Key-Value Store (Mini) if the app has none.
  *  3. Fills in its settings: new secret keys (the ES256 pair that signs sessions, the analytics key,
  *     the key for sign-in codes and the web push key), made here and sent straight to Heroku and
@@ -118,6 +119,7 @@ export async function main(env = process.env) {
   summary(`**${app}** (${info.web_url})`);
 
   // 1. Eco first: a build starts a web dyno, and without the Eco plan Heroku makes it Basic (US$7).
+  // Heroku also reports this quota to accounts without the plan, so step 4 checks again for real.
   if (deploy || seed) {
     const quota = await request(`/accounts/${account.id}/actions/get-quota`, {
       variant: 'account-quotas',
@@ -189,15 +191,32 @@ export async function main(env = process.env) {
     const sizes = await request('/dyno-sizes');
     const eco = sizes.find((s) => String(s.name).toLowerCase() === 'eco');
     const ecoSize = eco ? { id: eco.id } : { name: 'eco' };
-    await request(`/apps/${info.id}/formation`, {
-      method: 'PATCH',
-      body: {
-        updates: [
-          { type: 'web', quantity: 1, dyno_size: ecoSize },
-          { type: 'worker', quantity: 1, dyno_size: ecoSize },
-        ],
-      },
-    });
+    try {
+      await request(`/apps/${info.id}/formation`, {
+        method: 'PATCH',
+        body: {
+          updates: [
+            { type: 'web', quantity: 1, dyno_size: ecoSize },
+            { type: 'worker', quantity: 1, dyno_size: ecoSize },
+          ],
+        },
+      });
+    } catch (error) {
+      // Heroku starts the web dyno at the release, on Basic (US$7) without the Eco plan: stop it now.
+      await request(`/apps/${info.id}/formation`, {
+        method: 'PATCH',
+        body: {
+          updates: [
+            { type: 'web', quantity: 0 },
+            { type: 'worker', quantity: 0 },
+          ],
+        },
+      });
+      throw new Error(
+        `Couldn't start the game on Eco (${error.message}). Its dynos are stopped, so nothing runs on Basic. If the Eco plan is off, subscribe on Heroku (Account settings → Billing → Subscribe to Eco) and run this again.`,
+        { cause: error },
+      );
+    }
     summary('Running web and worker on one Eco dyno each.');
   }
 

@@ -195,6 +195,30 @@ describe('main', () => {
     );
   });
 
+  it('stops the dynos at once when Heroku refuses Eco after the release', async () => {
+    const patches = [];
+    const calls = fake({
+      ...base,
+      'GET api.heroku.com/accounts/me/actions/get-quota': { account_quota: 3600000, quota_used: 0 },
+      'GET api.heroku.com/apps/app-1/addons': [
+        { addon_service: { name: 'heroku-postgresql' } },
+        { addon_service: { name: 'heroku-redis' } },
+      ],
+      'GET api.heroku.com/apps/app-1/config-vars': { DATABASE_URL: 'postgres://x', REDIS_URL: 'rediss://y' },
+      'PATCH api.heroku.com/apps/app-1/config-vars': {},
+      'POST api.heroku.com/apps/app-1/builds': { id: 'b1', status: 'succeeded', release: { id: 'r1' } },
+      'GET api.heroku.com/apps/app-1/releases/r1': { id: 'r1', status: 'succeeded', version: 6 },
+      // The first PATCH (to Eco) is refused, the second (stop) goes through.
+      'PATCH api.heroku.com/apps/app-1/formation': () => (patches.push(1) === 1 ? undefined : []),
+    });
+    await assert.rejects(main(env), /Couldn't start the game on Eco.*Its dynos are stopped/);
+    const formation = calls.filter((c) => c.url.endsWith('/formation')).map((c) => c.body.updates);
+    assert.deepEqual(formation[1], [
+      { type: 'web', quantity: 0 },
+      { type: 'worker', quantity: 0 },
+    ]);
+  });
+
   it('stops when the build fails, before starting any dyno', async () => {
     const calls = fake({
       ...base,
