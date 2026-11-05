@@ -387,6 +387,15 @@ form.inline {
   padding: 10px 14px;
   border-radius: 10px;
 }
+/* Plain news, neither success nor a problem (UX audit L46). */
+.notice {
+  margin: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  padding: 10px 14px;
+  border-radius: 10px;
+}
 .warn-note {
   margin: 0;
   color: #7a3d00;

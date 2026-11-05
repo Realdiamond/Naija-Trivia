@@ -299,6 +299,7 @@ test('after the session ends, signing in again comes back to the same page', asy
   await context.clearCookies({ name: 'wsa_session' });
   await page.reload();
   await expect(page).toHaveURL(/\/login\?expired=1/);
+  await expect(page.getByTestId('session-ended')).toHaveText('Your session ended. Sign in again.');
   await page.getByTestId('dev-email').fill(editor);
   await page.getByTestId('dev-sign-in').click();
   await expect(page).toHaveURL(/\/questions\?status=live$/);
