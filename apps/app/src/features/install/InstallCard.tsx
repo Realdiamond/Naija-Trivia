@@ -55,6 +55,8 @@ export function InstallCard() {
           <Button
             label={t('install.button')}
             size="medium"
+            // An outline: Home's one filled button stays its main action.
+            variant="outline"
             onPress={() => void promptInstall()}
             style={styles.grow}
             testID="install-app"
