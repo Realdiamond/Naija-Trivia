@@ -341,16 +341,22 @@ test('LiveOps plans the Dailies and swaps a question in one, with a reason', asy
   await page.getByRole('link', { name: 'Daily', exact: true }).click();
   await expect(page).toHaveURL(/\/daily$/);
 
-  // The e2e database starts empty of Dailies: plan the month.
+  // The e2e database starts empty of Dailies: plan the month. The button counts the empty days.
+  await expect(page.getByTestId('plan')).toHaveText(/^Plan the \d+ empty days?$/);
   await page.getByTestId('plan-reason').fill('E2E: plan the month');
   await page.getByTestId('plan').click();
   await expect(page.getByTestId('plan-done')).toContainText('Planned');
   const calendar = page.getByTestId('daily-calendar');
   await expect(calendar.getByText('Not planned')).toHaveCount(0);
+  // With none left, there is nothing to plan (UX audit L48).
+  await expect(page.getByTestId('plan')).toHaveCount(0);
+  await expect(page.getByTestId('plan-form')).toContainText('Every day of the next 30 has its Daily.');
+  // A tap anywhere on a day's row opens it, not only on the date.
+  const later = new Date(Date.now() + 3 * 86_400_000 + 3_600_000).toISOString().slice(0, 10);
+  await page.getByTestId(`day-${later}`).locator('td').last().click();
+  await expect(page).toHaveURL(new RegExp(`/daily/${later}$`));
 
   // Three days on is still open: swap its third question.
-  const later = new Date(Date.now() + 3 * 86_400_000 + 3_600_000).toISOString().slice(0, 10);
-  await page.goto(`/daily/${later}`);
   const before = await page.getByTestId('slot-3').locator('b').first().textContent();
   await page.getByTestId('swap-3').click();
   const first = page.getByTestId('slot-3').locator('.candidate').first();

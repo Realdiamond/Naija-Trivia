@@ -941,6 +941,13 @@ textarea {
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
+/* A table row that opens its page from anywhere on it (UX audit L48). */
+tr.row-link {
+  cursor: pointer;
+}
+tr.row-link:hover {
+  background: var(--bg);
+}
 .queue-count {
   font-size: 16px;
   font-weight: 800;

@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { routes, type AdminDailyCalendar, type AdminDailyDay } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
-import { PlanForm } from './Forms';
+import { DayRow, PlanForm } from './Forms';
 
 const weekday = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', {
@@ -40,7 +40,7 @@ export default async function DailyScheduler() {
           </p>
         </div>
       </div>
-      <PlanForm />
+      <PlanForm missing={missing} />
       <section className="card">
         <table data-testid="daily-calendar">
           <thead>
@@ -55,7 +55,8 @@ export default async function DailyScheduler() {
             {calendar.days.map((day) => {
               const s = state(day, calendar.today);
               return (
-                <tr key={day.date} data-testid={`day-${day.date}`}>
+                // The whole row opens the day, not only the date (UX audit L48).
+                <DayRow key={day.date} href={day.id ? `/daily/${day.date}` : null} testId={`day-${day.date}`}>
                   <td>
                     {day.id ? (
                       <Link href={`/daily/${day.date}`}>{weekday(day.date)}</Link>
@@ -70,7 +71,7 @@ export default async function DailyScheduler() {
                     </span>
                   </td>
                   <td className="small">{day.questions.map((q) => q.category).join(' · ')}</td>
-                </tr>
+                </DayRow>
               );
             })}
           </tbody>
