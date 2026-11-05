@@ -248,7 +248,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   headerText: { gap: 2, flexShrink: 1, flexGrow: 1 },
-  leave: { width: 32, height: 44, justifyContent: 'center', marginLeft: -6 },
+  // Real 44x44 boxes: react-native-web ignores hitSlop, so on the web the box is the target.
+  leave: { width: 44, height: 44, justifyContent: 'center', marginLeft: -10 },
   skeletonText: { gap: 10 },
   skeletonLine: { height: 26, borderRadius: 8, backgroundColor: colors.sand },
   skeletonTimer: { height: 10, borderRadius: 5, backgroundColor: colors.sand },
@@ -262,6 +263,6 @@ const styles = StyleSheet.create({
   body: { gap: 20, marginTop: 24 },
   options: { gap: 12 },
   reveal: { borderRadius: radius.card, padding: 16, gap: 6 },
-  report: { alignSelf: 'flex-start', marginTop: 4 },
+  report: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 12 },
   reportText: { textDecorationLine: 'underline' },
 });
