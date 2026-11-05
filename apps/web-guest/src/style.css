@@ -509,6 +509,8 @@ h2 {
   background: #a84300;
 }
 .toast {
+  /* Taps go through to the answers underneath (it can sit over option D on a short phone). */
+  pointer-events: none;
   position: fixed;
   left: 50%;
   bottom: 120px;

@@ -27,11 +27,20 @@ const ENDINGS: Record<number, string> = {
   4000: 'This room has closed.',
   4001: 'The host removed you from this room.',
   4002: 'You opened this room somewhere else.',
-  4003: 'Your seat has expired. Open the link again to rejoin.',
+  4003: 'Your seat has expired.',
   4004: 'This room is full or locked.',
 };
 
-export function Room({ seat, onLeave }: { seat: PartySeat; onLeave: () => void }) {
+export function Room({
+  seat,
+  onLeave,
+  onRejoin,
+}: {
+  seat: PartySeat;
+  onLeave: () => void;
+  /** Back to the Join screen for a new seat, after the connection or the seat was lost. */
+  onRejoin: () => void;
+}) {
   const [view, dispatch] = useReducer(partyReducer, initialPartyView);
   const socket = useRef<PartySocket | null>(null);
 
@@ -56,10 +65,24 @@ export function Room({ seat, onLeave }: { seat: PartySeat; onLeave: () => void }
 
   if (view.status === 'closed') {
     const code = view.end?.code ?? 0;
+    // Lost the connection, or the seat expired: the room may still be on, so offer a way back in.
+    const canRejoin = code === 4003 || !ENDINGS[code];
     return (
       <main class="page dark center">
         <h1 data-testid="party-ended">{ENDINGS[code] ?? 'We lost the connection to the room.'}</h1>
-        <a class="button accent" href="/">
+        {canRejoin ? (
+          <button
+            class="button accent"
+            onClick={() => {
+              forgetSeat(seat.code);
+              onRejoin();
+            }}
+            data-testid="party-rejoin"
+          >
+            Join again
+          </button>
+        ) : null}
+        <a class={canRejoin ? 'button ghost' : 'button accent'} href="/">
           Play Shey You Sabi? in your browser
         </a>
         <a class="button ghost" href={PLAY_STORE}>
@@ -264,6 +287,11 @@ function Lobby({
         {isHost ? (
           <>
             {view.error ? <p class="error">{view.error.message}</p> : null}
+            {connected < PARTY_MIN_PLAYERS ? (
+              <p class="soft small center-text" data-testid="party-start-why">
+                It starts once {PARTY_MIN_PLAYERS} players are in.
+              </p>
+            ) : null}
             <button
               class="button"
               disabled={connected < PARTY_MIN_PLAYERS}

@@ -7,6 +7,8 @@ import { fullApp } from './links';
 export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat) => void }) {
   const [room, setRoom] = useState<PartyRoomPreview | null>(null);
   const [missing, setMissing] = useState(false);
+  // Any other failure (no connection, the server down) is said, not left on "Loading…".
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,8 +20,12 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
     let live = true;
     const load = () =>
       preview(code).then(
-        (r) => live && (setRoom(r), setMissing(false)),
-        (e: unknown) => live && e instanceof RequestError && e.status === 404 && setMissing(true),
+        (r) => live && (setRoom(r), setMissing(false), setLoadError(null)),
+        (e: unknown) => {
+          if (!live) return;
+          if (e instanceof RequestError && e.status === 404) setMissing(true);
+          else setLoadError(e instanceof Error ? e.message : 'Something went wrong.');
+        },
       );
     void load();
     // Who is in changes as people arrive.
@@ -56,6 +62,15 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
           <a class="button accent" href="/">
             Start your own party
           </a>
+        </section>
+      ) : !room && loadError ? (
+        <section class="stack">
+          <p class="error" role="alert" data-testid="party-load-error">
+            {loadError}
+          </p>
+          <button class="button accent" onClick={() => location.reload()}>
+            Try again
+          </button>
         </section>
       ) : !room ? (
         <p class="soft">Loading the room…</p>

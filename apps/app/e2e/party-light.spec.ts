@@ -60,3 +60,10 @@ test('a party link opens the light client, and its player plays to the podium', 
   await ada.reload();
   await expect(ada.getByTestId('party-winner')).toBeVisible();
 });
+
+test('the light client says when it cannot reach the room, instead of loading for ever', async ({ page }) => {
+  await page.route(/\/v1\/party\/rooms\/[A-Z0-9]+$/, (route) => route.abort());
+  await page.goto('/r/ABCDE');
+  await expect(page.getByTestId('party-load-error')).toContainText('No connection');
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
