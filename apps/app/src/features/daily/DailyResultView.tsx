@@ -129,7 +129,6 @@ export function DailyResultView({ result }: { result: DailyResult }) {
         onPress={() => router.push('/leaderboards')}
         testID="daily-leaderboards"
       />
-      <ResultsBanner />
       <Button
         label={review ? t('daily.hideAnswers') : t('daily.seeAnswers')}
         variant="link"
@@ -162,6 +161,8 @@ export function DailyResultView({ result }: { result: DailyResult }) {
           ))}
         </View>
       ) : null}
+      {/* Under the buttons and the answers, not between them (UX audit L29). */}
+      <ResultsBanner />
       {/* Last: it only shows once the phone has said whether it may ask, so anywhere higher it
           popped in late and pushed the page down (UX audit L28). */}
       <PushPrompt reason="daily" />
