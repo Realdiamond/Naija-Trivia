@@ -26,6 +26,7 @@ import { useT } from '../i18n';
 import { staffToolsHere } from '../platform/staffLock';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { IconButton } from '../ui/IconButton';
 import { Icon, type IconName } from '../ui/icons';
 import { PlayerRow, SectionTitle } from '../ui/rows';
 import { Screen } from '../ui/Screen';
@@ -115,25 +116,20 @@ export default function Home() {
             tab and in Profile, settings and friends in Profile. */}
         <View style={styles.shortcuts}>
           {me.data?.staff && staffToolsHere ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Staff tools"
-              hitSlop={8}
+            <IconButton
+              icon="shield"
+              label="Staff tools"
+              color={colors.primaryInk}
               onPress={() => router.push('/staff')}
               testID="open-staff"
-            >
-              <Icon name="shield" size={26} color={colors.primaryInk} />
-            </Pressable>
+            />
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('nav.notifications')}
-            hitSlop={8}
+          <IconButton
+            icon="bell"
+            label={t('nav.notifications')}
             onPress={() => router.push('/notifications')}
             testID="open-notifications"
-          >
-            <Icon name="bell" size={26} />
-          </Pressable>
+          />
         </View>
       </View>
       <View style={styles.header}>
@@ -423,14 +419,15 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 14,
   },
-  shortcuts: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  shortcuts: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 8 },
   headerText: { flex: 1, gap: 2 },
   coins: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    minHeight: 44,
+    paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: radius.pill,
     backgroundColor: colors.accentTint,

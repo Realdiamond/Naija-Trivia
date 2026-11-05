@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import type { BannerAction, HomeBanner } from '@sheyyousabi/shared-types';
 import { useLanguage, useT } from '../../i18n';
 import { storage } from '../../platform/storage';
-import { Icon } from '../../ui/icons';
+import { IconButton } from '../../ui/IconButton';
 import { Text } from '../../ui/Text';
 import { category, colors, radius } from '../../ui/theme';
 import { useRandomDuel } from '../duels/useRandomDuel';
@@ -94,15 +94,14 @@ function Banner({ banner, onClose }: { banner: HomeBanner; onClose: () => void }
           ) : null}
         </View>
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('event.close')}
-        hitSlop={12}
+      <IconButton
+        icon="cross"
+        label={t('event.close')}
+        size={18}
+        color={colors.inkSoft}
         onPress={onClose}
         testID={`home-banner-close-${banner.id}`}
-      >
-        <Icon name="cross" size={18} color={colors.inkSoft} />
-      </Pressable>
+      />
     </View>
   );
 }
