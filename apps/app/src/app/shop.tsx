@@ -12,7 +12,7 @@ import { Redirect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { routes, type CoinPackView, type ShopResponse } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../analytics';
-import { api } from '../api';
+import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { PLATFORM } from '../config';
 import { useWallet, walletKeys } from '../features/economy/api';
@@ -20,8 +20,10 @@ import { WatchAdCard } from '../features/economy/WatchAdCard';
 import { useFlag } from '../features/liveops/config';
 import { useT } from '../i18n';
 import { buy, startStore, storeAvailable, storePrices } from '../purchases';
+import { Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, fonts, radius } from '../ui/theme';
 
@@ -112,7 +114,25 @@ export default function Shop() {
           {t('shop.closed')}
         </Text>
       ) : null}
+      {shopOn && shop.isError ? (
+        <View style={styles.failed} testID="shop-load-failed">
+          <Text variant="body" color={colors.wrongInk} accessibilityLiveRegion="polite">
+            {t('shop.loadFailed')} {errorMessage(shop.error, t('error.network'))}
+          </Text>
+          <Button
+            label={t('error.retry')}
+            loading={shop.isFetching}
+            onPress={() => void shop.refetch()}
+            testID="shop-retry"
+          />
+        </View>
+      ) : null}
       <View style={styles.grid}>
+        {shopOn && shop.isPending
+          ? [0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} style={styles.packSkeleton} label={i === 0 ? t('shop.loading') : undefined} />
+            ))
+          : null}
         {shop.data?.packs.map((pack) => (
           <Pressable
             key={pack.sku}
@@ -179,6 +199,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  packSkeleton: { flexBasis: '45%', flexGrow: 1, height: 118, borderRadius: radius.card },
+  failed: { gap: 12 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   amount: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: colors.ink },
   extra: { minHeight: 20 },

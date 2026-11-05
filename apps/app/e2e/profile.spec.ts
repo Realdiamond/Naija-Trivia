@@ -40,3 +40,19 @@ test('the tab bar, the Play tab and the Profile with its numbers and changes', a
   await expect(page.getByTestId('greeting')).toBeVisible();
   await expect(page.getByTestId('tab-profile')).toBeVisible();
 });
+
+test('the shop says when the coin packs could not load, and Try again brings them', async ({ page }) => {
+  let fail = true;
+  await page.route('**/v1/shop', (route) => (fail ? route.abort() : route.continue()));
+  await page.goto('/');
+  await page.getByTestId('start').click();
+  await playTasteTest(page);
+  await page.getByTestId('later').click();
+  await page.getByTestId('tab-shop').click();
+
+  await expect(page.getByTestId('shop-load-failed')).toBeVisible();
+  fail = false;
+  await page.getByTestId('shop-retry').click();
+  await expect(page.getByTestId('pack-coins_medium')).toContainText('1,500');
+  await expect(page.getByTestId('shop-load-failed')).toHaveCount(0);
+});
