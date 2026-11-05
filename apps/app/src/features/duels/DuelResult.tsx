@@ -164,20 +164,8 @@ export function DuelResult({ duel, onReview }: { duel: DuelView; onReview: () =>
                         {round.category_id ? `${category(round.category_id).name} · ${picker}` : '—'}
                       </Text>
                     </View>
-                    <Text
-                      variant="label"
-                      style={styles.cell}
-                      color={you > them ? colors.correctInk : colors.inkSoft}
-                    >
-                      {you}
-                    </Text>
-                    <Text
-                      variant="label"
-                      style={styles.cell}
-                      color={them > you ? colors.correctInk : colors.inkSoft}
-                    >
-                      {them}
-                    </Text>
+                    <Points points={you} won={you > them} />
+                    <Points points={them} won={them > you} />
                   </View>
                 );
               })}
@@ -189,8 +177,14 @@ export function DuelResult({ duel, onReview }: { duel: DuelView; onReview: () =>
               {duel.rating_delta !== null || duel.reward ? (
                 <View style={styles.tiles} testID="duel-reward">
                   {duel.rating_delta !== null ? (
-                    <View style={[styles.tile, { backgroundColor: colors.primaryTint }]}>
-                      <Text variant="heading" color={colors.primaryInk}>
+                    // A drop isn't dressed as a gain: grey, not green (UX audit L21).
+                    <View
+                      style={[
+                        styles.tile,
+                        { backgroundColor: duel.rating_delta < 0 ? colors.sand : colors.primaryTint },
+                      ]}
+                    >
+                      <Text variant="heading" color={duel.rating_delta < 0 ? colors.ink : colors.primaryInk}>
                         {duel.rating_delta >= 0 ? '+' : ''}
                         {Math.round(duel.rating_delta)}
                       </Text>
@@ -274,6 +268,23 @@ export function DuelResult({ duel, onReview }: { duel: DuelView; onReview: () =>
   );
 }
 
+/** One player's points for a round; the winner's has a tick as well as the green (UX audit L21). */
+function Points({ points, won }: { points: number; won: boolean }) {
+  const t = useT();
+  return (
+    <View
+      style={styles.points}
+      accessible
+      accessibilityLabel={won ? `${points}, ${t('duel.roundWinner')}` : String(points)}
+    >
+      {won ? <Icon name="check" size={16} color={colors.correctInk} strokeWidth={3} /> : null}
+      <Text variant="label" color={won ? colors.correctInk : colors.inkSoft}>
+        {points}
+      </Text>
+    </View>
+  );
+}
+
 /** The XP tile's lilac (mockup 13). */
 const XP_TINT = '#F0E8F7';
 
@@ -308,6 +319,7 @@ const styles = StyleSheet.create({
   cellWide: { flex: 1 },
   roundName: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 8 },
   cell: { width: 72, textAlign: 'right' },
+  points: { width: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
   tiles: { flexDirection: 'row', gap: 10, marginTop: 16 },
   tile: {
     flex: 1,
