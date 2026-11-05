@@ -10,6 +10,7 @@ import { ErrorCode, normalizeNigerianPhone } from '@sheyyousabi/shared-types';
 import { api, ApiError, errorMessage } from '../api';
 import { captchaAvailable, captchaToken } from '../auth/captcha';
 import { googleAvailable } from '../auth/GoogleButton';
+import { groupPhone } from '../features/auth/phone';
 import { afterSignIn, SignInOptions, useAuthMethods } from '../features/auth/SignInOptions';
 import { useT } from '../i18n';
 import { Button } from '../ui/Button';
@@ -203,7 +204,8 @@ export default function SignIn() {
               label={t('signin.phone')}
               prefix="+234"
               value={phone}
-              onChangeText={setPhone}
+              // Grouped as it is typed, like the placeholder, so it is easy to check.
+              onChangeText={(text) => setPhone(groupPhone(text))}
               placeholder="0803 123 4567"
               keyboardType="phone-pad"
               textContentType="telephoneNumber"
