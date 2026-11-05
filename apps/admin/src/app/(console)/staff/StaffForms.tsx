@@ -1,5 +1,6 @@
 'use client';
-import { useActionState, useTransition, useState } from 'react';
+import { useTransition, useState } from 'react';
+import { useForm } from '../../../lib/useForm';
 import { AdminRole, PRIVILEGED_ROLES } from '@sheyyousabi/shared-types';
 import { ROLE_INFO } from '../../../lib/roles';
 import { useToast } from '../../../lib/toast';
@@ -13,9 +14,9 @@ function Message({ state }: { state: StaffState }) {
 }
 
 export function AddStaffForm() {
-  const [state, action, pending] = useActionState(addStaff, initial);
+  const { state, pending, form } = useForm(addStaff, initial);
   return (
-    <form action={action} className="inline">
+    <form {...form} className="inline">
       <label>
         Google account email
         <input name="email" type="email" required />
@@ -37,13 +38,13 @@ export function AddStaffForm() {
  * they already have. The role list starts empty, and each choice says what it can do.
  */
 export function GrantRoleForm({ id, has }: { id: string; has: string[] }) {
-  const [state, action, pending] = useActionState(grantRole, initial);
+  const { state, pending, form } = useForm(grantRole, initial);
   const [role, setRole] = useState('');
   const choices = AdminRole.options.filter((r) => !has.includes(r));
   return (
     <details className="grant">
       <summary>+ Give another role</summary>
-      <form action={action} className="stack grant-form">
+      <form {...form} className="stack grant-form">
         <input type="hidden" name="id" value={id} />
         <label>
           Role to give

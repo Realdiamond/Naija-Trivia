@@ -209,6 +209,9 @@ test('support leaves a note, grants coins within the limit and signs a player ou
   await page.getByTestId('action-reason').fill('E2E ticket 77: more');
   await page.getByTestId('action-confirm').click();
   await expect(page.getByTestId('action-error')).toContainText('400 left today');
+  // Refused: what was typed is still there to fix.
+  await expect(page.getByTestId('action-amount')).toHaveValue('450');
+  await expect(page.getByTestId('action-reason')).toHaveValue('E2E ticket 77: more');
 
   await page.getByRole('link', { name: 'Money', exact: true }).click();
   await expect(page.getByTestId('money-coins')).toHaveText('100');

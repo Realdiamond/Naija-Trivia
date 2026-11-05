@@ -1,7 +1,7 @@
 'use client';
 /** The Daily scheduler's forms (step 2.7f): plan the next 30 days, and use another question. */
-import { useActionState } from 'react';
 import { planDailies, swapQuestion, type FormState } from './actions';
+import { useForm } from '../../../lib/useForm';
 
 const IDLE: FormState = { done: null, error: null };
 
@@ -21,9 +21,9 @@ function Outcome({ state, testId }: { state: FormState; testId: string }) {
 }
 
 export function PlanForm() {
-  const [state, action, pending] = useActionState(planDailies, IDLE);
+  const { state, pending, form } = useForm(planDailies, IDLE);
   return (
-    <form action={action} className="inline" data-testid="plan-form">
+    <form {...form} className="inline" data-testid="plan-form">
       <label>
         Reason
         <input
@@ -44,9 +44,9 @@ export function PlanForm() {
 }
 
 export function UseInstead({ date, slot, questionId }: { date: string; slot: number; questionId: string }) {
-  const [state, action, pending] = useActionState(swapQuestion.bind(null, date, slot, questionId), IDLE);
+  const { state, pending, form } = useForm(swapQuestion.bind(null, date, slot, questionId), IDLE);
   return (
-    <form action={action} className="inline" data-testid={`use-${questionId}`}>
+    <form {...form} className="inline" data-testid={`use-${questionId}`}>
       <input
         name="reason"
         required

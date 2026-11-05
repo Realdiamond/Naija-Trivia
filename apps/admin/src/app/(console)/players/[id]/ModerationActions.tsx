@@ -4,7 +4,8 @@
  * away, hide from the boards, ban and lift a ban, each with a reason in the audit log. The
  * server holds the rules (bans over 30 days, or for good, need an admin).
  */
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
+import { useForm } from '../../../../lib/useForm';
 import type { AdminUserSummary } from '@sheyyousabi/shared-types';
 import { playerAction, type ActionState } from './actions';
 
@@ -21,10 +22,10 @@ export function ModerationActions({ user }: { user: AdminUserSummary }) {
     banned ? { type: 'unban', label: 'Lift the ban' } : { type: 'ban', label: 'Ban' },
   ];
   const [type, setType] = useState(actions[0]!.type);
-  const [state, action, pending] = useActionState(playerAction.bind(null, user.id), IDLE);
+  const { state, pending, form } = useForm(playerAction.bind(null, user.id), IDLE);
   const chosen = actions.find((a) => a.type === type) ?? actions[0]!;
   return (
-    <form action={action} className="stack" data-testid="moderation-actions">
+    <form {...form} className="stack" data-testid="moderation-actions">
       <fieldset className="choices">
         <legend>What do you need to do?</legend>
         {actions.map((a) => (
