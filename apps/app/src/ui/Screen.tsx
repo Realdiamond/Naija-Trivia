@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
 import {
   BackHandler,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -68,14 +70,18 @@ export function Screen({
   );
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: background }]} edges={['top', 'bottom']}>
-      {scroll ? (
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          {body}
-        </ScrollView>
-      ) : (
-        <View style={styles.scroll}>{body}</View>
-      )}
-      {footer ? <View style={[styles.column, styles.footer]}>{footer}</View> : null}
+      {/* Moves the content and the pinned footer up with the phone's keyboard, so a "Continue"
+          or "Send code" under a text box is never hidden while typing. */}
+      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        {scroll ? (
+          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+            {body}
+          </ScrollView>
+        ) : (
+          <View style={styles.scroll}>{body}</View>
+        )}
+        {footer ? <View style={[styles.column, styles.footer]}>{footer}</View> : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
