@@ -5,14 +5,15 @@
  * help. A guest is offered to save their progress.
  */
 import { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { routes, type HomeState, type Me, type MyStats } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { SignInOptions } from '../features/auth/SignInOptions';
-import { STATE_NAMES, STATES_BY_NAME } from '../features/profile/states';
+import { StateList } from '../features/profile/StateList';
+import { STATE_NAMES } from '../features/profile/states';
 import { useT, type MessageKey } from '../i18n';
 import { Avatar, AVATARS } from '../ui/Avatar';
 import { Button } from '../ui/Button';
@@ -267,23 +268,15 @@ function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
           </Text>
         </Pressable>
         {picking ? (
-          <FlatList
-            style={styles.states}
-            data={STATES_BY_NAME}
-            keyExtractor={([code]) => code}
-            renderItem={({ item: [code, name] }) => (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setHomeState(code);
-                  setPicking(false);
-                }}
-                style={styles.option}
-              >
-                <Text variant="body">{name}</Text>
-              </Pressable>
-            )}
-          />
+          <View style={styles.states}>
+            <StateList
+              value={homeState}
+              onPick={(code) => {
+                setHomeState(code);
+                setPicking(false);
+              }}
+            />
+          </View>
         ) : null}
         {error ? (
           <Text variant="body" color={colors.wrongInk}>
@@ -360,5 +353,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   states: { maxHeight: 240 },
-  option: { paddingVertical: 12, paddingHorizontal: 8 },
 });

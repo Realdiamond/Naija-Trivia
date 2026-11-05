@@ -4,7 +4,7 @@
  * who ask a parent or guardian next (step 2.8d), with what they typed here kept for after.
  */
 import { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorCode, routes, Username, type HomeState, type Me } from '@sheyyousabi/shared-types';
@@ -12,7 +12,8 @@ import { api, ApiError, errorMessage } from '../api';
 import { updateUser, useSession } from '../auth/session';
 import { useProfileDraft } from '../features/guardian/draft';
 import { useNoticeSeen } from '../features/moderation/notices';
-import { STATE_NAMES, STATES_BY_NAME } from '../features/profile/states';
+import { StateList } from '../features/profile/StateList';
+import { STATE_NAMES } from '../features/profile/states';
 import { useT } from '../i18n';
 import { Avatar, AVATARS } from '../ui/Avatar';
 import { Button } from '../ui/Button';
@@ -253,21 +254,12 @@ export default function ProfileSetup() {
       <Modal visible={picking} animationType="slide" transparent onRequestClose={() => setPicking(false)}>
         <Pressable style={styles.backdrop} onPress={() => setPicking(false)} accessibilityLabel="Close" />
         <View style={styles.sheet}>
-          <FlatList
-            data={STATES_BY_NAME}
-            keyExtractor={([code]) => code}
-            renderItem={({ item: [code, name] }) => (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setHomeState(code);
-                  setPicking(false);
-                }}
-                style={[styles.option, homeState === code && styles.optionChosen]}
-              >
-                <Text variant="body">{name}</Text>
-              </Pressable>
-            )}
+          <StateList
+            value={homeState}
+            onPick={(code) => {
+              setHomeState(code);
+              setPicking(false);
+            }}
           />
         </View>
       </Modal>
@@ -318,6 +310,4 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.card,
     paddingVertical: 8,
   },
-  option: { paddingHorizontal: 20, paddingVertical: 14 },
-  optionChosen: { backgroundColor: colors.primaryTint },
 });
