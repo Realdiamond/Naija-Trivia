@@ -18,8 +18,9 @@ import { useLanguage, useT, type MessageKey } from '../i18n';
 import { saveFromApi } from '../platform/saveData';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
-import { Icon, type IconName } from '../ui/icons';
+import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/theme';
 
@@ -126,7 +127,6 @@ export default function Settings() {
         {t('settings.playing')}
       </Text>
       <Row
-        icon="bell"
         label="settings.notifications"
         onPress={() => router.push('/notifications')}
         testID="open-notify"
@@ -166,6 +166,9 @@ export default function Settings() {
           onChange={(family_mode) => save.mutate({ family_mode })}
           testID="family-mode"
         />
+      ) : status === 'account' && me.isPending ? (
+        // Its place held while it loads, so the rows below don't jump.
+        <Skeleton style={styles.rowSkeleton} />
       ) : null}
 
       <Text variant="heading" accessibilityRole="header" style={styles.section}>
@@ -181,37 +184,28 @@ export default function Settings() {
           onChange={(discoverable) => save.mutate({ discoverable })}
           testID="discoverable"
         />
+      ) : status === 'account' && me.isPending ? (
+        // Its place held while it loads, so the rows below don't jump.
+        <Skeleton style={styles.rowSkeleton} />
       ) : null}
-      <Row
-        icon="arrow-right"
-        label="legal.privacy"
-        onPress={() => router.push('/privacy')}
-        testID="open-privacy"
-      />
-      <Row icon="arrow-right" label="legal.terms" onPress={() => router.push('/terms')} testID="open-terms" />
+      <Row label="legal.privacy" onPress={() => router.push('/privacy')} testID="open-privacy" />
+      <Row label="legal.terms" onPress={() => router.push('/terms')} testID="open-terms" />
 
       <Text variant="heading" accessibilityRole="header" style={styles.section}>
         {t('settings.helpHeading')}
       </Text>
-      <Row icon="arrow-right" label="settings.help" onPress={() => router.push('/help')} testID="open-help" />
+      <Row label="settings.help" onPress={() => router.push('/help')} testID="open-help" />
 
       <Text variant="heading" accessibilityRole="header" style={styles.section}>
         {t('settings.yourData')}
       </Text>
-      <Row
-        icon="arrow-right"
-        label="settings.download"
-        onPress={() => void download()}
-        busy={saving}
-        testID="download-data"
-      />
+      <Row label="settings.download" onPress={() => void download()} busy={saving} testID="download-data" />
       {note ? (
         <Text variant="body" accessibilityLiveRegion="polite" testID="download-note">
           {note}
         </Text>
       ) : null}
       <Row
-        icon="cross"
         label="settings.delete"
         danger
         onPress={() => router.push('/delete-account')}
@@ -247,14 +241,12 @@ export default function Settings() {
 }
 
 function Row({
-  icon,
   label,
   onPress,
   danger = false,
   busy = false,
   testID,
 }: {
-  icon: IconName;
   label: MessageKey;
   onPress: () => void;
   danger?: boolean;
@@ -274,7 +266,12 @@ function Row({
       <Text variant="body" color={danger ? colors.wrongInk : colors.ink} style={styles.grow}>
         {t(label)}
       </Text>
-      <Icon name={busy ? 'clock' : icon} size={20} color={danger ? colors.wrongInk : colors.inkSoft} />
+      {/* One arrow for every row that opens something (it was a mix of bell, arrows and a cross). */}
+      <Icon
+        name={busy ? 'clock' : 'chevron-right'}
+        size={20}
+        color={danger ? colors.wrongInk : colors.inkSoft}
+      />
     </Pressable>
   );
 }
@@ -300,21 +297,37 @@ function Toggle({
   const t = useT();
   return (
     <View>
-      <View style={styles.row}>
+      {/* The whole row flips the switch, not only the switch itself. */}
+      <Pressable
+        accessibilityRole="switch"
+        aria-checked={value}
+        aria-disabled={disabled}
+        accessibilityLabel={t(label)}
+        disabled={disabled}
+        onPress={() => onChange(!value)}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        testID={`${testID}-row`}
+      >
         <View style={styles.grow}>
           <Text variant="body">{t(label)}</Text>
           <Text variant="caption">{t(hint)}</Text>
         </View>
-        <Switch
-          value={value}
-          disabled={disabled}
-          onValueChange={onChange}
-          accessibilityLabel={t(label)}
-          // The off track at 3.5:1, so an off switch can be seen (WCAG 1.4.11).
-          trackColor={{ true: colors.primary, false: colors.inputBorder }}
-          testID={testID}
-        />
-      </View>
+        {/* The row takes the tap (so a tap on the switch doesn't count twice); the switch shows it. */}
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Switch
+            value={value}
+            disabled={disabled}
+            onValueChange={onChange}
+            // The off track at 3.5:1, so an off switch can be seen (WCAG 1.4.11).
+            trackColor={{ true: colors.primary, false: colors.inputBorder }}
+            testID={testID}
+          />
+        </View>
+      </Pressable>
       {failed ? <SaveFailed /> : null}
     </View>
   );
@@ -330,6 +343,7 @@ function SaveFailed() {
 }
 
 const styles = StyleSheet.create({
+  rowSkeleton: { height: 64, borderRadius: radius.card },
   content: { gap: 8, paddingBottom: 24 },
   section: { marginTop: 16 },
   choices: { flexDirection: 'row', gap: 10 },

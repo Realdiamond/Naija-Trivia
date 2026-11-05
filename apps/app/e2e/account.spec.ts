@@ -75,7 +75,8 @@ test("a setting that doesn't save goes back and says so", async ({ page }) => {
   await page.route('**/v1/me', (route) =>
     route.request().method() === 'PATCH' ? route.abort() : route.continue(),
   );
-  const toggle = page.getByTestId('discoverable').locator('input');
+  // The whole row is the switch.
+  const toggle = page.getByTestId('discoverable-row');
   const before = await toggle.isChecked();
   await toggle.click();
   await expect(page.getByTestId('save-failed')).toHaveText("Couldn't save that. Try again.");
