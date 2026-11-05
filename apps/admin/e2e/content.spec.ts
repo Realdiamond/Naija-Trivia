@@ -182,6 +182,37 @@ test('on a phone, a question shows what to do with it before the editor', async 
   expect(flow!.y + flow!.height).toBeLessThan(844);
 });
 
+test('workflow buttons wait for unsaved edits, and leaving asks first', async ({ page }) => {
+  const writer = `e2e-writer-unsaved-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(writer, 'writer');
+  await signIn(page, writer);
+  await page.goto('/questions/new');
+  await page.getByTestId('field-text').fill('Which city is the e2e unsaved test about?');
+  for (const [i, option] of ['Ibadan', 'Kano', 'Aba', 'Jos'].entries()) {
+    await page.getByTestId(`field-option${i}`).fill(option);
+  }
+  await page.getByTestId('field-source').fill('https://example.com/unsaved');
+  await page.getByTestId('save-question').click();
+  await expect(page).toHaveURL(/\/questions\/q_[0-9A-Z]+\?saved=1/);
+  await expect(page.getByTestId('action-submit')).toBeEnabled();
+
+  // An edit not saved yet: Send for review would send the saved version, so it waits.
+  await page.getByTestId('field-text').fill('Which city is the e2e unsaved test about, really?');
+  await expect(page.getByTestId('unsaved-note')).toBeVisible();
+  await expect(page.getByTestId('action-submit')).toBeDisabled();
+
+  // Leaving asks first; saying no stays on the page with the edit.
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('link', { name: '← Questions' }).click();
+  await expect(page.getByTestId('field-text')).toHaveValue(
+    'Which city is the e2e unsaved test about, really?',
+  );
+
+  await page.getByTestId('save-question').click();
+  await expect(page.getByTestId('unsaved-note')).toHaveCount(0);
+  await expect(page.getByTestId('action-submit')).toBeEnabled();
+});
+
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {
   const n = randomInt(1e9);
   const editor = `e2e-packs-${n}@sheyyousabi.app`;

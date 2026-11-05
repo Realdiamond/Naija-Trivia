@@ -9,6 +9,7 @@ import { useState, useTransition } from 'react';
 import type { QuestionAction } from '@sheyyousabi/shared-types';
 import { ACTION_LABEL, DONE_LABEL } from '../../../lib/content';
 import { moveQuestion, type FormState } from './actions';
+import { useUnsaved } from './unsaved';
 
 const OUT: readonly QuestionAction[] = ['suspend', 'retire'];
 
@@ -18,6 +19,8 @@ export function QuestionActions({ id, actions }: { id: string; actions: Question
   const [confirming, setConfirming] = useState(false);
   const [undoable, setUndoable] = useState(false);
   const [pending, start] = useTransition();
+  // They act on the saved version, so they wait while the editor has changes not saved yet.
+  const unsaved = useUnsaved(id);
   if (actions.length === 0 && !undoable) {
     return <p className="muted small">Nothing for you to do on this question now.</p>;
   }
@@ -61,6 +64,11 @@ export function QuestionActions({ id, actions }: { id: string; actions: Question
           <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       ) : null}
+      {unsaved && actions.length > 0 ? (
+        <p className="warn-note" data-testid="unsaved-note">
+          Save your changes first: these buttons use the last saved version.
+        </p>
+      ) : null}
       {main.length > 0 ? (
         <div className="row">
           {main.map((action) => (
@@ -68,7 +76,7 @@ export function QuestionActions({ id, actions }: { id: string; actions: Question
               key={action}
               type="button"
               className={action === 'send_back' ? 'danger' : 'primary'}
-              disabled={pending}
+              disabled={pending || unsaved}
               onClick={() => run(action)}
               data-testid={`action-${action}`}
             >
@@ -86,7 +94,7 @@ export function QuestionActions({ id, actions }: { id: string; actions: Question
                 key={action}
                 type="button"
                 className="danger"
-                disabled={pending}
+                disabled={pending || unsaved}
                 onClick={() => run(action)}
                 data-testid={`action-${action}`}
               >

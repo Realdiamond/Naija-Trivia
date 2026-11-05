@@ -316,6 +316,14 @@ form.inline {
   padding: 10px 14px;
   border-radius: 10px;
 }
+.warn-note {
+  margin: 0;
+  color: #7a3d00;
+  background: #fff1df;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+}
 
 .session {
   display: flex;

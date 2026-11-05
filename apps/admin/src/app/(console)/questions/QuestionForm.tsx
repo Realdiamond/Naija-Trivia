@@ -3,10 +3,11 @@
  * The question editor (doc 04 §2): the Question Bible's limits as live counters, the right answer
  * marked beside its option. Saving checks everything again on the server.
  */
-import { startTransition, useActionState, useState } from 'react';
+import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import type { AdminQuestionInput } from '@sheyyousabi/shared-types';
 import { CATEGORY_NAME, DIFFICULTY_LABEL } from '../../../lib/content';
 import { saveQuestion, type FormState } from './actions';
+import { guardLeaving, setUnsaved } from './unsaved';
 
 const LIMITS = { text: 120, option: 30, fact: 160 };
 const REGIONS = ['ALL', 'SW', 'SE', 'SS', 'N', 'NC'] as const;
@@ -87,6 +88,23 @@ export function QuestionForm({ id, initial }: { id?: string; initial?: AdminQues
     setValues((v) => ({ ...v, [key]: value }));
   const shown = type === 'mcq4' ? 4 : type === 'true_false' ? 2 : 0;
 
+  // Changes not saved yet: the workflow buttons wait for a save (they act on the saved version),
+  // and leaving the page asks first.
+  const key = id ?? 'new';
+  const snapshot = JSON.stringify([type, questionText, fact, options, values]);
+  const [baseline, setBaseline] = useState(snapshot);
+  const submitted = useRef(snapshot);
+  const changed = snapshot !== baseline;
+  useEffect(() => {
+    if (state.message && !state.error) setBaseline(submitted.current);
+  }, [state]);
+  useEffect(() => setUnsaved(key, changed), [key, changed]);
+  useEffect(() => () => setUnsaved(key, false), [key]);
+  useEffect(
+    () => guardLeaving(changed, 'Your changes to this question are not saved. Leave without saving?'),
+    [changed],
+  );
+
   const changeType = (next: AdminQuestionInput['type']) => {
     setType(next);
     if (next === 'true_false' && !options[0] && !options[1]) setOptions(['True', 'False', '', '']);
@@ -98,6 +116,7 @@ export function QuestionForm({ id, initial }: { id?: string; initial?: AdminQues
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
+        submitted.current = snapshot;
         startTransition(() => action(data));
       }}
       className="card stack"
