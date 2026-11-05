@@ -140,7 +140,18 @@ export default function Profile() {
       <Text variant="heading" style={styles.section}>
         {t('me.categories')}
       </Text>
-      {s && s.categories.length === 0 ? <Text variant="bodySoft">{t('me.categoriesEmpty')}</Text> : null}
+      {s && s.categories.length === 0 ? (
+        <>
+          <Text variant="bodySoft">{t('me.categoriesEmpty')}</Text>
+          {/* Something to do about it, not only words (UX audit L10). */}
+          <Button
+            label={t('lb.playDaily')}
+            variant="outline"
+            onPress={() => router.push('/daily/play')}
+            testID="me-play-daily"
+          />
+        </>
+      ) : null}
       {s?.categories.map((c) => {
         const share = c.answered > 0 ? c.correct / c.answered : 0;
         return (
