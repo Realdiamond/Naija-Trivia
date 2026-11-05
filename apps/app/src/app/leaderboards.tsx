@@ -32,6 +32,8 @@ export default function Leaderboards() {
   const [period, setPeriod] = useState<Period>('week');
   const today = useDailyToday(signedIn && period === 'daily');
   const board = useLeaderboard(period, scope, period === 'daily' ? today.data?.id : undefined);
+  // Only today's board needs today's Daily; a failed lookup doesn't spoil the week's.
+  const todayFailed = period === 'daily' && today.isError;
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
 
@@ -94,12 +96,21 @@ export default function Leaderboards() {
             <Skeleton key={i} style={styles.skeletonRow} label={i === 0 ? t('common.loading') : undefined} />
           ))}
         </View>
-      ) : board.isError || today.isError ? (
+      ) : board.isError || todayFailed ? (
         <View style={styles.empty}>
           <Text variant="body" align="center">
-            {errorMessage(board.error ?? today.error, t('error.network'))}
+            {errorMessage(board.error ?? (todayFailed ? today.error : null), t('error.network'))}
           </Text>
-          <Button label={t('error.retry')} variant="outline" onPress={() => void board.refetch()} />
+          <Button
+            label={t('error.retry')}
+            variant="outline"
+            // Today's board needs today's Daily first: reload whichever failed (UX audit L31).
+            onPress={() => {
+              if (todayFailed) void today.refetch();
+              if (board.isError) void board.refetch();
+            }}
+            testID="lb-retry"
+          />
         </View>
       ) : data && data.entries.length > 0 && !guestFriends ? (
         <View testID="lb-list">

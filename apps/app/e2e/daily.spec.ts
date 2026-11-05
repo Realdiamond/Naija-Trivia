@@ -87,3 +87,25 @@ test('a guest plays the Daily, shares the grid and finds themselves on the board
   await expect(friend.getByText('Question 1 of 7')).toBeVisible();
   await expect(friend.getByText(`Daily Sabi #${id}`)).toBeVisible();
 });
+
+test("when today's Daily can't be looked up, Try again on today's board looks again", async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('start').click();
+  await expect(page).toHaveURL(/\/taste$/);
+  let failing = true;
+  await page.route('**/v1/daily/today', (route) =>
+    failing ? route.fulfill({ status: 503, body: '{}' }) : route.fallback(),
+  );
+  await page.goto('/leaderboards');
+  await page.getByTestId('lb-period-daily').click();
+  await expect(page.getByTestId('lb-retry')).toBeVisible();
+  // The week's board doesn't need it, so it isn't held up by it.
+  await page.getByTestId('lb-period-week').click();
+  await expect(page.getByTestId('lb-retry')).toHaveCount(0);
+  await page.getByTestId('lb-period-daily').click();
+  await expect(page.getByTestId('lb-retry')).toBeVisible();
+  failing = false;
+  await page.getByTestId('lb-retry').click();
+  await expect(page.getByTestId('lb-retry')).toHaveCount(0);
+  await expect(page.getByTestId('lb-list').or(page.getByTestId('lb-empty'))).toBeVisible();
+});
