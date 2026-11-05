@@ -59,6 +59,7 @@ test('a guest plays the Daily, shares the grid and finds themselves on the board
   await expect(page.getByTestId('lb-you')).toBeVisible();
   await page.getByTestId('lb-scope-friends').click();
   await expect(page.getByTestId('lb-empty')).toContainText('Sign up to add friends');
+  await expect(page.getByTestId('lb-empty-action')).toBeVisible();
 
   // Back home, the Daily is done for today; the result stays one tap away.
   await page.goto('/home');

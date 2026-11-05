@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { routes, type LeaderboardEntry, type LeaderboardScope, type Me } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
@@ -51,6 +51,13 @@ export default function Leaderboards() {
     if (guestFriends) return t('lb.friendsGuest');
     if (scope === 'state' && data?.state === null) return t('lb.noState');
     return data?.me === null ? t('lb.notPlayed') : t('lb.empty');
+  };
+  // One button that fills the empty board: sign up, set a state, or play the Daily.
+  const emptyAction = (): { label: string; go: () => void } => {
+    if (guestFriends) return { label: t('home.saveButton'), go: () => router.push('/sign-in') };
+    if (scope === 'state' && data?.state === null)
+      return { label: t('lb.setState'), go: () => router.push('/profile') };
+    return { label: t('lb.playDaily'), go: () => router.push('/daily/play') };
   };
 
   return (
@@ -108,15 +115,21 @@ export default function Leaderboards() {
             </>
           ) : null}
           {onlyYou ? (
-            <Text variant="bodySoft" align="center" style={styles.empty}>
-              {t('lb.friendsEmpty')}
-            </Text>
+            <>
+              <Text variant="bodySoft" align="center" style={styles.empty}>
+                {t('lb.friendsEmpty')}
+              </Text>
+              <Button label={t('lb.challenge')} variant="outline" onPress={() => router.push('/challenge')} />
+            </>
           ) : null}
         </View>
       ) : (
-        <Text variant="bodySoft" align="center" style={styles.empty} testID="lb-empty">
-          {emptyText()}
-        </Text>
+        <View style={styles.emptyBox}>
+          <Text variant="bodySoft" align="center" style={styles.empty} testID="lb-empty">
+            {emptyText()}
+          </Text>
+          <Button label={emptyAction().label} onPress={emptyAction().go} testID="lb-empty-action" />
+        </View>
       )}
     </Screen>
   );
@@ -185,6 +198,7 @@ function Segments({
 }
 
 const styles = StyleSheet.create({
+  emptyBox: { gap: 12 },
   content: { gap: 14, paddingBottom: 24 },
   header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   title: { flexShrink: 1 },

@@ -690,6 +690,9 @@ export const en = {
   'lb.friendsEmpty': 'None of your friends has played yet. Challenge them!',
   'lb.notPlayed': 'Play the Daily to get on this board.',
   'lb.yourPlace': 'Your place',
+  'lb.setState': 'Add your state',
+  'lb.playDaily': "Play today's Daily",
+  'lb.challenge': 'Challenge a friend',
 
   'error.network': 'Network dey do anyhow. Check your connection and try again.',
   'error.retry': 'Try again',
@@ -1387,6 +1390,9 @@ export const pcm: Record<MessageKey, string> = {
   'lb.friendsEmpty': 'None of your friends don play yet. Challenge them!',
   'lb.notPlayed': 'Play the Daily make you enter this board.',
   'lb.yourPlace': 'Your position',
+  'lb.setState': 'Add your state',
+  'lb.playDaily': 'Play today Daily',
+  'lb.challenge': 'Challenge your padi',
 
   'error.network': 'Network dey do anyhow. Check your connection and try again.',
   'error.retry': 'Try am again',
