@@ -841,6 +841,8 @@ textarea {
 }
 .chart .line.last-week {
   stroke: var(--accent);
+  /* Dashed, so the two lines differ by more than colour (UX audit L41). */
+  stroke-dasharray: 8 6;
 }
 .chart .bar {
   fill: #2e9a63;
@@ -863,7 +865,8 @@ textarea {
   background: var(--primary);
 }
 .legend .key.last-week {
-  background: var(--accent);
+  background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 10px);
+  width: 22px;
 }
 .barlist {
   list-style: none;
@@ -1203,11 +1206,21 @@ label.check {
   padding: 2px;
   white-space: nowrap;
 }
+.heatmap-scroll {
+  overflow-x: auto;
+}
+.heatmap {
+  /* Room for a count in each of the 24 hours; narrower screens scroll sideways. */
+  min-width: 760px;
+}
 .heatmap td {
-  background: var(--primary);
   border: 1px solid var(--surface);
-  height: 18px;
+  height: 24px;
   padding: 0;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .filters {
   margin: 12px 0 4px;

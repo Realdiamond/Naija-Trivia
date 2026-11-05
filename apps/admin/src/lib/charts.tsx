@@ -129,42 +129,75 @@ export function BarList({
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** The heatmap's colour at full strength: the console's dark green, #006b40. */
+const HEAT = [0, 107, 64] as const;
 
-/** Players by weekday and WAT hour: the darker the cell, the busier the hour. */
+/** 1234 → "1.2k", so a count fits in a cell. */
+export function compact(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 10_000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return `${Math.round(n / 1000)}k`;
+}
+
+/** Relative luminance (WCAG) of the heat colour at `alpha` over white. */
+function heatLuminance(alpha: number): number {
+  const [r, g, b] = HEAT.map((c) => {
+    const v = (alpha * c + (1 - alpha) * 255) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** White or dark ink (#14231b, luminance 0.0145) for a count, whichever reads better on the cell. */
+export function heatText(alpha: number): '#fff' | 'var(--ink)' {
+  const l = heatLuminance(alpha);
+  return 1.05 / (l + 0.05) > (l + 0.05) / 0.0645 ? '#fff' : 'var(--ink)';
+}
+
+/**
+ * Players by weekday and WAT hour: the darker the cell, the busier the hour, and each cell
+ * prints its count (before, it showed only on hover; UX audit L41). The count is in dark ink or
+ * white, whichever reads better on that cell.
+ */
 export function HourHeatmap({ rows }: { rows: Array<{ weekday: number; hour: number; players: number }> }) {
   const max = Math.max(1, ...rows.map((r) => r.players));
   const at = (weekday: number, hour: number) =>
     rows.find((r) => r.weekday === weekday && r.hour === hour)?.players ?? 0;
   return (
-    <table className="heatmap" aria-label="Players by weekday and hour (WAT)">
-      <thead>
-        <tr>
-          <th />
-          {Array.from({ length: 24 }, (_, h) => (
-            <th key={h} scope="col">
-              {h % 3 === 0 ? String(h).padStart(2, '0') : ''}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {WEEKDAYS.map((name, weekday) => (
-          <tr key={name}>
-            <th scope="row">{name}</th>
-            {Array.from({ length: 24 }, (_, hour) => {
-              const players = at(weekday, hour);
-              return (
-                <td
-                  key={hour}
-                  title={`${name} ${String(hour).padStart(2, '0')}:00 · ${players.toLocaleString('en-NG')} players`}
-                  style={{ opacity: players === 0 ? 0.06 : 0.15 + 0.85 * (players / max) }}
-                />
-              );
-            })}
+    <div className="heatmap-scroll">
+      <table className="heatmap" aria-label="Players by weekday and hour (WAT)">
+        <thead>
+          <tr>
+            <th />
+            {Array.from({ length: 24 }, (_, h) => (
+              <th key={h} scope="col">
+                {h % 3 === 0 ? String(h).padStart(2, '0') : ''}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {WEEKDAYS.map((name, weekday) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              {Array.from({ length: 24 }, (_, hour) => {
+                const players = at(weekday, hour);
+                const alpha = players === 0 ? 0.06 : 0.15 + 0.85 * (players / max);
+                return (
+                  <td
+                    key={hour}
+                    title={`${name} ${String(hour).padStart(2, '0')}:00 · ${players.toLocaleString('en-NG')} players`}
+                    style={{ background: `rgba(${HEAT.join(', ')}, ${alpha})`, color: heatText(alpha) }}
+                  >
+                    {players > 0 ? compact(players) : ''}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
