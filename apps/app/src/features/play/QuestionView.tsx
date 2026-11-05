@@ -26,11 +26,13 @@ interface Props {
   finishLabel?: string;
   /** Leaving mid-round, after the player confirms. */
   onLeave: () => void;
+  /** What leaving means here; the duel's words ("until your turn ends") by default. */
+  leaveBody?: string;
   /** Duels: the lifeline row under the options (mockup 11, step 2.4b). */
   lifelines?: ReactNode;
 }
 
-export function QuestionView({ flow, overline, finishLabel, onLeave, lifelines }: Props) {
+export function QuestionView({ flow, overline, finishLabel, onLeave, leaveBody, lifelines }: Props) {
   const t = useT();
   const desktop = useIsDesktop();
   const [leaving, setLeaving] = useState(false);
@@ -163,7 +165,7 @@ export function QuestionView({ flow, overline, finishLabel, onLeave, lifelines }
       <Dialog
         visible={leaving}
         title={t('question.leaveTitle')}
-        body={t('question.leaveBody')}
+        body={leaveBody ?? t('question.leaveBody')}
         confirmLabel={t('question.leave')}
         cancelLabel={t('question.stay')}
         onConfirm={() => {

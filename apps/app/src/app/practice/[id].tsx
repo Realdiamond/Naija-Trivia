@@ -185,6 +185,7 @@ function PracticeGame({
     <QuestionView
       flow={flow}
       overline={t('practice.overline', { title })}
+      leaveBody={t('question.leaveBodyPractice')}
       onLeave={() => {
         if (record()) void sendQueued();
         toPacks();

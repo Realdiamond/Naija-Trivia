@@ -539,6 +539,10 @@ export const en = {
   'question.leaveTitle': 'Leave this round?',
   'question.leaveBody':
     'You can come back to it until your turn ends, but the question on screen keeps its timer, so leaving now may cost you its points.',
+  'question.leaveBodyTaste': 'This taste test ends here. You can start a new one from the Play tab.',
+  'question.leaveBodyDaily':
+    'Your answers so far are kept: come back today to finish. The question on screen keeps its timer, so leaving now may cost you its points.',
+  'question.leaveBodyPractice': "This practice game ends here; the questions you've answered still count.",
   'question.stay': 'Keep playing',
   'question.keysHint': 'Press 1 to 4 or A to D to answer, Enter for the next question, Esc to leave.',
   'report.link': 'Report this question',
@@ -1243,6 +1247,11 @@ export const pcm: Record<MessageKey, string> = {
   'question.leaveTitle': 'You wan comot this round?',
   'question.leaveBody':
     'You fit come back until your turn end, but the question wey dey screen still dey count time, so if you comot now you fit lose the points.',
+  'question.leaveBodyTaste': 'This taste test go end here. You fit start new one for the Play tab.',
+  'question.leaveBodyDaily':
+    'The answers wey you don give dey safe: come back today make you finish. The question wey dey screen still dey count time, so if you comot now you fit lose the points.',
+  'question.leaveBodyPractice':
+    'This practice game go end here; the questions wey you don answer still count.',
   'question.stay': 'Make I continue',
   'question.keysHint': 'Press 1 to 4 or A to D to answer, Enter for next question, Esc to comot.',
   'report.link': 'Report this question',

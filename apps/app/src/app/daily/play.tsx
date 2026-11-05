@@ -91,6 +91,7 @@ function DailyQuestions({ today }: { today: DailyToday }) {
     <QuestionView
       flow={flow}
       overline={t('daily.overline', { id: today.id })}
+      leaveBody={t('question.leaveBodyDaily')}
       onLeave={() => {
         void queryClient.invalidateQueries({ queryKey: dailyKeys.today });
         router.replace('/home');

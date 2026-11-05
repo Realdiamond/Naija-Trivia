@@ -109,6 +109,7 @@ export default function TasteTest() {
     <QuestionView
       flow={flow}
       overline={t('taste.overline')}
+      leaveBody={t('question.leaveBodyTaste')}
       onLeave={() => router.replace(status === 'guest' || status === 'account' ? '/home' : '/welcome')}
     />
   );
