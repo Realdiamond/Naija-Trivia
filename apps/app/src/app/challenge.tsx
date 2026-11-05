@@ -62,26 +62,40 @@ export default function Challenge() {
       </Text>
     ) : null;
 
-  const challengeRow = (card: ProfileCard) => (
-    <View key={card.id}>
-      <PlayerRow
-        name={card.username ?? t('duel.guestOpponent')}
-        avatarId={card.avatar_id}
-        subtitle={`${card.tier.name} · ${t('home.level', { level: card.level })}`}
-        right={
-          <Button
-            label={t('challenge.challengeButton')}
-            size="medium"
-            loading={busy === card.id}
-            disabled={busy !== null}
-            onPress={() => void start(card.id, { user_id: card.id })}
-            testID={`challenge-${card.username ?? card.id}`}
-          />
-        }
-      />
-      {errorText(card.id)}
-    </View>
-  );
+  const challengeRow = (card: ProfileCard) => {
+    const name = card.username ?? t('duel.guestOpponent');
+    const challenge = () => void start(card.id, { user_id: card.id });
+    // The whole row starts the duel, not only the button (UX audit L25); the button shows it.
+    return (
+      <View key={card.id}>
+        <PlayerRow
+          name={name}
+          avatarId={card.avatar_id}
+          subtitle={`${card.tier.name} · ${t('home.level', { level: card.level })}`}
+          onPress={challenge}
+          disabled={busy !== null}
+          accessibilityLabel={`${t('challenge.challengeButton')}: ${name}`}
+          testID={`challenge-${card.username ?? card.id}`}
+          right={
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Button
+                label={t('challenge.challengeButton')}
+                size="medium"
+                loading={busy === card.id}
+                disabled={busy !== null && busy !== card.id}
+                onPress={challenge}
+              />
+            </View>
+          }
+        />
+        {errorText(card.id)}
+      </View>
+    );
+  };
 
   const friendList = friends.data?.friends.map((f) => f.user) ?? [];
   const recent = friends.data?.suggested ?? [];

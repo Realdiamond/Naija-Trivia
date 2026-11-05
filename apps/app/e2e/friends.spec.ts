@@ -48,4 +48,9 @@ test('friends by username, a direct challenge, and a decline', async ({ browser 
 
   await tolu.goto('/home');
   await expect(tolu.getByText(`Duel with ${chidiName} ended`)).toBeVisible();
+
+  // On Start a duel, tapping anywhere on a friend's row challenges them, not only the button.
+  await tolu.goto('/challenge');
+  await tolu.getByTestId(`challenge-${chidiName}`).getByText(chidiName, { exact: true }).click();
+  await expect(tolu).toHaveURL(/\/duel\//);
 });

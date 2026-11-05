@@ -170,6 +170,8 @@ export default function NewParty() {
             >
               <CategoryDot id={c.id} />
               <Text variant="label">{category(c.id).name}</Text>
+              {/* Chosen is said by a tick too, not by colour alone (UX audit L25). */}
+              {on ? <Icon name="check" size={16} color={colors.primaryInk} strokeWidth={3} /> : null}
             </Pressable>
           );
         })}
@@ -213,18 +215,21 @@ export default function NewParty() {
               hint={t('party.familySafeHint')}
               value={familySafe}
               onChange={setFamilySafe}
+              testID="party-family-safe"
             />
             <SwitchRow
               label={t('party.wahala')}
               hint={t('party.wahalaHint')}
               value={wahala}
               onChange={setWahala}
+              testID="party-wahala-round"
             />
             <SwitchRow
               label={t('party.hostPlays')}
               hint={t('party.hostPlaysHint')}
               value={hostPlays}
               onChange={setHostPlays}
+              testID="party-host-plays"
               last
             />
           </View>
@@ -276,27 +281,39 @@ function SwitchRow({
   hint,
   value,
   onChange,
+  testID,
   last = false,
 }: {
   label: string;
   hint: string;
   value: boolean;
   onChange: (v: boolean) => void;
+  testID: string;
   last?: boolean;
 }) {
+  // The whole row flips the switch, not only the switch itself (UX audit L25).
   return (
-    <View style={[styles.switchRow, !last && styles.switchBorder]}>
+    <Pressable
+      accessibilityRole="switch"
+      aria-checked={value}
+      accessibilityLabel={label}
+      onPress={() => onChange(!value)}
+      style={({ pressed }) => [styles.switchRow, !last && styles.switchBorder, pressed && styles.pressed]}
+      testID={testID}
+    >
       <View style={styles.grow}>
         <Text variant="label">{label}</Text>
         <Text variant="caption">{hint}</Text>
       </View>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: colors.primary, false: colors.inputBorder }}
-        accessibilityLabel={label}
-      />
-    </View>
+      {/* The row takes the tap (so a tap on the switch doesn't count twice); the switch shows it. */}
+      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Switch
+          value={value}
+          onValueChange={onChange}
+          trackColor={{ true: colors.primary, false: colors.inputBorder }}
+        />
+      </View>
+    </Pressable>
   );
 }
 
@@ -333,5 +350,6 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   switchBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
   grow: { flex: 1 },
+  pressed: { opacity: 0.7 },
   capacity: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 8 },
 });

@@ -20,6 +20,13 @@ test('a party link opens the light client, and its player plays to the podium', 
   // The timer is under More options.
   await tolu.getByTestId('party-more').click();
   await tolu.getByTestId('party-timer-10').click();
+  // A tap on the words flips a setting too, not only the switch (UX audit L25).
+  const wahala = tolu.getByTestId('party-wahala-round');
+  await expect(wahala).toHaveAttribute('aria-checked', 'true');
+  await wahala.getByText('Wahala Round', { exact: true }).click();
+  await expect(wahala).toHaveAttribute('aria-checked', 'false');
+  await wahala.getByText('Wahala Round', { exact: true }).click();
+  await expect(wahala).toHaveAttribute('aria-checked', 'true');
   await tolu.getByTestId('party-create').click();
   await expect(tolu).toHaveURL(/\/party\/[A-Z0-9]{5}$/);
   const code = (await tolu.getByTestId('party-code').textContent())!.trim();

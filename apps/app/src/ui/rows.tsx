@@ -14,6 +14,9 @@ interface PlayerRowProps {
   /** Card style (the "Your turn" cards) instead of a divided list row. */
   card?: boolean;
   onPress?: () => void;
+  /** What a screen reader says for a row that can be tapped, when its name alone isn't enough. */
+  accessibilityLabel?: string;
+  disabled?: boolean;
   testID?: string;
 }
 
@@ -24,6 +27,8 @@ export function PlayerRow({
   right,
   card = false,
   onPress,
+  accessibilityLabel,
+  disabled = false,
   testID,
 }: PlayerRowProps) {
   const body = (
@@ -44,7 +49,15 @@ export function PlayerRow({
   );
   const style = [styles.row, card ? styles.card : styles.divided];
   return onPress ? (
-    <Pressable accessibilityRole="button" onPress={onPress} style={style} testID={testID}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [style, pressed && styles.pressed]}
+      testID={testID}
+    >
       {body}
     </Pressable>
   ) : (
@@ -78,4 +91,5 @@ const styles = StyleSheet.create({
   name: { fontSize: 17 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   section: { marginTop: 20, marginBottom: 8 },
+  pressed: { opacity: 0.7 },
 });
