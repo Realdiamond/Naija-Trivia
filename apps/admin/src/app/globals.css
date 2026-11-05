@@ -1161,3 +1161,63 @@ details.grant summary {
   margin-top: 10px;
   max-width: 460px;
 }
+
+/* Finger-sized targets on phones and touch screens (UX audit H11): at least 44 px tall, with
+   room between them, for buttons, fields, menu links, tabs, chips and ticks. */
+@media (max-width: 760px), (pointer: coarse) {
+  button,
+  .button,
+  input,
+  select,
+  .qcard-more summary {
+    min-height: 44px;
+  }
+  textarea {
+    min-height: 88px;
+  }
+  .nav-group {
+    gap: 4px;
+  }
+  .nav a,
+  .tabs a,
+  .cat-chips a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .cat-chips a {
+    padding: 0 14px;
+  }
+  .cat-chips {
+    gap: 8px;
+  }
+  details.grant summary {
+    padding: 13px 0;
+  }
+  .check {
+    min-height: 44px;
+  }
+  .check input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+}
+/* The right-answer pick beside each option: a 44 px box with a visible word, not a bare radio. */
+.pick {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 2px solid var(--border-strong);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.pick:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+  color: var(--primary-ink);
+}

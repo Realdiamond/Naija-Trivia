@@ -234,6 +234,27 @@ test('taking a role away asks first, naming the person and the role', async ({ p
   await expect(card.getByTestId('remove-writer')).toHaveCount(0);
 });
 
+test('on a phone, buttons, fields, chips, menu links and the right-answer pick are at least 44 px', async ({
+  page,
+}) => {
+  const writer = `e2e-writer-taps-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(writer, 'writer');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, writer);
+  await page.goto('/questions');
+  const tall = async (locator: ReturnType<typeof page.locator>) =>
+    expect((await locator.boundingBox())!.height, String(locator)).toBeGreaterThanOrEqual(44);
+  await tall(page.locator('.cat-chips a').first());
+  await tall(page.getByRole('button', { name: 'Search' }));
+  await page.getByRole('button', { name: /Menu/ }).click();
+  await tall(page.locator('#console-nav a').first());
+  await page.keyboard.press('Escape');
+  await page.goto('/questions/new');
+  await tall(page.getByTestId('field-text'));
+  await tall(page.locator('label.pick').first());
+  await tall(page.getByTestId('save-question'));
+});
+
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {
   const n = randomInt(1e9);
   const editor = `e2e-packs-${n}@sheyyousabi.app`;

@@ -199,15 +199,19 @@ export function QuestionForm({ id, initial }: { id?: string; initial?: AdminQues
           </legend>
           {options.slice(0, shown).map((value, i) => (
             <div className="option" key={i}>
-              <input
-                type="radio"
-                name="correct"
-                value={i}
-                checked={values.correct === i}
-                onChange={() => set('correct', i)}
-                aria-label={`Option ${i + 1} is right`}
-                data-testid={`field-correct${i}`}
-              />
+              {/* A 44 px box with the word, so it's easy to hit on a phone. */}
+              <label className="pick">
+                <input
+                  type="radio"
+                  name="correct"
+                  value={i}
+                  checked={values.correct === i}
+                  onChange={() => set('correct', i)}
+                  aria-label={`Option ${i + 1} is right`}
+                  data-testid={`field-correct${i}`}
+                />
+                Right
+              </label>
               <label style={{ fontWeight: 600 }}>
                 <input
                   name={`option${i}`}
