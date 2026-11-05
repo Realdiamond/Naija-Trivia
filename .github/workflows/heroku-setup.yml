@@ -1,8 +1,10 @@
-name: Set up Heroku app
+name: Set up and deploy Heroku app
 
-# Gives a new Heroku game app its settings, secret keys included, without anyone copying a secret
-# by hand (scripts/heroku-setup.mjs, docs/deploy/heroku.md step 2). Run it from the Actions tab.
-# It only fills in what is missing, so running it twice is safe. Needs the HEROKU_API_KEY secret.
+# Sets up and deploys a Heroku game app from the Actions tab, with nobody at a computer and no
+# secret copied by hand (scripts/heroku-setup.mjs, docs/deploy/heroku.md steps 1 to 4): it checks
+# the Eco plan is on, adds the database and Redis if missing, fills in the settings and secret keys,
+# builds the commit it runs on, starts web and worker on Eco, and can load the questions. It only
+# adds what is missing, so running it again is safe. Needs the HEROKU_API_KEY secret.
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +12,14 @@ on:
         description: The Heroku game app's name
         default: sheyyousabi-staging
         required: true
+      deploy:
+        description: Build and start this commit (otherwise only add-ons and settings)
+        type: boolean
+        default: true
+      seed_questions:
+        description: Load the repository's questions as live (staging only, never production)
+        type: boolean
+        default: false
       replace_keys:
         description: Make new secret keys even if the app has them (signs every player out)
         type: boolean
@@ -18,10 +28,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: heroku-setup-${{ inputs.app }}
+  cancel-in-progress: false
+
 jobs:
   setup:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:
@@ -33,4 +47,6 @@ jobs:
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           HEROKU_APP: ${{ inputs.app }}
+          DEPLOY: ${{ inputs.deploy }}
+          SEED: ${{ inputs.seed_questions }}
           REPLACE_KEYS: ${{ inputs.replace_keys }}
