@@ -29,6 +29,8 @@ test('two players finish a duel through a link, both in the browser', async ({ b
   await expect(tolu).toHaveURL(/\/taste$/);
   await tolu.goto('/home');
   await tolu.getByTestId('challenge').click();
+  // A guest is told friends need an account, with a way to make one (UX audit L30).
+  await expect(tolu.getByTestId('challenge-sign-up')).toBeVisible();
   await tolu.getByTestId('send-link').click();
   await expect(tolu).toHaveURL(/\/duel\//);
   const duelPath = new URL(tolu.url()).pathname;

@@ -179,9 +179,17 @@ export default function Challenge() {
           />
         </>
       ) : (
-        <Text variant="bodySoft" style={styles.guest}>
-          {t('challenge.guestFriends')}
-        </Text>
+        <View style={styles.guest}>
+          <Text variant="bodySoft">{t('challenge.guestFriends')}</Text>
+          {/* Where it says to sign up, a way to (UX audit L30). */}
+          <Button
+            label={t('home.saveButton')}
+            variant="outline"
+            size="medium"
+            onPress={() => router.push('/sign-in')}
+            testID="challenge-sign-up"
+          />
+        </View>
       )}
     </Screen>
   );
@@ -211,5 +219,5 @@ const styles = StyleSheet.create({
   linkText: { flex: 1, gap: 2 },
   error: { marginTop: 12 },
   addFriends: { marginTop: 8 },
-  guest: { marginTop: 20 },
+  guest: { marginTop: 20, gap: 12 },
 });
