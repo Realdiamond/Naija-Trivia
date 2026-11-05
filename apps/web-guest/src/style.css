@@ -400,7 +400,8 @@ h2 {
   background: var(--right-tint);
 }
 .option.right .letter {
-  background: var(--right);
+  /* Darker, so the white tick is 6.6:1 (UX audit L1). */
+  background: var(--right-ink);
   color: #fff;
 }
 .option.wrong {
@@ -408,7 +409,7 @@ h2 {
   background: var(--wrong-tint);
 }
 .option.wrong .letter {
-  background: var(--wrong);
+  background: var(--wrong-ink);
   color: #fff;
 }
 .option .bar {
