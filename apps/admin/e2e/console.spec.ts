@@ -804,7 +804,13 @@ test('support answers a message from the app with a ready answer, and the player
   const card = page.getByTestId(`ticket-${ticket.id}`);
   await expect(card).toContainText(`My streak of ${n} days went back to zero.`);
   await expect(card).toContainText('android 1.2.0 · Tecno Spark 10');
+  // A ready answer doesn't wipe words already written without asking (UX audit L47).
+  await card.getByTestId('answer').fill('Sorry about that, checking now.');
   await card.getByTestId('macro').selectOption({ label: 'Lost streak (Pidgin)' });
+  await card.getByTestId('macro-keep').click();
+  await expect(card.getByTestId('answer')).toHaveValue('Sorry about that, checking now.');
+  await card.getByTestId('macro').selectOption({ label: 'Lost streak (Pidgin)' });
+  await card.getByTestId('macro-replace').click();
   await expect(card.getByTestId('answer')).toHaveValue(/We don check your Daily streak/);
   await card.getByTestId('send-answer').click();
   await expect(page.getByTestId(`ticket-${ticket.id}`)).toHaveCount(0);

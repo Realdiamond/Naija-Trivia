@@ -30,6 +30,9 @@ export function Ticket({
 }) {
   const { state, pending, form } = useForm(answerTicket.bind(null, ticket.id, ticket.user_id), IDLE);
   const [answer, setAnswer] = useState('');
+  const [picked, setPicked] = useState('');
+  // A ready answer waiting to replace words the staff member wrote themselves (UX audit L47).
+  const [offered, setOffered] = useState<string | null>(null);
   // "Answered by email" and "Open again": busy while they work, and a failure is shown.
   const [other, setOther] = useState<FormState>(IDLE);
   const [working, start] = useTransition();
@@ -39,6 +42,17 @@ export function Ticket({
       setOther(await work());
     });
   const macros = SUPPORT_MACROS.filter((m) => m.topic === ticket.topic || m.topic === 'other');
+  const readyTexts = macros.flatMap((m) => [m.en, m.pcm]);
+  const pick = (value: string) => {
+    setPicked(value);
+    const [i, lang] = value.split(':');
+    const macro = macros[Number(i)];
+    if (!macro) return;
+    const text = lang === 'pcm' ? macro.pcm : macro.en;
+    // Their own words in the box: ask first. Another ready answer, untouched: just swap it.
+    if (answer.trim() && !readyTexts.includes(answer)) setOffered(text);
+    else setAnswer(text);
+  };
   return (
     <article className="card stack" data-testid={`ticket-${ticket.id}`}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -93,15 +107,7 @@ export function Ticket({
         <form {...form} className="stack">
           <label>
             Start from a ready answer
-            <select
-              defaultValue=""
-              onChange={(e) => {
-                const [i, lang] = e.target.value.split(':');
-                const macro = macros[Number(i)];
-                if (macro) setAnswer(lang === 'pcm' ? macro.pcm : macro.en);
-              }}
-              data-testid="macro"
-            >
+            <select value={picked} onChange={(e) => pick(e.target.value)} data-testid="macro">
               <option value="">Choose…</option>
               {macros.flatMap((m, i) => [
                 <option key={`${i}:en`} value={`${i}:en`}>
@@ -113,6 +119,34 @@ export function Ticket({
               ])}
             </select>
           </label>
+          {offered !== null ? (
+            <div className="confirm" role="alertdialog" aria-label="Replace your answer?">
+              <p>Replace what you have written with this ready answer?</p>
+              <div className="row">
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    setAnswer(offered);
+                    setOffered(null);
+                  }}
+                  data-testid="macro-replace"
+                >
+                  Replace it
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOffered(null);
+                    setPicked('');
+                  }}
+                  data-testid="macro-keep"
+                >
+                  Keep mine
+                </button>
+              </div>
+            </div>
+          ) : null}
           <label>
             Answer (the player reads it in the app&apos;s Help screen)
             <textarea
