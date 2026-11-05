@@ -661,6 +661,9 @@ export const en = {
 
   'error.network': 'Network dey do anyhow. Check your connection and try again.',
   'error.retry': 'Try again',
+  'common.loading': 'Loading…',
+  'home.loadFailed': "Couldn't load your duels.",
+  'me.statsFailed': "Couldn't load your numbers.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1323,4 +1326,7 @@ export const pcm: Record<MessageKey, string> = {
 
   'error.network': 'Network dey do anyhow. Check your connection and try again.',
   'error.retry': 'Try am again',
+  'common.loading': 'E dey load…',
+  'home.loadFailed': 'We no fit load your duels.',
+  'me.statsFailed': 'We no fit load your numbers.',
 };

@@ -5,7 +5,7 @@
  * help. A guest is offered to save their progress.
  */
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { routes, type HomeState, type Me, type MyStats } from '@sheyyousabi/shared-types';
@@ -18,6 +18,7 @@ import { Avatar, AVATARS } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Icon, type IconName } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { category, colors, radius } from '../ui/theme';
 
@@ -45,7 +46,11 @@ export default function Profile() {
             <Button label={t('error.retry')} variant="outline" onPress={() => void me.refetch()} />
           </View>
         ) : (
-          <ActivityIndicator style={styles.center} color={colors.primary} size="large" />
+          <View style={styles.hero}>
+            <Skeleton style={styles.avatarSkeleton} label={t('common.loading')} />
+            <Skeleton style={styles.lineSkeleton} />
+            <Skeleton style={[styles.lineSkeleton, styles.lineShort]} />
+          </View>
         )}
       </Screen>
     );
@@ -111,8 +116,24 @@ export default function Profile() {
           <Stat label="me.party" value={s.party.won} line={t('me.partyLine', { played: s.party.played })} />
           <Stat label="me.practice" value={s.practice.games} />
         </View>
+      ) : stats.isError ? (
+        <View style={styles.failed} testID="me-stats-failed">
+          <Text variant="body" color={colors.wrongInk}>
+            {t('me.statsFailed')}
+          </Text>
+          <Button
+            label={t('error.retry')}
+            variant="outline"
+            size="medium"
+            onPress={() => void stats.refetch()}
+          />
+        </View>
       ) : (
-        <ActivityIndicator color={colors.primary} />
+        <View style={styles.grid}>
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} style={styles.statSkeleton} label={i === 0 ? t('common.loading') : undefined} />
+          ))}
+        </View>
       )}
 
       <Text variant="heading" style={styles.section}>
@@ -293,6 +314,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  avatarSkeleton: { width: 88, height: 88, borderRadius: 44 },
+  lineSkeleton: { width: 180, height: 22 },
+  lineShort: { width: 120 },
+  statSkeleton: { flexBasis: '47%', flexGrow: 1, height: 84, borderRadius: radius.card },
+  failed: { gap: 10 },
   category: { gap: 4, marginBottom: 12 },
   categoryHead: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },

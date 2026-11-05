@@ -30,6 +30,7 @@ import { IconButton } from '../ui/IconButton';
 import { Icon, type IconName } from '../ui/icons';
 import { PlayerRow, SectionTitle } from '../ui/rows';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/theme';
 
@@ -109,6 +110,8 @@ export default function Home() {
               {wallet.data.coins.toLocaleString('en-NG')}
             </Text>
           </Pressable>
+        ) : wallet.isPending ? (
+          <Skeleton style={styles.coinsSkeleton} />
         ) : (
           <View />
         )}
@@ -151,10 +154,33 @@ export default function Home() {
         .map((n) => (
           <WarningCard key={n.id} notice={n} />
         ))}
-      {daily.data ? <DailyBanner today={daily.data} quiet={main === 'turn'} /> : null}
+      {/* Drawn once the turns are in too, so it never shows orange and then goes pale. */}
+      {daily.data && settled ? (
+        <DailyBanner today={daily.data} quiet={main === 'turn'} />
+      ) : !settled ? (
+        <Skeleton style={styles.bannerSkeleton} label={t('common.loading')} />
+      ) : null}
       <HomeBanners />
       <InstallCard />
 
+      {active.isPending ? <Skeleton style={styles.cardSkeleton} /> : null}
+      {active.isError || done.isError ? (
+        <View style={styles.failed} testID="home-load-failed">
+          <Text variant="body" color={colors.wrongInk}>
+            {t('home.loadFailed')}
+          </Text>
+          <Button
+            label={t('error.retry')}
+            variant="outline"
+            size="medium"
+            onPress={() => {
+              void active.refetch();
+              void done.refetch();
+            }}
+            testID="home-retry"
+          />
+        </View>
+      ) : null}
       {yourTurn.length > 0 ? (
         <>
           <SectionTitle title={t('home.yourTurn')} count={yourTurn.length} />
@@ -422,6 +448,10 @@ const styles = StyleSheet.create({
   shortcuts: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 8 },
   headerText: { flex: 1, gap: 2 },
+  coinsSkeleton: { width: 84, height: 44, borderRadius: radius.pill },
+  bannerSkeleton: { height: 76, borderRadius: radius.card, marginTop: 8 },
+  cardSkeleton: { height: 96, borderRadius: radius.card, marginTop: 16 },
+  failed: { gap: 10, marginTop: 16 },
   coins: {
     flexDirection: 'row',
     alignItems: 'center',
