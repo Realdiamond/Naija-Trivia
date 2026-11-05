@@ -1,12 +1,42 @@
 /** The signed-in console: the top bar with search, and a sidebar of the sections this staff member may use. */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ANALYTICS_BOARD_PERMISSION, ANALYTICS_BOARDS, type AdminProfile } from '@sheyyousabi/shared-types';
+import {
+  ANALYTICS_BOARD_PERMISSION,
+  ANALYTICS_BOARDS,
+  type AdminProfile,
+  type AdminRole,
+} from '@sheyyousabi/shared-types';
 import { adminApi } from '../../lib/api';
 import { ToastProvider } from '../../lib/toast';
 import { signOut } from '../login/actions';
 import { NavLinks, type NavLink } from './NavLinks';
 import { SessionWatch } from './SessionWatch';
+
+/**
+ * Each role's own section comes first in the menu (UX audit L36): questions for the question
+ * team, players for support, the game for LiveOps; everyone else starts at the dashboards. The
+ * pages used least sit under More, at the bottom.
+ */
+const GROUPS = ['Dashboards', 'Questions', 'Players', 'Game', 'Business', 'More'] as const;
+const FIRST_GROUP: Partial<Record<AdminRole, (typeof GROUPS)[number]>> = {
+  editor: 'Questions',
+  fact_checker: 'Questions',
+  writer: 'Questions',
+  support: 'Players',
+  moderator: 'Players',
+  liveops: 'Game',
+  finance: 'Business',
+  dpo: 'Business',
+};
+const BROAD_ROLES: readonly AdminRole[] = ['owner', 'admin', 'analyst', 'growth', 'engineer', 'viewer'];
+
+function groupOrder(roles: readonly AdminRole[]): string[] {
+  const first = roles.some((r) => BROAD_ROLES.includes(r))
+    ? 'Dashboards'
+    : (roles.map((r) => FIRST_GROUP[r]).find(Boolean) ?? 'Dashboards');
+  return [first, ...GROUPS.filter((g) => g !== first)];
+}
 
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
   const me = await adminApi<AdminProfile>('/admin/me');
@@ -39,11 +69,13 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
     ...(can('content.import') ? [{ href: '/import', label: 'Import', group: 'Questions' }] : []),
     ...(can('commerce.view') ? [{ href: '/commerce', label: 'Commerce', group: 'Business' }] : []),
     ...(can('compliance.view') ? [{ href: '/compliance', label: 'Compliance', group: 'Business' }] : []),
-    ...(can('audit.view') ? [{ href: '/audit', label: 'Audit log', group: 'Settings' }] : []),
-    ...(can('staff.manage') ? [{ href: '/staff', label: 'Staff and roles', group: 'Settings' }] : []),
-    ...(can('alerts.manage') ? [{ href: '/alerts', label: 'Alert rules', group: 'Settings' }] : []),
-    { href: '/phones', label: 'Staff phones', group: 'Settings' },
+    ...(can('staff.manage') ? [{ href: '/staff', label: 'Staff and roles', group: 'More' }] : []),
+    ...(can('audit.view') ? [{ href: '/audit', label: 'Audit log', group: 'More' }] : []),
+    ...(can('alerts.manage') ? [{ href: '/alerts', label: 'Alert rules', group: 'More' }] : []),
+    { href: '/phones', label: 'Staff phones', group: 'More' },
   ];
+  const order = groupOrder(me.roles);
+  links.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
   return (
     <>
       <header className="topbar">

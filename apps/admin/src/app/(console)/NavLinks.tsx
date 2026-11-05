@@ -55,16 +55,27 @@ export function NavLinks({ links }: { links: NavLink[] }) {
       </button>
       {open ? <div className="nav-backdrop" onClick={() => setOpen(false)} aria-hidden="true" /> : null}
       <nav id="console-nav" className={open ? 'nav open' : 'nav'} aria-label="Console">
-        {groups.map((group) => (
-          <div className="nav-group" key={group.name}>
-            <p className="nav-heading">{group.name}</p>
-            {group.links.map((link) => (
-              <Link key={link.href} href={link.href} aria-current={isCurrent(link.href) ? 'page' : undefined}>
-                {link.label}
-              </Link>
-            ))}
-          </div>
-        ))}
+        {groups.map((group) => {
+          const items = group.links.map((link) => (
+            <Link key={link.href} href={link.href} aria-current={isCurrent(link.href) ? 'page' : undefined}>
+              {link.label}
+            </Link>
+          ));
+          // The pages used least, folded away unless one of them is open (UX audit L36).
+          return group.name === 'More' ? (
+            <details className="nav-more" key={group.name} open={group.links.some((l) => isCurrent(l.href))}>
+              <summary className="nav-heading" data-testid="nav-more">
+                More
+              </summary>
+              <div className="nav-group">{items}</div>
+            </details>
+          ) : (
+            <div className="nav-group" key={group.name}>
+              <p className="nav-heading">{group.name}</p>
+              {items}
+            </div>
+          );
+        })}
       </nav>
     </>
   );

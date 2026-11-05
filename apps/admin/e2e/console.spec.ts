@@ -113,6 +113,8 @@ test('support finds a player, sees their game, reveals the phone with a reason, 
   await expect(page).toHaveURL(/tab=history/);
   await expect(page.getByTestId('history')).toContainText('reveal pii');
   await expect(page.getByTestId('history')).toContainText('E2E ticket 42: confirm the number');
+  // The pages used least are folded under More (UX audit L36).
+  await page.getByTestId('nav-more').click();
   await page.getByRole('link', { name: 'Audit log' }).click();
   await expect(page).toHaveURL(/\/audit$/);
   await expect(page.getByTestId('audit')).toContainText('search users');
@@ -194,6 +196,8 @@ test('support leaves a note, grants coins within the limit and signs a player ou
   await page.getByTestId('dev-email').fill(email);
   await page.getByTestId('dev-sign-in').click();
   await expect(page.getByTestId('staff-name')).toContainText('support');
+  // Support's own section heads the menu (UX audit L36).
+  await expect(page.locator('#console-nav .nav-heading').first()).toHaveText('Players');
   await page.goto(`/players/${id}?tab=support`);
 
   await page.getByTestId('note-body').fill('E2E: says a duel froze on question 3');
@@ -617,6 +621,7 @@ test('an owner adds an alert rule, switches it off and deletes it', async ({ pag
   await page.getByTestId('dev-email').fill(email);
   await page.getByTestId('dev-sign-in').click();
   await expect(page.getByTestId('staff-name')).toBeVisible();
+  await page.getByTestId('nav-more').click();
   await page.getByRole('link', { name: 'Alert rules' }).click();
 
   const form = page.getByTestId('new-rule');

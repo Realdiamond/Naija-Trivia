@@ -54,6 +54,8 @@ test('a question goes from a writer to live, an import lands, and reports get an
   // The writer lands on the questions (no player search for writers) and drafts one.
   await signIn(page, writer);
   await expect(page).toHaveURL(/\/questions/);
+  // The question team's own section heads the menu (UX audit L36).
+  await expect(page.locator('#console-nav .nav-heading').first()).toHaveText('Questions');
   await page.getByTestId('new-question').click();
   const text = `Which state is the e2e dish number ${n} from?`;
   await page.getByTestId('field-text').fill(text);
