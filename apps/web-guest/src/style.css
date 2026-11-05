@@ -172,7 +172,8 @@ h2 {
   font-weight: 600;
   padding: 14px 16px;
   border-radius: 14px;
-  border: 2px solid #3b5a48;
+  /* 5:1 against the page, so the field can be seen (WCAG 1.4.11). */
+  border: 2px solid #6f8f7c;
   background: #1a2b22;
   color: #fff;
 }
