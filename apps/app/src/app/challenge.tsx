@@ -1,6 +1,6 @@
 /** Start a duel (mockup 09): a link for anyone, or straight at a friend or recent opponent. */
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -18,6 +18,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
 import { PlayerRow, SectionTitle } from '../ui/rows';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/theme';
 
@@ -31,7 +32,8 @@ export default function Challenge() {
     enabled: status === 'account',
   });
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // The error and the place it belongs: under the link card, or under the friend's row.
+  const [error, setError] = useState<{ target: string; message: string } | null>(null);
   // One key per tap target, so a retried request never starts a second duel.
   const keys = useRef(new Map<string, string>());
 
@@ -48,28 +50,37 @@ export default function Challenge() {
       void queryClient.invalidateQueries({ queryKey: duelKeys.all });
       router.replace(`/duel/${duel.id}`);
     } catch (e) {
-      setError(errorMessage(e, t('error.network')));
+      setError({ target, message: errorMessage(e, t('error.network')) });
       setBusy(null);
     }
   };
 
+  const errorText = (target: string) =>
+    error?.target === target ? (
+      <Text variant="body" color={colors.wrongInk} accessibilityLiveRegion="polite" style={styles.error}>
+        {error.message}
+      </Text>
+    ) : null;
+
   const challengeRow = (card: ProfileCard) => (
-    <PlayerRow
-      key={card.id}
-      name={card.username ?? t('duel.guestOpponent')}
-      avatarId={card.avatar_id}
-      subtitle={`${card.tier.name} · ${t('home.level', { level: card.level })}`}
-      right={
-        <Button
-          label={t('challenge.challengeButton')}
-          size="medium"
-          loading={busy === card.id}
-          disabled={busy !== null}
-          onPress={() => void start(card.id, { user_id: card.id })}
-          testID={`challenge-${card.username ?? card.id}`}
-        />
-      }
-    />
+    <View key={card.id}>
+      <PlayerRow
+        name={card.username ?? t('duel.guestOpponent')}
+        avatarId={card.avatar_id}
+        subtitle={`${card.tier.name} · ${t('home.level', { level: card.level })}`}
+        right={
+          <Button
+            label={t('challenge.challengeButton')}
+            size="medium"
+            loading={busy === card.id}
+            disabled={busy !== null}
+            onPress={() => void start(card.id, { user_id: card.id })}
+            testID={`challenge-${card.username ?? card.id}`}
+          />
+        }
+      />
+      {errorText(card.id)}
+    </View>
   );
 
   const friendList = friends.data?.friends.map((f) => f.user) ?? [];
@@ -90,8 +101,13 @@ export default function Challenge() {
         style={({ pressed }) => [styles.link, pressed && styles.pressed]}
         testID="send-link"
       >
+        {/* Shows it is making the link, so a slow connection doesn't look like a dead tap. */}
         <View style={styles.linkIcon}>
-          <Icon name="link" color={colors.gold} />
+          {busy === 'link' ? (
+            <ActivityIndicator color={colors.gold} />
+          ) : (
+            <Icon name="link" color={colors.gold} />
+          )}
         </View>
         <View style={styles.linkText}>
           <Text variant="heading">{t('challenge.link')}</Text>
@@ -99,20 +115,42 @@ export default function Challenge() {
         </View>
       </Pressable>
 
-      {error ? (
-        <Text variant="body" color={colors.wrongInk} accessibilityLiveRegion="polite" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
+      {errorText('link')}
 
       {status === 'account' ? (
         <>
-          <SectionTitle title={t('challenge.friends', { count: friendList.length })} />
-          {friendList.length > 0 ? (
+          <SectionTitle
+            title={
+              friends.isSuccess
+                ? t('challenge.friends', { count: friendList.length })
+                : t('challenge.friendsTitle')
+            }
+          />
+          {friends.isPending ? (
+            [0, 1].map((i) => (
+              <Skeleton
+                key={i}
+                style={styles.rowSkeleton}
+                label={i === 0 ? t('common.loading') : undefined}
+              />
+            ))
+          ) : friends.isError ? (
+            <View style={styles.failed} testID="friends-load-failed">
+              <Text variant="body" color={colors.wrongInk}>
+                {t('challenge.friendsFailed')}
+              </Text>
+              <Button
+                label={t('error.retry')}
+                variant="outline"
+                size="medium"
+                onPress={() => void friends.refetch()}
+              />
+            </View>
+          ) : friendList.length > 0 ? (
             friendList.map(challengeRow)
-          ) : friends.isSuccess ? (
+          ) : (
             <Text variant="bodySoft">{t('challenge.noFriends')}</Text>
-          ) : null}
+          )}
           {recent.length > 0 ? (
             <>
               <SectionTitle title={t('challenge.recent')} />
@@ -136,6 +174,8 @@ export default function Challenge() {
 }
 
 const styles = StyleSheet.create({
+  rowSkeleton: { height: 64, borderRadius: radius.card, marginBottom: 8 },
+  failed: { gap: 10 },
   link: {
     flexDirection: 'row',
     alignItems: 'center',
