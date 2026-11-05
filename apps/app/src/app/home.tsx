@@ -245,7 +245,7 @@ export default function Home() {
       ) : null}
 
       {nothingYet ? (
-        <Text variant="bodySoft" align="center" style={styles.empty}>
+        <Text variant="bodySoft" style={styles.empty}>
           {t('home.empty')}
         </Text>
       ) : null}

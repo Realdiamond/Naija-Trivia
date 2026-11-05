@@ -116,7 +116,7 @@ export default function Leaderboards() {
           ) : null}
           {onlyYou ? (
             <>
-              <Text variant="bodySoft" align="center" style={styles.empty}>
+              <Text variant="bodySoft" style={styles.empty}>
                 {t('lb.friendsEmpty')}
               </Text>
               <Button label={t('lb.challenge')} variant="outline" onPress={() => router.push('/challenge')} />
@@ -125,7 +125,7 @@ export default function Leaderboards() {
         </View>
       ) : (
         <View style={styles.emptyBox}>
-          <Text variant="bodySoft" align="center" style={styles.empty} testID="lb-empty">
+          <Text variant="bodySoft" style={styles.empty} testID="lb-empty">
             {emptyText()}
           </Text>
           <Button label={emptyAction().label} onPress={emptyAction().go} testID="lb-empty-action" />

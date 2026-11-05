@@ -164,7 +164,7 @@ export default function SignIn() {
     <Screen
       back
       footer={
-        <Text variant="caption" align="center">
+        <Text variant="caption">
           {t('signin.agree')}{' '}
           <Text
             variant="caption"

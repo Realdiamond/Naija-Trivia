@@ -176,19 +176,17 @@ export default function Shop() {
         ))}
       </View>
       {note ? (
-        <Text variant="body" align="center" accessibilityLiveRegion="polite" testID="shop-note">
+        <Text variant="body" accessibilityLiveRegion="polite" testID="shop-note">
           {note}
         </Text>
       ) : shopOn && !canBuy && shop.data ? (
-        <Text variant="bodySoft" align="center" testID="shop-soon">
+        <Text variant="bodySoft" testID="shop-soon">
           {PLATFORM === 'web' ? t('shop.soonWeb') : t('shop.soonApp')}
         </Text>
       ) : null}
       {/* Below the packs, so it never pushes them down as it loads. */}
       <WatchAdCard placement="shop" />
-      <Text variant="caption" align="center">
-        {t('shop.noCash')}
-      </Text>
+      <Text variant="caption">{t('shop.noCash')}</Text>
       <Button
         label={t('shop.help')}
         variant="link"

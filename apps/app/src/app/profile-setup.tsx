@@ -121,7 +121,7 @@ export default function ProfileSetup() {
       footer={
         <>
           {error ? (
-            <Text variant="body" color={colors.wrongInk} align="center" accessibilityLiveRegion="polite">
+            <Text variant="body" color={colors.wrongInk} accessibilityLiveRegion="polite">
               {error}
             </Text>
           ) : null}

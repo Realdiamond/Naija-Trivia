@@ -34,6 +34,10 @@ body {
   margin: 0;
   -webkit-text-size-adjust: 100%;
 }
+/* Room between lines in running text (headings keep their own). */
+p {
+  line-height: 1.5;
+}
 h1 {
   font-size: 30px;
   line-height: 1.15;
@@ -109,7 +113,8 @@ h2 {
   color: #c9c2b0;
 }
 .small {
-  font-size: 13px;
+  /* 14 px at the smallest (UX audit L14). */
+  font-size: 14px;
 }
 .strong {
   font-weight: 800;
