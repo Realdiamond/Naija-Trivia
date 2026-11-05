@@ -170,6 +170,8 @@ test('a moderator sees the party rooms on Live and closes one, with a reason', a
   await expect(page.getByTestId(`close-${code}`)).toBeDisabled();
   await page.getByTestId(`reason-${code}`).fill('E2E: test room');
   await page.getByTestId(`close-${code}`).click();
+  // Closing ends the game for everyone, so it asks first.
+  await page.getByTestId(`close-${code}-confirm`).click();
   await expect(room).toHaveCount(0);
   const preview = await request.get(`${API}/v1/party/rooms/${code}`);
   expect(preview.status()).toBe(404);

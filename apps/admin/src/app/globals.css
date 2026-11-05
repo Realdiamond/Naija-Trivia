@@ -1316,3 +1316,8 @@ details.grant summary {
     display: none;
   }
 }
+
+/* Live: the reason box sits above the players it is needed for (UX audit M69). */
+.room-reason {
+  margin: 8px 0;
+}

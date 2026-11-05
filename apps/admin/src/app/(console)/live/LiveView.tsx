@@ -152,6 +152,8 @@ function Room({ room, canManage, onChange }: { room: LiveRoom; canManage: boolea
       }
     });
   const ready = reason.trim().length >= 3 && !pending;
+  // Closing ends the game for everyone in the room, so it asks first.
+  const [closing, setClosing] = useState(false);
   return (
     <div className="room" data-testid={`room-${room.code}`}>
       <div className="row spread">
@@ -164,6 +166,20 @@ function Room({ room, canManage, onChange }: { room: LiveRoom; canManage: boolea
           {room.locked ? ' · locked' : ''}
         </span>
       </div>
+      {canManage ? (
+        <label className="room-reason">
+          Reason (for the audit log, needed to remove someone or close the room)
+          <input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Report number, and what happened"
+            data-testid={`reason-${room.code}`}
+          />
+          {!ready && !pending ? (
+            <span className="muted small">Type a reason first (3 letters or more).</span>
+          ) : null}
+        </label>
+      ) : null}
       <ul className="room-players">
         {room.players.map((p) => (
           <li key={p.id}>
@@ -176,7 +192,7 @@ function Room({ room, canManage, onChange }: { room: LiveRoom; canManage: boolea
             {canManage && p.name !== room.host ? (
               <button
                 type="button"
-                className="link danger"
+                className="danger small"
                 disabled={!ready}
                 onClick={() => act(() => removePlayer(room.code, p.id, reason))}
                 data-testid={`remove-${room.code}-${p.name}`}
@@ -188,24 +204,41 @@ function Room({ room, canManage, onChange }: { room: LiveRoom; canManage: boolea
         ))}
       </ul>
       {canManage ? (
-        <div className="row">
-          <input
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Reason (for the audit log)"
-            aria-label={`Reason for acting on room ${room.code}`}
-            data-testid={`reason-${room.code}`}
-          />
-          <button
-            type="button"
-            className="danger"
-            disabled={!ready}
-            onClick={() => act(() => closeRoom(room.code, reason))}
-            data-testid={`close-${room.code}`}
-          >
-            Close room
-          </button>
-          {error ? <span className="error small">{error}</span> : null}
+        <div className="stack">
+          <div className="row">
+            <button
+              type="button"
+              className="danger"
+              disabled={!ready || closing}
+              onClick={() => setClosing(true)}
+              data-testid={`close-${room.code}`}
+            >
+              Close room
+            </button>
+            {error ? <span className="error small">{error}</span> : null}
+          </div>
+          {closing ? (
+            <div className="confirm" role="alertdialog" aria-label={`Close room ${room.code}?`}>
+              <p>Close room {room.code}? The game ends for everyone in it.</p>
+              <div className="row">
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={pending}
+                  onClick={() => {
+                    setClosing(false);
+                    act(() => closeRoom(room.code, reason));
+                  }}
+                  data-testid={`close-${room.code}-confirm`}
+                >
+                  Close it
+                </button>
+                <button type="button" onClick={() => setClosing(false)}>
+                  Keep it open
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
