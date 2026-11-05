@@ -8,7 +8,8 @@ type Variant = 'primary' | 'accent' | 'outline' | 'dark' | 'light' | 'ghost-ligh
 const look: Record<Variant, { bg: string; fg: string; border?: string }> = {
   primary: { bg: colors.primary, fg: colors.white },
   accent: { bg: colors.accent, fg: colors.ink },
-  outline: { bg: colors.surface, fg: colors.ink, border: colors.borderStrong },
+  // The same outline as text boxes (3.5:1), so an outline button reads as a button.
+  outline: { bg: colors.surface, fg: colors.ink, border: colors.inputBorder },
   dark: { bg: colors.ink, fg: colors.white },
   light: { bg: colors.bg, fg: colors.primaryInk },
   'ghost-light': { bg: 'transparent', fg: colors.white, border: colors.white },
