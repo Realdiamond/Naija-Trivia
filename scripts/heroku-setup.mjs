@@ -269,10 +269,14 @@ async function addOwner(request, game, env, summary) {
   if (!EMAIL.test(email)) throw new Error(`"${email}" is not an email address.`);
   const name = (env.OWNER_NAME ?? '').trim().replace(/["$`\\]/g, '') || 'Owner';
   const lines = await runOnce(request, game, OWNER_COMMAND, { OWNER_EMAIL: email, OWNER_NAME: name });
-  summary(
-    lines.find((l) => /owner|added|already/i.test(l)) ??
-      `Asked to make ${email} the owner; check the game app's logs.`,
-  );
+  // admin-add prints "<email>: owner (<id>)"; Heroku's own "Starting process" line also says owner.
+  const done = lines.find((l) => l.startsWith(`${email}: `));
+  if (!done) {
+    throw new Error(
+      `Couldn't confirm ${email} is the owner. The one-off dyno said: ${lines.join(' | ') || 'nothing'}`,
+    );
+  }
+  summary(`Owner: ${done}`);
 }
 
 export async function main(env = process.env) {
