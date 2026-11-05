@@ -11,6 +11,7 @@ import { guardLeaving, setUnsaved } from './unsaved';
 
 const LIMITS = { text: 120, option: 30, fact: 160 };
 const REGIONS = ['ALL', 'SW', 'SE', 'SS', 'N', 'NC'] as const;
+const LETTERS = ['A', 'B', 'C', 'D'] as const;
 
 const EMPTY: AdminQuestionInput = {
   category_id: 'slang',
@@ -123,49 +124,48 @@ export function QuestionForm({ id, initial }: { id?: string; initial?: AdminQues
       data-testid="question-form"
     >
       {id ? <input type="hidden" name="id" value={id} /> : null}
-      <div className="field-grid">
-        <label>
-          Category
-          <select
-            name="category_id"
-            value={values.category_id}
-            onChange={(e) => set('category_id', e.target.value)}
-            data-testid="field-category"
-          >
-            {Object.entries(CATEGORY_NAME).map(([value, name]) => (
-              <option key={value} value={value}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Type
-          <select
-            name="type"
-            value={type}
-            onChange={(e) => changeType(e.target.value as AdminQuestionInput['type'])}
-          >
-            <option value="mcq4">Four options</option>
-            <option value="true_false">True or false</option>
-            <option value="closest_number">Closest number (duel tie-break)</option>
-          </select>
-        </label>
-        <label>
-          Difficulty
-          <select
-            name="difficulty"
-            value={values.difficulty}
-            onChange={(e) => set('difficulty', e.target.value)}
-          >
-            {[1, 2, 3, 4, 5].map((d) => (
-              <option key={d} value={d}>
-                {DIFFICULTY_LABEL[d]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {/* One field under another, top to bottom, on every screen (UX audit L45). */}
+      <label>
+        Category
+        <select
+          name="category_id"
+          value={values.category_id}
+          onChange={(e) => set('category_id', e.target.value)}
+          data-testid="field-category"
+        >
+          {Object.entries(CATEGORY_NAME).map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Type
+        <select
+          name="type"
+          value={type}
+          onChange={(e) => changeType(e.target.value as AdminQuestionInput['type'])}
+        >
+          <option value="mcq4">Four options</option>
+          <option value="true_false">True or false</option>
+          <option value="closest_number">Closest number (duel tie-break)</option>
+        </select>
+      </label>
+      <label>
+        Difficulty
+        <select
+          name="difficulty"
+          value={values.difficulty}
+          onChange={(e) => set('difficulty', e.target.value)}
+        >
+          {[1, 2, 3, 4, 5].map((d) => (
+            <option key={d} value={d}>
+              {DIFFICULTY_LABEL[d]}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <label>
         Question
@@ -207,17 +207,20 @@ export function QuestionForm({ id, initial }: { id?: string; initial?: AdminQues
                   value={i}
                   checked={values.correct === i}
                   onChange={() => set('correct', i)}
-                  aria-label={`Option ${i + 1} is right`}
+                  aria-label={`Option ${LETTERS[i]} is right`}
                   data-testid={`field-correct${i}`}
                 />
                 Right
               </label>
               <label style={{ fontWeight: 600 }}>
+                {/* A visible name for each box, not only a hidden one (UX audit L45). */}
+                Option {LETTERS[i]}
                 <input
                   name={`option${i}`}
                   value={value}
                   required
-                  aria-label={`Option ${i + 1}`}
+                  // The visible name only: the label also holds the letter count.
+                  aria-label={`Option ${LETTERS[i]}`}
                   onChange={(e) => setOptions(options.map((o, j) => (j === i ? e.target.value : o)))}
                   data-testid={`field-option${i}`}
                 />
@@ -246,41 +249,39 @@ export function QuestionForm({ id, initial }: { id?: string; initial?: AdminQues
         />
       </label>
 
-      <div className="field-grid">
-        <label>
-          Region
-          <select
-            name="region_tag"
-            value={values.region_tag}
-            onChange={(e) => set('region_tag', e.target.value)}
-          >
-            <option value="">Not set</option>
-            {REGIONS.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Subcategory (optional)
-          <input
-            name="subcategory"
-            value={values.subcategory}
-            onChange={(e) => set('subcategory', e.target.value)}
-            maxLength={40}
-          />
-        </label>
-        <label>
-          Valid until (for facts that change)
-          <input
-            name="valid_until"
-            type="date"
-            value={values.valid_until}
-            onChange={(e) => set('valid_until', e.target.value)}
-          />
-        </label>
-      </div>
+      <label>
+        Region
+        <select
+          name="region_tag"
+          value={values.region_tag}
+          onChange={(e) => set('region_tag', e.target.value)}
+        >
+          <option value="">Not set</option>
+          {REGIONS.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Subcategory (optional)
+        <input
+          name="subcategory"
+          value={values.subcategory}
+          onChange={(e) => set('subcategory', e.target.value)}
+          maxLength={40}
+        />
+      </label>
+      <label>
+        Valid until (for facts that change)
+        <input
+          name="valid_until"
+          type="date"
+          value={values.valid_until}
+          onChange={(e) => set('valid_until', e.target.value)}
+        />
+      </label>
 
       <label className="check">
         <input
