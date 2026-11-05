@@ -55,7 +55,9 @@ export default async function Reports() {
               ))}
             </ul>
           ) : null}
-          {canResolve ? <ResolveReports id={g.question.id} /> : null}
+          {canResolve ? (
+            <ResolveReports id={g.question.id} suspended={g.question.status === 'suspended'} />
+          ) : null}
         </div>
       ))}
     </>

@@ -113,6 +113,8 @@ test('a question goes from a writer to live, an import lands, and reports get an
   await expect(card).toContainText('Taken out automatically');
   await expect(card).toContainText('Wrong answer: 5');
   await expect(card).toContainText('The answer is Ogbono');
+  // The one main button says it puts the question back in the game.
+  await expect(page.getByTestId(`keep-${qid}`)).toHaveText('Close the reports and put it back in the game');
   await page.getByTestId(`keep-${qid}`).click();
   await expect(card).toHaveCount(0);
   await page.goto(questionUrl);
