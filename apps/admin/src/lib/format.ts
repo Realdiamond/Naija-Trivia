@@ -18,6 +18,26 @@ export function watDateTime(iso: string | null): string {
   }).format(new Date(iso));
 }
 
+/**
+ * A day, the one way the console writes dates (UX audit L51): "5 Nov 2026", as in watDateTime.
+ * Takes a WAT calendar date ('2026-11-05') or a moment (an ISO time, shown on its WAT day).
+ * `weekday` puts "Thu" in front; `year: false` drops the year, for chart axes.
+ */
+export function watDay(
+  value: string | null,
+  { weekday = false, year = true }: { weekday?: boolean; year?: boolean } = {},
+): string {
+  if (!value) return '—';
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00+01:00`) : new Date(value);
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: WAT,
+    ...(weekday ? { weekday: 'short' as const } : {}),
+    day: 'numeric',
+    month: 'short',
+    ...(year ? { year: 'numeric' as const } : {}),
+  }).format(at);
+}
+
 export function watTime(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', {
     timeZone: WAT,

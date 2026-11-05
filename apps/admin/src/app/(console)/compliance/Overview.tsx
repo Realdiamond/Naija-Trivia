@@ -4,11 +4,11 @@
  * list for the quarterly access review.
  */
 import type { AdminComplianceOverview } from '@sheyyousabi/shared-types';
-import { watDateTime } from '../../../lib/format';
+import { watDateTime, watDay } from '../../../lib/format';
 import { roleName } from '../../../lib/roles';
 import { AccessReviewForm } from './Forms';
 
-const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
+const day = (iso: string | null) => watDay(iso);
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 1000) / 10}%` : '—');
 
 export function DataKept({ o }: { o: AdminComplianceOverview }) {

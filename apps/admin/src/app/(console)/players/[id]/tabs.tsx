@@ -16,7 +16,7 @@ import {
 } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../../lib/api';
 import { BarList, DayBars } from '../../../../lib/charts';
-import { watDateTime } from '../../../../lib/format';
+import { watDateTime, watDay } from '../../../../lib/format';
 import { StartDsar } from '../../compliance/Forms';
 import { ModerationActions } from './ModerationActions';
 import { NoteForm, SupportActions } from './SupportActions';
@@ -176,7 +176,7 @@ export async function MatchesTab({ userId }: { userId: string }) {
                 {m.dailies.map((d) => (
                   <tr key={d.id}>
                     <td>
-                      #{d.id} · {d.date}
+                      #{d.id} · {watDay(d.date)}
                     </td>
                     <td className="mono">{[...d.grid].map((c) => (c === 'G' ? '🟩' : '🟥')).join('')}</td>
                     <td>

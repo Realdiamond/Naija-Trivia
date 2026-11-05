@@ -6,14 +6,11 @@
 import Link from 'next/link';
 import { routes, type AdminDailyCalendar, type AdminDailyDay } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
+import { watDay } from '../../../lib/format';
 import { DayRow, PlanForm } from './Forms';
 
-const weekday = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
+// The console's one date format, with the weekday in front for a calendar (UX audit L51).
+const weekday = (date: string) => watDay(date, { weekday: true });
 
 function state(day: AdminDailyDay, today: string): { label: string; warn?: boolean } {
   if (!day.id) return { label: 'Not planned', warn: true };

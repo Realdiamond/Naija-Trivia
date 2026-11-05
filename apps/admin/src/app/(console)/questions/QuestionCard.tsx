@@ -17,6 +17,7 @@ import {
   percent,
   STATUS_LABEL,
 } from '../../../lib/content';
+import { watDay } from '../../../lib/format';
 import { useToast } from '../../../lib/toast';
 import { moveQuestion, type FormState } from './actions';
 
@@ -82,7 +83,7 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
           Difficulty {q.difficulty}/5
         </span>
         {q.region_tag ? <span className="chip">{q.region_tag}</span> : null}
-        {q.valid_until ? <span className="chip">until {q.valid_until}</span> : null}
+        {q.valid_until ? <span className="chip">until {watDay(q.valid_until)}</span> : null}
         {q.open_reports > 0 ? <span className="chip warn">{q.open_reports} reports</span> : null}
         <span className={`pill p-${q.status}`}>{STATUS_LABEL[q.status]}</span>
       </div>

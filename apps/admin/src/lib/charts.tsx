@@ -2,6 +2,8 @@
  * Small charts drawn as SVG on the server (the Overview, doc 18 §5): no chart library to load,
  * and they read the same without JavaScript.
  */
+import { watDay } from './format';
+
 const W = 640;
 const H = 220;
 // Room on the left for the axis numbers at the larger size phones use (globals.css).
@@ -90,7 +92,7 @@ export function DayBars({
       {rows.length > 0 ? (
         <>
           <text x={PAD.left} y={H - 6} className="axis">
-            {rows[0]!.day.slice(5)}
+            {watDay(rows[0]!.day, { year: false })}
           </text>
           <text x={W - PAD.right} y={H - 6} textAnchor="end" className="axis">
             {lastLabel}

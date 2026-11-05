@@ -7,7 +7,7 @@ import { notFound } from 'next/navigation';
 import type { AdminQuestion } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../../lib/api';
 import { CATEGORY_NAME, historyLabel, percent, STATUS_LABEL, STATUS_TONE } from '../../../../lib/content';
-import { watDateTime } from '../../../../lib/format';
+import { watDateTime, watDay } from '../../../../lib/format';
 import { QuestionActions } from '../QuestionActions';
 import { RenewTrending } from '../RenewTrending';
 import { QuestionForm } from '../QuestionForm';
@@ -43,7 +43,7 @@ export default async function QuestionPage({
         </span>
         {q.trending ? (
           <span className="badge warn" data-testid="trending-badge">
-            Trending{q.valid_until ? ` · in the game until ${q.valid_until}` : ' · 90 days once live'}
+            Trending{q.valid_until ? ` · in the game until ${watDay(q.valid_until)}` : ' · 90 days once live'}
           </span>
         ) : null}
         <span className="muted small mono">

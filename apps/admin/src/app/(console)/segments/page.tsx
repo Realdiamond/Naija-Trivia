@@ -11,7 +11,7 @@ import {
 } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { DayBars } from '../../../lib/charts';
-import { watDateTime } from '../../../lib/format';
+import { watDateTime, watDay } from '../../../lib/format';
 import { decideExport, deleteSegment } from './actions';
 import { AskExport, SegmentBuilder } from './Builder';
 
@@ -96,7 +96,7 @@ export default async function Segments() {
                   <DayBars
                     rows={s.trend.map((d) => ({ day: d.day, value: d.players }))}
                     label={`${s.name}: players a day`}
-                    lastLabel={s.trend.at(-1)!.day.slice(5)}
+                    lastLabel={watDay(s.trend.at(-1)!.day, { year: false })}
                   />
                 ) : null}
                 <AskExport segmentId={s.id} />

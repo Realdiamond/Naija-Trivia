@@ -28,6 +28,7 @@ import {
 } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { BarList, DayBars, HourHeatmap, ShareCurve } from '../../../lib/charts';
+import { watDay } from '../../../lib/format';
 
 const TITLES: Record<AnalyticsBoard, string> = {
   engagement: 'Engagement & time',
@@ -198,7 +199,7 @@ function Growth({ b }: { b: GrowthBoard }) {
                 .slice(0, 14)
                 .map((d) => (
                   <tr key={d.day}>
-                    <td>{d.day}</td>
+                    <td>{watDay(d.day)}</td>
                     <td>{n(d.new_players)}</td>
                     <td>{n(d.android)}</td>
                     <td>{n(d.ios)}</td>
@@ -932,7 +933,7 @@ export default async function Analytics({
       <div>
         <h1>Analytics</h1>
         <p className="muted">
-          {data.from} to {data.to} (WAT)
+          {watDay(data.from)} to {watDay(data.to)} (WAT)
           {data.platform === 'all' ? '' : ` · ${PLATFORMS.find(([p]) => p === data.platform)![1]}`}
           {data.version ? ` · version ${data.version}` : ''}
           {data.segment
