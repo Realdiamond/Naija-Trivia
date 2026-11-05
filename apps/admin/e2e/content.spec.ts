@@ -268,6 +268,22 @@ test("a page that can't load says so in plain words, with Try again and the menu
   await expect(page.getByTestId('staff-name')).toBeVisible();
 });
 
+test('after the session ends, signing in again comes back to the same page', async ({ page, context }) => {
+  const editor = `e2e-editor-back-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await signIn(page, editor);
+  await page.goto('/questions?status=live');
+  await expect(page.getByTestId('question-list')).toBeVisible();
+
+  // The session ends (as it does 12 hours after sign-in).
+  await context.clearCookies({ name: 'wsa_session' });
+  await page.reload();
+  await expect(page).toHaveURL(/\/login\?expired=1/);
+  await page.getByTestId('dev-email').fill(editor);
+  await page.getByTestId('dev-sign-in').click();
+  await expect(page).toHaveURL(/\/questions\?status=live$/);
+});
+
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {
   const n = randomInt(1e9);
   const editor = `e2e-packs-${n}@sheyyousabi.app`;

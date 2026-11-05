@@ -6,6 +6,7 @@ import { adminApi } from '../../lib/api';
 import { ToastProvider } from '../../lib/toast';
 import { signOut } from '../login/actions';
 import { NavLinks, type NavLink } from './NavLinks';
+import { SessionWatch } from './SessionWatch';
 
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
   const me = await adminApi<AdminProfile>('/admin/me');
@@ -71,6 +72,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
       <div className="shell">
         <NavLinks links={links} />
         <main className="main">
+          <SessionWatch />
           <ToastProvider>{children}</ToastProvider>
         </main>
       </div>
