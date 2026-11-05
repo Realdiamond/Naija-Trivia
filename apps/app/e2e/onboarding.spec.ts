@@ -62,6 +62,21 @@ test('when the sign-in check fails, the save-progress card says so and Try again
   await expect(page.getByTestId('signin-methods-error')).toHaveCount(0);
 });
 
+test('back on the code step returns to the number, still filled in', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('start').click();
+  await playTasteTest(page);
+  await page.getByTestId('signin-phone').click();
+  const phone = randomPhone();
+  await page.getByTestId('phone').fill(phone);
+  await page.getByTestId('send-code').click();
+  await expect(page.getByText('6-digit code', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  await expect(page.getByTestId('phone')).toHaveValue(phone);
+});
+
 test('a guest signs up with a code by email instead', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('start').click();

@@ -102,8 +102,13 @@ export default function SignIn() {
 
   if (step.kind === 'code') {
     const wait = Math.max(0, Math.ceil((step.resendAt - now) / 1000));
+    // Back returns to the number or email (still filled in), not out of sign-in.
+    const toEnter = () => {
+      setError(null);
+      setStep({ kind: 'enter' });
+    };
     return (
-      <Screen back>
+      <Screen back onBack={toEnter}>
         <View style={styles.form}>
           <Text variant="display" accessibilityRole="header">
             {t('signin.codeTitle')}
@@ -144,10 +149,7 @@ export default function SignIn() {
           <Button
             label={step.channel === 'phone' ? t('signin.changeNumber') : t('signin.changeEmail')}
             variant="link"
-            onPress={() => {
-              setError(null);
-              setStep({ kind: 'enter' });
-            }}
+            onPress={toEnter}
           />
         </View>
       </Screen>

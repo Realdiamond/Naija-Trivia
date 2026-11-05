@@ -1,5 +1,13 @@
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import {
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Icon } from './icons';
@@ -12,6 +20,11 @@ interface Props {
   /** Shows a back arrow that goes back, or to `backTo` when there is no history (a fresh web tab). */
   back?: boolean;
   backTo?: string;
+  /**
+   * What back does instead of leaving the screen, e.g. a step inside it. Android's back button
+   * does the same while the screen is open.
+   */
+  onBack?: () => void;
   background?: string;
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
@@ -23,10 +36,20 @@ export function Screen({
   footer,
   back = false,
   backTo = '/',
+  onBack,
   background = colors.bg,
   scroll = true,
   contentStyle,
 }: Props) {
+  useEffect(() => {
+    if (!onBack) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onBack]);
+
   const body = (
     <View style={[styles.column, contentStyle]}>
       {back ? (
@@ -34,7 +57,7 @@ export function Screen({
           accessibilityRole="button"
           accessibilityLabel="Back"
           hitSlop={12}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace(backTo))}
+          onPress={() => (onBack ? onBack() : router.canGoBack() ? router.back() : router.replace(backTo))}
           style={styles.back}
         >
           <Icon name="back" size={28} />
