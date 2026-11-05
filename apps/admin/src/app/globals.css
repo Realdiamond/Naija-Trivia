@@ -167,7 +167,8 @@ h2 {
 }
 /* The phone's "Menu" button and the shade behind the open drawer; hidden on wide screens. */
 .nav-toggle,
-.nav-backdrop {
+.nav-backdrop,
+.nav-close {
   display: none;
 }
 .main {
@@ -1031,6 +1032,23 @@ fieldset.choices label {
   .nav.open {
     transform: none;
     visibility: visible;
+    /* Visible at once when opening, so focus can move into it straight away. */
+    transition: transform 0.2s ease;
+  }
+  .nav-close {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-end;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
   }
   body.drawer-open {
     overflow: hidden;

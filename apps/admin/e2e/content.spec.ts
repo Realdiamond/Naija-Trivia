@@ -252,7 +252,15 @@ test('on a phone, buttons, fields, chips, menu links and the right-answer pick a
   await tall(page.getByRole('button', { name: 'Search' }));
   await page.getByRole('button', { name: /Menu/ }).click();
   await tall(page.locator('#console-nav a').first());
+  // The open menu has its own Close button, and focus goes back to Menu (UX audit L37).
+  await expect(page.getByTestId('nav-close')).toBeFocused();
+  await tall(page.getByTestId('nav-close'));
+  await page.getByTestId('nav-close').click();
+  await expect(page.locator('#console-nav')).toBeHidden();
+  await expect(page.getByRole('button', { name: /Menu/ })).toBeFocused();
+  await page.getByRole('button', { name: /Menu/ }).click();
   await page.keyboard.press('Escape');
+  await expect(page.locator('#console-nav')).toBeHidden();
   await page.goto('/questions/new');
   await tall(page.getByTestId('field-text'));
   await tall(page.locator('label.pick').first());
