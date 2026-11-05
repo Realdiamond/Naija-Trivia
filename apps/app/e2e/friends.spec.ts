@@ -44,6 +44,7 @@ test('friends by username, a direct challenge, and a decline', async ({ browser 
   await expect(chidi.getByTestId('decline-dialog')).toBeVisible();
   await chidi.getByTestId('decline-dialog').getByRole('button', { name: 'Decline' }).click();
   await expect(chidi.getByTestId('result-title')).toHaveText('You declined this duel');
+  await expect(chidi.getByTestId('start-new-duel')).toBeVisible();
 
   await tolu.goto('/home');
   await expect(tolu.getByText(`Duel with ${chidiName} ended`)).toBeVisible();

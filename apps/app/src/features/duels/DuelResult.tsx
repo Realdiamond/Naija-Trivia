@@ -231,6 +231,14 @@ export function DuelResult({ duel, onReview }: { duel: DuelView; onReview: () =>
                 testID="rematch"
               />
             ) : null}
+            {/* Declined or cancelled: not a dead end, the next duel is one tap away. */}
+            {duel.state === 'declined' || duel.state === 'cancelled' ? (
+              <Button
+                label={t('duel.startNew')}
+                onPress={() => router.replace('/challenge')}
+                testID="start-new-duel"
+              />
+            ) : null}
             {bot ? (
               <Button
                 label={t('duel.newRandom')}
