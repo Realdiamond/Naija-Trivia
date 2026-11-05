@@ -30,6 +30,16 @@
 * {
   box-sizing: border-box;
 }
+/* A visible keyboard focus ring (UX audit L16): dark green on light pages, white on dark ones. */
+:focus-visible {
+  outline: 3px solid var(--green-ink);
+  outline-offset: 2px;
+}
+.dark :focus-visible,
+.green :focus-visible,
+.lobby-head :focus-visible {
+  outline-color: #fff;
+}
 body {
   margin: 0;
   -webkit-text-size-adjust: 100%;
