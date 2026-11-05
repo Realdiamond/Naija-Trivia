@@ -30,13 +30,14 @@ export default async function User360({
   const me = await adminApi<AdminProfile>('/admin/me');
   const tabs: Array<[Tab, string]> = [
     ['summary', 'Summary'],
+    // Second, not eighth: the support team's main tab, in view on a phone without scrolling.
+    ['support', 'Support'],
     ['timeline', 'Timeline'],
     ['sessions', 'Sessions & time'],
     ['matches', 'Matches'],
     ['money', 'Money'],
     ['safety', 'Safety'],
     ['devices', 'Devices & consent'],
-    ['support', 'Support'],
     ...(me.permissions.includes('audit.view')
       ? ([['history', 'Admin history']] as Array<[Tab, string]>)
       : []),

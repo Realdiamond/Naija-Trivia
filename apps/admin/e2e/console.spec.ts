@@ -295,6 +295,9 @@ test('a moderator warns a player and bans them for a week, with reasons', async 
   await page.getByTestId('mod-days').selectOption('7');
   await page.getByTestId('mod-reason').fill('E2E: second report');
   await page.getByTestId('mod-confirm').click();
+  // A ban asks first.
+  await expect(page.getByRole('alertdialog')).toContainText('Ban this player?');
+  await page.getByTestId('mod-confirm-yes').click();
   await expect(page.getByTestId('mod-done')).toHaveText('Banned for 7 days, and signed out everywhere.');
   await expect(page.getByTestId('player-status')).toContainText('banned until');
   const refresh = await request.post(`${API}/v1/auth/refresh`, { data: { refresh: guest.refresh } });
@@ -309,6 +312,7 @@ test('a moderator warns a player and bans them for a week, with reasons', async 
   await page.getByTestId('mod-days').selectOption('forever');
   await page.getByTestId('mod-reason').fill('E2E: for good');
   await page.getByTestId('mod-confirm').click();
+  await page.getByTestId('mod-confirm-yes').click();
   await expect(page.getByTestId('mod-error')).toContainText('needs an admin');
 });
 
