@@ -82,7 +82,12 @@ const optionLook: Record<OptionState, { bg: string; border: string; badge: strin
   idle: { bg: colors.surface, border: colors.border, badge: colors.sand, badgeText: colors.ink },
   chosen: { bg: colors.primaryTint, border: colors.primary, badge: colors.primary, badgeText: colors.white },
   // The tick and cross sit on the darker greens and reds, so white on them is 6:1 or more.
-  correct: { bg: colors.correctTint, border: colors.correct, badge: colors.correctInk, badgeText: colors.white },
+  correct: {
+    bg: colors.correctTint,
+    border: colors.correct,
+    badge: colors.correctInk,
+    badgeText: colors.white,
+  },
   wrong: { bg: colors.wrongTint, border: colors.wrong, badge: colors.wrongInk, badgeText: colors.white },
   faded: { bg: colors.surface, border: colors.border, badge: colors.sand, badgeText: colors.muted },
 };
