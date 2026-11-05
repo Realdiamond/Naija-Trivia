@@ -77,8 +77,14 @@ test('a question goes from a writer to live, an import lands, and reports get an
   await signIn(page, editor);
   await page.goto('/questions?status=in_review');
   await page.getByRole('link', { name: text }).click();
+  // One filled button in the box, the step forward (UX audit L44).
+  await expect(page.locator('[data-testid^="action-"].primary')).toHaveCount(1);
+  await expect(page.getByTestId('action-approve')).toHaveClass('primary');
   await page.getByTestId('action-approve').click();
   await expect(page.getByTestId('question-status')).toHaveText('Approved');
+  // The result is named, not just "Done."
+  await expect(page.getByText('Approved.', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-testid^="action-"].primary')).toHaveCount(1);
   await page.getByTestId('action-publish').click();
   await expect(page.getByTestId('question-status')).toHaveText('Live');
   // Trending: 90 days in the game from going live, and the editor can renew it.

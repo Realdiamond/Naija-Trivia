@@ -9,7 +9,14 @@
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import type { AdminQuestionRow, QuestionAction } from '@sheyyousabi/shared-types';
-import { ACTION_LABEL, CATEGORY_NAME, DONE_LABEL, percent, STATUS_LABEL } from '../../../lib/content';
+import {
+  ACTION_LABEL,
+  CATEGORY_NAME,
+  DONE_LABEL,
+  leadAction,
+  percent,
+  STATUS_LABEL,
+} from '../../../lib/content';
 import { useToast } from '../../../lib/toast';
 import { moveQuestion, type FormState } from './actions';
 
@@ -26,6 +33,7 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
   const toast = useToast();
   const ref = q.external_ref ?? q.id;
   const actions = MAIN.filter((a) => q.allowed_actions.includes(a));
+  const lead = leadAction(actions);
   const out = OUT.filter((a) => q.allowed_actions.includes(a));
   const right = q.correct_index === null ? null : q.options[q.correct_index];
   const wrong = q.options.filter((_, i) => i !== q.correct_index);
@@ -147,13 +155,7 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
           <button
             key={action}
             type="button"
-            className={
-              action === 'send_back'
-                ? 'danger'
-                : action === 'approve' || action === 'publish'
-                  ? 'primary'
-                  : ''
-            }
+            className={action === 'send_back' ? 'danger' : action === lead ? 'primary' : ''}
             disabled={pending}
             onClick={() => run(action)}
             data-testid={`card-${action}-${q.id}`}

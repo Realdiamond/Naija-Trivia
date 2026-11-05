@@ -7,7 +7,7 @@
  */
 import { useState, useTransition } from 'react';
 import type { QuestionAction } from '@sheyyousabi/shared-types';
-import { ACTION_LABEL, DONE_LABEL } from '../../../lib/content';
+import { ACTION_LABEL, DONE_LABEL, leadAction } from '../../../lib/content';
 import { moveQuestion, type FormState } from './actions';
 import { useUnsaved } from './unsaved';
 
@@ -26,6 +26,7 @@ export function QuestionActions({ id, actions }: { id: string; actions: Question
   }
   const main = actions.filter((a) => !OUT.includes(a));
   const out = actions.filter((a) => OUT.includes(a));
+  const lead = leadAction(main);
 
   const run = (action: QuestionAction) => {
     if (action === 'send_back' && !note.trim()) {
@@ -75,7 +76,7 @@ export function QuestionActions({ id, actions }: { id: string; actions: Question
             <button
               key={action}
               type="button"
-              className={action === 'send_back' ? 'danger' : 'primary'}
+              className={action === 'send_back' ? 'danger' : action === lead ? 'primary' : undefined}
               disabled={pending || unsaved}
               onClick={() => run(action)}
               data-testid={`action-${action}`}
