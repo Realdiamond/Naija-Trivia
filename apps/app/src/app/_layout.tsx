@@ -32,6 +32,7 @@ import { startCrashReports, withCrashReports } from '../platform/crashReports';
 import { syncPush, usePushHandlers } from '../platform/push';
 import { startServiceWorker } from '../platform/serviceWorker';
 import { useIsDesktop } from '../ui/layout';
+import { useReducedMotion } from '../ui/motion';
 import { colors } from '../ui/theme';
 
 // As early as possible, so a crash while starting up is reported too (step 2.8e).
@@ -40,6 +41,8 @@ startCrashReports();
 export default withCrashReports(RootLayout);
 
 function RootLayout() {
+  // Screen changes don't slide or fade when the phone asks for less motion.
+  const reduceMotion = useReducedMotion();
   const [fontsLoaded, fontError] = useFonts({
     Nunito_400Regular,
     Nunito_600SemiBold,
@@ -119,8 +122,14 @@ function RootLayout() {
           <View style={styles.main}>
             {desktop && signedIn && showsSideNav(pathname) ? <SideNav /> : null}
             <View style={styles.content}>
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-                <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.bg },
+                  ...(reduceMotion ? { animation: 'none' as const } : {}),
+                }}
+              >
+                <Stack.Screen name="welcome" options={{ animation: reduceMotion ? 'none' : 'fade' }} />
                 <Stack.Screen name="taste" options={{ gestureEnabled: false }} />
                 {/* No swipe-back mid-question: Leave (or Android back) asks first. */}
                 <Stack.Screen name="duel/[id]" options={{ gestureEnabled: false }} />

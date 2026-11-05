@@ -17,6 +17,7 @@ import { STATE_NAMES } from '../features/profile/states';
 import { useT, type MessageKey } from '../i18n';
 import { Avatar, AVATARS } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { useReducedMotion } from '../ui/motion';
 import { Icon, type IconName } from '../ui/icons';
 import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/Skeleton';
@@ -228,6 +229,7 @@ function LinkRow({ icon, label, path }: { icon: IconName; label: MessageKey; pat
 /** Changing the avatar or home state; the username is chosen once (support changes it). */
 function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
   const t = useT();
+  const reduceMotion = useReducedMotion();
   const queryClient = useQueryClient();
   const [avatar, setAvatar] = useState<string | null>(me.avatar_id);
   const [homeState, setHomeState] = useState<HomeState | null>(me.home_state);
@@ -253,7 +255,7 @@ function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
   };
 
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible animationType={reduceMotion ? 'none' : 'slide'} transparent onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('practice.cancel')} />
       <View style={styles.sheet} testID="me-edit-sheet">
         <Text variant="label">{t('profile.avatar')}</Text>

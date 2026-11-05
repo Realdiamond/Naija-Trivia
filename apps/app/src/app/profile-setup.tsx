@@ -17,6 +17,7 @@ import { STATE_NAMES } from '../features/profile/states';
 import { useT } from '../i18n';
 import { Avatar, AVATARS } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { useReducedMotion } from '../ui/motion';
 import { Field } from '../ui/Field';
 import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
@@ -34,6 +35,7 @@ const USERNAME_ERRORS: ReadonlySet<string> = new Set([
 
 export default function ProfileSetup() {
   const t = useT();
+  const reduceMotion = useReducedMotion();
   const status = useSession((s) => s.status);
   const queryClient = useQueryClient();
   const me = useQuery({
@@ -251,7 +253,12 @@ export default function ProfileSetup() {
         </View>
       </View>
 
-      <Modal visible={picking} animationType="slide" transparent onRequestClose={() => setPicking(false)}>
+      <Modal
+        visible={picking}
+        animationType={reduceMotion ? 'none' : 'slide'}
+        transparent
+        onRequestClose={() => setPicking(false)}
+      >
         <Pressable style={styles.backdrop} onPress={() => setPicking(false)} accessibilityLabel="Close" />
         <View style={styles.sheet}>
           <StateList
