@@ -43,6 +43,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          # These jobs run one script with no installs; caching would look for pnpm, which isn't here.
+          package-manager-cache: false
       - run: node scripts/heroku-setup.mjs
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
