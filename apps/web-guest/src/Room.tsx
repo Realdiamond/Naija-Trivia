@@ -207,9 +207,10 @@ function useWaiting(error: unknown, ms = 8000): [boolean, () => void] {
   return [waiting, () => setWaiting(true)];
 }
 
+/** The first letter of a name; the name sits beside it, so screen readers skip it (UX audit L34). */
 function Avatar({ name }: { name: string }) {
   return (
-    <span class="face" style={{ background: colourFor(name) }}>
+    <span class="face" style={{ background: colourFor(name) }} aria-hidden="true">
       {initial(name)}
     </span>
   );

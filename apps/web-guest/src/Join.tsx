@@ -79,7 +79,8 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
           <p class="overline gold">Room {room.code}</p>
           <h1 data-testid="party-joining">You're joining {room.host}'s party</h1>
           <div class="people">
-            <div class="faces">
+            {/* Letters only; the count beside them says it in words (UX audit L34). */}
+            <div class="faces" aria-hidden="true">
               {room.names.map((name, i) => (
                 <span key={`${name}${i}`} class="face" style={{ background: colourFor(name) }}>
                   {initial(name)}
