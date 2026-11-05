@@ -2,6 +2,7 @@
 /** Staff and role changes (owners only). The API enforces the four-eyes rule and logs each change. */
 import { revalidatePath } from 'next/cache';
 import { AdminApiError, adminApi } from '../../../lib/api';
+import { roleName } from '../../../lib/roles';
 
 export interface StaffState {
   message: string | null;
@@ -40,7 +41,7 @@ export async function grantRole(_state: StaffState, form: FormData): Promise<Sta
           ...(expires ? { expires_at: new Date(`${expires}T23:59:59+01:00`).toISOString() } : {}),
         },
       }),
-    `${role} granted.`,
+    `${roleName(role)} granted.`,
   );
 }
 
@@ -50,7 +51,7 @@ export async function approveRole(id: string, role: string): Promise<StaffState>
       adminApi(`/admin/staff/${encodeURIComponent(id)}/roles/${encodeURIComponent(role)}/approve`, {
         method: 'POST',
       }),
-    `${role} approved.`,
+    `${roleName(role)} approved.`,
   );
 }
 
@@ -60,6 +61,6 @@ export async function revokeRole(id: string, role: string): Promise<StaffState> 
       adminApi(`/admin/staff/${encodeURIComponent(id)}/roles/${encodeURIComponent(role)}`, {
         method: 'DELETE',
       }),
-    `${role} removed.`,
+    `${roleName(role)} removed.`,
   );
 }

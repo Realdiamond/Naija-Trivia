@@ -5,6 +5,7 @@
  */
 import type { AdminComplianceOverview } from '@sheyyousabi/shared-types';
 import { watDateTime } from '../../../lib/format';
+import { roleName } from '../../../lib/roles';
 import { AccessReviewForm } from './Forms';
 
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
@@ -163,7 +164,7 @@ export function AccessReview({ o, canRecord }: { o: AdminComplianceOverview; can
                   ) : (
                     s.roles.map((r) => (
                       <div key={r.role} className="small">
-                        <b>{r.role}</b> · granted by {r.granted_by}
+                        <b>{roleName(r.role)}</b> · granted by {r.granted_by}
                         {r.approved_by ? `, approved by ${r.approved_by}` : ''}
                         {r.expires_at ? ` · until ${day(r.expires_at)}` : ''}
                       </div>

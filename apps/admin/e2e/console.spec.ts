@@ -73,7 +73,8 @@ test('support finds a player, sees their game, reveals the phone with a reason, 
   await page.getByTestId('dev-sign-in').click();
   // Owners land on the Overview (step 2.7a).
   await expect(page).toHaveURL(/\/overview$/);
-  await expect(page.getByTestId('staff-name')).toContainText('owner');
+  // Plain role names, not the keys (UX audit L38).
+  await expect(page.getByTestId('staff-name')).toContainText('Owner');
   await expect(page.getByTestId('overview-tiles')).toContainText('Online now');
   await expect(page.getByTestId('queues')).toContainText('Question reports');
 
@@ -195,7 +196,7 @@ test('support leaves a note, grants coins within the limit and signs a player ou
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
   await page.getByTestId('dev-sign-in').click();
-  await expect(page.getByTestId('staff-name')).toContainText('support');
+  await expect(page.getByTestId('staff-name')).toContainText('Support');
   // Support's own section heads the menu (UX audit L36).
   await expect(page.locator('#console-nav .nav-heading').first()).toHaveText('Players');
   await page.goto(`/players/${id}?tab=support`);
@@ -284,7 +285,7 @@ test('a moderator warns a player and bans them for a week, with reasons', async 
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
   await page.getByTestId('dev-sign-in').click();
-  await expect(page.getByTestId('staff-name')).toContainText('moderator');
+  await expect(page.getByTestId('staff-name')).toContainText('Moderator');
   await page.goto(`/players/${guest.user.id}?tab=safety`);
 
   await page.getByTestId('mod-message').fill('Please keep party nicknames clean.');

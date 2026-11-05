@@ -18,3 +18,8 @@ export const ROLE_INFO: Record<AdminRole, { name: string; does: string }> = {
   sponsor_manager: { name: 'Sponsor manager', does: 'Sponsor packs (coming later)' },
   viewer: { name: 'Viewer', does: 'The overview, read-only' },
 };
+
+/** A role's plain name, e.g. "Fact-checker" for fact_checker, wherever staff see it (UX audit L38). */
+export function roleName(role: string): string {
+  return ROLE_INFO[role as AdminRole]?.name ?? role;
+}

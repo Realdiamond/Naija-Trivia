@@ -8,6 +8,7 @@ import {
   type AdminRole,
 } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../lib/api';
+import { roleName } from '../../lib/roles';
 import { ToastProvider } from '../../lib/toast';
 import { signOut } from '../login/actions';
 import { NavLinks, type NavLink } from './NavLinks';
@@ -94,7 +95,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
         ) : null}
         <div className="who">
           <span data-testid="staff-name">
-            {me.name} · {me.roles.join(', ') || 'no roles'}
+            {me.name} · {me.roles.map(roleName).join(', ') || 'no roles'}
           </span>
           <form action={signOut}>
             <button type="submit">Sign out</button>
