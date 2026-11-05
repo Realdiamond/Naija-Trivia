@@ -77,6 +77,15 @@ test('support finds a player, sees their game, reveals the phone with a reason, 
   await expect(page.getByTestId('staff-name')).toContainText('Owner');
   await expect(page.getByTestId('overview-tiles')).toContainText('Online now');
   await expect(page.getByTestId('queues')).toContainText('Question reports');
+  // Every queue leads to its work (UX audit L42).
+  for (const name of [
+    'Question reports',
+    'Questions suspended',
+    'Integrity flags',
+    'Data requests due in 7 days',
+  ]) {
+    await expect(page.getByTestId('queues').getByRole('link', { name })).toBeVisible();
+  }
 
   // Search by user id from the top bar, then open User 360.
   await page.getByTestId('search').fill(player.id);

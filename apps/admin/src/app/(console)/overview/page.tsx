@@ -6,6 +6,8 @@ import Link from 'next/link';
 import {
   routes,
   STATE_NAMES,
+  type AdminPermission,
+  type AdminProfile,
   type ConsoleOverview,
   type HomeState,
   type WeekCount,
@@ -30,8 +32,25 @@ function Change({ count }: { count: WeekCount }) {
 
 const SOURCE_NAMES: Record<string, string> = { organic: 'Found us', invite: 'Invite link' };
 
+/**
+ * A queue of waiting work: its name links to where the work is done, for staff who may open that
+ * page, and its count is bold (UX audit L42).
+ */
+function Queue({ label, href, count, may }: { label: string; href: string; count: number; may: boolean }) {
+  return (
+    <li>
+      {may ? <Link href={href}>{label}</Link> : <span>{label}</span>}{' '}
+      <span className="queue-count">{n(count)}</span>
+    </li>
+  );
+}
+
 export default async function OverviewPage() {
-  const o = await adminApi<ConsoleOverview>(routes.admin.consoleOverview());
+  const [o, me] = await Promise.all([
+    adminApi<ConsoleOverview>(routes.admin.consoleOverview()),
+    adminApi<AdminProfile>('/admin/me'),
+  ]);
+  const can = (p: AdminPermission) => me.permissions.includes(p);
   const matches: WeekCount = {
     today: o.today.duels_finished.today + o.today.party_games.today + o.today.dailies.today,
     last_week: o.today.duels_finished.last_week + o.today.party_games.last_week + o.today.dailies.last_week,
@@ -165,20 +184,30 @@ export default async function OverviewPage() {
         <section className="card">
           <h2>Queues</h2>
           <ul className="queues" data-testid="queues">
-            <li>
-              <Link href="/reports">Question reports</Link>{' '}
-              <span className="count">{n(o.queues.reported_questions)}</span>
-            </li>
-            <li>
-              <Link href="/questions?status=suspended">Questions suspended</Link>{' '}
-              <span className="count">{n(o.queues.suspended_questions)}</span>
-            </li>
-            <li>
-              <span>Integrity flags</span> <span className="count">{n(o.queues.open_flags)}</span>
-            </li>
-            <li>
-              <span>Data requests due in 7 days</span> <span className="count">{n(o.queues.dsars_due)}</span>
-            </li>
+            <Queue
+              label="Question reports"
+              href="/reports"
+              count={o.queues.reported_questions}
+              may={can('content.view')}
+            />
+            <Queue
+              label="Questions suspended"
+              href="/questions?status=suspended"
+              count={o.queues.suspended_questions}
+              may={can('content.view')}
+            />
+            <Queue
+              label="Integrity flags"
+              href="/integrity"
+              count={o.queues.open_flags}
+              may={can('players.moderate')}
+            />
+            <Queue
+              label="Data requests due in 7 days"
+              href="/compliance"
+              count={o.queues.dsars_due}
+              may={can('compliance.view')}
+            />
           </ul>
           <p className="muted small">
             Live now: <Link href="/live">{n(o.live.party_rooms)} party rooms</Link> ({n(o.live.party_players)}{' '}

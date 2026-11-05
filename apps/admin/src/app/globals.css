@@ -932,6 +932,12 @@ textarea {
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
+.queue-count {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
 .segmented {
   display: flex;
   gap: 4px;
