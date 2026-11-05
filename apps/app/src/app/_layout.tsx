@@ -21,7 +21,7 @@ import { countSession } from '../ads/pacing';
 import { appVisible, screenName, startAnalytics, trackEvent, trackScreen } from '../analytics';
 import { queryClient } from '../api/queryClient';
 import { restoreSession, useSession } from '../auth/session';
-import { ConsentBanner } from '../features/consent/ConsentBanner';
+import { ConsentBanner, hidesConsent } from '../features/consent/ConsentBanner';
 import { loadConsent } from '../features/consent/store';
 import { startDataSaver } from '../features/dataSaver/store';
 import { showsSideNav, SideNav } from '../features/nav/SideNav';
@@ -126,7 +126,7 @@ function RootLayout() {
               {!desktop && signedIn && showsTabBar(pathname) ? <TabBar /> : null}
             </View>
           </View>
-          <ConsentBanner />
+          <ConsentBanner hidden={hidesConsent(pathname)} />
         </View>
       </QueryClientProvider>
     </SafeAreaProvider>
