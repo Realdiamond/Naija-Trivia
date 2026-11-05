@@ -17,6 +17,7 @@ import { Field } from '../../ui/Field';
 import { CategoryDot } from '../../ui/game';
 import { Icon } from '../../ui/icons';
 import { Screen } from '../../ui/Screen';
+import { Skeleton } from '../../ui/Skeleton';
 import { Text } from '../../ui/Text';
 import { category, colors, radius } from '../../ui/theme';
 
@@ -36,6 +37,8 @@ export default function NewParty() {
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The timer and the switches wait behind "More options": the defaults suit most rooms.
+  const [more, setMore] = useState(false);
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
 
@@ -45,6 +48,14 @@ export default function NewParty() {
   const toggle = (id: string) =>
     setPicked(chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]);
   const needsNickname = !user?.username;
+  // Why Create room is grey, said under it rather than left to guess.
+  const blocked = categories.isError
+    ? t('party.packsFailed')
+    : categories.isSuccess && chosen.length === 0
+      ? t('party.needPack')
+      : needsNickname && nickname.trim().length < 2
+        ? t('party.needNickname')
+        : null;
 
   const create = async () => {
     setBusy(true);
@@ -80,10 +91,15 @@ export default function NewParty() {
               {error}
             </Text>
           ) : null}
+          {blocked ? (
+            <Text variant="caption" align="center" testID="party-create-why">
+              {blocked}
+            </Text>
+          ) : null}
           <Button
             label={t('party.create')}
             loading={busy}
-            disabled={chosen.length === 0 || (needsNickname && nickname.trim().length < 2)}
+            disabled={blocked !== null || chosen.length === 0}
             onPress={() => void create()}
             testID="party-create"
           />
@@ -118,7 +134,29 @@ export default function NewParty() {
       <Text variant="heading" style={styles.section}>
         {t('party.packs')}
       </Text>
+      {categories.isError ? (
+        <View style={styles.failed} testID="party-packs-failed">
+          <Text variant="body" color={colors.wrongInk}>
+            {t('party.packsFailed')}
+          </Text>
+          <Button
+            label={t('error.retry')}
+            variant="outline"
+            size="medium"
+            onPress={() => void categories.refetch()}
+          />
+        </View>
+      ) : null}
       <View style={styles.chips}>
+        {categories.isPending
+          ? [0, 1, 2, 3, 4, 5].map((i) => (
+              <Skeleton
+                key={i}
+                style={styles.chipSkeleton}
+                label={i === 0 ? t('common.loading') : undefined}
+              />
+            ))
+          : null}
         {categories.data?.categories.map((c) => {
           const on = chosen.includes(c.id);
           return (
@@ -148,38 +186,50 @@ export default function NewParty() {
         testID="party-questions"
       />
 
-      <Text variant="heading" style={styles.section}>
-        {t('party.timer')}
-      </Text>
-      <Segments
-        values={PARTY_TIMERS_S}
-        value={timer}
-        label={(n) => t('party.seconds', { n })}
-        onChange={setTimer}
-        testID="party-timer"
+      <Button
+        label={more ? t('party.fewerOptions') : t('party.moreOptions')}
+        variant="link"
+        size="medium"
+        onPress={() => setMore(!more)}
+        style={styles.more}
+        testID="party-more"
       />
+      {more ? (
+        <>
+          <Text variant="heading" style={styles.section}>
+            {t('party.timer')}
+          </Text>
+          <Segments
+            values={PARTY_TIMERS_S}
+            value={timer}
+            label={(n) => t('party.seconds', { n })}
+            onChange={setTimer}
+            testID="party-timer"
+          />
 
-      <View style={styles.switches}>
-        <SwitchRow
-          label={t('party.familySafe')}
-          hint={t('party.familySafeHint')}
-          value={familySafe}
-          onChange={setFamilySafe}
-        />
-        <SwitchRow
-          label={t('party.wahala')}
-          hint={t('party.wahalaHint')}
-          value={wahala}
-          onChange={setWahala}
-        />
-        <SwitchRow
-          label={t('party.hostPlays')}
-          hint={t('party.hostPlaysHint')}
-          value={hostPlays}
-          onChange={setHostPlays}
-          last
-        />
-      </View>
+          <View style={styles.switches}>
+            <SwitchRow
+              label={t('party.familySafe')}
+              hint={t('party.familySafeHint')}
+              value={familySafe}
+              onChange={setFamilySafe}
+            />
+            <SwitchRow
+              label={t('party.wahala')}
+              hint={t('party.wahalaHint')}
+              value={wahala}
+              onChange={setWahala}
+            />
+            <SwitchRow
+              label={t('party.hostPlays')}
+              hint={t('party.hostPlaysHint')}
+              value={hostPlays}
+              onChange={setHostPlays}
+              last
+            />
+          </View>
+        </>
+      ) : null}
       <View style={styles.capacity}>
         <Icon name="users" size={20} color={colors.inkSoft} />
         <Text variant="bodySoft">{t('party.capacity')}</Text>
@@ -251,6 +301,9 @@ function SwitchRow({
 }
 
 const styles = StyleSheet.create({
+  failed: { gap: 10 },
+  chipSkeleton: { width: 112, height: 44, borderRadius: radius.pill },
+  more: { alignSelf: 'flex-start', marginTop: 8 },
   joinLink: { alignSelf: 'flex-start', marginLeft: -12 },
   section: { marginTop: 20, marginBottom: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

@@ -17,6 +17,8 @@ test('a party link opens the light client, and its player plays to the podium', 
   await tolu.goto('/party');
   await tolu.getByTestId('party-nickname').fill('Tolu');
   await tolu.getByTestId('party-questions-5').click();
+  // The timer is under More options.
+  await tolu.getByTestId('party-more').click();
   await tolu.getByTestId('party-timer-10').click();
   await tolu.getByTestId('party-create').click();
   await expect(tolu).toHaveURL(/\/party\/[A-Z0-9]{5}$/);
