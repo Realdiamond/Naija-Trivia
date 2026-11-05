@@ -73,7 +73,7 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
           </button>
         </section>
       ) : !room ? (
-        <p class="soft">Loading the room…</p>
+        <Placeholder label="Loading the room…" />
       ) : (
         <form class="stack" onSubmit={submit}>
           <p class="overline gold">Room {room.code}</p>
@@ -135,6 +135,23 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
 }
 
 const PALETTE = ['#8E44AD', '#1F5F8B', '#7A5A1E', '#14231B', '#C0392B', '#008751'];
+
+/**
+ * A grey outline of the card that is coming, with what it's doing under it, so the page doesn't
+ * jump from one line of text to a whole card (UX audit L33).
+ */
+export function Placeholder({ label }: { label: string }) {
+  return (
+    <section class="stack" role="status" aria-busy="true" data-testid="party-placeholder">
+      <span class="skeleton sk-short" />
+      <span class="skeleton sk-title" />
+      <span class="skeleton sk-line" />
+      <span class="skeleton sk-field" />
+      <span class="skeleton sk-button" />
+      <p class="soft small center-text">{label}</p>
+    </section>
+  );
+}
 
 export function colourFor(name: string): string {
   let hash = 0;

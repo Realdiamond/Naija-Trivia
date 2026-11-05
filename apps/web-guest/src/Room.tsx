@@ -20,7 +20,7 @@ import type {
 } from '@sheyyousabi/shared-types';
 import { API_URL, forgetSeat } from './api';
 import { category } from './categories';
-import { colourFor, initial } from './Join';
+import { colourFor, initial, Placeholder } from './Join';
 import { PLAY_STORE, whatsapp } from './links';
 
 const ENDINGS: Record<number, string> = {
@@ -92,7 +92,13 @@ export function Room({
     );
   }
   const room = view.room;
-  if (!room || !view.you) return <main class="page dark center">Connecting to the room…</main>;
+  if (!room || !view.you) {
+    return (
+      <main class="page dark">
+        <Placeholder label="Connecting to the room…" />
+      </main>
+    );
+  }
 
   const isHost = view.you.id === room.host_id;
   const plays = room.players.some((p) => p.id === view.you!.id);

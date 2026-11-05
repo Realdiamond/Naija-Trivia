@@ -100,6 +100,34 @@ h2 {
   flex: 1;
   min-width: 0;
 }
+/* Grey outlines of a card that is still loading (UX audit L33). */
+.skeleton {
+  display: block;
+  border-radius: 12px;
+  background: var(--sand);
+}
+.page.dark .skeleton {
+  background: rgba(255, 255, 255, 0.12);
+}
+.sk-short {
+  height: 14px;
+  width: 30%;
+}
+.sk-title {
+  height: 64px;
+  width: 85%;
+}
+.sk-line {
+  height: 20px;
+  width: 60%;
+}
+.sk-field {
+  height: 52px;
+}
+.sk-button {
+  height: 56px;
+  border-radius: 16px;
+}
 .brand {
   font-weight: 800;
   font-size: 22px;

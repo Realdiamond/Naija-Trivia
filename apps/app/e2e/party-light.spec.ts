@@ -36,8 +36,18 @@ test('a party link opens the light client, and its player plays to the podium', 
   ada.on('request', (r) => {
     if (r.resourceType() === 'script') scripts.push(new URL(r.url()).pathname);
   });
+  // While the room loads, a grey outline of the card holds its place (UX audit L33).
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await ada.route(`**/v1/party/rooms/${code}`, async (route) => {
+    await held;
+    await route.fallback();
+  });
   await ada.goto(`/r/${code}`);
+  await expect(ada.getByTestId('party-placeholder')).toContainText('Loading the room…');
+  release();
   await expect(ada.getByTestId('party-joining')).toHaveText("You're joining Tolu's party");
+  await expect(ada.getByTestId('party-placeholder')).toHaveCount(0);
   expect(scripts.length).toBeGreaterThan(0);
   expect(scripts.every((s) => s.startsWith('/party-client/'))).toBe(true);
   // A one-letter name: on leaving the box, it says why Join is grey.
