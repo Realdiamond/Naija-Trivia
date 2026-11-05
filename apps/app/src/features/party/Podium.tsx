@@ -13,6 +13,7 @@ import { Icon } from '../../ui/icons';
 import { Text } from '../../ui/Text';
 import { colors, CONTENT_MAX_WIDTH, fonts, radius } from '../../ui/theme';
 import { PlayerAvatar, useKindLabel } from './parts';
+import { useWaiting } from './useWaiting';
 
 interface Props {
   podium: PartyPodiumMessage;
@@ -21,6 +22,8 @@ interface Props {
   isHost: boolean;
   onPlayAgain: () => void;
   onHome: () => void;
+  /** What the room last refused, e.g. Play again. */
+  error?: { message: string } | null;
 }
 
 /** Second, first, third: the winner in the middle, highest. */
@@ -30,8 +33,9 @@ const STEPS = [
   { place: 3, height: 90, color: '#26352D' },
 ];
 
-export function Podium({ podium, code, youId, isHost, onPlayAgain, onHome }: Props) {
+export function Podium({ podium, code, youId, isHost, onPlayAgain, onHome, error = null }: Props) {
   const t = useT();
+  const [again, waitForAgain] = useWaiting(error);
   const kindLabel = useKindLabel();
   const winner = podium.ranking[0];
   const scored = winner && winner.score > 0;
@@ -125,7 +129,22 @@ export function Podium({ podium, code, youId, isHost, onPlayAgain, onHome }: Pro
       </ScrollView>
       <View style={[styles.column, styles.footer]}>
         {/* The host's Play again comes first and is the one filled button; sharing is an outline. */}
-        {isHost ? <Button label={t('party.playAgain')} onPress={onPlayAgain} testID="party-again" /> : null}
+        {isHost && error ? (
+          <Text variant="body" color={colors.white} align="center" accessibilityLiveRegion="polite">
+            {error.message}
+          </Text>
+        ) : null}
+        {isHost ? (
+          <Button
+            label={t('party.playAgain')}
+            loading={again}
+            onPress={() => {
+              waitForAgain();
+              onPlayAgain();
+            }}
+            testID="party-again"
+          />
+        ) : null}
         <Button
           label={t('party.shareResult')}
           variant={isHost ? 'ghost-light' : 'accent'}

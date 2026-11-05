@@ -119,6 +119,7 @@ function Room({ seat }: { seat: PartySeat }) {
           isHost={isHost}
           onPlayAgain={() => act.send({ type: 'play_again' })}
           onHome={goHome}
+          error={view.error}
         />
       ) : null;
       break;

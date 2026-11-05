@@ -18,6 +18,7 @@ import { Text } from '../../ui/Text';
 import { colors, CONTENT_MAX_WIDTH, fonts, radius } from '../../ui/theme';
 import { PlayerAvatar, RoomQr, useKindLabel } from './parts';
 import type { PartyView } from './useParty';
+import { useWaiting } from './useWaiting';
 
 interface Props {
   room: PartyRoomState;
@@ -36,6 +37,7 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
   // Leaving gives up the seat (and the host role), and removing someone can't be undone: both ask.
   const [leaving, setLeaving] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [starting, waitToStart] = useWaiting(view.error);
   const connected = room.players.filter((p) => p.connected).length;
   const host = room.players.find((p) => p.id === room.host_id);
   const summary = t(room.settings.wahala ? 'party.summaryWahala' : 'party.summary', {
@@ -179,7 +181,11 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
             label={t('party.start')}
             trailingIcon="arrow-right"
             disabled={connected < PARTY_MIN_PLAYERS}
-            onPress={onStart}
+            loading={starting}
+            onPress={() => {
+              waitToStart();
+              onStart();
+            }}
             testID="party-start"
           />
         </View>

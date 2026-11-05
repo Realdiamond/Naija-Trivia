@@ -177,6 +177,24 @@ function useTimeLeft(endsAt: number, serverNow: () => number): number {
   return endsAt === 0 ? 0 : left;
 }
 
+/**
+ * A button that asks the room to move on (Start, Play again) and waits for it: busy from the tap
+ * until the room answers with an error, or a few seconds pass with no answer (UX audit L23).
+ * When the room does move on, the screen with the button goes.
+ */
+function useWaiting(error: unknown, ms = 8000): [boolean, () => void] {
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    setWaiting(false);
+  }, [error]);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setWaiting(false), ms);
+    return () => clearTimeout(timer);
+  }, [waiting, ms]);
+  return [waiting, () => setWaiting(true)];
+}
+
 function Avatar({ name }: { name: string }) {
   return (
     <span class="face" style={{ background: colourFor(name) }}>
@@ -203,6 +221,7 @@ function Lobby({
   // Leaving and removing someone both ask first, right where they were tapped.
   const [leaving, setLeaving] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [starting, waitToStart] = useWaiting(view.error);
   const message = `Join my Shey You Sabi? party! Room ${room.code}: ${room.link}`;
   return (
     <main class="page">
@@ -296,11 +315,15 @@ function Lobby({
             ) : null}
             <button
               class="button"
-              disabled={connected < PARTY_MIN_PLAYERS}
-              onClick={() => send({ type: 'start' })}
+              disabled={connected < PARTY_MIN_PLAYERS || starting}
+              aria-busy={starting}
+              onClick={() => {
+                waitToStart();
+                send({ type: 'start' });
+              }}
               data-testid="party-start"
             >
-              Start game →
+              {starting ? 'Starting…' : 'Start game →'}
             </button>
           </>
         ) : (
@@ -494,6 +517,7 @@ function Podium({
 }) {
   const podium = view.podium!;
   const winner = podium.ranking[0];
+  const [again, waitForAgain] = useWaiting(view.error);
   const text = `${winner?.name ?? 'Someone'} won our Shey You Sabi? party! Join the next game in room ${code}: ${podium.share_url}`;
   return (
     <main class="page dark">
@@ -522,9 +546,19 @@ function Podium({
       </ol>
       <div class="stack">
         {/* The host's Play again comes first and is the one filled button; sharing is an outline. */}
+        {isHost && view.error ? <p class="error">{view.error.message}</p> : null}
         {isHost ? (
-          <button class="button" onClick={onAgain} data-testid="party-again">
-            Play again
+          <button
+            class="button"
+            disabled={again}
+            aria-busy={again}
+            onClick={() => {
+              waitForAgain();
+              onAgain();
+            }}
+            data-testid="party-again"
+          >
+            {again ? 'Starting…' : 'Play again'}
           </button>
         ) : null}
         <a
