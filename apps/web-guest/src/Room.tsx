@@ -424,11 +424,18 @@ function Question({
             key={i}
             class={view.chosen === i ? 'option chosen' : locked ? 'option faded' : 'option'}
             disabled={!plays || locked || left === 0}
+            aria-pressed={view.chosen === i}
             onClick={() => onAnswer(q, i)}
             data-testid={`option-${i}`}
           >
             <span class="letter">{LETTERS[i]}</span>
-            {option}
+            <span class="grow">{option}</span>
+            {/* Said in words as well as the green, until the answer shows (UX audit L35). */}
+            {view.chosen === i ? (
+              <span class="pick-tag" data-testid="your-pick">
+                Your pick
+              </span>
+            ) : null}
           </button>
         ))}
       </div>

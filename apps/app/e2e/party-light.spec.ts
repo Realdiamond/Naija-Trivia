@@ -78,9 +78,13 @@ test('a party link opens the light client, and its player plays to the podium', 
 
   await tolu.getByTestId('party-start').click();
   for (let n = 1; n <= 5; n++) {
-    for (const page of [tolu, ada]) {
+    // Ada answers first on Q1, and her pick says so in words while Tolu thinks (UX audit L35).
+    for (const page of n === 1 ? [ada, tolu] : [tolu, ada]) {
       await expect(page.getByText(new RegExp(`Q${n} of 5`))).toBeVisible({ timeout: 15_000 });
       await page.getByTestId(`option-${n % 2}`).click();
+      if (n === 1 && page === ada) {
+        await expect(ada.getByTestId('option-1').getByTestId('your-pick')).toHaveText('Your pick');
+      }
     }
     if (n === 4) await expect(ada.getByTestId('party-wahala')).toBeVisible();
     await expect(ada.getByTestId('party-result')).toBeVisible();
