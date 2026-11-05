@@ -1,0 +1,54 @@
+name: Load reviewed questions
+
+# Loads the decisions from the question review page into a Heroku game app's database
+# (apps/api/src/scripts/apply-reviews.ts). The decisions are review-page.json in
+# docs/content/question-bank/ on the question-bank branch: approved new questions go live,
+# "needs fix" ones arrive in review, starters that need a fix are suspended, rejected ones stay out.
+# Running it again changes nothing new. Needs the HEROKU_API_KEY secret.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: The Heroku game app's name
+        default: sheyyousabi-staging
+        required: true
+      dry_run:
+        description: Only report what would change
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-questions-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: question-bank
+          path: bank
+          sparse-checkout: docs/content/question-bank
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@sheyyousabi/api..."
+      - name: Apply the reviews
+        working-directory: apps/api
+        run: >-
+          pnpm exec tsx src/scripts/apply-reviews.ts
+          "$GITHUB_WORKSPACE/bank/docs/content/question-bank/review-page.json"
+          "$GITHUB_WORKSPACE/bank/docs/content/question-bank"
+          ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP: ${{ inputs.app }}
+          PGSSLMODE: no-verify
