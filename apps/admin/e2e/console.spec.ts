@@ -73,13 +73,23 @@ test('support finds a player, sees their game, reveals the phone with a reason, 
   await page.getByTestId('dev-sign-in').click();
   // Owners land on the Overview (step 2.7a).
   await expect(page).toHaveURL(/\/overview$/);
-  await expect(page.getByTestId('staff-name')).toContainText('owner');
+  // Plain role names, not the keys (UX audit L38).
+  await expect(page.getByTestId('staff-name')).toContainText('Owner');
   await expect(page.getByTestId('overview-tiles')).toContainText('Online now');
   await expect(page.getByTestId('queues')).toContainText('Question reports');
+  // Every queue leads to its work (UX audit L42).
+  for (const name of [
+    'Question reports',
+    'Questions suspended',
+    'Integrity flags',
+    'Data requests due in 7 days',
+  ]) {
+    await expect(page.getByTestId('queues').getByRole('link', { name })).toBeVisible();
+  }
 
   // Search by user id from the top bar, then open User 360.
   await page.getByTestId('search').fill(player.id);
-  await page.getByTestId('search').press('Enter');
+  await page.getByTestId('search-go').click();
   await page.getByTestId('results').getByRole('link').first().click();
   await expect(page).toHaveURL(new RegExp(`/players/${player.id}`));
   await expect(page.getByTestId('masked-phone')).toHaveText(`+234 80• ••• ${player.phone.slice(-4)}`);
@@ -113,6 +123,8 @@ test('support finds a player, sees their game, reveals the phone with a reason, 
   await expect(page).toHaveURL(/tab=history/);
   await expect(page.getByTestId('history')).toContainText('reveal pii');
   await expect(page.getByTestId('history')).toContainText('E2E ticket 42: confirm the number');
+  // The pages used least are folded under More (UX audit L36).
+  await page.getByTestId('nav-more').click();
   await page.getByRole('link', { name: 'Audit log' }).click();
   await expect(page).toHaveURL(/\/audit$/);
   await expect(page.getByTestId('audit')).toContainText('search users');
@@ -170,6 +182,8 @@ test('a moderator sees the party rooms on Live and closes one, with a reason', a
   await expect(page.getByTestId(`close-${code}`)).toBeDisabled();
   await page.getByTestId(`reason-${code}`).fill('E2E: test room');
   await page.getByTestId(`close-${code}`).click();
+  // Closing ends the game for everyone, so it asks first.
+  await page.getByTestId(`close-${code}-confirm`).click();
   await expect(room).toHaveCount(0);
   const preview = await request.get(`${API}/v1/party/rooms/${code}`);
   expect(preview.status()).toBe(404);
@@ -191,14 +205,18 @@ test('support leaves a note, grants coins within the limit and signs a player ou
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
   await page.getByTestId('dev-sign-in').click();
-  await expect(page.getByTestId('staff-name')).toContainText('support');
+  await expect(page.getByTestId('staff-name')).toContainText('Support');
+  // Support's own section heads the menu (UX audit L36).
+  await expect(page.locator('#console-nav .nav-heading').first()).toHaveText('Players');
   await page.goto(`/players/${id}?tab=support`);
 
   await page.getByTestId('note-body').fill('E2E: says a duel froze on question 3');
   await page.getByTestId('note-save').click();
   await expect(page.getByTestId('notes')).toContainText('E2E: says a duel froze on question 3');
 
-  // 100 coins, then 450 more is over support's 500 a day.
+  // 100 coins, then 450 more is over support's 500 a day, which the box says up front (UX audit L50).
+  await expect(page.getByTestId('action-amount-limit')).toContainText('Up to 500 a day for this player');
+  await expect(page.getByTestId('action-amount')).toHaveAttribute('max', '500');
   await page.getByTestId('action-amount').fill('100');
   await page.getByTestId('action-reason').fill('E2E ticket 77: frozen duel');
   await page.getByTestId('action-confirm').click();
@@ -209,6 +227,9 @@ test('support leaves a note, grants coins within the limit and signs a player ou
   await page.getByTestId('action-reason').fill('E2E ticket 77: more');
   await page.getByTestId('action-confirm').click();
   await expect(page.getByTestId('action-error')).toContainText('400 left today');
+  // Refused: what was typed is still there to fix.
+  await expect(page.getByTestId('action-amount')).toHaveValue('450');
+  await expect(page.getByTestId('action-reason')).toHaveValue('E2E ticket 77: more');
 
   await page.getByRole('link', { name: 'Money', exact: true }).click();
   await expect(page.getByTestId('money-coins')).toHaveText('100');
@@ -275,7 +296,7 @@ test('a moderator warns a player and bans them for a week, with reasons', async 
   await page.goto('/login');
   await page.getByTestId('dev-email').fill(email);
   await page.getByTestId('dev-sign-in').click();
-  await expect(page.getByTestId('staff-name')).toContainText('moderator');
+  await expect(page.getByTestId('staff-name')).toContainText('Moderator');
   await page.goto(`/players/${guest.user.id}?tab=safety`);
 
   await page.getByTestId('mod-message').fill('Please keep party nicknames clean.');
@@ -292,6 +313,9 @@ test('a moderator warns a player and bans them for a week, with reasons', async 
   await page.getByTestId('mod-days').selectOption('7');
   await page.getByTestId('mod-reason').fill('E2E: second report');
   await page.getByTestId('mod-confirm').click();
+  // A ban asks first.
+  await expect(page.getByRole('alertdialog')).toContainText('Ban this player?');
+  await page.getByTestId('mod-confirm-yes').click();
   await expect(page.getByTestId('mod-done')).toHaveText('Banned for 7 days, and signed out everywhere.');
   await expect(page.getByTestId('player-status')).toContainText('banned until');
   const refresh = await request.post(`${API}/v1/auth/refresh`, { data: { refresh: guest.refresh } });
@@ -306,6 +330,7 @@ test('a moderator warns a player and bans them for a week, with reasons', async 
   await page.getByTestId('mod-days').selectOption('forever');
   await page.getByTestId('mod-reason').fill('E2E: for good');
   await page.getByTestId('mod-confirm').click();
+  await page.getByTestId('mod-confirm-yes').click();
   await expect(page.getByTestId('mod-error')).toContainText('needs an admin');
 });
 
@@ -318,16 +343,22 @@ test('LiveOps plans the Dailies and swaps a question in one, with a reason', asy
   await page.getByRole('link', { name: 'Daily', exact: true }).click();
   await expect(page).toHaveURL(/\/daily$/);
 
-  // The e2e database starts empty of Dailies: plan the month.
+  // The e2e database starts empty of Dailies: plan the month. The button counts the empty days.
+  await expect(page.getByTestId('plan')).toHaveText(/^Plan the \d+ empty days?$/);
   await page.getByTestId('plan-reason').fill('E2E: plan the month');
   await page.getByTestId('plan').click();
   await expect(page.getByTestId('plan-done')).toContainText('Planned');
   const calendar = page.getByTestId('daily-calendar');
   await expect(calendar.getByText('Not planned')).toHaveCount(0);
+  // With none left, there is nothing to plan (UX audit L48).
+  await expect(page.getByTestId('plan')).toHaveCount(0);
+  await expect(page.getByTestId('plan-form')).toContainText('Every day of the next 30 has its Daily.');
+  // A tap anywhere on a day's row opens it, not only on the date.
+  const later = new Date(Date.now() + 3 * 86_400_000 + 3_600_000).toISOString().slice(0, 10);
+  await page.getByTestId(`day-${later}`).locator('td').last().click();
+  await expect(page).toHaveURL(new RegExp(`/daily/${later}$`));
 
   // Three days on is still open: swap its third question.
-  const later = new Date(Date.now() + 3 * 86_400_000 + 3_600_000).toISOString().slice(0, 10);
-  await page.goto(`/daily/${later}`);
   const before = await page.getByTestId('slot-3').locator('b').first().textContent();
   await page.getByTestId('swap-3').click();
   const first = page.getByTestId('slot-3').locator('.candidate').first();
@@ -552,7 +583,10 @@ test('an analyst reads the KPI dashboards and narrows them to a platform', async
   await expect(page.getByTestId('d1')).toBeVisible();
 
   // Its numbers as CSV, with a reason and the analyst's name on it (step 2.7r).
+  // Folded under Download…, below the main Show button (UX audit L49).
   const exportForm = page.getByTestId('export-board');
+  await expect(exportForm).toBeHidden();
+  await page.getByTestId('export-open').click();
   await exportForm.getByLabel('Why export it?').fill('Weekly KPI pack');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -608,6 +642,7 @@ test('an owner adds an alert rule, switches it off and deletes it', async ({ pag
   await page.getByTestId('dev-email').fill(email);
   await page.getByTestId('dev-sign-in').click();
   await expect(page.getByTestId('staff-name')).toBeVisible();
+  await page.getByTestId('nav-more').click();
   await page.getByRole('link', { name: 'Alert rules' }).click();
 
   const form = page.getByTestId('new-rule');
@@ -780,7 +815,13 @@ test('support answers a message from the app with a ready answer, and the player
   const card = page.getByTestId(`ticket-${ticket.id}`);
   await expect(card).toContainText(`My streak of ${n} days went back to zero.`);
   await expect(card).toContainText('android 1.2.0 · Tecno Spark 10');
+  // A ready answer doesn't wipe words already written without asking (UX audit L47).
+  await card.getByTestId('answer').fill('Sorry about that, checking now.');
   await card.getByTestId('macro').selectOption({ label: 'Lost streak (Pidgin)' });
+  await card.getByTestId('macro-keep').click();
+  await expect(card.getByTestId('answer')).toHaveValue('Sorry about that, checking now.');
+  await card.getByTestId('macro').selectOption({ label: 'Lost streak (Pidgin)' });
+  await card.getByTestId('macro-replace').click();
   await expect(card.getByTestId('answer')).toHaveValue(/We don check your Daily streak/);
   await card.getByTestId('send-answer').click();
   await expect(page.getByTestId(`ticket-${ticket.id}`)).toHaveCount(0);
@@ -799,4 +840,31 @@ test('someone not on the staff list is turned away', async ({ page }) => {
   await page.getByTestId('dev-email').fill('stranger@example.com');
   await page.getByTestId('dev-sign-in').click();
   await expect(page.getByText(/not on the staff list/)).toBeVisible();
+});
+
+test('refused dashboard filters keep the tabs and offer to clear them', async ({ page }) => {
+  const email = `e2e-analyst-bad-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(email, 'analyst');
+  await page.goto('/login');
+  await page.getByTestId('dev-email').fill(email);
+  await page.getByTestId('dev-sign-in').click();
+  await expect(page.getByTestId('staff-name')).toBeVisible();
+
+  // Not a date the API takes.
+  await page.goto('/analytics?board=engagement&from=2026-13-45');
+  await expect(page.getByTestId('analytics-error')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Dashboards' })).toBeVisible();
+  await page.getByTestId('analytics-clear').click();
+  await expect(page.getByTestId('analytics-error')).toHaveCount(0);
+});
+
+test('the console loads its own font, so it looks the same on every computer', async ({ page }) => {
+  await page.goto('/login');
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return document.fonts.check('800 16px Nunito') && [...document.fonts].some((f) => f.status === 'loaded');
+  });
+  expect(loaded).toBe(true);
+  const font = await page.request.get('/fonts/nunito-latin.woff2');
+  expect(font.status()).toBe(200);
 });

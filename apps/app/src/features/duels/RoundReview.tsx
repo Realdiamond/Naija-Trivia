@@ -1,10 +1,12 @@
 /** A finished round, question by question (mockup 12): the right answer, both players, the fact. */
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { DuelView, ReviewQuestion } from '@sheyyousabi/shared-types';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
+import { IconButton } from '../../ui/IconButton';
 import { Icon } from '../../ui/icons';
 import { Screen } from '../../ui/Screen';
+import { Skeleton } from '../../ui/Skeleton';
 import { Text } from '../../ui/Text';
 import { category, colors, radius } from '../../ui/theme';
 import { useKeys } from '../play/keys';
@@ -15,10 +17,12 @@ interface Props {
   round: number;
   continueLabel: string;
   onContinue: () => void;
+  /** Opened from the result: a ✕ (and Android's back) goes straight back to it (UX audit L18). */
+  onClose?: () => void;
   busy?: boolean;
 }
 
-export function RoundReview({ duel, round, continueLabel, onContinue, busy = false }: Props) {
+export function RoundReview({ duel, round, continueLabel, onContinue, onClose, busy = false }: Props) {
   const t = useT();
   const name = useOpponentName(duel);
   const view = duel.rounds[round - 1];
@@ -34,6 +38,7 @@ export function RoundReview({ duel, round, continueLabel, onContinue, busy = fal
     <View style={styles.root}>
       <View style={[styles.band, { backgroundColor: c.color }]} />
       <Screen
+        onBack={onClose}
         footer={
           <View style={styles.footer}>
             <Text variant="label" style={styles.total}>
@@ -69,6 +74,15 @@ export function RoundReview({ duel, round, continueLabel, onContinue, busy = fal
               </Text>
             </View>
           ) : null}
+          {onClose ? (
+            <IconButton
+              icon="cross"
+              label={t('duel.closeReview')}
+              onPress={onClose}
+              style={styles.close}
+              testID="review-close"
+            />
+          ) : null}
         </View>
 
         {view?.questions ? (
@@ -78,7 +92,11 @@ export function RoundReview({ duel, round, continueLabel, onContinue, busy = fal
             ))}
           </View>
         ) : (
-          <ActivityIndicator style={styles.loading} color={colors.primary} />
+          <View style={styles.list}>
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} style={styles.skeleton} label={i === 0 ? t('common.loading') : undefined} />
+            ))}
+          </View>
         )}
       </Screen>
     </View>
@@ -129,13 +147,14 @@ function QuestionCard({ question, name }: { question: ReviewQuestion; name: stri
 }
 
 const styles = StyleSheet.create({
+  skeleton: { height: 120, borderRadius: radius.card },
   root: { flex: 1, backgroundColor: colors.bg },
   band: { height: 6 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 },
   headerText: { flex: 1 },
   thisRound: { alignItems: 'flex-end' },
+  close: { alignSelf: 'flex-start', marginRight: -10, marginTop: -6 },
   list: { gap: 12, marginTop: 16, marginBottom: 8 },
-  loading: { marginTop: 48 },
   card: {
     gap: 10,
     padding: 16,

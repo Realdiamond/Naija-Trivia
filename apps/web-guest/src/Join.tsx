@@ -7,16 +7,25 @@ import { fullApp } from './links';
 export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat) => void }) {
   const [room, setRoom] = useState<PartyRoomPreview | null>(null);
   const [missing, setMissing] = useState(false);
+  // Any other failure (no connection, the server down) is said, not left on "Loading…".
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set once they leave the box: from then on, a name that's too short says why Join is grey.
+  const [left, setLeft] = useState(false);
+  const tooShort = nickname.trim().length < 2;
 
   useEffect(() => {
     let live = true;
     const load = () =>
       preview(code).then(
-        (r) => live && (setRoom(r), setMissing(false)),
-        (e: unknown) => live && e instanceof RequestError && e.status === 404 && setMissing(true),
+        (r) => live && (setRoom(r), setMissing(false), setLoadError(null)),
+        (e: unknown) => {
+          if (!live) return;
+          if (e instanceof RequestError && e.status === 404) setMissing(true);
+          else setLoadError(e instanceof Error ? e.message : 'Something went wrong.');
+        },
       );
     void load();
     // Who is in changes as people arrive.
@@ -54,14 +63,24 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
             Start your own party
           </a>
         </section>
+      ) : !room && loadError ? (
+        <section class="stack">
+          <p class="error" role="alert" data-testid="party-load-error">
+            {loadError}
+          </p>
+          <button class="button accent" onClick={() => location.reload()}>
+            Try again
+          </button>
+        </section>
       ) : !room ? (
-        <p class="soft">Loading the room…</p>
+        <Placeholder label="Loading the room…" />
       ) : (
         <form class="stack" onSubmit={submit}>
           <p class="overline gold">Room {room.code}</p>
           <h1 data-testid="party-joining">You're joining {room.host}'s party</h1>
           <div class="people">
-            <div class="faces">
+            {/* Letters only; the count beside them says it in words (UX audit L34). */}
+            <div class="faces" aria-hidden="true">
               {room.names.map((name, i) => (
                 <span key={`${name}${i}`} class="face" style={{ background: colourFor(name) }}>
                   {initial(name)}
@@ -83,8 +102,16 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
               placeholder="e.g. Big Bolu"
               maxLength={20}
               autoComplete="nickname"
+              onBlur={() => setLeft(true)}
+              aria-invalid={left && tooShort}
+              aria-describedby={left && tooShort ? 'nickname-hint' : undefined}
               data-testid="party-nickname"
             />
+            {left && tooShort ? (
+              <span id="nickname-hint" class="field-hint" role="alert" data-testid="party-nickname-hint">
+                Use at least 2 letters or numbers.
+              </span>
+            ) : null}
           </label>
           <p class="soft small">That's all. No app, no sign-up.</p>
           {error ? (
@@ -92,12 +119,7 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
               {error}
             </p>
           ) : null}
-          <button
-            class="button accent"
-            type="submit"
-            disabled={busy || nickname.trim().length < 2}
-            data-testid="party-join"
-          >
+          <button class="button accent" type="submit" disabled={busy || tooShort} data-testid="party-join">
             {busy ? 'Joining…' : 'Join the game →'}
           </button>
           <a class="link" href={fullApp(code)}>
@@ -114,6 +136,23 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
 }
 
 const PALETTE = ['#8E44AD', '#1F5F8B', '#7A5A1E', '#14231B', '#C0392B', '#008751'];
+
+/**
+ * A grey outline of the card that is coming, with what it's doing under it, so the page doesn't
+ * jump from one line of text to a whole card (UX audit L33).
+ */
+export function Placeholder({ label }: { label: string }) {
+  return (
+    <section class="stack" role="status" aria-busy="true" data-testid="party-placeholder">
+      <span class="skeleton sk-short" />
+      <span class="skeleton sk-title" />
+      <span class="skeleton sk-line" />
+      <span class="skeleton sk-field" />
+      <span class="skeleton sk-button" />
+      <p class="soft small center-text">{label}</p>
+    </section>
+  );
+}
 
 export function colourFor(name: string): string {
   let hash = 0;

@@ -1,13 +1,12 @@
 'use client';
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
+import { useForm } from '../../../../lib/useForm';
 import { reveal, type RevealState } from './actions';
 
 export function Reveal({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState<RevealState, FormData>(reveal.bind(null, userId), {
-    value: null,
-    error: null,
-  });
+  const initialReveal: RevealState = { value: null, error: null };
+  const { state, pending, form } = useForm(reveal.bind(null, userId), initialReveal);
   if (state.value) {
     return (
       <span className="badge warn mono" data-testid="revealed">
@@ -23,7 +22,7 @@ export function Reveal({ userId }: { userId: string }) {
     );
   }
   return (
-    <form action={action} className="inline">
+    <form {...form} className="inline">
       <label>
         Why do you need the full number?
         <input

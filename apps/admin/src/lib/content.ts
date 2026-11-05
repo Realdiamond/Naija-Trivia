@@ -31,6 +31,27 @@ export const ACTION_LABEL: Record<QuestionAction, string> = {
   reopen: 'Reopen as draft',
 };
 
+/**
+ * The one filled (main) button among a question's actions: the step forward. The others are
+ * plain, Send back is red (UX audit L44).
+ */
+const LEAD_ORDER: readonly QuestionAction[] = ['publish', 'approve', 'submit', 'restore', 'reopen'];
+export function leadAction(actions: readonly QuestionAction[]): QuestionAction | undefined {
+  return LEAD_ORDER.find((a) => actions.includes(a));
+}
+
+/** What an action did, for the line that confirms it. */
+export const DONE_LABEL: Record<QuestionAction, string> = {
+  submit: 'Sent for review',
+  approve: 'Approved',
+  send_back: 'Sent back to the writer',
+  publish: 'Published',
+  suspend: 'Suspended: out of the game',
+  restore: 'Back live',
+  retire: 'Retired',
+  reopen: 'Reopened as a draft',
+};
+
 const HISTORY_LABEL: Record<string, string> = {
   created: 'Created',
   imported: 'Imported',

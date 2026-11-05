@@ -15,12 +15,14 @@ test('friends by username, a direct challenge, and a decline', async ({ browser 
   await signUp(chidi, randomPhone(), chidiName);
 
   // Tolu asks; Chidi accepts.
-  await tolu.getByTestId('open-friends').click();
+  await tolu.getByTestId('tab-profile').click();
+  await tolu.getByTestId('me-link-friends').click();
   await tolu.getByTestId('friend-username').fill(chidiName);
   await tolu.getByTestId('friend-send').click();
   await expect(tolu.getByTestId('friends-message')).toHaveText(`Request sent to ${chidiName}`);
 
-  await chidi.getByTestId('open-friends').click();
+  await chidi.getByTestId('tab-profile').click();
+  await chidi.getByTestId('me-link-friends').click();
   await chidi.getByTestId(`accept-${toluName}`).click();
   await expect(chidi.getByTestId('friends-message')).toHaveText(`You and ${toluName} are friends now`);
 
@@ -37,9 +39,18 @@ test('friends by username, a direct challenge, and a decline', async ({ browser 
   await expect(chidi.getByText('Your turn')).toBeVisible();
   await chidi.locator('[data-testid^="turn-"]').first().click();
   await expect(chidi.getByTestId('intro-play')).toBeVisible();
+  // Declining asks first, since it can't be undone.
   await chidi.getByTestId('intro-decline').click();
+  await expect(chidi.getByTestId('decline-dialog')).toBeVisible();
+  await chidi.getByTestId('decline-dialog').getByRole('button', { name: 'Decline' }).click();
   await expect(chidi.getByTestId('result-title')).toHaveText('You declined this duel');
+  await expect(chidi.getByTestId('start-new-duel')).toBeVisible();
 
   await tolu.goto('/home');
   await expect(tolu.getByText(`Duel with ${chidiName} ended`)).toBeVisible();
+
+  // On Start a duel, tapping anywhere on a friend's row challenges them, not only the button.
+  await tolu.goto('/challenge');
+  await tolu.getByTestId(`challenge-${chidiName}`).getByText(chidiName, { exact: true }).click();
+  await expect(tolu).toHaveURL(/\/duel\//);
 });

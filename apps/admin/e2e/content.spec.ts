@@ -54,6 +54,8 @@ test('a question goes from a writer to live, an import lands, and reports get an
   // The writer lands on the questions (no player search for writers) and drafts one.
   await signIn(page, writer);
   await expect(page).toHaveURL(/\/questions/);
+  // The question team's own section heads the menu (UX audit L36).
+  await expect(page.locator('#console-nav .nav-heading').first()).toHaveText('Questions');
   await page.getByTestId('new-question').click();
   const text = `Which state is the e2e dish number ${n} from?`;
   await page.getByTestId('field-text').fill(text);
@@ -75,8 +77,14 @@ test('a question goes from a writer to live, an import lands, and reports get an
   await signIn(page, editor);
   await page.goto('/questions?status=in_review');
   await page.getByRole('link', { name: text }).click();
+  // One filled button in the box, the step forward (UX audit L44).
+  await expect(page.locator('[data-testid^="action-"].primary')).toHaveCount(1);
+  await expect(page.getByTestId('action-approve')).toHaveClass('primary');
   await page.getByTestId('action-approve').click();
   await expect(page.getByTestId('question-status')).toHaveText('Approved');
+  // The result is named, not just "Done."
+  await expect(page.getByText('Approved.', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-testid^="action-"].primary')).toHaveCount(1);
   await page.getByTestId('action-publish').click();
   await expect(page.getByTestId('question-status')).toHaveText('Live');
   // Trending: 90 days in the game from going live, and the editor can renew it.
@@ -104,6 +112,8 @@ test('a question goes from a writer to live, an import lands, and reports get an
   await expect(page.getByTestId('import-result')).toContainText('Added 1: 1 approved');
   await page.goto('/questions?status=approved');
   await expect(page.getByText(`Which soup is the e2e import ${n} about?`)).toBeVisible();
+  // Difficulty in words on the card (UX audit L43).
+  await expect(page.getByTestId(`difficulty-${ref}`)).toHaveText('Difficulty 2/5');
 
   // Five players say the live question's answer is wrong: it leaves the game until an editor decides.
   const qid = questionUrl.split('/').at(-1)!;
@@ -113,11 +123,202 @@ test('a question goes from a writer to live, an import lands, and reports get an
   await expect(card).toContainText('Taken out automatically');
   await expect(card).toContainText('Wrong answer: 5');
   await expect(card).toContainText('The answer is Ogbono');
+  // The one main button says it puts the question back in the game.
+  await expect(page.getByTestId(`keep-${qid}`)).toHaveText('Close the reports and put it back in the game');
   await page.getByTestId(`keep-${qid}`).click();
   await expect(card).toHaveCount(0);
   await page.goto(questionUrl);
   await expect(page.getByTestId('question-status')).toHaveText('Live');
   await expect(page.getByTestId('history')).toContainText('Reports closed: nothing wrong');
+});
+
+test('a refused save keeps everything the writer chose, the right answer included', async ({ page }) => {
+  const writer = `e2e-writer-keep-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(writer, 'writer');
+  await signIn(page, writer);
+  await page.goto('/questions/new');
+  await page.getByTestId('field-category').selectOption('music');
+  // Longer than the server takes, so the save is refused.
+  await page.getByTestId('field-text').fill(`Which song ${'is very long '.repeat(16)}?`);
+  for (const [i, option] of ['One', 'Two', 'Three', 'Four'].entries()) {
+    await page.getByTestId(`field-option${i}`).fill(option);
+  }
+  await page.getByTestId('field-correct2').check();
+  await page.getByTestId('field-source').fill('https://example.com/song');
+  await page.getByTestId('trending').check();
+  await page.getByTestId('save-question').click();
+
+  await expect(page.getByTestId('question-form').locator('.error')).toBeVisible();
+  await expect(page.getByTestId('field-category')).toHaveValue('music');
+  await expect(page.getByTestId('field-correct2')).toBeChecked();
+  await expect(page.getByTestId('field-source')).toHaveValue('https://example.com/song');
+  await expect(page.getByTestId('trending')).toBeChecked();
+});
+
+test('suspending from a card can be undone, and retiring asks first', async ({ page }) => {
+  const editor = `e2e-editor-out-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await signIn(page, editor);
+  await page.goto('/questions?status=live');
+  const card = page.getByTestId('question-list').locator('article').first();
+  const id = (await card.getByTestId(/^card-more-/).getAttribute('data-testid'))!.replace('card-more-', '');
+
+  // Retire is behind More and asks first; "Keep it" changes nothing.
+  await page.getByTestId(`card-more-${id}`).click();
+  await page.getByTestId(`card-retire-${id}`).click();
+  await expect(page.getByRole('alertdialog')).toContainText('leaves the game for good');
+  await page.getByRole('button', { name: 'Keep it' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+  // Suspend acts at once; the notice stays after the card leaves the Live tab, with Undo.
+  await page.getByTestId(`card-suspend-${id}`).click();
+  await expect(page.getByTestId('toast')).toContainText('Suspended');
+  await expect(page.getByTestId(`card-more-${id}`)).toHaveCount(0);
+  await page.getByTestId('toast-undo').click();
+  await expect(page.getByTestId('toast')).toContainText('back live');
+  await expect(page.getByTestId(`card-more-${id}`)).toBeVisible();
+});
+
+test('on a phone, a question shows what to do with it before the editor', async ({ page }) => {
+  const editor = `e2e-editor-phone-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, editor);
+  await page.goto('/questions?status=live');
+  await page.getByTestId('question-list').locator('article h3 a').first().click();
+  await expect(page.getByTestId('question-form')).toBeVisible();
+  const flow = await page.getByTestId('action-suspend').boundingBox();
+  const form = await page.getByTestId('question-form').boundingBox();
+  expect(flow!.y).toBeLessThan(form!.y);
+  // The first screen already shows the workflow buttons.
+  expect(flow!.y + flow!.height).toBeLessThan(844);
+});
+
+test('workflow buttons wait for unsaved edits, and leaving asks first', async ({ page }) => {
+  const writer = `e2e-writer-unsaved-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(writer, 'writer');
+  await signIn(page, writer);
+  await page.goto('/questions/new');
+  await page.getByTestId('field-text').fill('Which city is the e2e unsaved test about?');
+  for (const [i, option] of ['Ibadan', 'Kano', 'Aba', 'Jos'].entries()) {
+    await page.getByTestId(`field-option${i}`).fill(option);
+  }
+  await page.getByTestId('field-source').fill('https://example.com/unsaved');
+  await page.getByTestId('save-question').click();
+  await expect(page).toHaveURL(/\/questions\/q_[0-9A-Z]+\?saved=1/);
+  await expect(page.getByTestId('action-submit')).toBeEnabled();
+
+  // An edit not saved yet: Send for review would send the saved version, so it waits.
+  await page.getByTestId('field-text').fill('Which city is the e2e unsaved test about, really?');
+  await expect(page.getByTestId('unsaved-note')).toBeVisible();
+  await expect(page.getByTestId('action-submit')).toBeDisabled();
+
+  // Leaving asks first; saying no stays on the page with the edit.
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('link', { name: '← Questions' }).click();
+  await expect(page.getByTestId('field-text')).toHaveValue(
+    'Which city is the e2e unsaved test about, really?',
+  );
+
+  await page.getByTestId('save-question').click();
+  await expect(page.getByTestId('unsaved-note')).toHaveCount(0);
+  await expect(page.getByTestId('action-submit')).toBeEnabled();
+});
+
+test('taking a role away asks first, naming the person and the role', async ({ page }) => {
+  const n = randomInt(1e9);
+  const owner = `e2e-owner-${n}@sheyyousabi.app`;
+  const writer = `e2e-writer-role-${n}@sheyyousabi.app`;
+  addStaff(owner, 'owner');
+  addStaff(writer, 'writer');
+  await signIn(page, owner);
+  await page.goto('/staff');
+  const card = page.getByTestId(`staff-${writer}`);
+
+  await card.getByTestId('remove-writer').click();
+  await expect(card.getByRole('alertdialog')).toContainText('Take Writer away from E2E writer?');
+  await card.getByRole('button', { name: 'Keep it' }).click();
+  await expect(card.getByRole('alertdialog')).toHaveCount(0);
+
+  await card.getByTestId('remove-writer').click();
+  await card.getByTestId('remove-writer-confirm').click();
+  await expect(page.getByTestId('toast')).toHaveText(/Writer taken away from E2E writer\./);
+  await expect(card.getByTestId('remove-writer')).toHaveCount(0);
+});
+
+test('on a phone, buttons, fields, chips, menu links and the right-answer pick are at least 44 px', async ({
+  page,
+}) => {
+  const writer = `e2e-writer-taps-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(writer, 'writer');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, writer);
+  await page.goto('/questions');
+  const tall = async (locator: ReturnType<typeof page.locator>) =>
+    expect((await locator.boundingBox())!.height, String(locator)).toBeGreaterThanOrEqual(44);
+  await tall(page.locator('.cat-chips a').first());
+  await tall(page.getByRole('button', { name: 'Search' }));
+  await page.getByRole('button', { name: /Menu/ }).click();
+  await tall(page.locator('#console-nav a').first());
+  // The open menu has its own Close button, and focus goes back to Menu (UX audit L37).
+  await expect(page.getByTestId('nav-close')).toBeFocused();
+  await tall(page.getByTestId('nav-close'));
+  await page.getByTestId('nav-close').click();
+  await expect(page.locator('#console-nav')).toBeHidden();
+  await expect(page.getByRole('button', { name: /Menu/ })).toBeFocused();
+  await page.getByRole('button', { name: /Menu/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#console-nav')).toBeHidden();
+  await page.goto('/questions/new');
+  await tall(page.getByTestId('field-text'));
+  await tall(page.locator('label.pick').first());
+  await tall(page.getByTestId('save-question'));
+});
+
+test("a page that can't load says so in plain words, with Try again and the menu still there", async ({
+  page,
+}) => {
+  const editor = `e2e-editor-err-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await signIn(page, editor);
+  // The API refuses this id as malformed (400, not 404), so the page can't load.
+  await page.goto('/questions/q');
+  await expect(page.getByTestId('page-error')).toContainText("This page didn't load");
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page.getByTestId('staff-name')).toBeVisible();
+});
+
+test('after the session ends, signing in again comes back to the same page', async ({ page, context }) => {
+  const editor = `e2e-editor-back-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await signIn(page, editor);
+  await page.goto('/questions?status=live');
+  await expect(page.getByTestId('question-list')).toBeVisible();
+
+  // The session ends (as it does 12 hours after sign-in).
+  await context.clearCookies({ name: 'wsa_session' });
+  await page.reload();
+  await expect(page).toHaveURL(/\/login\?expired=1/);
+  await expect(page.getByTestId('session-ended')).toHaveText('Your session ended. Sign in again.');
+  await page.getByTestId('dev-email').fill(editor);
+  await page.getByTestId('dev-sign-in').click();
+  await expect(page).toHaveURL(/\/questions\?status=live$/);
+});
+
+test('a search that finds nothing in this tab offers every status, and names the search', async ({
+  page,
+}) => {
+  const editor = `e2e-editor-search-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await signIn(page, editor);
+  await page.goto('/questions?status=live');
+  const text = (await page.getByTestId('question-list').locator('article h3').first().innerText()).trim();
+  const words = text.split(' ').slice(0, 4).join(' ');
+
+  await page.goto(`/questions?status=in_review&q=${encodeURIComponent(words)}`);
+  await expect(page.getByTestId('questions-empty')).toContainText(`match “${words}”`);
+  await page.getByTestId('search-all').click();
+  await expect(page.getByTestId('question-list')).toContainText(words);
 });
 
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {

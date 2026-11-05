@@ -49,6 +49,12 @@ test('consent, keyboard play and the side navigation on a computer', async ({ pa
   await page.reload();
   await expect(page.getByTestId('greeting')).toBeVisible();
   await expect(page.getByTestId('consent-banner')).toBeHidden();
-  await page.getByTestId('nav-challenge').click();
+  // Five items like the phone's tabs; Play is the same page as the Play tab.
+  await page.getByTestId('nav-play').click();
+  await expect(page).toHaveURL(/\/play$/);
+  await page.getByTestId('play-friend').click();
   await expect(page).toHaveURL(/\/challenge$/);
+  // The name at the top left goes home.
+  await page.getByTestId('nav-brand').click();
+  await expect(page).toHaveURL(/\/home$/);
 });

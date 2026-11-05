@@ -21,7 +21,8 @@ const csvPath =
   args.find((a) => !a.startsWith('--')) ??
   path.resolve(process.cwd(), '../../docs/content/seed-questions.csv');
 
-const pool = createPool(url);
+// A one-off job: two connections are plenty and leave the rest to the app (Essential-0 has 20).
+const pool = createPool(url, 2);
 try {
   const result = await seedQuestions(pool, await readFile(csvPath, 'utf8'), { live });
   console.log(

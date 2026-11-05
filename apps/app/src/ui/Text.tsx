@@ -10,7 +10,8 @@ const variants = {
   body: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 23, color: colors.ink },
   bodySoft: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 23, color: colors.inkSoft },
   label: { fontFamily: fonts.heavy, fontSize: 15, lineHeight: 20, color: colors.ink },
-  caption: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18, color: colors.muted },
+  // 14 px at the smallest: hints, errors, the terms and tab labels are real information.
+  caption: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.muted },
   overline: {
     fontFamily: fonts.heavy,
     fontSize: 13,

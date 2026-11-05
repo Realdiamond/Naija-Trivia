@@ -67,6 +67,8 @@ jobs:
       - run: node scripts/heroku-setup.mjs
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          # For a download link Heroku can use while the repository is private.
+          GITHUB_TOKEN: ${{ github.token }}
           KIND: ${{ inputs.kind }}
           HEROKU_APP: ${{ inputs.app }}
           GAME_APP: ${{ inputs.game_app }}

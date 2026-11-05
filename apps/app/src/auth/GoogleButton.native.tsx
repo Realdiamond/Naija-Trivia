@@ -38,7 +38,8 @@ export async function googleIdToken(): Promise<string | null> {
 }
 
 interface Props {
-  onToken: (idToken: string) => void;
+  /** Signs in with the token; the button stays busy until it has finished. */
+  onToken: (idToken: string) => Promise<void> | void;
   label: string;
   /** The main way in on this screen: a filled button. */
   primary?: boolean;
@@ -54,7 +55,8 @@ export function GoogleButton({ onToken, label, primary = false }: Props) {
     setFailed(false);
     try {
       const token = await googleIdToken();
-      if (token) onToken(token);
+      // Still busy while our server signs them in, so the button can't be tapped again.
+      if (token) await onToken(token);
     } catch (e) {
       // A second tap while the picker is open is not a failure.
       if (!(isErrorWithCode(e) && e.code === statusCodes.IN_PROGRESS)) {

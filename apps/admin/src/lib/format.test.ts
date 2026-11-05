@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminTimelineEvent } from '@sheyyousabi/shared-types';
-import { describeEvent, duration, groupSessions, watDateTime } from './format';
+import { describeEvent, duration, groupSessions, watDateTime, watDay } from './format';
 
 const ev = (
   event: string,
@@ -20,6 +20,16 @@ const ev = (
 });
 
 describe('format', () => {
+  it('writes every date the same way', () => {
+    expect(watDay('2026-11-05')).toBe('5 Nov 2026');
+    expect(watDay('2026-11-05', { weekday: true })).toBe('Thu, 5 Nov 2026');
+    expect(watDay('2026-11-05', { year: false })).toBe('5 Nov');
+    // A moment is shown on its WAT day: 23:30 UTC is already the next day in Lagos.
+    expect(watDay('2026-11-05T23:30:00Z')).toBe('6 Nov 2026');
+    expect(watDay(null)).toBe('—');
+    expect(watDateTime('2026-11-05T13:03:00Z')).toBe('5 Nov 2026, 14:03');
+  });
+
   it('shows durations the way the mockups do', () => {
     expect(duration(4_200)).toBe('4.2 s');
     expect(duration(45_000)).toBe('45 s');

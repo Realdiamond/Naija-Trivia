@@ -12,12 +12,15 @@ import { api, errorMessage } from '../api';
 import { trackEvent } from '../analytics';
 import { signOut, useSession } from '../auth/session';
 import { dataSaverOn } from '../features/dataSaver/rules';
+import { sendQueued, usePractice } from '../features/practice/store';
 import { chooseDataSaver, useDataSaver } from '../features/dataSaver/store';
 import { useLanguage, useT, type MessageKey } from '../i18n';
 import { saveFromApi } from '../platform/saveData';
 import { Button } from '../ui/Button';
-import { Icon, type IconName } from '../ui/icons';
+import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/theme';
 
@@ -31,13 +34,39 @@ export default function Settings() {
   const setLanguage = useLanguage((s) => s.setLanguage);
   const [note, setNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  // A change the server refused: the switch goes back, and this says so beside it.
+  const [failed, setFailed] = useState<keyof UpdateMeRequest | null>(null);
+
+  // Signing out takes the downloaded practice packs, and practice games not sent yet, off this
+  // phone. Games are sent first if they can be; it asks only when something would still be lost.
+  const leave = async () => {
+    setSigningOut(true);
+    await signOut();
+    router.replace('/welcome');
+  };
+  const askSignOut = async () => {
+    setSigningOut(true);
+    await sendQueued().catch(() => undefined);
+    const { packs, queue } = usePractice.getState();
+    setSigningOut(false);
+    if (Object.keys(packs).length > 0 || queue.length > 0) setConfirmingSignOut(true);
+    else void leave();
+  };
   const dataSaver = useDataSaver();
 
   const save = useMutation({
     mutationFn: (changes: UpdateMeRequest) => api.request<Me>('PATCH', routes.me(), { body: changes }),
-    onMutate: (changes) => queryClient.setQueryData<Me>(['me'], (old) => old && { ...old, ...changes }),
+    onMutate: (changes) => {
+      setFailed(null);
+      queryClient.setQueryData<Me>(['me'], (old) => old && { ...old, ...changes });
+    },
     onSuccess: (data) => queryClient.setQueryData(['me'], data),
-    onError: () => void queryClient.invalidateQueries({ queryKey: ['me'] }),
+    onError: (_error, changes) => {
+      setFailed((Object.keys(changes)[0] as keyof UpdateMeRequest | undefined) ?? null);
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+    },
   });
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
@@ -74,7 +103,7 @@ export default function Settings() {
         {t('settings.title')}
       </Text>
 
-      <Text variant="heading" style={styles.section}>
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
         {t('settings.language')}
       </Text>
       <View style={styles.choices} accessibilityRole="radiogroup">
@@ -92,8 +121,12 @@ export default function Settings() {
         ))}
       </View>
 
+      {failed === 'language' ? <SaveFailed /> : null}
+
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
+        {t('settings.playing')}
+      </Text>
       <Row
-        icon="bell"
         label="settings.notifications"
         onPress={() => router.push('/notifications')}
         testID="open-notify"
@@ -124,45 +157,55 @@ export default function Settings() {
       ) : null}
 
       {me.data && status === 'account' ? (
-        <>
-          <Toggle
-            label="settings.familyMode"
-            hint={restricted ? 'settings.familyModeLocked' : 'settings.familyModeHint'}
-            value={me.data.family_mode}
-            disabled={restricted}
-            onChange={(family_mode) => save.mutate({ family_mode })}
-            testID="family-mode"
-          />
-          <Toggle
-            label="settings.discoverable"
-            hint="settings.discoverableHint"
-            value={me.data.discoverable}
-            disabled={restricted}
-            onChange={(discoverable) => save.mutate({ discoverable })}
-            testID="discoverable"
-          />
-        </>
+        <Toggle
+          label="settings.familyMode"
+          hint={restricted ? 'settings.familyModeLocked' : 'settings.familyModeHint'}
+          value={me.data.family_mode}
+          disabled={restricted}
+          failed={failed === 'family_mode'}
+          onChange={(family_mode) => save.mutate({ family_mode })}
+          testID="family-mode"
+        />
+      ) : status === 'account' && me.isPending ? (
+        // Its place held while it loads, so the rows below don't jump.
+        <Skeleton style={styles.rowSkeleton} />
       ) : null}
 
-      <Row icon="arrow-right" label="settings.help" onPress={() => router.push('/help')} testID="open-help" />
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
+        {t('settings.privacy')}
+      </Text>
+      {me.data && status === 'account' ? (
+        <Toggle
+          label="settings.discoverable"
+          hint="settings.discoverableHint"
+          value={me.data.discoverable}
+          disabled={restricted}
+          failed={failed === 'discoverable'}
+          onChange={(discoverable) => save.mutate({ discoverable })}
+          testID="discoverable"
+        />
+      ) : status === 'account' && me.isPending ? (
+        // Its place held while it loads, so the rows below don't jump.
+        <Skeleton style={styles.rowSkeleton} />
+      ) : null}
+      <Row label="legal.privacy" onPress={() => router.push('/privacy')} testID="open-privacy" />
+      <Row label="legal.terms" onPress={() => router.push('/terms')} testID="open-terms" />
 
-      <Text variant="heading" style={styles.section}>
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
+        {t('settings.helpHeading')}
+      </Text>
+      <Row label="settings.help" onPress={() => router.push('/help')} testID="open-help" />
+
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
         {t('settings.yourData')}
       </Text>
-      <Row
-        icon="arrow-right"
-        label="settings.download"
-        onPress={() => void download()}
-        busy={saving}
-        testID="download-data"
-      />
+      <Row label="settings.download" onPress={() => void download()} busy={saving} testID="download-data" />
       {note ? (
         <Text variant="body" accessibilityLiveRegion="polite" testID="download-note">
           {note}
         </Text>
       ) : null}
       <Row
-        icon="cross"
         label="settings.delete"
         danger
         onPress={() => router.push('/delete-account')}
@@ -175,22 +218,35 @@ export default function Settings() {
           variant="link"
           size="medium"
           icon="logout"
-          onPress={() => void signOut().then(() => router.replace('/welcome'))}
+          loading={signingOut}
+          onPress={() => void askSignOut()}
+          testID="sign-out"
         />
       ) : null}
+      <Dialog
+        visible={confirmingSignOut}
+        title={t('settings.signOutTitle')}
+        body={t('settings.signOutBody')}
+        confirmLabel={t('home.signOut')}
+        cancelLabel={t('settings.signOutStay')}
+        onConfirm={() => {
+          setConfirmingSignOut(false);
+          void leave();
+        }}
+        onCancel={() => setConfirmingSignOut(false)}
+        testID="sign-out-dialog"
+      />
     </Screen>
   );
 }
 
 function Row({
-  icon,
   label,
   onPress,
   danger = false,
   busy = false,
   testID,
 }: {
-  icon: IconName;
   label: MessageKey;
   onPress: () => void;
   danger?: boolean;
@@ -210,7 +266,12 @@ function Row({
       <Text variant="body" color={danger ? colors.wrongInk : colors.ink} style={styles.grow}>
         {t(label)}
       </Text>
-      <Icon name={busy ? 'clock' : icon} size={20} color={danger ? colors.wrongInk : colors.inkSoft} />
+      {/* One arrow for every row that opens something (it was a mix of bell, arrows and a cross). */}
+      <Icon
+        name={busy ? 'clock' : 'chevron-right'}
+        size={20}
+        color={danger ? colors.wrongInk : colors.inkSoft}
+      />
     </Pressable>
   );
 }
@@ -220,6 +281,7 @@ function Toggle({
   hint,
   value,
   disabled,
+  failed = false,
   onChange,
   testID,
 }: {
@@ -227,29 +289,61 @@ function Toggle({
   hint: MessageKey;
   value: boolean;
   disabled: boolean;
+  /** The last change didn't save: the switch is back where it was, and this says so. */
+  failed?: boolean;
   onChange: (value: boolean) => void;
   testID: string;
 }) {
   const t = useT();
   return (
-    <View style={styles.row}>
-      <View style={styles.grow}>
-        <Text variant="body">{t(label)}</Text>
-        <Text variant="caption">{t(hint)}</Text>
-      </View>
-      <Switch
-        value={value}
-        disabled={disabled}
-        onValueChange={onChange}
+    <View>
+      {/* The whole row flips the switch, not only the switch itself. */}
+      <Pressable
+        accessibilityRole="switch"
+        aria-checked={value}
+        aria-disabled={disabled}
         accessibilityLabel={t(label)}
-        trackColor={{ true: colors.primary, false: colors.border }}
-        testID={testID}
-      />
+        disabled={disabled}
+        onPress={() => onChange(!value)}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        testID={`${testID}-row`}
+      >
+        <View style={styles.grow}>
+          <Text variant="body">{t(label)}</Text>
+          <Text variant="caption">{t(hint)}</Text>
+        </View>
+        {/* The row takes the tap (so a tap on the switch doesn't count twice); the switch shows it. */}
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Switch
+            value={value}
+            disabled={disabled}
+            onValueChange={onChange}
+            // The off track at 3.5:1, so an off switch can be seen (WCAG 1.4.11).
+            trackColor={{ true: colors.primary, false: colors.inputBorder }}
+            testID={testID}
+          />
+        </View>
+      </Pressable>
+      {failed ? <SaveFailed /> : null}
     </View>
   );
 }
 
+function SaveFailed() {
+  const t = useT();
+  return (
+    <Text variant="body" color={colors.wrongInk} accessibilityLiveRegion="polite" testID="save-failed">
+      {t('settings.saveFailed')}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
+  rowSkeleton: { height: 64, borderRadius: radius.card },
   content: { gap: 8, paddingBottom: 24 },
   section: { marginTop: 16 },
   choices: { flexDirection: 'row', gap: 10 },

@@ -1,6 +1,7 @@
 /** A small confirm dialog, e.g. "Leave this round?". */
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from './Button';
+import { useReducedMotion } from './motion';
 import { Text } from './Text';
 import { colors, radius } from './theme';
 
@@ -25,8 +26,14 @@ export function Dialog({
   onCancel,
   testID,
 }: Props) {
+  const reduceMotion = useReducedMotion();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reduceMotion ? 'none' : 'fade'}
+      onRequestClose={onCancel}
+    >
       <View style={styles.center}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel={cancelLabel} />
         <View style={styles.card} accessibilityRole="alert" testID={testID}>

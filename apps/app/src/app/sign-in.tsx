@@ -10,6 +10,7 @@ import { ErrorCode, normalizeNigerianPhone } from '@sheyyousabi/shared-types';
 import { api, ApiError, errorMessage } from '../api';
 import { captchaAvailable, captchaToken } from '../auth/captcha';
 import { googleAvailable } from '../auth/GoogleButton';
+import { groupPhone } from '../features/auth/phone';
 import { afterSignIn, SignInOptions, useAuthMethods } from '../features/auth/SignInOptions';
 import { useT } from '../i18n';
 import { Button } from '../ui/Button';
@@ -102,8 +103,13 @@ export default function SignIn() {
 
   if (step.kind === 'code') {
     const wait = Math.max(0, Math.ceil((step.resendAt - now) / 1000));
+    // Back returns to the number or email (still filled in), not out of sign-in.
+    const toEnter = () => {
+      setError(null);
+      setStep({ kind: 'enter' });
+    };
     return (
-      <Screen back>
+      <Screen back onBack={toEnter}>
         <View style={styles.form}>
           <Text variant="display" accessibilityRole="header">
             {t('signin.codeTitle')}
@@ -129,6 +135,9 @@ export default function SignIn() {
             error={error}
             testID="code"
           />
+          <Text variant="caption" testID="signin-step">
+            {t('signin.step', { n: 2 })}
+          </Text>
           <Button
             label={t('signin.verify')}
             loading={busy}
@@ -144,10 +153,7 @@ export default function SignIn() {
           <Button
             label={step.channel === 'phone' ? t('signin.changeNumber') : t('signin.changeEmail')}
             variant="link"
-            onPress={() => {
-              setError(null);
-              setStep({ kind: 'enter' });
-            }}
+            onPress={toEnter}
           />
         </View>
       </Screen>
@@ -158,8 +164,26 @@ export default function SignIn() {
     <Screen
       back
       footer={
-        <Text variant="caption" align="center">
-          {t('signin.terms')}
+        <Text variant="caption">
+          {t('signin.agree')}{' '}
+          <Text
+            variant="caption"
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => router.push('/terms')}
+          >
+            {t('legal.terms')}
+          </Text>{' '}
+          {t('signin.and')}{' '}
+          <Text
+            variant="caption"
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => router.push('/privacy')}
+          >
+            {t('legal.privacy')}
+          </Text>
+          . {t('signin.free')}
         </Text>
       }
     >
@@ -180,7 +204,8 @@ export default function SignIn() {
               label={t('signin.phone')}
               prefix="+234"
               value={phone}
-              onChangeText={setPhone}
+              // Grouped as it is typed, like the placeholder, so it is easy to check.
+              onChangeText={(text) => setPhone(groupPhone(text))}
               placeholder="0803 123 4567"
               keyboardType="phone-pad"
               textContentType="telephoneNumber"
@@ -190,6 +215,9 @@ export default function SignIn() {
               onBlur={() => setChecking('phone')}
               testID="phone"
             />
+            <Text variant="caption" testID="signin-step">
+              {t('signin.step', { n: 1 })}
+            </Text>
             <Button
               label={t('signin.sendCode')}
               loading={busy}
@@ -216,6 +244,9 @@ export default function SignIn() {
               onBlur={() => setChecking('email')}
               testID="email"
             />
+            <Text variant="caption" testID="signin-step">
+              {t('signin.step', { n: 1 })}
+            </Text>
             <Button
               label={t('signin.sendCode')}
               loading={busy}
@@ -266,6 +297,7 @@ function useNow(on: boolean): number {
 }
 
 const styles = StyleSheet.create({
+  link: { color: colors.primaryInk, textDecorationLine: 'underline' },
   form: { gap: 18 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   line: { flex: 1, height: 1, backgroundColor: colors.border },

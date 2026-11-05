@@ -12,7 +12,8 @@ test('a player writes to support from Help and reads the answer there', async ({
   await page.getByTestId('later').click();
   await expect(page.getByTestId('greeting')).toBeVisible();
 
-  await page.getByTestId('open-settings').click();
+  await page.getByTestId('tab-profile').click();
+  await page.getByTestId('me-link-settings').click();
   await page.getByTestId('open-help').click();
   await page.getByTestId('faq-practice').click();
   await expect(

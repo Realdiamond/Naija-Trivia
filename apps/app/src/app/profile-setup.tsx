@@ -4,7 +4,7 @@
  * who ask a parent or guardian next (step 2.8d), with what they typed here kept for after.
  */
 import { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorCode, routes, Username, type HomeState, type Me } from '@sheyyousabi/shared-types';
@@ -12,10 +12,12 @@ import { api, ApiError, errorMessage } from '../api';
 import { updateUser, useSession } from '../auth/session';
 import { useProfileDraft } from '../features/guardian/draft';
 import { useNoticeSeen } from '../features/moderation/notices';
-import { STATE_NAMES, STATES_BY_NAME } from '../features/profile/states';
+import { StateList } from '../features/profile/StateList';
+import { STATE_NAMES } from '../features/profile/states';
 import { useT } from '../i18n';
 import { Avatar, AVATARS } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { useReducedMotion } from '../ui/motion';
 import { Field } from '../ui/Field';
 import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
@@ -33,6 +35,7 @@ const USERNAME_ERRORS: ReadonlySet<string> = new Set([
 
 export default function ProfileSetup() {
   const t = useT();
+  const reduceMotion = useReducedMotion();
   const status = useSession((s) => s.status);
   const queryClient = useQueryClient();
   const me = useQuery({
@@ -48,6 +51,8 @@ export default function ProfileSetup() {
   const [homeState, setHomeState] = useState<HomeState | null>(draft?.home_state ?? null);
   const [picking, setPicking] = useState(false);
   const [usernameError, setUsernameError] = useState<string | null>(null);
+  // Shown under the age choices, not by the button: "choose one", or at once for under 13.
+  const [ageError, setAgeError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const noticeSeen = useNoticeSeen();
@@ -70,11 +75,11 @@ export default function ProfileSetup() {
       return;
     }
     if (!ageSet && !age) {
-      setError(t('profile.pickAge'));
+      setAgeError(t('profile.pickAge'));
       return;
     }
     if (age === 'under_13') {
-      setError(t('profile.under13Blocked'));
+      setAgeError(t('profile.under13Blocked'));
       return;
     }
     setBusy(true);
@@ -100,7 +105,8 @@ export default function ProfileSetup() {
       updateUser({ username: updated.username, status: updated.status });
       if (renamed) noticeSeen(renamed.id);
       useProfileDraft.setState({ draft: null });
-      router.replace('/home');
+      // Home says "You're in" once, for a finish that feels like one.
+      router.replace('/home?welcome=1');
     } catch (e) {
       if (e instanceof ApiError && USERNAME_ERRORS.has(e.code)) {
         setUsernameError(e.detail ? `${e.message}. ${e.detail}` : e.message);
@@ -117,10 +123,13 @@ export default function ProfileSetup() {
       footer={
         <>
           {error ? (
-            <Text variant="body" color={colors.wrongInk} align="center" accessibilityLiveRegion="polite">
+            <Text variant="body" color={colors.wrongInk} accessibilityLiveRegion="polite">
               {error}
             </Text>
           ) : null}
+          <Text variant="caption" align="center">
+            {t('profile.lastStep')}
+          </Text>
           <Button
             label={t('profile.continue')}
             loading={busy}
@@ -146,6 +155,10 @@ export default function ProfileSetup() {
           onChangeText={(text) => {
             setUsername(text.trim());
             setUsernameError(null);
+          }}
+          // Checked when they leave the box, not while they are still typing it.
+          onBlur={() => {
+            if (username && !checked.success) setUsernameError(checked.error.issues[0]?.message ?? null);
           }}
           autoCapitalize="none"
           autoCorrect={false}
@@ -195,16 +208,33 @@ export default function ProfileSetup() {
                   onPress={() => {
                     setAge(value);
                     setError(null);
+                    setAgeError(value === 'under_13' ? t('profile.under13Blocked') : null);
                   }}
                   style={[styles.age, age === value && styles.ageChosen]}
                   testID={`age-${value}`}
                 >
-                  <Text variant="label" align="center">
-                    {label}
-                  </Text>
+                  {/* A tick as well as the colour, so the choice shows without colour too. */}
+                  <View style={styles.ageLabel}>
+                    {age === value ? (
+                      <Icon name="check" size={18} color={colors.primaryInk} strokeWidth={3} />
+                    ) : null}
+                    <Text variant="label" align="center">
+                      {label}
+                    </Text>
+                  </View>
                 </Pressable>
               ))}
             </View>
+            {ageError ? (
+              <Text
+                variant="body"
+                color={colors.wrongInk}
+                accessibilityLiveRegion="polite"
+                testID="age-error"
+              >
+                {ageError}
+              </Text>
+            ) : null}
           </View>
         ) : null}
 
@@ -223,24 +253,20 @@ export default function ProfileSetup() {
         </View>
       </View>
 
-      <Modal visible={picking} animationType="slide" transparent onRequestClose={() => setPicking(false)}>
+      <Modal
+        visible={picking}
+        animationType={reduceMotion ? 'none' : 'slide'}
+        transparent
+        onRequestClose={() => setPicking(false)}
+      >
         <Pressable style={styles.backdrop} onPress={() => setPicking(false)} accessibilityLabel="Close" />
         <View style={styles.sheet}>
-          <FlatList
-            data={STATES_BY_NAME}
-            keyExtractor={([code]) => code}
-            renderItem={({ item: [code, name] }) => (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setHomeState(code);
-                  setPicking(false);
-                }}
-                style={[styles.option, homeState === code && styles.optionChosen]}
-              >
-                <Text variant="body">{name}</Text>
-              </Pressable>
-            )}
+          <StateList
+            value={homeState}
+            onPick={(code) => {
+              setHomeState(code);
+              setPicking(false);
+            }}
           />
         </View>
       </Modal>
@@ -253,7 +279,9 @@ const styles = StyleSheet.create({
   group: { gap: 10 },
   avatars: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   avatar: { padding: 3, borderRadius: 30, borderWidth: 3, borderColor: 'transparent' },
-  avatarChosen: { borderColor: colors.accent },
+  // The darker orange, 6:1 on the page, so the chosen ring is plain to see.
+  avatarChosen: { borderColor: colors.accentInk },
+  ageLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   ages: { flexDirection: 'row', gap: 10 },
   age: {
     flex: 1,
@@ -289,6 +317,4 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.card,
     paddingVertical: 8,
   },
-  option: { paddingHorizontal: 20, paddingVertical: 14 },
-  optionChosen: { backgroundColor: colors.primaryTint },
 });

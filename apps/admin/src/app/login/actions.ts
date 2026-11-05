@@ -9,14 +9,33 @@ export interface SignInState {
   error: string | null;
 }
 
+const LAST_PAGE_COOKIE = 'wsa_last';
+const SESSION_UNTIL_COOKIE = 'wsa_session_until';
+
 async function keep(session: AdminSessionResponse): Promise<void> {
-  (await cookies()).set(SESSION_COOKIE, session.token, {
+  const jar = await cookies();
+  const expires = new Date(session.expires_at);
+  jar.set(SESSION_COOKIE, session.token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
     path: '/',
-    expires: new Date(session.expires_at),
+    expires,
   });
+  // When it ends, readable by the page so it can warn before then (not a secret).
+  jar.set(SESSION_UNTIL_COOKIE, session.expires_at, {
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/',
+    expires,
+  });
+}
+
+/** The console page they were on, if it is one of ours: back there after signing in again. */
+async function backTo(): Promise<string> {
+  const last = (await cookies()).get(LAST_PAGE_COOKIE)?.value;
+  const page = last ? decodeURIComponent(last) : '';
+  return page.startsWith('/') && !page.startsWith('//') && !page.startsWith('/login') ? page : '/';
 }
 
 async function signIn(path: string, body: object): Promise<SignInState> {
@@ -25,7 +44,7 @@ async function signIn(path: string, body: object): Promise<SignInState> {
   } catch (error) {
     return { error: error instanceof AdminApiError ? error.message : 'The API is not answering. Try again.' };
   }
-  redirect('/');
+  redirect(await backTo());
 }
 
 export async function signInWithGoogle(idToken: string): Promise<SignInState> {
@@ -42,5 +61,8 @@ export async function signOut(): Promise<void> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await adminApi('/admin/auth/logout', { method: 'POST', token }).catch(() => undefined);
   jar.delete(SESSION_COOKIE);
+  jar.delete(SESSION_UNTIL_COOKIE);
+  // Signing out on purpose: the next sign-in starts at the beginning.
+  jar.delete(LAST_PAGE_COOKIE);
   redirect('/login');
 }

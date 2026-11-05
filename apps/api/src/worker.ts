@@ -46,7 +46,7 @@ const MINUTE = 60 * SECOND;
 const config = loadConfig();
 const log = pino({ level: config.logLevel, base: { service: 'worker' } });
 startMonitoring(config, 'worker');
-const pool = createPool(config.databaseUrl);
+const pool = createPool(config.databaseUrl, config.databasePoolMax);
 const redis = createRedis(config, { maxRetriesPerRequest: 2 });
 // A blocking stream read holds its connection, so the loader gets one of its own.
 const streamRedis = createRedis(config, { maxRetriesPerRequest: null });

@@ -11,6 +11,7 @@ import {
   type AdminDailyQuestion,
 } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../../lib/api';
+import { watDay } from '../../../../lib/format';
 import { UseInstead } from '../Forms';
 
 function Question({ q, slot }: { q: AdminDailyQuestion; slot?: number }) {
@@ -66,7 +67,7 @@ export default async function DailyDay({
       </p>
       <div>
         <h1>
-          Daily #{day.id ?? '–'} · {date}
+          Daily #{day.id ?? '–'} · {watDay(date, { weekday: true })}
         </h1>
         <p className="muted">
           {day.editable

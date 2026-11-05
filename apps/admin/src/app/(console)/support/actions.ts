@@ -31,10 +31,11 @@ export async function answerTicket(
   return update(id, userId, { status: 'answered', answer });
 }
 
-export async function answeredByEmail(id: string, userId: string): Promise<void> {
-  await update(id, userId, { status: 'answered' });
+/** These return what happened, so a failure is shown rather than thrown away. */
+export async function answeredByEmail(id: string, userId: string): Promise<FormState> {
+  return update(id, userId, { status: 'answered' });
 }
 
-export async function reopenTicket(id: string, userId: string): Promise<void> {
-  await update(id, userId, { status: 'open' });
+export async function reopenTicket(id: string, userId: string): Promise<FormState> {
+  return update(id, userId, { status: 'open' });
 }

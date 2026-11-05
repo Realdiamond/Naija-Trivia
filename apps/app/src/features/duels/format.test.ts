@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerKey, currentRound, isUrgent, playerName, timeLeft } from './format';
+import { answerKey, currentRound, isUrgent, parseGuess, playerName, timeLeft } from './format';
 
 const NOW = Date.UTC(2026, 9, 28, 12, 0, 0);
 const inMs = (ms: number) => new Date(NOW + ms).toISOString();
@@ -43,5 +43,21 @@ describe('duel helpers', () => {
     expect(key).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     expect(key).toBe(answerKey('d_01JABCDEF.ghi', 2, 3));
     expect(answerKey('x'.repeat(100), 1, 1)).toHaveLength(64);
+  });
+});
+
+describe('parseGuess', () => {
+  it('reads numbers written with commas or spaces', () => {
+    expect(parseGuess('1,500')).toBe(1500);
+    expect(parseGuess(' 1 500 ')).toBe(1500);
+    expect(parseGuess('42')).toBe(42);
+    expect(parseGuess('3.5')).toBe(3.5);
+  });
+
+  it('is null for an empty box or something that is not a number', () => {
+    expect(parseGuess('')).toBeNull();
+    expect(parseGuess('  ')).toBeNull();
+    expect(parseGuess('abc')).toBeNull();
+    expect(parseGuess('12abc')).toBeNull();
   });
 });

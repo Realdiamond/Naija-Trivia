@@ -29,6 +29,8 @@ test('two players finish a duel through a link, both in the browser', async ({ b
   await expect(tolu).toHaveURL(/\/taste$/);
   await tolu.goto('/home');
   await tolu.getByTestId('challenge').click();
+  // A guest is told friends need an account, with a way to make one (UX audit L30).
+  await expect(tolu.getByTestId('challenge-sign-up')).toBeVisible();
   await tolu.getByTestId('send-link').click();
   await expect(tolu).toHaveURL(/\/duel\//);
   const duelPath = new URL(tolu.url()).pathname;
@@ -36,6 +38,8 @@ test('two players finish a duel through a link, both in the browser', async ({ b
   // Lifelines sit under the question (step 2.4b); a new guest has no coins for them yet.
   await expect(tolu.getByTestId('lifeline-coins')).toHaveText(/^You have 0 coins/);
   await expect(tolu.getByTestId('lifeline-time')).toBeDisabled();
+  // It says why, not only greyed out (UX audit L20).
+  await expect(tolu.getByTestId('lifeline-time')).toContainText(/Need \d+ coins/);
   await playRound(tolu);
   await expect(tolu.getByTestId('waiting-title')).toBeVisible();
   const invite = new URL((await tolu.getByTestId('invite-url').textContent()) ?? '');
@@ -88,6 +92,12 @@ test('two players finish a duel through a link, both in the browser', async ({ b
   const download = tolu.waitForEvent('download');
   await tolu.getByTestId('duel-share-picture').click();
   expect((await download).suggestedFilename()).toMatch(/^sheyyousabi-duel-d_[A-Za-z0-9_-]+\.png$/);
+
+  // Looking back over the rounds, a ✕ goes straight back to the result (UX audit L18).
+  await tolu.getByTestId('duel-review').click();
+  await expect(tolu.getByTestId('round-review')).toBeVisible();
+  await tolu.getByTestId('review-close').click();
+  await expect(tolu.getByTestId('result-title')).toBeVisible();
 
   // The finished duel shows under recent results, with a rematch on offer.
   await expect(tolu.getByTestId('rematch')).toBeVisible();

@@ -40,6 +40,7 @@ test('an owner sees the phones signed in to staff tools and signs one out', asyn
   expect((await request.get(`${API}/admin/overview`, { headers: phone })).status()).toBe(200);
 
   await signIn(page, owner);
+  await page.getByTestId('nav-more').click();
   await page.getByRole('link', { name: 'Staff phones' }).click();
   await expect(page.getByTestId('phones')).toContainText(label);
   await page.getByRole('button', { name: `Sign out ${label}` }).click();

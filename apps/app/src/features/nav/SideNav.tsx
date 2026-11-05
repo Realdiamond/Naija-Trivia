@@ -1,40 +1,46 @@
 /** The side navigation on computers (mockup 30, TRD FR-WEB-4); phones get the tab bar (step 2.11). */
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
-import { useSession } from '../../auth/session';
 import { useT, type MessageKey } from '../../i18n';
 import { Icon, type IconName } from '../../ui/icons';
 import { Text } from '../../ui/Text';
 import { colors, fonts, radius } from '../../ui/theme';
 
-const ITEMS: Array<{ path: string; label: MessageKey; icon: IconName; accountOnly?: boolean }> = [
-  { path: '/home', label: 'nav.home', icon: 'home' },
-  { path: '/daily/play', label: 'nav.daily', icon: 'calendar' },
-  { path: '/challenge', label: 'nav.play', icon: 'play' },
-  { path: '/practice', label: 'nav.practice', icon: 'book' },
-  { path: '/leaderboards', label: 'nav.leaderboards', icon: 'trophy' },
-  { path: '/friends', label: 'nav.friends', icon: 'users', accountOnly: true },
-  { path: '/notifications', label: 'nav.notifications', icon: 'bell' },
-  { path: '/shop', label: 'nav.shop', icon: 'bag' },
-  { path: '/profile', label: 'nav.profile', icon: 'user' },
+/**
+ * Five items, the phone's tabs plus the Daily. The rest is one level down: practice, party and
+ * leaderboards on Play; friends, coins, settings and help in Profile; notifications on Home.
+ */
+const ITEMS: Array<{ path: string; label: MessageKey; icon: IconName; also?: string[] }> = [
+  { path: '/home', label: 'nav.home', icon: 'home', also: ['/notifications'] },
+  { path: '/daily/play', label: 'nav.daily', icon: 'calendar', also: ['/daily'] },
+  {
+    path: '/play',
+    label: 'tab.play',
+    icon: 'play',
+    also: ['/challenge', '/duel', '/practice', '/party', '/leaderboards'],
+  },
+  { path: '/shop', label: 'nav.shop', icon: 'bag', also: ['/coins'] },
+  { path: '/profile', label: 'nav.profile', icon: 'user', also: ['/friends', '/settings', '/help'] },
 ];
 
-/** Which item a page belongs to: duels under "Start a duel", any Daily page under the Daily. */
-function isActive(itemPath: string, pathname: string): boolean {
-  if (itemPath === '/challenge') return pathname === itemPath || pathname.startsWith('/duel');
-  if (itemPath === '/daily/play') return pathname.startsWith('/daily');
-  return pathname === itemPath;
+/** Which item a page belongs to: its own page, or a page under it (a duel under Play). */
+function isActive(item: (typeof ITEMS)[number], pathname: string): boolean {
+  return (
+    pathname === item.path || (item.also ?? []).some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  );
 }
 
 export function SideNav() {
   const t = useT();
   const pathname = usePathname();
-  const status = useSession((s) => s.status);
   return (
     <View style={styles.nav} accessibilityRole="menu">
-      <Text style={styles.brand}>Shey You Sabi?</Text>
-      {ITEMS.filter((item) => !item.accountOnly || status === 'account').map((item) => {
-        const active = isActive(item.path, pathname);
+      {/* The name at the top left goes home, as people expect. */}
+      <Pressable accessibilityRole="link" onPress={() => router.navigate('/home')} testID="nav-brand">
+        <Text style={styles.brand}>Shey You Sabi?</Text>
+      </Pressable>
+      {ITEMS.map((item) => {
+        const active = isActive(item, pathname);
         return (
           <Pressable
             key={item.path}

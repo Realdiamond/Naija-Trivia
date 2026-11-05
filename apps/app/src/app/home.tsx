@@ -3,12 +3,12 @@
  * the other player and recent results. The tab bar arrives with its features (M2).
  */
 import { useCallback, useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Redirect, router, useFocusEffect } from 'expo-router';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { routes, type DuelSummary, type Me } from '@sheyyousabi/shared-types';
 import { api } from '../api';
-import { signOut, updateUser, useSession } from '../auth/session';
+import { updateUser, useSession } from '../auth/session';
 import { useDailyToday } from '../features/daily/api';
 import { DailyBanner } from '../features/daily/DailyBanner';
 import { InstallCard } from '../features/install/InstallCard';
@@ -26,9 +26,11 @@ import { useT } from '../i18n';
 import { staffToolsHere } from '../platform/staffLock';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { IconButton } from '../ui/IconButton';
 import { Icon, type IconName } from '../ui/icons';
 import { PlayerRow, SectionTitle } from '../ui/rows';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/theme';
 
@@ -42,6 +44,8 @@ export default function Home() {
   const daily = useDailyToday(signedIn);
   const wallet = useWallet(signedIn);
   const random = useRandomDuel();
+  // Just finished profile setup: a one-line "You're in" (UX audit L6).
+  const welcome = useLocalSearchParams<{ welcome?: string }>().welcome === '1';
   const partyOn = useFlag('party.enabled');
 
   // Coming back from a duel or the Daily: show the new state at once.
@@ -93,17 +97,8 @@ export default function Home() {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Avatar id={me.data?.avatar_id} size={52} />
-        <View style={styles.headerText}>
-          <Text variant="heading" testID="greeting">
-            {t('home.greeting', { name })}
-          </Text>
-          <Text variant="caption">
-            {t('home.level', { level })}
-            {me.data ? ` · ${me.data.tier.name} · ${Math.round(me.data.rating).toLocaleString('en-NG')}` : ''}
-          </Text>
-        </View>
+      {/* Two rows, so a long name never fights the icons: coins and shortcuts, then who you are. */}
+      <View style={styles.topBar}>
         {wallet.data ? (
           <Pressable
             accessibilityRole="button"
@@ -117,68 +112,94 @@ export default function Home() {
               {wallet.data.coins.toLocaleString('en-NG')}
             </Text>
           </Pressable>
-        ) : null}
+        ) : wallet.isPending ? (
+          <Skeleton style={styles.coinsSkeleton} />
+        ) : (
+          <View />
+        )}
+        {/* Just coins and notifications (and staff tools for staff): leaderboards are on the Play
+            tab and in Profile, settings and friends in Profile. */}
+        <View style={styles.shortcuts}>
+          {me.data?.staff && staffToolsHere ? (
+            <IconButton
+              icon="shield"
+              label="Staff tools"
+              color={colors.primaryInk}
+              onPress={() => router.push('/staff')}
+              testID="open-staff"
+            />
+          ) : null}
+          <IconButton
+            icon="bell"
+            label={t('nav.notifications')}
+            onPress={() => router.push('/notifications')}
+            testID="open-notifications"
+          />
+        </View>
+      </View>
+      <View style={styles.header}>
+        {/* Tapping your picture opens your profile, as people expect. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('nav.leaderboards')}
-          hitSlop={8}
-          onPress={() => router.push('/leaderboards')}
-          testID="open-leaderboards"
+          accessibilityLabel={t('nav.profile')}
+          onPress={() => router.push('/profile')}
+          style={({ pressed }) => pressed && styles.pressed}
+          testID="home-avatar"
         >
-          <Icon name="trophy" size={26} />
+          <Avatar id={me.data?.avatar_id} size={52} />
         </Pressable>
-        {me.data?.staff && staffToolsHere ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Staff tools"
-            hitSlop={8}
-            onPress={() => router.push('/staff')}
-            testID="open-staff"
-          >
-            <Icon name="shield" size={26} color={colors.primaryInk} />
-          </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('nav.notifications')}
-          hitSlop={8}
-          onPress={() => router.push('/notifications')}
-          testID="open-notifications"
-        >
-          <Icon name="bell" size={26} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('settings.title')}
-          hitSlop={8}
-          onPress={() => router.push('/settings')}
-          testID="open-settings"
-        >
-          <Icon name="settings" size={26} />
-        </Pressable>
-        {status === 'account' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('home.friends')}
-            hitSlop={8}
-            onPress={() => router.push('/friends')}
-            testID="open-friends"
-          >
-            <Icon name="users" size={26} />
-          </Pressable>
-        ) : null}
+        <View style={styles.headerText}>
+          <Text variant="heading" numberOfLines={1} testID="greeting">
+            {t('home.greeting', { name })}
+          </Text>
+          <Text variant="caption" numberOfLines={2}>
+            {t('home.level', { level })}
+            {me.data ? ` · ${me.data.tier.name} · ${Math.round(me.data.rating).toLocaleString('en-NG')}` : ''}
+          </Text>
+        </View>
       </View>
 
+      {welcome ? (
+        <View style={styles.welcome} accessibilityLiveRegion="polite" testID="home-welcome">
+          <Icon name="check" color={colors.primaryInk} strokeWidth={3} />
+          <Text variant="label" style={styles.grow}>
+            {t('home.welcomeIn', { name })}
+          </Text>
+        </View>
+      ) : null}
       <StatusBanner />
       {me.data?.notices
         .filter((n) => n.kind === 'warning')
         .map((n) => (
           <WarningCard key={n.id} notice={n} />
         ))}
-      {daily.data ? <DailyBanner today={daily.data} quiet={main === 'turn'} /> : null}
+      {/* Drawn once the turns are in too, so it never shows orange and then goes pale. */}
+      {daily.data && settled ? (
+        <DailyBanner today={daily.data} quiet={main === 'turn'} />
+      ) : !settled ? (
+        <Skeleton style={styles.bannerSkeleton} label={t('common.loading')} />
+      ) : null}
       <HomeBanners />
       <InstallCard />
 
+      {active.isPending ? <Skeleton style={styles.cardSkeleton} /> : null}
+      {active.isError || done.isError ? (
+        <View style={styles.failed} testID="home-load-failed">
+          <Text variant="body" color={colors.wrongInk}>
+            {t('home.loadFailed')}
+          </Text>
+          <Button
+            label={t('error.retry')}
+            variant="outline"
+            size="medium"
+            onPress={() => {
+              void active.refetch();
+              void done.refetch();
+            }}
+            testID="home-retry"
+          />
+        </View>
+      ) : null}
       {yourTurn.length > 0 ? (
         <>
           <SectionTitle title={t('home.yourTurn')} count={yourTurn.length} />
@@ -224,7 +245,7 @@ export default function Home() {
       ) : null}
 
       {nothingYet ? (
-        <Text variant="bodySoft" align="center" style={styles.empty}>
+        <Text variant="bodySoft" style={styles.empty}>
           {t('home.empty')}
         </Text>
       ) : null}
@@ -260,25 +281,6 @@ export default function Home() {
           />
         </View>
       ) : null}
-
-      <View style={styles.footer}>
-        <Button
-          label={t('home.playAgain')}
-          variant="link"
-          size="medium"
-          onPress={() => router.push('/taste')}
-          testID="play-again"
-        />
-        {status === 'account' ? (
-          <Button
-            label={t('home.signOut')}
-            variant="link"
-            size="medium"
-            icon="logout"
-            onPress={() => void signOut().then(() => router.replace('/welcome'))}
-          />
-        ) : null}
-      </View>
     </Screen>
   );
 }
@@ -433,7 +435,12 @@ function Action({
       ]}
       testID={testID}
     >
-      <Icon name={icon} size={28} color={main ? colors.white : colors.primaryInk} />
+      {/* Busy (finding a random opponent): a spinner where the icon was, not just a dimmer tile. */}
+      {busy ? (
+        <ActivityIndicator color={main ? colors.white : colors.primaryInk} style={styles.actionSpinner} />
+      ) : (
+        <Icon name={icon} size={28} color={main ? colors.white : colors.primaryInk} />
+      )}
       <Text variant="label" align="center" color={main ? colors.white : colors.ink}>
         {label}
       </Text>
@@ -443,13 +450,37 @@ function Action({
 }
 
 const styles = StyleSheet.create({
+  welcome: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: radius.card,
+    backgroundColor: colors.primaryTint,
+    marginBottom: 8,
+  },
+  grow: { flex: 1 },
+  actionSpinner: { height: 28 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 14,
+  },
+  shortcuts: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 8 },
   headerText: { flex: 1, gap: 2 },
+  coinsSkeleton: { width: 84, height: 44, borderRadius: radius.pill },
+  bannerSkeleton: { height: 76, borderRadius: radius.card, marginTop: 8 },
+  cardSkeleton: { height: 96, borderRadius: radius.card, marginTop: 16 },
+  failed: { gap: 10, marginTop: 16 },
   coins: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    minHeight: 44,
+    paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: radius.pill,
     backgroundColor: colors.accentTint,
@@ -479,5 +510,4 @@ const styles = StyleSheet.create({
     marginTop: 24,
     backgroundColor: colors.accentTint,
   },
-  footer: { marginTop: 16, alignItems: 'center' },
 });

@@ -1,13 +1,14 @@
 /**
- * The question bank (doc 18 §12): every question by where it is in the workflow, with how it
- * plays. Writers see their own; editors can publish approved questions in a batch.
+ * The question bank (doc 18 §12): every question by where it is in the workflow, as review cards
+ * with the answers, the fact and the source, and the buttons to move each one on. Writers see
+ * their own; editors can publish all the approved questions on the page at once.
  */
 import Link from 'next/link';
 import type { AdminProfile, AdminQuestionListResponse, QuestionStatus } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
-import { CATEGORY_NAME, percent, STATUS_LABEL, STATUS_TONE } from '../../../lib/content';
-import { watDateTime } from '../../../lib/format';
-import { PublishTable } from './PublishTable';
+import { CATEGORY_NAME, STATUS_LABEL } from '../../../lib/content';
+import { PublishAll } from './PublishAll';
+import { QuestionCard } from './QuestionCard';
 
 const ORDER: QuestionStatus[] = ['in_review', 'approved', 'live', 'draft', 'suspended', 'retired'];
 
@@ -20,12 +21,15 @@ interface Search {
 
 export default async function Questions({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
+  // "all": a search across every status, so an id found nowhere in this tab is still found.
+  const all = search.status === 'all';
   const status = ORDER.includes(search.status as QuestionStatus)
     ? (search.status as QuestionStatus)
     : 'in_review';
   const category = search.category && CATEGORY_NAME[search.category] ? search.category : '';
   const q = (search.q ?? '').trim();
-  const query = new URLSearchParams({ status, limit: '50' });
+  const query = new URLSearchParams({ limit: '50' });
+  if (!all) query.set('status', status);
   if (category) query.set('category', category);
   if (q) query.set('q', q);
   if (search.cursor) query.set('cursor', search.cursor);
@@ -35,7 +39,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
   ]);
   const link = (over: Partial<Search>) => {
     const params = new URLSearchParams();
-    const next = { status, category, q, ...over };
+    const next = { status: all ? 'all' : status, category, q, ...over };
     for (const [k, v] of Object.entries(next)) if (v) params.set(k, v);
     return `/questions?${params}`;
   };
@@ -64,79 +68,66 @@ export default async function Questions({ searchParams }: { searchParams: Promis
           <Link
             key={s}
             href={link({ status: s, cursor: undefined })}
-            aria-current={s === status ? 'page' : undefined}
+            aria-current={!all && s === status ? 'page' : undefined}
           >
             {STATUS_LABEL[s]} <span className="muted">{page.counts[s].toLocaleString('en-NG')}</span>
           </Link>
         ))}
       </nav>
 
+      <nav className="cat-chips" aria-label="Category">
+        <Link href={link({ category: '', cursor: undefined })} aria-current={!category ? 'page' : undefined}>
+          All categories
+        </Link>
+        {Object.entries(CATEGORY_NAME).map(([value, name]) => (
+          <Link
+            key={value}
+            href={link({ category: value, cursor: undefined })}
+            aria-current={category === value ? 'page' : undefined}
+          >
+            {name}
+          </Link>
+        ))}
+      </nav>
+
       <form action="/questions" className="inline" role="search">
-        <input type="hidden" name="status" value={status} />
-        <label>
-          Category
-          <select name="category" defaultValue={category}>
-            <option value="">All categories</option>
-            {Object.entries(CATEGORY_NAME).map(([value, name]) => (
-              <option key={value} value={value}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <input type="hidden" name="status" value={all ? 'all' : status} />
+        {category ? <input type="hidden" name="category" value={category} /> : null}
         <label style={{ flex: 1 }}>
-          Words or id
-          <input name="q" defaultValue={q} placeholder="e.g. Wedding Party, or SPT-0007" />
+          Search
+          <input name="q" defaultValue={q} placeholder="Words in the question, or an id like SLG-0007" />
         </label>
-        <button type="submit">Filter</button>
+        <button type="submit">Search</button>
       </form>
 
-      <div className="card">
-        {page.questions.length === 0 ? (
-          <p className="muted">No {STATUS_LABEL[status].toLowerCase()} questions here.</p>
-        ) : status === 'approved' && canPublish ? (
-          <PublishTable rows={page.questions} />
-        ) : (
-          <table data-testid="question-list">
-            <thead>
-              <tr>
-                <th>Question</th>
-                <th>Category</th>
-                <th>Difficulty</th>
-                <th>Plays</th>
-                <th>Right</th>
-                <th>Reports</th>
-                <th>Changed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.questions.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <Link href={`/questions/${r.id}`}>{r.text}</Link>
-                    <div className="mono muted">
-                      {r.external_ref ?? r.id}
-                      {r.author ? ` · ${r.author}` : ''}
-                    </div>
-                  </td>
-                  <td>{CATEGORY_NAME[r.category_id] ?? r.category_id}</td>
-                  <td>{r.difficulty}</td>
-                  <td>{r.plays.toLocaleString('en-NG')}</td>
-                  <td>{percent(r.correct_rate)}</td>
-                  <td>
-                    {r.open_reports > 0 ? (
-                      <span className={`badge ${STATUS_TONE.suspended}`}>{r.open_reports}</span>
-                    ) : (
-                      '0'
-                    )}
-                  </td>
-                  <td>{watDateTime(r.updated_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      {q && !all ? (
+        <p className="small">
+          <Link href={link({ status: 'all', cursor: undefined })} data-testid="search-all">
+            Search every status for “{q}”
+          </Link>
+        </p>
+      ) : null}
+      {all ? <p className="small muted">Results from every status for “{q}”.</p> : null}
+      {page.questions.length === 0 ? (
+        <div className="card">
+          <p className="muted" data-testid="questions-empty">
+            {q
+              ? `No ${all ? '' : `${STATUS_LABEL[status].toLowerCase()} `}questions match “${q}”.`
+              : `No ${STATUS_LABEL[status].toLowerCase()} questions here.`}
+          </p>
+        </div>
+      ) : (
+        <>
+          {!all && status === 'approved' && canPublish ? (
+            <PublishAll ids={page.questions.map((r) => r.id)} />
+          ) : null}
+          <div className="qcards" data-testid="question-list">
+            {page.questions.map((r) => (
+              <QuestionCard key={r.id} q={r} />
+            ))}
+          </div>
+        </>
+      )}
       {page.next_cursor ? <Link href={link({ cursor: page.next_cursor })}>Next page →</Link> : null}
     </>
   );

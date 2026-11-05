@@ -30,9 +30,23 @@
 * {
   box-sizing: border-box;
 }
+/* A visible keyboard focus ring (UX audit L16): dark green on light pages, white on dark ones. */
+:focus-visible {
+  outline: 3px solid var(--green-ink);
+  outline-offset: 2px;
+}
+.dark :focus-visible,
+.green :focus-visible,
+.lobby-head :focus-visible {
+  outline-color: #fff;
+}
 body {
   margin: 0;
   -webkit-text-size-adjust: 100%;
+}
+/* Room between lines in running text (headings keep their own). */
+p {
+  line-height: 1.5;
 }
 h1 {
   font-size: 30px;
@@ -86,6 +100,34 @@ h2 {
   flex: 1;
   min-width: 0;
 }
+/* Grey outlines of a card that is still loading (UX audit L33). */
+.skeleton {
+  display: block;
+  border-radius: 12px;
+  background: var(--sand);
+}
+.page.dark .skeleton {
+  background: rgba(255, 255, 255, 0.12);
+}
+.sk-short {
+  height: 14px;
+  width: 30%;
+}
+.sk-title {
+  height: 64px;
+  width: 85%;
+}
+.sk-line {
+  height: 20px;
+  width: 60%;
+}
+.sk-field {
+  height: 52px;
+}
+.sk-button {
+  height: 56px;
+  border-radius: 16px;
+}
 .brand {
   font-weight: 800;
   font-size: 22px;
@@ -109,7 +151,8 @@ h2 {
   color: #c9c2b0;
 }
 .small {
-  font-size: 13px;
+  /* 14 px at the smallest (UX audit L14). */
+  font-size: 14px;
 }
 .strong {
   font-weight: 800;
@@ -172,9 +215,14 @@ h2 {
   font-weight: 600;
   padding: 14px 16px;
   border-radius: 14px;
-  border: 2px solid #3b5a48;
+  /* 5:1 against the page, so the field can be seen (WCAG 1.4.11). */
+  border: 2px solid #6f8f7c;
   background: #1a2b22;
   color: #fff;
+}
+.field-hint {
+  font-weight: 700;
+  color: var(--gold);
 }
 .people {
   display: flex;
@@ -213,12 +261,45 @@ h2 {
 }
 .close {
   align-self: flex-start;
+  /* A 44 px box, not just the × (UX audit M36). */
+  min-width: 44px;
+  min-height: 44px;
+  margin: -6px 0 0 -10px;
   background: none;
   border: 0;
   color: #fff;
   font-size: 32px;
   line-height: 1;
   cursor: pointer;
+}
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #1a2b22;
+}
+.confirm p {
+  margin: 0;
+}
+.row-buttons {
+  display: flex;
+  gap: 8px;
+}
+.button.small {
+  width: auto;
+  padding: 10px 16px;
+  font-size: 16px;
+  min-height: 44px;
+}
+.button.danger {
+  background: var(--wrong-ink);
+  color: #fff;
+}
+.button.plain {
+  background: var(--sand);
+  color: var(--ink);
 }
 .code {
   font-size: 52px;
@@ -248,6 +329,8 @@ h2 {
   opacity: 0.5;
 }
 .x {
+  min-width: 44px;
+  min-height: 44px;
   background: none;
   border: 0;
   font-size: 22px;
@@ -355,12 +438,22 @@ h2 {
 .option.faded {
   color: var(--soft);
 }
+.pick-tag {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--green-ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
 .option.right {
   border-color: var(--right);
   background: var(--right-tint);
 }
 .option.right .letter {
-  background: var(--right);
+  /* Darker, so the white tick is 6.6:1 (UX audit L1). */
+  background: var(--right-ink);
   color: #fff;
 }
 .option.wrong {
@@ -368,7 +461,7 @@ h2 {
   background: var(--wrong-tint);
 }
 .option.wrong .letter {
-  background: var(--wrong);
+  background: var(--wrong-ink);
   color: #fff;
 }
 .option .bar {
@@ -458,17 +551,22 @@ h2 {
   background: #1a2b22;
 }
 .banner {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  /* Above the page and pushing it down, so it covers nothing; it stays in view on a scrolled page,
+     and taps go through it then (UX audit L24). */
+  pointer-events: none;
+  position: sticky;
+  z-index: 10;
+  top: 0;
   padding: 12px;
+  padding-top: calc(12px + env(safe-area-inset-top));
   text-align: center;
   font-weight: 800;
   color: #fff;
   background: #a84300;
 }
 .toast {
+  /* Taps go through to the answers underneath (it can sit over option D on a short phone). */
+  pointer-events: none;
   position: fixed;
   left: 50%;
   bottom: 120px;

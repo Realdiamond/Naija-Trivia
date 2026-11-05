@@ -8,11 +8,11 @@
  */
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { routes, type CoinPackView, type ShopResponse } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../analytics';
-import { api } from '../api';
+import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { PLATFORM } from '../config';
 import { useWallet, walletKeys } from '../features/economy/api';
@@ -20,8 +20,10 @@ import { WatchAdCard } from '../features/economy/WatchAdCard';
 import { useFlag } from '../features/liveops/config';
 import { useT } from '../i18n';
 import { buy, startStore, storeAvailable, storePrices } from '../purchases';
+import { Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, fonts, radius } from '../ui/theme';
 
@@ -87,6 +89,11 @@ export default function Shop() {
   };
 
   const canBuy = storeAvailable && Object.keys(prices).length > 0;
+  // The pack with the most extra coins for the money, marked so people needn't work it out.
+  const best = shop.data?.packs.reduce<CoinPackView | null>(
+    (top, p) => (p.bonus_pct > 0 && (!top || p.bonus_pct > top.bonus_pct) ? p : top),
+    null,
+  )?.sku;
 
   return (
     <Screen back backTo="/coins" contentStyle={styles.content}>
@@ -94,15 +101,18 @@ export default function Shop() {
         <Text variant="title" accessibilityRole="header" style={styles.grow}>
           {t('shop.title')}
         </Text>
-        <View style={styles.balance}>
-          <Icon name="coin" size={18} color={colors.accentInk} />
-          <Text variant="label" testID="shop-balance">
-            {t('shop.balance', { coins: (wallet.data?.coins ?? 0).toLocaleString('en-NG') })}
-          </Text>
-        </View>
+        {/* Not "0 coins" while it loads: an outline, then the real number (or a dash). */}
+        {wallet.isPending ? (
+          <Skeleton style={styles.balanceSkeleton} label={t('common.loading')} />
+        ) : (
+          <View style={styles.balance}>
+            <Icon name="coin" size={18} color={colors.accentInk} />
+            <Text variant="label" testID="shop-balance">
+              {wallet.data ? t('shop.balance', { coins: wallet.data.coins.toLocaleString('en-NG') }) : '—'}
+            </Text>
+          </View>
+        )}
       </View>
-
-      <WatchAdCard placement="shop" />
 
       <Text variant="heading" style={styles.section}>
         {t('shop.coins')}
@@ -112,7 +122,25 @@ export default function Shop() {
           {t('shop.closed')}
         </Text>
       ) : null}
+      {shopOn && shop.isError ? (
+        <View style={styles.failed} testID="shop-load-failed">
+          <Text variant="body" color={colors.wrongInk} accessibilityLiveRegion="polite">
+            {t('shop.loadFailed')} {errorMessage(shop.error, t('error.network'))}
+          </Text>
+          <Button
+            label={t('error.retry')}
+            loading={shop.isFetching}
+            onPress={() => void shop.refetch()}
+            testID="shop-retry"
+          />
+        </View>
+      ) : null}
       <View style={styles.grid}>
+        {shopOn && shop.isPending
+          ? [0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} style={styles.packSkeleton} label={i === 0 ? t('shop.loading') : undefined} />
+            ))
+          : null}
         {shop.data?.packs.map((pack) => (
           <Pressable
             key={pack.sku}
@@ -122,11 +150,18 @@ export default function Shop() {
             onPress={() => void purchase(pack)}
             style={({ pressed }) => [
               styles.pack,
+              pack.sku === best && styles.packBest,
+              !canBuy && styles.unavailable,
               pressed && styles.pressed,
               buying === pack.sku && styles.busy,
             ]}
             testID={`pack-${pack.sku}`}
           >
+            {pack.sku === best ? (
+              <Text variant="label" color={colors.primaryInk} testID="best-value">
+                {t('shop.bestValue')}
+              </Text>
+            ) : null}
             <View style={styles.amountRow}>
               <Icon name="coin" size={22} color={colors.accentInk} />
               <Text style={styles.amount}>{pack.coins.toLocaleString('en-NG')}</Text>
@@ -135,21 +170,30 @@ export default function Shop() {
               {pack.bonus_pct > 0 ? t('shop.extra', { pct: pack.bonus_pct }) : ' '}
             </Text>
             <Text variant="heading">{prices[pack.sku] ?? `₦${pack.price_ngn.toLocaleString('en-NG')}`}</Text>
+            {/* Can't be bought yet (the web, or before the store answers): it says so on the pack. */}
+            {!canBuy ? <Text variant="caption">{t('shop.packSoon')}</Text> : null}
           </Pressable>
         ))}
       </View>
       {note ? (
-        <Text variant="body" align="center" accessibilityLiveRegion="polite" testID="shop-note">
+        <Text variant="body" accessibilityLiveRegion="polite" testID="shop-note">
           {note}
         </Text>
       ) : shopOn && !canBuy && shop.data ? (
-        <Text variant="bodySoft" align="center" testID="shop-soon">
+        <Text variant="bodySoft" testID="shop-soon">
           {PLATFORM === 'web' ? t('shop.soonWeb') : t('shop.soonApp')}
         </Text>
       ) : null}
-      <Text variant="caption" align="center">
-        {t('shop.noCash')}
-      </Text>
+      {/* Below the packs, so it never pushes them down as it loads. */}
+      <WatchAdCard placement="shop" />
+      <Text variant="caption">{t('shop.noCash')}</Text>
+      <Button
+        label={t('shop.help')}
+        variant="link"
+        size="medium"
+        onPress={() => router.push('/help')}
+        testID="shop-help"
+      />
     </Screen>
   );
 }
@@ -179,6 +223,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  balanceSkeleton: { width: 96, height: 36, borderRadius: radius.pill },
+  packBest: { borderColor: colors.primary },
+  unavailable: { opacity: 0.6 },
+  packSkeleton: { flexBasis: '45%', flexGrow: 1, height: 118, borderRadius: radius.card },
+  failed: { gap: 12 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   amount: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: colors.ink },
   extra: { minHeight: 20 },

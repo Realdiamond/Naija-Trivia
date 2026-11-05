@@ -20,18 +20,27 @@ import type {
 } from '@sheyyousabi/shared-types';
 import { API_URL, forgetSeat } from './api';
 import { category } from './categories';
-import { colourFor, initial } from './Join';
+import { colourFor, initial, Placeholder } from './Join';
 import { PLAY_STORE, whatsapp } from './links';
 
 const ENDINGS: Record<number, string> = {
   4000: 'This room has closed.',
   4001: 'The host removed you from this room.',
   4002: 'You opened this room somewhere else.',
-  4003: 'Your seat has expired. Open the link again to rejoin.',
+  4003: 'Your seat has expired.',
   4004: 'This room is full or locked.',
 };
 
-export function Room({ seat, onLeave }: { seat: PartySeat; onLeave: () => void }) {
+export function Room({
+  seat,
+  onLeave,
+  onRejoin,
+}: {
+  seat: PartySeat;
+  onLeave: () => void;
+  /** Back to the Join screen for a new seat, after the connection or the seat was lost. */
+  onRejoin: () => void;
+}) {
   const [view, dispatch] = useReducer(partyReducer, initialPartyView);
   const socket = useRef<PartySocket | null>(null);
 
@@ -56,10 +65,24 @@ export function Room({ seat, onLeave }: { seat: PartySeat; onLeave: () => void }
 
   if (view.status === 'closed') {
     const code = view.end?.code ?? 0;
+    // Lost the connection, or the seat expired: the room may still be on, so offer a way back in.
+    const canRejoin = code === 4003 || !ENDINGS[code];
     return (
       <main class="page dark center">
         <h1 data-testid="party-ended">{ENDINGS[code] ?? 'We lost the connection to the room.'}</h1>
-        <a class="button accent" href="/">
+        {canRejoin ? (
+          <button
+            class="button accent"
+            onClick={() => {
+              forgetSeat(seat.code);
+              onRejoin();
+            }}
+            data-testid="party-rejoin"
+          >
+            Join again
+          </button>
+        ) : null}
+        <a class={canRejoin ? 'button ghost' : 'button accent'} href="/">
           Play Shey You Sabi? in your browser
         </a>
         <a class="button ghost" href={PLAY_STORE}>
@@ -69,7 +92,13 @@ export function Room({ seat, onLeave }: { seat: PartySeat; onLeave: () => void }
     );
   }
   const room = view.room;
-  if (!room || !view.you) return <main class="page dark center">Connecting to the room…</main>;
+  if (!room || !view.you) {
+    return (
+      <main class="page dark">
+        <Placeholder label="Connecting to the room…" />
+      </main>
+    );
+  }
 
   const isHost = view.you.id === room.host_id;
   const plays = room.players.some((p) => p.id === view.you!.id);
@@ -111,8 +140,14 @@ export function Room({ seat, onLeave }: { seat: PartySeat; onLeave: () => void }
   }
   return (
     <>
+      {/* Above the page, pushing it down, so it hides neither Start and the answers nor the
+          Leave button (UX audit L24). */}
+      {view.status === 'reconnecting' ? (
+        <div class="banner" role="status">
+          Connection lost. Trying again…
+        </div>
+      ) : null}
       {screen}
-      {view.status === 'reconnecting' ? <div class="banner">Connection lost. Trying again…</div> : null}
       <Toast toast={view.toast} />
     </>
   );
@@ -154,9 +189,28 @@ function useTimeLeft(endsAt: number, serverNow: () => number): number {
   return endsAt === 0 ? 0 : left;
 }
 
+/**
+ * A button that asks the room to move on (Start, Play again) and waits for it: busy from the tap
+ * until the room answers with an error, or a few seconds pass with no answer (UX audit L23).
+ * When the room does move on, the screen with the button goes.
+ */
+function useWaiting(error: unknown, ms = 8000): [boolean, () => void] {
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    setWaiting(false);
+  }, [error]);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setWaiting(false), ms);
+    return () => clearTimeout(timer);
+  }, [waiting, ms]);
+  return [waiting, () => setWaiting(true)];
+}
+
+/** The first letter of a name; the name sits beside it, so screen readers skip it (UX audit L34). */
 function Avatar({ name }: { name: string }) {
   return (
-    <span class="face" style={{ background: colourFor(name) }}>
+    <span class="face" style={{ background: colourFor(name) }} aria-hidden="true">
       {initial(name)}
     </span>
   );
@@ -177,13 +231,34 @@ function Lobby({
 }) {
   const host = room.players.find((p) => p.id === room.host_id);
   const connected = room.players.filter((p) => p.connected).length;
+  // Leaving and removing someone both ask first, right where they were tapped.
+  const [leaving, setLeaving] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [starting, waitToStart] = useWaiting(view.error);
   const message = `Join my Shey You Sabi? party! Room ${room.code}: ${room.link}`;
   return (
     <main class="page">
       <header class="lobby-head">
-        <button class="close" aria-label="Leave the room" onClick={onLeave}>
+        <button class="close" aria-label="Leave the room" onClick={() => setLeaving(true)}>
           ×
         </button>
+        {leaving ? (
+          <div class="confirm" role="alertdialog" aria-label="Leave the room?">
+            <p>
+              {isHost
+                ? 'Leave the room? You are the host: someone else becomes the host.'
+                : 'Leave the room? You can come back with the link while it is open.'}
+            </p>
+            <div class="row-buttons">
+              <button class="button small" onClick={onLeave} data-testid="party-leave-confirm">
+                Leave
+              </button>
+              <button class="button ghost small" onClick={() => setLeaving(false)}>
+                Stay
+              </button>
+            </div>
+          </div>
+        ) : null}
         <p class="overline gold">Room code</p>
         <p class="code" data-testid="party-code">
           {room.code}
@@ -192,7 +267,13 @@ function Lobby({
           {room.settings.questions} questions · {room.settings.timer_s} s
           {room.settings.wahala ? ' · Wahala Round on' : ''}
         </p>
-        <a class="button accent" href={whatsapp(message)} target="_blank" rel="noopener">
+        {/* For the host, Start below is the one filled button; for players, inviting is. */}
+        <a
+          class={isHost ? 'button ghost' : 'button accent'}
+          href={whatsapp(message)}
+          target="_blank"
+          rel="noopener"
+        >
           Invite on WhatsApp
         </a>
       </header>
@@ -208,15 +289,31 @@ function Lobby({
                 {p.name}
                 {p.id === view.you?.id ? ' (you)' : ''}
                 {p.id === room.host_id ? <span class="soft small"> · Host</span> : null}
+                {/* Faded and said in words: they dropped out and may come back (UX audit L22). */}
+                {p.connected ? null : <span class="soft small"> · Away</span>}
               </span>
               {isHost && p.id !== view.you?.id ? (
-                <button
-                  class="x"
-                  aria-label={`Remove ${p.name}`}
-                  onClick={() => send({ type: 'kick', player_id: p.id })}
-                >
-                  ×
-                </button>
+                removing === p.id ? (
+                  <span class="row-buttons" role="alertdialog" aria-label={`Remove ${p.name}?`}>
+                    <button
+                      class="button danger small"
+                      onClick={() => {
+                        setRemoving(null);
+                        send({ type: 'kick', player_id: p.id });
+                      }}
+                      data-testid={`party-kick-confirm-${p.name}`}
+                    >
+                      Remove
+                    </button>
+                    <button class="button plain small" onClick={() => setRemoving(null)}>
+                      Keep
+                    </button>
+                  </span>
+                ) : (
+                  <button class="x" aria-label={`Remove ${p.name}`} onClick={() => setRemoving(p.id)}>
+                    ×
+                  </button>
+                )
               ) : null}
             </li>
           ))}
@@ -224,13 +321,22 @@ function Lobby({
         {isHost ? (
           <>
             {view.error ? <p class="error">{view.error.message}</p> : null}
+            {connected < PARTY_MIN_PLAYERS ? (
+              <p class="soft small center-text" data-testid="party-start-why">
+                It starts once {PARTY_MIN_PLAYERS} players are in.
+              </p>
+            ) : null}
             <button
               class="button"
-              disabled={connected < PARTY_MIN_PLAYERS}
-              onClick={() => send({ type: 'start' })}
+              disabled={connected < PARTY_MIN_PLAYERS || starting}
+              aria-busy={starting}
+              onClick={() => {
+                waitToStart();
+                send({ type: 'start' });
+              }}
               data-testid="party-start"
             >
-              Start game →
+              {starting ? 'Starting…' : 'Start game →'}
             </button>
           </>
         ) : (
@@ -318,11 +424,18 @@ function Question({
             key={i}
             class={view.chosen === i ? 'option chosen' : locked ? 'option faded' : 'option'}
             disabled={!plays || locked || left === 0}
+            aria-pressed={view.chosen === i}
             onClick={() => onAnswer(q, i)}
             data-testid={`option-${i}`}
           >
             <span class="letter">{LETTERS[i]}</span>
-            {option}
+            <span class="grow">{option}</span>
+            {/* Said in words as well as the green, until the answer shows (UX audit L35). */}
+            {view.chosen === i ? (
+              <span class="pick-tag" data-testid="your-pick">
+                Your pick
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -424,6 +537,7 @@ function Podium({
 }) {
   const podium = view.podium!;
   const winner = podium.ranking[0];
+  const [again, waitForAgain] = useWaiting(view.error);
   const text = `${winner?.name ?? 'Someone'} won our Shey You Sabi? party! Join the next game in room ${code}: ${podium.share_url}`;
   return (
     <main class="page dark">
@@ -451,16 +565,31 @@ function Podium({
         ))}
       </ol>
       <div class="stack">
-        <a class="button accent" href={whatsapp(text)} target="_blank" rel="noopener">
+        {/* The host's Play again comes first and is the one filled button; sharing is an outline. */}
+        {isHost && view.error ? <p class="error">{view.error.message}</p> : null}
+        {isHost ? (
+          <button
+            class="button"
+            disabled={again}
+            aria-busy={again}
+            onClick={() => {
+              waitForAgain();
+              onAgain();
+            }}
+            data-testid="party-again"
+          >
+            {again ? 'Starting…' : 'Play again'}
+          </button>
+        ) : null}
+        <a
+          class={isHost ? 'button ghost' : 'button accent'}
+          href={whatsapp(text)}
+          target="_blank"
+          rel="noopener"
+        >
           Share the result
         </a>
-        {isHost ? (
-          <button class="button" onClick={onAgain} data-testid="party-again">
-            Play again
-          </button>
-        ) : (
-          <p class="soft small center-text">Waiting for the host to start another game.</p>
-        )}
+        {!isHost ? <p class="soft small center-text">Waiting for the host to start another game.</p> : null}
         <div class="next">
           <p class="strong">Enjoyed it? Keep the trivia going.</p>
           <a class="button ghost" href={PLAY_STORE} data-testid="get-app">

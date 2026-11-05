@@ -21,5 +21,9 @@ export function App() {
       </main>
     );
   }
-  return seat ? <Room seat={seat} onLeave={() => setSeat(null)} /> : <Join code={code} onSeat={setSeat} />;
+  return seat ? (
+    <Room seat={seat} onLeave={() => setSeat(null)} onRejoin={() => setSeat(null)} />
+  ) : (
+    <Join code={code} onSeat={setSeat} />
+  );
 }

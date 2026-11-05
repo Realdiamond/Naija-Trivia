@@ -4,11 +4,13 @@
  * (step 2.7b), and every staff look at them. Opening this page, and each tab, is itself logged.
  */
 import Link from 'next/link';
-import type {
-  AdminAuditResponse,
-  AdminProfile,
-  AdminTimelineResponse,
-  AdminUserSummary,
+import {
+  ADMIN_GRANT_DAILY_LIMIT,
+  SUPPORT_GRANT_DAILY_LIMIT,
+  type AdminAuditResponse,
+  type AdminProfile,
+  type AdminTimelineResponse,
+  type AdminUserSummary,
 } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../../lib/api';
 import { describeEvent, duration, groupSessions, watDateTime, watTime } from '../../../../lib/format';
@@ -30,13 +32,14 @@ export default async function User360({
   const me = await adminApi<AdminProfile>('/admin/me');
   const tabs: Array<[Tab, string]> = [
     ['summary', 'Summary'],
+    // Second, not eighth: the support team's main tab, in view on a phone without scrolling.
+    ['support', 'Support'],
     ['timeline', 'Timeline'],
     ['sessions', 'Sessions & time'],
     ['matches', 'Matches'],
     ['money', 'Money'],
     ['safety', 'Safety'],
     ['devices', 'Devices & consent'],
-    ['support', 'Support'],
     ...(me.permissions.includes('audit.view')
       ? ([['history', 'Admin history']] as Array<[Tab, string]>)
       : []),
@@ -141,6 +144,12 @@ export default async function User360({
         <SupportTab
           userId={user.id}
           canAct={me.permissions.includes('players.support')}
+          // The server's limit for this staff member, shown by the coin box (UX audit L50).
+          coinLimit={
+            me.roles.includes('owner') || me.roles.includes('admin')
+              ? ADMIN_GRANT_DAILY_LIMIT
+              : SUPPORT_GRANT_DAILY_LIMIT
+          }
           canLogDsar={
             me.permissions.includes('players.support') || me.permissions.includes('compliance.view')
           }

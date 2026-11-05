@@ -27,8 +27,25 @@ export default function TasteResult() {
         ? t('taste.result.good')
         : t('taste.result.low');
 
+  // The way on is pinned to the bottom, where the thumb is, rather than under the score and the
+  // three facts, where it was often below the fold.
+  const footer =
+    status === 'account' ? (
+      <Button label={t('taste.result.continue')} onPress={() => router.replace('/')} />
+    ) : (
+      <>
+        <SignInOptions />
+        <Button
+          label={t('taste.result.later')}
+          variant="link"
+          onPress={() => router.replace('/home')}
+          testID="later"
+        />
+      </>
+    );
+
   return (
-    <Screen>
+    <Screen footer={footer}>
       <View style={styles.hero}>
         <View style={styles.circle} testID="taste-score">
           <Text style={styles.circleScore} color={colors.white}>
@@ -71,23 +88,10 @@ export default function TasteResult() {
         ))}
       </View>
 
-      {status === 'account' ? (
-        <Button
-          label={t('taste.result.continue')}
-          onPress={() => router.replace('/')}
-          style={styles.continue}
-        />
-      ) : (
+      {status === 'account' ? null : (
         <View style={styles.save}>
           <Text variant="heading">{t('taste.result.save')}</Text>
           <Text variant="bodySoft">{t('taste.result.saveNote')}</Text>
-          <SignInOptions />
-          <Button
-            label={t('taste.result.later')}
-            variant="link"
-            onPress={() => router.replace('/home')}
-            testID="later"
-          />
         </View>
       )}
     </Screen>
@@ -125,5 +129,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     backgroundColor: colors.accentTint,
   },
-  continue: { marginTop: 24 },
 });

@@ -28,6 +28,7 @@ import {
 } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { BarList, DayBars, HourHeatmap, ShareCurve } from '../../../lib/charts';
+import { watDay } from '../../../lib/format';
 
 const TITLES: Record<AnalyticsBoard, string> = {
   engagement: 'Engagement & time',
@@ -198,7 +199,7 @@ function Growth({ b }: { b: GrowthBoard }) {
                 .slice(0, 14)
                 .map((d) => (
                   <tr key={d.day}>
-                    <td>{d.day}</td>
+                    <td>{watDay(d.day)}</td>
                     <td>{n(d.new_players)}</td>
                     <td>{n(d.android)}</td>
                     <td>{n(d.ios)}</td>
@@ -865,6 +866,8 @@ export default async function Analytics({
     window?: string;
     version?: string;
     segment?: string;
+    /** Set when a CSV download was refused: the reason, shown by the download form. */
+    export_error?: string;
   }>;
 }) {
   const asked = await searchParams;
@@ -895,22 +898,42 @@ export default async function Analytics({
       : {};
   const query = new URLSearchParams({ ...filters, ...funnel }).toString();
 
+  const link = (params: Record<string, string>) => `/analytics?${new URLSearchParams(params).toString()}`;
   let data: AnalyticsResponse;
   try {
     data = await adminApi<AnalyticsResponse>(routes.admin.analytics(board, query ? `?${query}` : ''));
   } catch (e) {
+    // Refused filters (say, dates the wrong way round): keep the page's frame, say what was wrong,
+    // and offer a way back, rather than a page with one line on it.
     return (
-      <p className="error">{e instanceof AdminApiError ? e.message : 'Could not load the dashboard.'}</p>
+      <>
+        <h1>Analytics</h1>
+        <nav className="tabs" aria-label="Dashboards">
+          {boards.map((b) => (
+            <Link key={b} href={link({ board: b })} aria-current={b === board ? 'page' : undefined}>
+              {TITLES[b]}
+            </Link>
+          ))}
+        </nav>
+        <p className="error" role="alert" data-testid="analytics-error">
+          {e instanceof AdminApiError ? e.message : 'Could not load the dashboard.'}
+        </p>
+        <p>
+          <Link href={link({ board })} data-testid="analytics-clear">
+            Clear the filters
+          </Link>{' '}
+          to see this dashboard with its usual dates.
+        </p>
+      </>
     );
   }
-  const link = (params: Record<string, string>) => `/analytics?${new URLSearchParams(params).toString()}`;
 
   return (
     <>
       <div>
         <h1>Analytics</h1>
         <p className="muted">
-          {data.from} to {data.to} (WAT)
+          {watDay(data.from)} to {watDay(data.to)} (WAT)
           {data.platform === 'all' ? '' : ` · ${PLATFORMS.find(([p]) => p === data.platform)![1]}`}
           {data.version ? ` · version ${data.version}` : ''}
           {data.segment
@@ -987,27 +1010,38 @@ export default async function Analytics({
             {asked.segment ? <input type="hidden" name="segment" value={asked.segment} /> : null}
           </>
         )}
-        <button type="submit">Show</button>
+        {/* The main button here; the download is folded away below it (UX audit L49). */}
+        <button type="submit" className="primary">
+          Show
+        </button>
       </form>
-      <form className="inline filters" method="get" action="/analytics/export" data-testid="export-board">
-        <input type="hidden" name="board" value={board} />
-        {Object.entries({ ...filters, ...funnel }).map(([key, value]) => (
-          <input key={key} type="hidden" name={key} value={value} />
-        ))}
-        <label>
-          Why export it?
-          <input
-            name="reason"
-            required
-            minLength={5}
-            maxLength={200}
-            size={28}
-            placeholder="Weekly KPI pack"
-          />
-        </label>
-        <button type="submit">Download CSV</button>
-        <span className="muted small">With your name on it, and logged.</span>
-      </form>
+      {asked.export_error ? (
+        <p className="error" role="alert" data-testid="export-error">
+          The download didn&apos;t work: {asked.export_error}
+        </p>
+      ) : null}
+      <details className="export" open={Boolean(asked.export_error)}>
+        <summary data-testid="export-open">Download…</summary>
+        <form className="inline filters" method="get" action="/analytics/export" data-testid="export-board">
+          <input type="hidden" name="board" value={board} />
+          {Object.entries({ ...filters, ...funnel }).map(([key, value]) => (
+            <input key={key} type="hidden" name={key} value={value} />
+          ))}
+          <label>
+            Why export it?
+            <input
+              name="reason"
+              required
+              minLength={5}
+              maxLength={200}
+              size={28}
+              placeholder="Weekly KPI pack"
+            />
+          </label>
+          <button type="submit">Download CSV</button>
+          <span className="muted small">With your name on it, and logged.</span>
+        </form>
+      </details>
       {!filtered && (asked.version || asked.segment) ? (
         <p className="muted small">
           The app version and segment narrow Engagement, Growth, Retention, Funnels and Tech health; this

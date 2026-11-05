@@ -22,10 +22,11 @@ export default async function Support({ searchParams }: { searchParams: Promise<
         <h1>Support</h1>
         <p className="muted">
           Messages from the app&apos;s Help screen, with the player&apos;s app and device.{' '}
+          {/* Plain words: no setting names or document numbers (UX audit L47). */}
           {queue.inbox
-            ? 'Each one is emailed to the helpdesk too: answer there, or here for the player to read in the app.'
-            : 'SUPPORT_INBOX is not set, so they are only here: answer here for the player to read in the app.'}{' '}
-          First answer within 24 hours, a lost purchase within 4 in working hours (doc 16).
+            ? 'Each one also goes to the helpdesk by email: answer there, or here for the player to read in the app.'
+            : 'They are not sent to an email helpdesk yet, so answer here: the player reads it in the app.'}{' '}
+          Answer within 24 hours, and a lost purchase within 4 working hours.
         </p>
       </div>
       <nav className="tabs">

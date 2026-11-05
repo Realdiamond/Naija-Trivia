@@ -3,8 +3,8 @@
  * week's Daily points (resets Monday) or today's Daily. Guests and 13–17s show without a name.
  */
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Redirect, router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { routes, type LeaderboardEntry, type LeaderboardScope, type Me } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
@@ -15,6 +15,7 @@ import { useT } from '../i18n';
 import { Avatar, InitialAvatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, fonts, radius } from '../ui/theme';
 
@@ -31,6 +32,8 @@ export default function Leaderboards() {
   const [period, setPeriod] = useState<Period>('week');
   const today = useDailyToday(signedIn && period === 'daily');
   const board = useLeaderboard(period, scope, period === 'daily' ? today.data?.id : undefined);
+  // Only today's board needs today's Daily; a failed lookup doesn't spoil the week's.
+  const todayFailed = period === 'daily' && today.isError;
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
 
@@ -50,6 +53,13 @@ export default function Leaderboards() {
     if (guestFriends) return t('lb.friendsGuest');
     if (scope === 'state' && data?.state === null) return t('lb.noState');
     return data?.me === null ? t('lb.notPlayed') : t('lb.empty');
+  };
+  // One button that fills the empty board: sign up, set a state, or play the Daily.
+  const emptyAction = (): { label: string; go: () => void } => {
+    if (guestFriends) return { label: t('home.saveButton'), go: () => router.push('/sign-in') };
+    if (scope === 'state' && data?.state === null)
+      return { label: t('lb.setState'), go: () => router.push('/profile') };
+    return { label: t('lb.playDaily'), go: () => router.push('/daily/play') };
   };
 
   return (
@@ -81,13 +91,26 @@ export default function Leaderboards() {
       />
 
       {board.isLoading || (period === 'daily' && today.isLoading) ? (
-        <ActivityIndicator style={styles.loading} color={colors.primary} size="large" />
-      ) : board.isError || today.isError ? (
+        <View style={styles.skeletons}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} style={styles.skeletonRow} label={i === 0 ? t('common.loading') : undefined} />
+          ))}
+        </View>
+      ) : board.isError || todayFailed ? (
         <View style={styles.empty}>
           <Text variant="body" align="center">
-            {errorMessage(board.error ?? today.error, t('error.network'))}
+            {errorMessage(board.error ?? (todayFailed ? today.error : null), t('error.network'))}
           </Text>
-          <Button label={t('error.retry')} variant="outline" onPress={() => void board.refetch()} />
+          <Button
+            label={t('error.retry')}
+            variant="outline"
+            // Today's board needs today's Daily first: reload whichever failed (UX audit L31).
+            onPress={() => {
+              if (todayFailed) void today.refetch();
+              if (board.isError) void board.refetch();
+            }}
+            testID="lb-retry"
+          />
         </View>
       ) : data && data.entries.length > 0 && !guestFriends ? (
         <View testID="lb-list">
@@ -103,15 +126,21 @@ export default function Leaderboards() {
             </>
           ) : null}
           {onlyYou ? (
-            <Text variant="bodySoft" align="center" style={styles.empty}>
-              {t('lb.friendsEmpty')}
-            </Text>
+            <>
+              <Text variant="bodySoft" style={styles.empty}>
+                {t('lb.friendsEmpty')}
+              </Text>
+              <Button label={t('lb.challenge')} variant="outline" onPress={() => router.push('/challenge')} />
+            </>
           ) : null}
         </View>
       ) : (
-        <Text variant="bodySoft" align="center" style={styles.empty} testID="lb-empty">
-          {emptyText()}
-        </Text>
+        <View style={styles.emptyBox}>
+          <Text variant="bodySoft" style={styles.empty} testID="lb-empty">
+            {emptyText()}
+          </Text>
+          <Button label={emptyAction().label} onPress={emptyAction().go} testID="lb-empty-action" />
+        </View>
       )}
     </Screen>
   );
@@ -169,7 +198,7 @@ function Segments({
             style={[styles.segment, small && styles.segmentSmall, active && styles.segmentActive]}
             testID={`${testPrefix}-${item.key}`}
           >
-            <Text variant="label" numberOfLines={1} color={active ? colors.ink : colors.inkSoft}>
+            <Text variant="label" numberOfLines={1} color={active ? colors.white : colors.inkSoft}>
               {item.label}
             </Text>
           </Pressable>
@@ -180,6 +209,7 @@ function Segments({
 }
 
 const styles = StyleSheet.create({
+  emptyBox: { gap: 12 },
   content: { gap: 14, paddingBottom: 24 },
   header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   title: { flexShrink: 1 },
@@ -196,19 +226,15 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 0,
     flexBasis: 'auto',
-    paddingVertical: 8,
+    // At least 44 px tall (the Week / Today switch was 36).
+    paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: radius.pill,
   },
-  segmentActive: {
-    backgroundColor: colors.surface,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  loading: { marginTop: 48 },
+  // Filled green with white text, so the choice is clear (not a white pill on sand, 1.16:1).
+  segmentActive: { backgroundColor: colors.primary },
+  skeletons: { gap: 8, marginTop: 16 },
+  skeletonRow: { height: 56, borderRadius: 12 },
   empty: { marginTop: 32, gap: 16 },
   row: {
     flexDirection: 'row',

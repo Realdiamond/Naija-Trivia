@@ -96,6 +96,16 @@ export const AdminQuestionRow = z.object({
   correct_rate: z.number().nullable(),
   open_reports: z.number().int(),
   updated_at: z.iso.datetime(),
+  /** Enough to review it on the list itself: the answers, the fact and the source. */
+  options: z.array(z.string()),
+  correct_index: z.number().int().nullable(),
+  numeric_answer: z.number().nullable(),
+  fact: z.string().nullable(),
+  source_url: z.string().nullable(),
+  region_tag: z.string().nullable(),
+  valid_until: z.string().nullable(),
+  /** What this staff member may do to it now, as on its own page. */
+  allowed_actions: z.array(QuestionAction),
 });
 export type AdminQuestionRow = z.infer<typeof AdminQuestionRow>;
 

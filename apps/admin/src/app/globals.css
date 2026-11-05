@@ -1,4 +1,30 @@
 /* Shey You Sabi? Admin (mockups 31 and 32): the game's colours on a calmer, denser layout. */
+/*
+ * Nunito, the game's font, served with the console (UX audit L40): before, the stylesheet named it
+ * but nothing loaded it, so the font changed from one computer to the next. One variable file
+ * covers every weight; the second adds the rest of Latin, including the naira sign.
+ * Licence: public/fonts/OFL.txt.
+ */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/nunito-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 :root {
   --primary: #008751;
   --primary-ink: #006b40;
@@ -11,7 +37,8 @@
   --bg: #f6f4ee;
   --surface: #ffffff;
   --border: #e8e2d2;
-  --border-strong: #d9d1be;
+  /* Outlines of buttons and fields: 3.8:1 on white, so they can be seen (WCAG 1.4.11). */
+  --border-strong: #8a8270;
   --wrong: #b3191c;
   --wrong-tint: #fde8e8;
   --night: #14231b;
@@ -38,8 +65,13 @@ a {
   color: var(--primary-ink);
 }
 :focus-visible {
-  outline: 3px solid var(--accent);
+  /* Dark ink: 16:1 on white and on the page (the orange was 2.6:1). */
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
+}
+/* The top bar is dark: there the ring is white, or it couldn't be seen. */
+.topbar :focus-visible {
+  outline-color: #fff;
 }
 h1,
 h2,
@@ -74,12 +106,32 @@ h2 {
 .search {
   flex: 1;
   max-width: 640px;
+  display: flex;
+  gap: 6px;
+}
+.search button {
+  flex: none;
+  width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid #9aa79f;
+  background: #22332a;
+  color: #fff;
+  cursor: pointer;
+}
+.search button:hover {
+  background: #2d4236;
 }
 .search input {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   padding: 10px 14px;
   border-radius: 10px;
-  border: 1px solid #2c3d33;
+  border: 1px solid #9aa79f;
   background: #22332a;
   color: #fff;
   font: inherit;
@@ -99,27 +151,75 @@ h2 {
 }
 .shell {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 232px 1fr;
+  align-items: start;
   min-height: calc(100vh - 62px);
 }
+/* The sidebar: grouped sections, sticky so it stays in view on long pages. */
 .nav {
-  padding: 20px 12px;
+  position: sticky;
+  top: 0;
+  align-self: stretch;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 16px 12px 24px;
   border-right: 1px solid var(--border);
   background: var(--surface);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 14px;
+}
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-heading {
+  margin: 0 0 4px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* More: the pages used least, folded under the other groups (UX audit L36). */
+.nav-more summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nav-more summary::-webkit-details-marker {
+  display: none;
+}
+.nav-more summary::after {
+  content: '▸';
+  font-size: 14px;
+}
+.nav-more[open] summary::after {
+  content: '▾';
 }
 .nav a {
-  padding: 10px 14px;
+  padding: 9px 14px;
   border-radius: 10px;
   color: var(--ink);
   text-decoration: none;
   font-weight: 700;
 }
+.nav a:hover {
+  background: var(--bg);
+}
 .nav a[aria-current='page'] {
   background: var(--primary-tint);
   color: var(--primary-ink);
+}
+/* The phone's "Menu" button and the shade behind the open drawer; hidden on wide screens. */
+.nav-toggle,
+.nav-backdrop,
+.nav-close {
+  display: none;
 }
 .main {
   padding: 24px 32px;
@@ -248,7 +348,7 @@ button.primary,
 }
 button.danger {
   color: var(--wrong);
-  border-color: #f0b8b9;
+  border-color: #d46a6d;
 }
 button:disabled {
   opacity: 0.5;
@@ -287,6 +387,23 @@ form.inline {
   padding: 10px 14px;
   border-radius: 10px;
 }
+/* Plain news, neither success nor a problem (UX audit L46). */
+.notice {
+  margin: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.warn-note {
+  margin: 0;
+  color: #7a3d00;
+  background: #fff1df;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+}
 
 .session {
   display: flex;
@@ -321,9 +438,15 @@ form.inline {
 .login {
   max-width: 420px;
   margin: 12vh auto;
+  /* Side room on phones, so nothing touches the edges. */
+  padding: 0 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.google-host {
+  width: 100%;
+  max-width: 400px;
 }
 
 /* Content module (step 2.6a): the question editor, its side panel and the reports queue. */
@@ -402,7 +525,7 @@ textarea {
 .split .bar span {
   display: block;
   height: 100%;
-  background: var(--border-strong);
+  background: #d9d1be;
 }
 .split .bar span.right {
   background: var(--primary);
@@ -424,6 +547,271 @@ textarea {
 .qtext {
   font-weight: 700;
   font-size: 16px;
+}
+
+/* The question bank as review cards (like the question review page). */
+.cat-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.cat-chips a {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cat-chips a[aria-current='page'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.qcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 14px;
+}
+.qcard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.qcard.s-in_review {
+  border-color: #f2c48d;
+}
+.qcard.s-suspended,
+.qcard.s-retired {
+  opacity: 0.88;
+}
+.qcard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.qcard-meta .mono {
+  color: var(--ink);
+}
+.chip {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-weight: 700;
+}
+.chip.warn {
+  background: #fff1e0;
+  border-color: #f2c48d;
+  color: #9a4d00;
+}
+.difficulty {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pill {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--muted);
+}
+.pill.p-live,
+.pill.p-approved {
+  background: var(--primary-tint);
+  color: var(--primary-ink);
+}
+.pill.p-in_review {
+  background: #fff1e0;
+  color: #9a4d00;
+}
+.pill.p-suspended {
+  background: var(--wrong-tint);
+  color: var(--wrong);
+}
+.qcard-text {
+  font-size: 17px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.qcard-text a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.qcard-text a:hover {
+  text-decoration: underline;
+}
+.qcard-opts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.qcard-opts li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.qcard-opts .k {
+  flex: none;
+  min-width: 52px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.qcard-opts li.right {
+  background: var(--primary-tint);
+  border-color: #b9dfc9;
+  font-weight: 800;
+}
+.qcard-opts li.right .k {
+  color: var(--primary-ink);
+}
+.qcard-fact {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.qcard-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.qcard-note {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.qcard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Suspend and Retire, kept away from Approve and Publish (UX audit H7). */
+/* Analytics' Download…: folded until asked for (UX audit L49). */
+.export summary {
+  display: inline-flex;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 800;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+}
+.export summary::-webkit-details-marker {
+  display: none;
+}
+.export[open] summary {
+  margin-bottom: 10px;
+}
+.qcard-more summary {
+  display: inline-flex;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 800;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+}
+.qcard-more summary::-webkit-details-marker {
+  display: none;
+}
+.qcard-more summary::after {
+  content: ' ▾';
+}
+.qcard-more[open] summary::after {
+  content: ' ▴';
+}
+.qcard-more-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.out-of-game {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.out-of-game p {
+  margin: 0;
+}
+.confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 2px solid #f0b8b9;
+  background: var(--wrong-tint);
+}
+.confirm p {
+  margin: 0;
+}
+/* Says what an action did, and stays when its card leaves the tab. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 10px 10px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+}
+.toast button {
+  background: transparent;
+  color: #fff;
+  border-color: #fff;
+  padding: 6px 12px;
+}
+.toast .toast-close {
+  border: 0;
+  font-size: 22px;
+  line-height: 1;
+  min-width: 44px;
+  min-height: 44px;
+}
+.toast-error {
+  color: var(--gold);
 }
 
 /* Overview and Live (step 2.7a, mockup 31) */
@@ -480,6 +868,8 @@ textarea {
 }
 .chart .line.last-week {
   stroke: var(--accent);
+  /* Dashed, so the two lines differ by more than colour (UX audit L41). */
+  stroke-dasharray: 8 6;
 }
 .chart .bar {
   fill: #2e9a63;
@@ -502,7 +892,8 @@ textarea {
   background: var(--primary);
 }
 .legend .key.last-week {
-  background: var(--accent);
+  background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 10px);
+  width: 22px;
 }
 .barlist {
   list-style: none;
@@ -567,6 +958,19 @@ textarea {
   align-items: center;
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
+}
+/* A table row that opens its page from anywhere on it (UX audit L48). */
+tr.row-link {
+  cursor: pointer;
+}
+tr.row-link:hover {
+  background: var(--bg);
+}
+.queue-count {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 .segmented {
   display: flex;
@@ -652,7 +1056,8 @@ fieldset.choices label {
   margin-top: 18px;
 }
 
-/* On a phone (doc 18 §17: Overview and Live usable on a phone): one column, the menu scrolls sideways. */
+/* On a phone (doc 18 §17: Overview and Live usable on a phone): one column, and the sidebar is a
+   drawer behind the Menu button. */
 @media (max-width: 760px) {
   .topbar {
     flex-wrap: wrap;
@@ -666,15 +1071,81 @@ fieldset.choices label {
   }
   .shell {
     grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .nav-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    width: 100%;
+    padding: 12px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 800;
+    text-align: left;
+    cursor: pointer;
+  }
+  .nav-toggle-icon {
+    font-size: 20px;
+    line-height: 1;
+  }
+  .nav-toggle-current {
+    font-weight: 700;
+    color: var(--primary-ink);
+  }
+  .nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(20, 35, 27, 0.45);
   }
   .nav {
-    flex-direction: row;
-    overflow-x: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-    padding: 8px 12px;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: min(290px, 84vw);
+    max-height: none;
+    padding: 20px 12px 32px;
+    box-shadow: 0 0 24px rgba(20, 35, 27, 0.25);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
   }
-  .nav a,
+  .nav.open {
+    transform: none;
+    visibility: visible;
+    /* Visible at once when opening, so focus can move into it straight away. */
+    transition: transform 0.2s ease;
+  }
+  .nav-close {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-end;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  body.drawer-open {
+    overflow: hidden;
+  }
   .tabs a {
     white-space: nowrap;
   }
@@ -688,6 +1159,16 @@ fieldset.choices label {
   .grid2,
   .charts {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* A question on a phone: what to do with it first, then the checks, then the editor. */
+  .qpage > .stack {
+    display: contents;
+  }
+  .qpage .qflow {
+    order: -2;
+  }
+  .qpage .qchecks {
+    order: -1;
   }
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -765,11 +1246,21 @@ label.check {
   padding: 2px;
   white-space: nowrap;
 }
+.heatmap-scroll {
+  overflow-x: auto;
+}
+.heatmap {
+  /* Room for a count in each of the 24 hours; narrower screens scroll sideways. */
+  min-width: 760px;
+}
 .heatmap td {
-  background: var(--primary);
   border: 1px solid var(--surface);
-  height: 18px;
+  height: 24px;
   padding: 0;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .filters {
   margin: 12px 0 4px;
@@ -778,4 +1269,196 @@ label.check {
   font-weight: 700;
   color: var(--ink);
   text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav {
+    transition: none;
+  }
+}
+
+/* Staff and roles: the roles someone has, then giving another one, folded away. */
+.small-heading {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.role-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+.role-info {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+details.grant summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--primary-ink);
+  padding: 6px 0;
+}
+.grant-form {
+  margin-top: 10px;
+  max-width: 460px;
+}
+
+/* Finger-sized targets on phones and touch screens (UX audit H11): at least 44 px tall, with
+   room between them, for buttons, fields, menu links, tabs, chips and ticks. */
+@media (max-width: 760px), (pointer: coarse) {
+  button,
+  .button,
+  input,
+  select,
+  .qcard-more summary,
+  .nav-more summary,
+  .export summary {
+    min-height: 44px;
+  }
+  textarea {
+    min-height: 88px;
+  }
+  .nav-group {
+    gap: 4px;
+  }
+  .nav a,
+  .tabs a,
+  .cat-chips a {
+    display: flex;
+    align-items: center;
+    /* A flex box drops the space before a count ("In review 5"), so the gap puts it back. */
+    gap: 0.3em;
+    min-height: 44px;
+  }
+  .cat-chips a {
+    padding: 0 14px;
+  }
+  .cat-chips {
+    gap: 8px;
+  }
+  details.grant summary {
+    padding: 13px 0;
+  }
+  .check {
+    min-height: 44px;
+  }
+  .check input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+}
+/* The right-answer pick beside each option: a 44 px box with a visible word, not a bare radio. */
+.pick {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 2px solid var(--border-strong);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.pick:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+  color: var(--primary-ink);
+}
+
+/* The grey outline while a page loads (UX audit M51). */
+.page-skeleton {
+  display: grid;
+  gap: 16px;
+}
+.skeleton {
+  border-radius: 10px;
+  background: #ece6d8;
+}
+.skeleton-title {
+  height: 34px;
+  width: 40%;
+}
+.skeleton-line {
+  height: 18px;
+  width: 70%;
+}
+.skeleton-card {
+  height: 140px;
+  border-radius: var(--radius);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Phones: body and table text at 16 px with room between lines, and chart labels that stay
+   readable when the 640-wide chart is shrunk to the screen (UX audit M58, M59). */
+@media (max-width: 760px) {
+  body {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  table,
+  td,
+  th,
+  label,
+  .small,
+  .qcard-fact,
+  .qcard-foot,
+  .history {
+    font-size: 15px;
+  }
+  .chart .axis {
+    font-size: 20px;
+  }
+}
+
+/* Player search results: a table on wide screens, one tappable card per player on phones. */
+.result-cards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.result-cards a {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+  min-height: 44px;
+}
+.result-cards li + li {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .result-cards {
+    display: block;
+  }
+  .result-table {
+    display: none;
+  }
+}
+
+/* Live: the reason box sits above the players it is needed for (UX audit M69). */
+.room-reason {
+  margin: 8px 0;
 }

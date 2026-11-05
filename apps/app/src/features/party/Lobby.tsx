@@ -4,7 +4,7 @@
  * once there are two players (UX §2.3).
  */
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Linking, StyleSheet, Switch, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PARTY_MIN_PLAYERS } from '@sheyyousabi/game-rules';
@@ -12,11 +12,13 @@ import type { PartyRoomState } from '@sheyyousabi/shared-types';
 import { trackEvent } from '../../analytics';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
-import { Icon } from '../../ui/icons';
+import { Dialog } from '../../ui/Dialog';
+import { IconButton } from '../../ui/IconButton';
 import { Text } from '../../ui/Text';
 import { colors, CONTENT_MAX_WIDTH, fonts, radius } from '../../ui/theme';
 import { PlayerAvatar, RoomQr, useKindLabel } from './parts';
 import type { PartyView } from './useParty';
+import { useWaiting } from './useWaiting';
 
 interface Props {
   room: PartyRoomState;
@@ -32,6 +34,10 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
   const t = useT();
   const kindLabel = useKindLabel();
   const [copied, setCopied] = useState(false);
+  // Leaving gives up the seat (and the host role), and removing someone can't be undone: both ask.
+  const [leaving, setLeaving] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [starting, waitToStart] = useWaiting(view.error);
   const connected = room.players.filter((p) => p.connected).length;
   const host = room.players.find((p) => p.id === room.host_id);
   const summary = t(room.settings.wahala ? 'party.summaryWahala' : 'party.summary', {
@@ -55,15 +61,14 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.column}>
           <View style={styles.topRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('party.leave')}
-              hitSlop={12}
-              onPress={onLeave}
+            <IconButton
+              icon="cross"
+              label={t('party.leave')}
+              color={colors.white}
+              size={28}
+              onPress={() => setLeaving(true)}
               testID="party-leave"
-            >
-              <Icon name="cross" color={colors.white} size={28} />
-            </Pressable>
+            />
             <Text variant="label" color={colors.white} numberOfLines={1} style={styles.summary}>
               {summary}
             </Text>
@@ -85,7 +90,8 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
           <View style={styles.shareRow}>
             <Button
               label={t('party.shareWhatsapp')}
-              variant="accent"
+              // For the host, Start below is the one filled button; for players, inviting is.
+              variant={isHost ? 'ghost-light' : 'accent'}
               size="medium"
               onPress={whatsapp}
               style={styles.grow}
@@ -112,7 +118,7 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
               <Switch
                 value={room.locked}
                 onValueChange={onLock}
-                trackColor={{ true: colors.primary, false: colors.borderStrong }}
+                trackColor={{ true: colors.primary, false: colors.inputBorder }}
                 accessibilityLabel={t('party.lock')}
                 testID="party-lock"
               />
@@ -133,18 +139,21 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
                   {p.id === view.you?.id ? ` (${t('party.you')})` : ''}
                 </Text>
                 <Text variant="caption" numberOfLines={1}>
+                  {/* Faded and said in words: they dropped out and may come back (UX audit L22).
+                      First, so a narrow card that cuts the line short still shows it. */}
+                  {p.connected ? '' : `${t('party.away')} · `}
                   {p.id === room.host_id ? `${t('party.host')} · ${kindLabel(p.kind)}` : kindLabel(p.kind)}
                 </Text>
               </View>
               {isHost && p.id !== view.you?.id ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('party.kick', { name: p.name })}
-                  hitSlop={10}
-                  onPress={() => onKick(p.id)}
-                >
-                  <Icon name="cross" size={20} color={colors.muted} />
-                </Pressable>
+                <IconButton
+                  icon="cross"
+                  label={t('party.kick', { name: p.name })}
+                  size={20}
+                  color={colors.muted}
+                  onPress={() => setRemoving({ id: p.id, name: p.name })}
+                  testID={`party-kick-${p.name}`}
+                />
               ) : null}
             </View>
           ))}
@@ -173,11 +182,41 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
             label={t('party.start')}
             trailingIcon="arrow-right"
             disabled={connected < PARTY_MIN_PLAYERS}
-            onPress={onStart}
+            loading={starting}
+            onPress={() => {
+              waitToStart();
+              onStart();
+            }}
             testID="party-start"
           />
         </View>
       ) : null}
+      <Dialog
+        visible={leaving}
+        title={t('party.leaveTitle')}
+        body={isHost ? t('party.leaveBodyHost') : t('party.leaveBody')}
+        confirmLabel={t('party.leave')}
+        cancelLabel={t('party.stay')}
+        onConfirm={() => {
+          setLeaving(false);
+          onLeave();
+        }}
+        onCancel={() => setLeaving(false)}
+        testID="party-leave-dialog"
+      />
+      <Dialog
+        visible={removing !== null}
+        title={t('party.kickTitle', { name: removing?.name ?? '' })}
+        body={t('party.kickBody')}
+        confirmLabel={t('party.kickConfirm')}
+        cancelLabel={t('party.kickKeep')}
+        onConfirm={() => {
+          if (removing) onKick(removing.id);
+          setRemoving(null);
+        }}
+        onCancel={() => setRemoving(null)}
+        testID="party-kick-dialog"
+      />
     </SafeAreaView>
   );
 }

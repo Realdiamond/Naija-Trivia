@@ -13,6 +13,7 @@ import type {
   QuestionAction,
 } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
+import { DONE_LABEL } from '../../../lib/content';
 
 export interface FormState {
   message: string | null;
@@ -78,7 +79,8 @@ export async function moveQuestion(id: string, action: QuestionAction, note: str
   }
   revalidatePath(`/questions/${id}`);
   revalidatePath('/questions');
-  return { message: 'Done.', error: false };
+  // Names what happened ("Approved."), not just "Done." (UX audit L44).
+  return { message: `${DONE_LABEL[action]}.`, error: false };
 }
 
 export async function publishMany(ids: string[]): Promise<FormState> {

@@ -6,6 +6,7 @@ import type { AdminProfile, AdminStaffResponse } from '@sheyyousabi/shared-types
 import { PRIVILEGED_ROLES } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';
+import { ROLE_INFO } from '../../../lib/roles';
 import { AddStaffForm, GrantActions, GrantRoleForm } from './StaffForms';
 
 export default async function Staff() {
@@ -42,39 +43,46 @@ export default async function Staff() {
             </div>
             <span className={member.status === 'active' ? 'badge' : 'badge off'}>{member.status}</span>
           </div>
-          <table>
-            <tbody>
-              {member.grants.map((grant) => (
-                <tr key={grant.role}>
-                  <th scope="row">{grant.role}</th>
-                  <td>
+          <div className="stack">
+            <h3 className="small-heading">Roles</h3>
+            {member.grants.length === 0 ? (
+              <p className="muted small">No roles: they can't open anything.</p>
+            ) : null}
+            {member.grants.map((grant) => (
+              <div key={grant.role} className="role-row" data-testid={`grant-${member.email}-${grant.role}`}>
+                <div className="role-info">
+                  <strong>{ROLE_INFO[grant.role].name}</strong>{' '}
+                  <span className="mono muted small">{grant.role}</span>
+                  <div className="muted small">{ROLE_INFO[grant.role].does}</div>
+                  <div className="small">
                     {grant.active ? (
                       <span className="badge">active</span>
                     ) : (
                       <span className="badge warn">waiting for a second owner</span>
                     )}
                     {grant.expires_at ? (
-                      <span className="muted small"> · ends {watDateTime(grant.expires_at)}</span>
+                      <span className="muted"> · ends {watDateTime(grant.expires_at)}</span>
                     ) : null}
-                  </td>
-                  <td>
-                    <GrantActions
-                      id={member.id}
-                      role={grant.role}
-                      canApprove={
-                        !grant.active &&
-                        PRIVILEGED_ROLES.includes(grant.role) &&
-                        !grant.approved_by &&
-                        grant.granted_by !== me.id &&
-                        member.id !== me.id
-                      }
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <GrantRoleForm id={member.id} />
+                  </div>
+                </div>
+                <GrantActions
+                  id={member.id}
+                  name={member.name}
+                  role={grant.role}
+                  roleName={ROLE_INFO[grant.role].name}
+                  privileged={PRIVILEGED_ROLES.includes(grant.role)}
+                  canApprove={
+                    !grant.active &&
+                    PRIVILEGED_ROLES.includes(grant.role) &&
+                    !grant.approved_by &&
+                    grant.granted_by !== me.id &&
+                    member.id !== me.id
+                  }
+                />
+              </div>
+            ))}
+          </div>
+          <GrantRoleForm id={member.id} has={member.grants.map((g) => g.role)} />
         </section>
       ))}
     </>

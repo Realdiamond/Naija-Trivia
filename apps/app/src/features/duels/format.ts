@@ -45,3 +45,14 @@ export function currentRound(state: string): number {
 export function answerKey(duelId: string, round: number, seq: number): string {
   return `ans-${round}-${seq}-${duelId.replace(/[^A-Za-z0-9_-]/g, '')}`.slice(0, 64);
 }
+
+/**
+ * The tie-break guess as a number, or null when the box is empty or isn't a number. Accepts the
+ * ways people write numbers: "1,500", "1 500", " 42 ".
+ */
+export function parseGuess(text: string): number | null {
+  const cleaned = text.replace(/[,\s]/g, '');
+  if (cleaned === '') return null;
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? value : null;
+}

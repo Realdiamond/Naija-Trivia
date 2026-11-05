@@ -5,19 +5,22 @@
  * help. A guest is offered to save their progress.
  */
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { routes, type HomeState, type Me, type MyStats } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { SignInOptions } from '../features/auth/SignInOptions';
-import { STATE_NAMES, STATES_BY_NAME } from '../features/profile/states';
+import { StateList } from '../features/profile/StateList';
+import { STATE_NAMES } from '../features/profile/states';
 import { useT, type MessageKey } from '../i18n';
 import { Avatar, AVATARS } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { useReducedMotion } from '../ui/motion';
 import { Icon, type IconName } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { category, colors, radius } from '../ui/theme';
 
@@ -45,7 +48,11 @@ export default function Profile() {
             <Button label={t('error.retry')} variant="outline" onPress={() => void me.refetch()} />
           </View>
         ) : (
-          <ActivityIndicator style={styles.center} color={colors.primary} size="large" />
+          <View style={styles.hero}>
+            <Skeleton style={styles.avatarSkeleton} label={t('common.loading')} />
+            <Skeleton style={styles.lineSkeleton} />
+            <Skeleton style={[styles.lineSkeleton, styles.lineShort]} />
+          </View>
         )}
       </Screen>
     );
@@ -111,14 +118,41 @@ export default function Profile() {
           <Stat label="me.party" value={s.party.won} line={t('me.partyLine', { played: s.party.played })} />
           <Stat label="me.practice" value={s.practice.games} />
         </View>
+      ) : stats.isError ? (
+        <View style={styles.failed} testID="me-stats-failed">
+          <Text variant="body" color={colors.wrongInk}>
+            {t('me.statsFailed')}
+          </Text>
+          <Button
+            label={t('error.retry')}
+            variant="outline"
+            size="medium"
+            onPress={() => void stats.refetch()}
+          />
+        </View>
       ) : (
-        <ActivityIndicator color={colors.primary} />
+        <View style={styles.grid}>
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} style={styles.statSkeleton} label={i === 0 ? t('common.loading') : undefined} />
+          ))}
+        </View>
       )}
 
       <Text variant="heading" style={styles.section}>
         {t('me.categories')}
       </Text>
-      {s && s.categories.length === 0 ? <Text variant="bodySoft">{t('me.categoriesEmpty')}</Text> : null}
+      {s && s.categories.length === 0 ? (
+        <>
+          <Text variant="bodySoft">{t('me.categoriesEmpty')}</Text>
+          {/* Something to do about it, not only words (UX audit L10). */}
+          <Button
+            label={t('lb.playDaily')}
+            variant="outline"
+            onPress={() => router.push('/daily/play')}
+            testID="me-play-daily"
+          />
+        </>
+      ) : null}
       {s?.categories.map((c) => {
         const share = c.answered > 0 ? c.correct / c.answered : 0;
         return (
@@ -143,10 +177,11 @@ export default function Profile() {
       })}
 
       <View style={styles.links}>
+        <LinkRow icon="trophy" label="nav.leaderboards" path="/leaderboards" />
         {status === 'account' ? <LinkRow icon="users" label="me.friends" path="/friends" /> : null}
         <LinkRow icon="coin" label="me.coins" path="/coins" />
         <LinkRow icon="settings" label="me.settings" path="/settings" />
-        <LinkRow icon="search" label="me.help" path="/help" />
+        <LinkRow icon="help" label="me.help" path="/help" />
       </View>
 
       {status === 'guest' ? (
@@ -194,6 +229,7 @@ function LinkRow({ icon, label, path }: { icon: IconName; label: MessageKey; pat
 /** Changing the avatar or home state; the username is chosen once (support changes it). */
 function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
   const t = useT();
+  const reduceMotion = useReducedMotion();
   const queryClient = useQueryClient();
   const [avatar, setAvatar] = useState<string | null>(me.avatar_id);
   const [homeState, setHomeState] = useState<HomeState | null>(me.home_state);
@@ -219,7 +255,7 @@ function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
   };
 
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible animationType={reduceMotion ? 'none' : 'slide'} transparent onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('practice.cancel')} />
       <View style={styles.sheet} testID="me-edit-sheet">
         <Text variant="label">{t('profile.avatar')}</Text>
@@ -245,23 +281,15 @@ function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
           </Text>
         </Pressable>
         {picking ? (
-          <FlatList
-            style={styles.states}
-            data={STATES_BY_NAME}
-            keyExtractor={([code]) => code}
-            renderItem={({ item: [code, name] }) => (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setHomeState(code);
-                  setPicking(false);
-                }}
-                style={styles.option}
-              >
-                <Text variant="body">{name}</Text>
-              </Pressable>
-            )}
-          />
+          <View style={styles.states}>
+            <StateList
+              value={homeState}
+              onPick={(code) => {
+                setHomeState(code);
+                setPicking(false);
+              }}
+            />
+          </View>
         ) : null}
         {error ? (
           <Text variant="body" color={colors.wrongInk}>
@@ -269,6 +297,8 @@ function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
           </Text>
         ) : null}
         <Button label={t('me.save')} onPress={() => void save()} loading={saving} testID="me-save" />
+        {/* A plain way out, besides tapping outside or Back. */}
+        <Button label={t('me.cancel')} variant="link" onPress={onClose} testID="me-cancel" />
       </View>
     </Modal>
   );
@@ -292,6 +322,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  avatarSkeleton: { width: 88, height: 88, borderRadius: 44 },
+  lineSkeleton: { width: 180, height: 22 },
+  lineShort: { width: 120 },
+  statSkeleton: { flexBasis: '47%', flexGrow: 1, height: 84, borderRadius: radius.card },
+  failed: { gap: 10 },
   category: { gap: 4, marginBottom: 12 },
   categoryHead: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
@@ -314,6 +349,10 @@ const styles = StyleSheet.create({
   },
   backdrop: { flex: 1, backgroundColor: 'rgba(14, 26, 20, 0.5)' },
   sheet: {
+    // Phone-width, centred, on a computer too.
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     gap: 12,
     padding: 20,
     borderTopLeftRadius: radius.card,
@@ -323,7 +362,8 @@ const styles = StyleSheet.create({
   },
   avatars: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   avatar: { padding: 3, borderRadius: 30, borderWidth: 3, borderColor: 'transparent' },
-  avatarChosen: { borderColor: colors.accent },
+  // The darker orange, 6:1 on the page, so the chosen ring is plain to see.
+  avatarChosen: { borderColor: colors.accentInk },
   select: {
     padding: 14,
     borderRadius: radius.card,
@@ -332,5 +372,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   states: { maxHeight: 240 },
-  option: { paddingVertical: 12, paddingHorizontal: 8 },
 });

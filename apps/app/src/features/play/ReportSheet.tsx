@@ -8,6 +8,7 @@ import { routes, type ReportReason } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../../api';
 import { useT, type MessageKey } from '../../i18n';
 import { Button } from '../../ui/Button';
+import { useReducedMotion } from '../../ui/motion';
 import { Field } from '../../ui/Field';
 import { Text } from '../../ui/Text';
 import { colors, radius } from '../../ui/theme';
@@ -29,6 +30,7 @@ interface Props {
 
 export function ReportSheet({ visible, qid, text, onClose }: Props) {
   const t = useT();
+  const reduceMotion = useReducedMotion();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,7 +60,12 @@ export function ReportSheet({ visible, qid, text, onClose }: Props) {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reduceMotion ? 'none' : 'slide'}
+      onRequestClose={close}
+    >
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('report.cancel')} />
         <View style={styles.sheet} testID="report-sheet">

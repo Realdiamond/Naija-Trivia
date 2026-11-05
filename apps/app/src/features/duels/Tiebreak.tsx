@@ -3,7 +3,7 @@
  * wins; if both are as near, the faster answer does.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { DuelView, ServedQuestion, TiebreakAnswerResponse } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { useT } from '../../i18n';
@@ -11,9 +11,11 @@ import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { TimerBar } from '../../ui/game';
 import { Screen } from '../../ui/Screen';
+import { Skeleton } from '../../ui/Skeleton';
 import { Text } from '../../ui/Text';
 import { colors, radius } from '../../ui/theme';
 import { duels } from './api';
+import { parseGuess } from './format';
 import { useOpponentName } from './parts';
 
 interface Props {
@@ -33,6 +35,8 @@ export function Tiebreak({ duel, onAnswered }: Props) {
   const [error, setError] = useState<string | null>(null);
   const shownAt = useRef(0);
   const sent = useRef(false);
+  // The number in the box, for the clock: when time runs out, what was typed still counts.
+  const typed = useRef<number | null>(null);
 
   const serve = useCallback(async () => {
     setError(null);
@@ -79,39 +83,38 @@ export function Tiebreak({ duel, onAnswered }: Props) {
     const timer = setInterval(() => {
       const left = question.time_limit_ms - (Date.now() - shownAt.current);
       setRemainingMs(Math.max(0, left));
-      if (left <= 0) void submit(null);
+      if (left <= 0) void submit(typed.current);
     }, 100);
     return () => clearInterval(timer);
   }, [question, result, submit]);
 
-  const parsed = Number(guess.replace(/[,\s]/g, ''));
-  const valid = guess.trim() !== '' && Number.isFinite(parsed);
+  const parsed = parseGuess(guess);
+  const valid = parsed !== null;
+  typed.current = parsed;
 
   return (
     <Screen
       footer={
         result ? (
           <Button
-            label={result.decided ? t('duel.seeResult') : t('duel.home')}
+            // Still waiting on the other player: this opens the waiting screen, not home (UX audit L19).
+            label={result.decided ? t('duel.seeResult') : t('duel.continue')}
             onPress={onAnswered}
             testID="tiebreak-done"
           />
-        ) : question ? (
-          <Button
-            label={t('duel.lockIn')}
-            loading={busy}
-            disabled={!valid}
-            onPress={() => void submit(parsed)}
-            testID="tiebreak-submit"
-          />
-        ) : error ? (
+        ) : !question && error ? (
           <Button label={t('question.retry')} onPress={() => void serve()} />
         ) : null
       }
     >
       <Text variant="overline">{t('duel.tiebreakOverline')}</Text>
       <Text variant="heading">{t('duel.vs', { name })}</Text>
-      {!question && !error ? <ActivityIndicator style={styles.loading} color={colors.primary} /> : null}
+      {!question && !error ? (
+        <View style={styles.body}>
+          <Skeleton style={styles.skeletonQuestion} label={t('common.loading')} />
+          <Skeleton style={styles.skeletonField} />
+        </View>
+      ) : null}
       {question ? (
         <View style={styles.body}>
           <Text variant="title" accessibilityRole="header" testID="question-text">
@@ -144,6 +147,14 @@ export function Tiebreak({ duel, onAnswered }: Props) {
                 testID="tiebreak-guess"
               />
               <Text variant="caption">{t('duel.tiebreakHint')}</Text>
+              {/* Right under the box, not in the footer, so the keyboard never covers it. */}
+              <Button
+                label={t('duel.lockIn')}
+                loading={busy}
+                disabled={!valid}
+                onPress={() => void submit(parsed)}
+                testID="tiebreak-submit"
+              />
             </>
           )}
         </View>
@@ -158,7 +169,8 @@ export function Tiebreak({ duel, onAnswered }: Props) {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: 48 },
+  skeletonQuestion: { height: 64 },
+  skeletonField: { height: 56, borderRadius: 14 },
   body: { gap: 20, marginTop: 24 },
   reveal: { gap: 8, padding: 16, borderRadius: radius.card, backgroundColor: colors.primaryTint },
 });

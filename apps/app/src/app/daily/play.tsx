@@ -2,8 +2,8 @@
  * Playing today's Daily (PRD US-8): the 7 questions on the shared question screen, picking up
  * where the player stopped, then the result. Played already: straight to the result.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AnswerRequest, DailyToday } from '@sheyyousabi/shared-types';
@@ -16,15 +16,14 @@ import { useQuestionFlow } from '../../features/play/useQuestionFlow';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
+import { Skeleton } from '../../ui/Skeleton';
 import { Text } from '../../ui/Text';
-import { colors } from '../../ui/theme';
 
 export default function DailyPlay() {
   const t = useT();
   const status = useSession((s) => s.status);
   const signedIn = status === 'guest' || status === 'account';
   const today = useDailyToday(signedIn);
-  const [ready, setReady] = useState(false);
   const data = today.data;
   const finished = Boolean(data && (data.played || data.answered >= data.total));
 
@@ -33,9 +32,11 @@ export default function DailyPlay() {
   }, [data, finished]);
 
   useEffect(() => {
-    // One round-trip sample first, so the server can time the answers fairly (TRD §5.3).
-    if (data && !finished && !ready) void sampleRtt().finally(() => setReady(true));
-  }, [data, finished, ready]);
+    // One round-trip sample, so the server can time the answers fairly (TRD §5.3). The server
+    // only reads it when an answer arrives, so it runs alongside the lookup instead of holding
+    // up the first question.
+    if (signedIn) void sampleRtt();
+  }, [signedIn]);
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
 
@@ -53,10 +54,16 @@ export default function DailyPlay() {
     );
   }
 
-  if (!data || finished || !ready) {
+  if (!data || finished) {
     return (
-      <Screen>
-        <ActivityIndicator style={styles.loading} color={colors.primary} size="large" />
+      <Screen back backTo="/home">
+        <View style={styles.skeletons}>
+          <Skeleton style={styles.skeletonCounter} label={t('common.loading')} />
+          <Skeleton style={styles.skeletonQuestion} />
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} style={styles.skeletonOption} />
+          ))}
+        </View>
       </Screen>
     );
   }
@@ -84,6 +91,7 @@ function DailyQuestions({ today }: { today: DailyToday }) {
     <QuestionView
       flow={flow}
       overline={t('daily.overline', { id: today.id })}
+      leaveBody={t('question.leaveBodyDaily')}
       onLeave={() => {
         void queryClient.invalidateQueries({ queryKey: dailyKeys.today });
         router.replace('/home');
@@ -93,6 +101,9 @@ function DailyQuestions({ today }: { today: DailyToday }) {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: 80 },
+  skeletons: { gap: 12, marginTop: 8 },
+  skeletonCounter: { height: 26, width: '45%' },
+  skeletonQuestion: { height: 64, marginBottom: 12 },
+  skeletonOption: { height: 56, borderRadius: 14 },
   center: { flex: 1, justifyContent: 'center', gap: 20 },
 });

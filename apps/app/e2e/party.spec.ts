@@ -18,8 +18,13 @@ test('a host and a web guest play a party game from the link to the podium', asy
   await tolu.goto('/home');
   await tolu.getByTestId('party').click();
   await expect(tolu).toHaveURL(/\/party$/);
+  // Create room says why it's grey until there is a nickname.
+  await expect(tolu.getByTestId('party-create-why')).toContainText('nickname');
   await tolu.getByTestId('party-nickname').fill('Tolu');
+  await expect(tolu.getByTestId('party-create-why')).toHaveCount(0);
   await tolu.getByTestId('party-questions-5').click();
+  // The timer is under More options.
+  await tolu.getByTestId('party-more').click();
   await tolu.getByTestId('party-timer-10').click();
   await tolu.getByTestId('party-create').click();
   await expect(tolu).toHaveURL(/\/party\/[A-Z0-9]{5}$/);

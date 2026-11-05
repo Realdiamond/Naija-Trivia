@@ -15,16 +15,22 @@ export function ImportForm({ canPublish }: { canPublish: boolean }) {
   const [result, setResult] = useState<AdminImportResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // What is happening now, said in words rather than only a faded button.
+  const [doing, setDoing] = useState<'check' | 'import' | null>(null);
+  const lines = csv ? Math.max(0, csv.split('\n').filter((l) => l.trim() !== '').length - 1) : 0;
 
   const run = (dryRun: boolean) =>
     start(async () => {
+      setDoing(dryRun ? 'check' : 'import');
       if (!csv) return;
       const reply = await importCsv(csv, dryRun, publish);
       setResult(reply.result);
       setError(reply.error);
+      setDoing(null);
     });
 
   const total = result ? Object.values(result.created).reduce((a, b) => a + b, 0) : 0;
+  const goLive = result?.created.live ?? 0;
   const created = result
     ? Object.entries(result.created)
         .filter(([, n]) => n > 0)
@@ -52,8 +58,17 @@ export function ImportForm({ canPublish }: { canPublish: boolean }) {
         </label>
         {canPublish ? (
           <label className="check">
-            <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /> Publish
-            the rows already approved in the question bank
+            <input
+              type="checkbox"
+              checked={publish}
+              onChange={(e) => {
+                setPublish(e.target.checked);
+                // The check's numbers were for the other choice: check again.
+                setResult(null);
+              }}
+              data-testid="import-publish"
+            />{' '}
+            Publish the rows already approved in the question bank
           </label>
         ) : null}
         <div className="row">
@@ -73,10 +88,17 @@ export function ImportForm({ canPublish }: { canPublish: boolean }) {
               onClick={() => run(false)}
               data-testid="import-run"
             >
-              Import {total} questions
+              {goLive > 0 ? `Import ${total} questions, ${goLive} go live` : `Import ${total} questions`}
             </button>
           ) : null}
         </div>
+        {pending && doing ? (
+          <p className="muted" role="status" data-testid="import-working">
+            {doing === 'check'
+              ? `Checking ${lines.toLocaleString('en-NG')} rows…`
+              : `Importing ${total} questions…`}
+          </p>
+        ) : null}
       </div>
 
       {error ? <p className="error">{error}</p> : null}

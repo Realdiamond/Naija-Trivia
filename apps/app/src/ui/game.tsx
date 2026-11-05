@@ -26,11 +26,14 @@ export function CategoryDot({ id, size = 12 }: { id: string; size?: number }) {
 }
 
 /** One bar per question: done ones filled, the rest sand. */
+/** One segment per question; the one being played is half filled, so the bar never starts empty. */
 export function ProgressSegments({ total, done }: { total: number; done: number }) {
   return (
     <View style={styles.segments} accessibilityElementsHidden importantForAccessibility="no">
       {Array.from({ length: total }, (_, i) => (
-        <View key={i} style={[styles.segment, i < done && styles.segmentDone]} />
+        <View key={i} style={[styles.segment, i < done && styles.segmentDone]}>
+          {i === done ? <View style={styles.segmentNow} /> : null}
+        </View>
       ))}
     </View>
   );
@@ -78,8 +81,14 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 const optionLook: Record<OptionState, { bg: string; border: string; badge: string; badgeText: string }> = {
   idle: { bg: colors.surface, border: colors.border, badge: colors.sand, badgeText: colors.ink },
   chosen: { bg: colors.primaryTint, border: colors.primary, badge: colors.primary, badgeText: colors.white },
-  correct: { bg: colors.correctTint, border: colors.correct, badge: colors.correct, badgeText: colors.white },
-  wrong: { bg: colors.wrongTint, border: colors.wrong, badge: colors.wrong, badgeText: colors.white },
+  // The tick and cross sit on the darker greens and reds, so white on them is 6:1 or more.
+  correct: {
+    bg: colors.correctTint,
+    border: colors.correct,
+    badge: colors.correctInk,
+    badgeText: colors.white,
+  },
+  wrong: { bg: colors.wrongTint, border: colors.wrong, badge: colors.wrongInk, badgeText: colors.white },
   faded: { bg: colors.surface, border: colors.border, badge: colors.sand, badgeText: colors.muted },
 };
 
@@ -147,8 +156,9 @@ const styles = StyleSheet.create({
   },
   dot: { width: 12, height: 12, borderRadius: 6 },
   segments: { flexDirection: 'row', gap: 6 },
-  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: '#E5DFCF' },
+  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: '#E5DFCF', overflow: 'hidden' },
   segmentDone: { backgroundColor: colors.primary },
+  segmentNow: { width: '50%', height: '100%', backgroundColor: colors.primary },
   timer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: '#EEE8DA', overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 5 },
@@ -163,7 +173,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 2,
   },
-  faded: { opacity: 0.55 },
+  // Faded, but still readable (the text stays above 4.5:1).
+  faded: { opacity: 0.72 },
   pressed: { opacity: 0.85 },
   badge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   letter: { fontFamily: fonts.heavy, fontSize: 15 },

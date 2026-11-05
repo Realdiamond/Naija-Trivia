@@ -16,7 +16,7 @@ import {
 } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../../lib/api';
 import { BarList, DayBars } from '../../../../lib/charts';
-import { watDateTime } from '../../../../lib/format';
+import { watDateTime, watDay } from '../../../../lib/format';
 import { StartDsar } from '../../compliance/Forms';
 import { ModerationActions } from './ModerationActions';
 import { NoteForm, SupportActions } from './SupportActions';
@@ -176,7 +176,7 @@ export async function MatchesTab({ userId }: { userId: string }) {
                 {m.dailies.map((d) => (
                   <tr key={d.id}>
                     <td>
-                      #{d.id} · {d.date}
+                      #{d.id} · {watDay(d.date)}
                     </td>
                     <td className="mono">{[...d.grid].map((c) => (c === 'G' ? '🟩' : '🟥')).join('')}</td>
                     <td>
@@ -387,10 +387,13 @@ export async function DevicesTab({ user }: { user: AdminUserSummary }) {
 export async function SupportTab({
   userId,
   canAct,
+  coinLimit,
   canLogDsar,
 }: {
   userId: string;
   canAct: boolean;
+  /** Coins this staff member may give a player in a WAT day. */
+  coinLimit: number;
   canLogDsar: boolean;
 }) {
   const [n, tickets] = await Promise.all([
@@ -433,7 +436,7 @@ export async function SupportTab({
       <section className="card">
         <h2>Actions</h2>
         {canAct ? (
-          <SupportActions userId={userId} />
+          <SupportActions userId={userId} coinLimit={coinLimit} />
         ) : (
           <Empty>Coin grants, streak restores and sign-outs are for support, admins and owners.</Empty>
         )}

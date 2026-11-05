@@ -26,11 +26,13 @@ interface Props {
   finishLabel?: string;
   /** Leaving mid-round, after the player confirms. */
   onLeave: () => void;
+  /** What leaving means here; the duel's words ("until your turn ends") by default. */
+  leaveBody?: string;
   /** Duels: the lifeline row under the options (mockup 11, step 2.4b). */
   lifelines?: ReactNode;
 }
 
-export function QuestionView({ flow, overline, finishLabel, onLeave, lifelines }: Props) {
+export function QuestionView({ flow, overline, finishLabel, onLeave, leaveBody, lifelines }: Props) {
   const t = useT();
   const desktop = useIsDesktop();
   const [leaving, setLeaving] = useState(false);
@@ -98,7 +100,8 @@ export function QuestionView({ flow, overline, finishLabel, onLeave, lifelines }
   return (
     <View style={styles.root}>
       <View style={[styles.band, { backgroundColor: band }]} />
-      <Screen footer={footer}>
+      {/* Android's back button asks first, like Leave: the clock keeps running behind it. */}
+      <Screen footer={footer} onBack={() => setLeaving(true)}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -162,7 +165,7 @@ export function QuestionView({ flow, overline, finishLabel, onLeave, lifelines }
       <Dialog
         visible={leaving}
         title={t('question.leaveTitle')}
-        body={t('question.leaveBody')}
+        body={leaveBody ?? t('question.leaveBody')}
         confirmLabel={t('question.leave')}
         cancelLabel={t('question.stay')}
         onConfirm={() => {
@@ -248,7 +251,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   headerText: { gap: 2, flexShrink: 1, flexGrow: 1 },
-  leave: { width: 32, height: 44, justifyContent: 'center', marginLeft: -6 },
+  // Real 44x44 boxes: react-native-web ignores hitSlop, so on the web the box is the target.
+  leave: { width: 44, height: 44, justifyContent: 'center', marginLeft: -10 },
   skeletonText: { gap: 10 },
   skeletonLine: { height: 26, borderRadius: 8, backgroundColor: colors.sand },
   skeletonTimer: { height: 10, borderRadius: 5, backgroundColor: colors.sand },
@@ -262,6 +266,6 @@ const styles = StyleSheet.create({
   body: { gap: 20, marginTop: 24 },
   options: { gap: 12 },
   reveal: { borderRadius: radius.card, padding: 16, gap: 6 },
-  report: { alignSelf: 'flex-start', marginTop: 4 },
+  report: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 12 },
   reportText: { textDecorationLine: 'underline' },
 });

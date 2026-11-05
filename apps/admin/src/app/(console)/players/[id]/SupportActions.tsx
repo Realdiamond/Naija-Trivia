@@ -4,7 +4,8 @@
  * signing a player out everywhere, each with a reason that goes in the audit log. The server
  * holds the limits (500 coins a player a day for support, 5,000 for admins).
  */
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
+import { useForm } from '../../../../lib/useForm';
 import { addNote, playerAction, type ActionState } from './actions';
 
 const IDLE: ActionState = { done: null, error: null };
@@ -25,9 +26,9 @@ function Outcome({ state, testId }: { state: ActionState; testId: string }) {
 }
 
 export function NoteForm({ userId }: { userId: string }) {
-  const [state, action, pending] = useActionState(addNote.bind(null, userId), IDLE);
+  const { state, pending, form } = useForm(addNote.bind(null, userId), IDLE);
   return (
-    <form action={action} className="stack">
+    <form {...form} className="stack">
       <label>
         Add a note
         <textarea
@@ -53,11 +54,11 @@ const ACTIONS = [
   { type: 'sign_out', label: 'Sign out everywhere' },
 ] as const;
 
-export function SupportActions({ userId }: { userId: string }) {
+export function SupportActions({ userId, coinLimit }: { userId: string; coinLimit: number }) {
   const [type, setType] = useState<(typeof ACTIONS)[number]['type']>('grant_coins');
-  const [state, action, pending] = useActionState(playerAction.bind(null, userId), IDLE);
+  const { state, pending, form } = useForm(playerAction.bind(null, userId), IDLE);
   return (
-    <form action={action} className="stack" data-testid="support-actions">
+    <form {...form} className="stack" data-testid="support-actions">
       <fieldset className="choices">
         <legend>What do you need to do?</legend>
         {ACTIONS.map((a) => (
@@ -81,11 +82,17 @@ export function SupportActions({ userId }: { userId: string }) {
             name="amount"
             type="number"
             min={1}
-            max={5000}
+            max={coinLimit}
             required
             defaultValue={100}
+            aria-describedby="amount-limit"
             data-testid="action-amount"
           />
+          {/* Said before the server refuses, not after (UX audit L50). */}
+          <span id="amount-limit" className="muted small" data-testid="action-amount-limit">
+            Up to {coinLimit.toLocaleString('en-NG')} a day for this player, counting what was given earlier
+            today.
+          </span>
         </label>
       ) : null}
       {type === 'restore_streak' ? (

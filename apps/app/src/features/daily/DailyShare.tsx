@@ -39,7 +39,8 @@ export function DailyShare({ id, text }: { id: number; text: string }) {
       <View style={styles.row}>
         <Button
           label={t('daily.whatsapp')}
-          variant="accent"
+          // An outline: the screen's one filled button is "Challenge a friend".
+          variant="outline"
           size="medium"
           style={styles.button}
           onPress={() => open('whatsapp', `https://wa.me/?text=${encodeURIComponent(text)}`)}

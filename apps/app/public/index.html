@@ -28,6 +28,11 @@
         height: 100%;
         flex: 1;
       }
+      /* A visible keyboard focus ring on everything (UX audit L16): 3 px dark green, 6.8:1. */
+      :focus-visible {
+        outline: 3px solid #006b40 !important;
+        outline-offset: 2px !important;
+      }
     </style>
   </head>
 
