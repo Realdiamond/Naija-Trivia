@@ -82,7 +82,8 @@ test('back on the code step returns to the number, still filled in', async ({ pa
 
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/sign-in/);
-  await expect(page.getByTestId('phone')).toHaveValue(phone);
+  // Still filled in (grouped as typed: 0803 123 4567).
+  await expect(page.getByTestId('phone')).toHaveValue(phone.replace(/^(\d{4}) (\d{3})(\d{4})$/, '$1 $2 $3'));
 });
 
 test('the terms and the privacy policy open from sign-in, and at their own web address', async ({ page }) => {
