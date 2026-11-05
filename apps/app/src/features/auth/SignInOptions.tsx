@@ -107,11 +107,7 @@ export function SignInOptions({ showCodes = true, lead = true }: { showCodes?: b
         />
       ) : null}
       {withGoogle ? (
-        <GoogleButton
-          label={t('signin.google')}
-          primary={main === 'google'}
-          onToken={(token) => void google(token)}
-        />
+        <GoogleButton label={t('signin.google')} primary={main === 'google'} onToken={google} />
       ) : null}
       {showCodes && emailOn ? (
         <Button

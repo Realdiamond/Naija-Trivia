@@ -49,6 +49,7 @@ export const en = {
   'signin.emailButton': 'Continue with email',
   'signin.useEmail': 'Use email instead',
   'signin.usePhone': 'Use phone number instead',
+  'signin.signingIn': 'Signing you in…',
   'signin.loading': 'Loading the ways to sign in…',
   'signin.noMethods':
     'Sign-in is not switched on yet. Keep playing as a guest; your progress stays on this device.',
@@ -705,6 +706,7 @@ export const pcm: Record<MessageKey, string> = {
   'signin.emailButton': 'Continue with email',
   'signin.useEmail': 'Use email instead',
   'signin.usePhone': 'Use phone number instead',
+  'signin.signingIn': 'We dey sign you in…',
   'signin.loading': 'Sign-in options dey load…',
   'signin.noMethods': 'Sign-in never start yet. Dey play as guest; your progress dey this device.',
   'signin.terms':

@@ -3,10 +3,13 @@
  * token, which the API checks (POST /v1/auth/google). Needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GOOGLE_WEB_CLIENT_ID } from '../config';
+import { useT } from '../i18n';
 import { loadScript } from '../platform/loadScript';
 import { Button } from '../ui/Button';
+import { Text } from '../ui/Text';
+import { colors } from '../ui/theme';
 
 interface GoogleId {
   initialize(options: { client_id: string; callback: (response: { credential: string }) => void }): void;
@@ -30,16 +33,19 @@ export async function googleIdToken(): Promise<string | null> {
 }
 
 interface Props {
-  onToken: (idToken: string) => void;
+  /** Signs in with the token; the button is covered by "Signing you in…" until it has finished. */
+  onToken: (idToken: string) => Promise<void> | void;
   label: string;
   /** The main way in on this screen: Google's filled button rather than its outline. */
   primary?: boolean;
 }
 
 export function GoogleButton({ onToken, label, primary = false }: Props) {
+  const t = useT();
   const host = useRef<ComponentRef<typeof View>>(null);
   const callback = useRef(onToken);
   const [failed, setFailed] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
 
   useEffect(() => {
     callback.current = onToken;
@@ -53,7 +59,13 @@ export function GoogleButton({ onToken, label, primary = false }: Props) {
         const element = host.current as unknown as HTMLElement | null;
         if (cancelled || !element) return;
         const id = (window as unknown as { google: { accounts: { id: GoogleId } } }).google.accounts.id;
-        id.initialize({ client_id: GOOGLE_WEB_CLIENT_ID, callback: (r) => callback.current(r.credential) });
+        id.initialize({
+          client_id: GOOGLE_WEB_CLIENT_ID,
+          callback: (r) => {
+            setSigningIn(true);
+            void Promise.resolve(callback.current(r.credential)).finally(() => setSigningIn(false));
+          },
+        });
         // Drawn again if it becomes (or stops being) the main button: never two side by side.
         element.replaceChildren();
         id.renderButton(element, {
@@ -72,7 +84,35 @@ export function GoogleButton({ onToken, label, primary = false }: Props) {
 
   if (!googleAvailable) return null;
   if (failed) return <Button label={label} variant={primary ? 'primary' : 'outline'} disabled />;
-  return <View ref={host} style={styles.host} />;
+  return (
+    <View>
+      <View ref={host} style={styles.host} />
+      {/* Over Google's button while our server signs them in, so it can't be tapped twice. */}
+      {signingIn ? (
+        <View style={styles.busy} accessibilityLiveRegion="polite" testID="google-signing-in">
+          <ActivityIndicator color={colors.primary} />
+          <Text variant="label">{t('signin.signingIn')}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
-const styles = StyleSheet.create({ host: { minHeight: 44, alignItems: 'center' } });
+const styles = StyleSheet.create({
+  host: { minHeight: 44, alignItems: 'center' },
+  busy: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+});
