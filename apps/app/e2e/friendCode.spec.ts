@@ -15,7 +15,8 @@ test('a friend opens a friend code and adds the player', async ({ browser }) => 
   await signUp(ada, randomPhone(), adaName);
   await signUp(femi, randomPhone(), femiName);
 
-  await ada.getByTestId('open-friends').click();
+  await ada.getByTestId('tab-profile').click();
+  await ada.getByTestId('me-link-friends').click();
   await expect(ada.getByTestId('friend-code')).toBeVisible();
   const link = (await ada.getByTestId('friend-code-url').textContent())!.trim();
   expect(link).toMatch(new RegExp(`/u/${adaName}$`));

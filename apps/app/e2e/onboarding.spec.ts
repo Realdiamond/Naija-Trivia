@@ -127,6 +127,8 @@ test('a returning guest goes straight home and can play again', async ({ page })
 
   await page.goto('/');
   await expect(page).toHaveURL(/\/home$/);
+  // The taste test again is at the bottom of the Play tab.
+  await page.getByTestId('tab-play').click();
   await page.getByTestId('play-again').click();
   await expect(page.getByText('Question 1 of 3')).toBeVisible();
 });

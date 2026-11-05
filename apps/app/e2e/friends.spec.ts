@@ -15,12 +15,14 @@ test('friends by username, a direct challenge, and a decline', async ({ browser 
   await signUp(chidi, randomPhone(), chidiName);
 
   // Tolu asks; Chidi accepts.
-  await tolu.getByTestId('open-friends').click();
+  await tolu.getByTestId('tab-profile').click();
+  await tolu.getByTestId('me-link-friends').click();
   await tolu.getByTestId('friend-username').fill(chidiName);
   await tolu.getByTestId('friend-send').click();
   await expect(tolu.getByTestId('friends-message')).toHaveText(`Request sent to ${chidiName}`);
 
-  await chidi.getByTestId('open-friends').click();
+  await chidi.getByTestId('tab-profile').click();
+  await chidi.getByTestId('me-link-friends').click();
   await chidi.getByTestId(`accept-${toluName}`).click();
   await expect(chidi.getByTestId('friends-message')).toHaveText(`You and ${toluName} are friends now`);
 

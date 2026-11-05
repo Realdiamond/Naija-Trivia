@@ -143,6 +143,7 @@ export default function Profile() {
       })}
 
       <View style={styles.links}>
+        <LinkRow icon="trophy" label="nav.leaderboards" path="/leaderboards" />
         {status === 'account' ? <LinkRow icon="users" label="me.friends" path="/friends" /> : null}
         <LinkRow icon="coin" label="me.coins" path="/coins" />
         <LinkRow icon="settings" label="me.settings" path="/settings" />

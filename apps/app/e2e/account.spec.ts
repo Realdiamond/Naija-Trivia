@@ -15,7 +15,8 @@ test('a player downloads their data, then deletes their account for good', async
   const signedIn = (await (await guest).json()) as { access: string; user: { id: string } };
   await expect(page).toHaveURL(/\/taste$/);
   await page.goto('/home');
-  await page.getByTestId('open-settings').click();
+  await page.getByTestId('tab-profile').click();
+  await page.getByTestId('me-link-settings').click();
   await expect(page).toHaveURL(/\/settings$/);
 
   const download = page.waitForEvent('download');

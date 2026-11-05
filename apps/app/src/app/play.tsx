@@ -5,6 +5,7 @@ import { useSession } from '../auth/session';
 import { useFlag } from '../features/liveops/config';
 import { useRandomDuel } from '../features/duels/useRandomDuel';
 import { useT, type MessageKey } from '../i18n';
+import { Button } from '../ui/Button';
 import { Icon, type IconName } from '../ui/icons';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
@@ -108,6 +109,13 @@ export default function Play() {
           {random.error}
         </Text>
       ) : null}
+      <Button
+        label={t('home.playAgain')}
+        variant="link"
+        size="medium"
+        onPress={() => router.push('/taste')}
+        testID="play-again"
+      />
     </Screen>
   );
 }

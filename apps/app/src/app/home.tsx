@@ -111,16 +111,9 @@ export default function Home() {
         ) : (
           <View />
         )}
+        {/* Just coins and notifications (and staff tools for staff): leaderboards are on the Play
+            tab and in Profile, settings and friends in Profile. */}
         <View style={styles.shortcuts}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('nav.leaderboards')}
-            hitSlop={8}
-            onPress={() => router.push('/leaderboards')}
-            testID="open-leaderboards"
-          >
-            <Icon name="trophy" size={26} />
-          </Pressable>
           {me.data?.staff && staffToolsHere ? (
             <Pressable
               accessibilityRole="button"
@@ -141,26 +134,6 @@ export default function Home() {
           >
             <Icon name="bell" size={26} />
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('settings.title')}
-            hitSlop={8}
-            onPress={() => router.push('/settings')}
-            testID="open-settings"
-          >
-            <Icon name="settings" size={26} />
-          </Pressable>
-          {status === 'account' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('home.friends')}
-              hitSlop={8}
-              onPress={() => router.push('/friends')}
-              testID="open-friends"
-            >
-              <Icon name="users" size={26} />
-            </Pressable>
-          ) : null}
         </View>
       </View>
       <View style={styles.header}>
@@ -269,13 +242,6 @@ export default function Home() {
       ) : null}
 
       <View style={styles.footer}>
-        <Button
-          label={t('home.playAgain')}
-          variant="link"
-          size="medium"
-          onPress={() => router.push('/taste')}
-          testID="play-again"
-        />
         {status === 'account' ? (
           <Button
             label={t('home.signOut')}
