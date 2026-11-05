@@ -52,7 +52,8 @@ export default async function QuestionPage({
       </div>
       {saved ? <p className="ok">Draft saved. Send it for review when it is ready.</p> : null}
 
-      <div className="grid2">
+      {/* On a phone the columns become one list with Workflow and Checks first (globals.css). */}
+      <div className="grid2 qpage">
         <div className="stack">
           {q.can_edit ? (
             <QuestionForm id={q.id} initial={q} />
@@ -132,7 +133,7 @@ export default async function QuestionPage({
         </div>
 
         <div className="stack">
-          <div className="card stack">
+          <div className="card stack qflow">
             <h2>Workflow</h2>
             <p className="small muted">
               {q.author ? `Written by ${q.author}` : 'From the question bank'}
@@ -148,7 +149,7 @@ export default async function QuestionPage({
             ) : null}
           </div>
 
-          <div className="card stack" data-testid="checks">
+          <div className="card stack qchecks" data-testid="checks">
             <h2>Checks</h2>
             {q.checks.errors.length === 0 && q.checks.warnings.length === 0 ? (
               <p className="ok">Meets the Question Bible.</p>

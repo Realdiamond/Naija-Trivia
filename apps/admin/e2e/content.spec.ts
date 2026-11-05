@@ -167,6 +167,21 @@ test('suspending from a card can be undone, and retiring asks first', async ({ p
   await expect(page.getByTestId(`card-more-${id}`)).toBeVisible();
 });
 
+test('on a phone, a question shows what to do with it before the editor', async ({ page }) => {
+  const editor = `e2e-editor-phone-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, editor);
+  await page.goto('/questions?status=live');
+  await page.getByTestId('question-list').locator('article h3 a').first().click();
+  await expect(page.getByTestId('question-form')).toBeVisible();
+  const flow = await page.getByTestId('action-suspend').boundingBox();
+  const form = await page.getByTestId('question-form').boundingBox();
+  expect(flow!.y).toBeLessThan(form!.y);
+  // The first screen already shows the workflow buttons.
+  expect(flow!.y + flow!.height).toBeLessThan(844);
+});
+
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {
   const n = randomInt(1e9);
   const editor = `e2e-packs-${n}@sheyyousabi.app`;

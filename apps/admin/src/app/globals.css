@@ -1013,6 +1013,16 @@ fieldset.choices label {
   .charts {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* A question on a phone: what to do with it first, then the checks, then the editor. */
+  .qpage > .stack {
+    display: contents;
+  }
+  .qpage .qflow {
+    order: -2;
+  }
+  .qpage .qchecks {
+    order: -1;
+  }
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
