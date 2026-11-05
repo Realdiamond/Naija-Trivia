@@ -31,6 +31,18 @@ export const ACTION_LABEL: Record<QuestionAction, string> = {
   reopen: 'Reopen as draft',
 };
 
+/** What an action did, for the line that confirms it. */
+export const DONE_LABEL: Record<QuestionAction, string> = {
+  submit: 'Sent for review',
+  approve: 'Approved',
+  send_back: 'Sent back to the writer',
+  publish: 'Published',
+  suspend: 'Suspended: out of the game',
+  restore: 'Back live',
+  retire: 'Retired',
+  reopen: 'Reopened as a draft',
+};
+
 const HISTORY_LABEL: Record<string, string> = {
   created: 'Created',
   imported: 'Imported',

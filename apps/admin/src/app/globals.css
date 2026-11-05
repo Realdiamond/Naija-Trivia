@@ -618,6 +618,87 @@ textarea {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Suspend and Retire, kept away from Approve and Publish (UX audit H7). */
+.qcard-more summary {
+  list-style: none;
+  cursor: pointer;
+  font-weight: 800;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+}
+.qcard-more summary::-webkit-details-marker {
+  display: none;
+}
+.qcard-more summary::after {
+  content: ' ▾';
+}
+.qcard-more[open] summary::after {
+  content: ' ▴';
+}
+.qcard-more-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.out-of-game {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.out-of-game p {
+  margin: 0;
+}
+.confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 2px solid #f0b8b9;
+  background: var(--wrong-tint);
+}
+.confirm p {
+  margin: 0;
+}
+/* Says what an action did, and stays when its card leaves the tab. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 10px 10px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+}
+.toast button {
+  background: transparent;
+  color: #fff;
+  border-color: #fff;
+  padding: 6px 12px;
+}
+.toast .toast-close {
+  border: 0;
+  font-size: 22px;
+  line-height: 1;
+  min-width: 44px;
+  min-height: 44px;
+}
+.toast-error {
+  color: var(--gold);
+}
 
 /* Overview and Live (step 2.7a, mockup 31) */
 .spread {

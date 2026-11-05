@@ -2,33 +2,31 @@
 /**
  * One question as a review card (like the question review page): the right answer marked, the
  * wrong ones under it, the fact and the source, and the workflow buttons this staff member may
- * use now. Sending back needs a note, so that button opens a note box first. Editing opens the
- * question's own page, which keeps its history.
+ * use now. Sending back needs a note, so that button opens a note box first. Suspend and Retire
+ * sit apart under "More": Suspend can be undone from the notice, Retire asks first. Editing opens
+ * the question's own page, which keeps its history.
  */
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import type { AdminQuestionRow, QuestionAction } from '@sheyyousabi/shared-types';
 import { ACTION_LABEL, CATEGORY_NAME, percent, STATUS_LABEL } from '../../../lib/content';
+import { useNotify } from './ActionNotices';
 import { moveQuestion, type FormState } from './actions';
 
-const ORDER: readonly QuestionAction[] = [
-  'approve',
-  'publish',
-  'submit',
-  'restore',
-  'reopen',
-  'send_back',
-  'suspend',
-  'retire',
-];
-const DANGER: readonly QuestionAction[] = ['retire', 'suspend', 'send_back'];
+const MAIN: readonly QuestionAction[] = ['approve', 'publish', 'submit', 'restore', 'reopen', 'send_back'];
+/** Out of the game: kept away from Approve and Publish, behind "More". */
+const OUT: readonly QuestionAction[] = ['suspend', 'retire'];
 
 export function QuestionCard({ q }: { q: AdminQuestionRow }) {
   const [state, setState] = useState<FormState>({ message: null, error: false });
   const [pending, start] = useTransition();
   const [noting, setNoting] = useState(false);
   const [note, setNote] = useState('');
-  const actions = ORDER.filter((a) => q.allowed_actions.includes(a));
+  const [confirming, setConfirming] = useState(false);
+  const notify = useNotify();
+  const ref = q.external_ref ?? q.id;
+  const actions = MAIN.filter((a) => q.allowed_actions.includes(a));
+  const out = OUT.filter((a) => q.allowed_actions.includes(a));
   const right = q.correct_index === null ? null : q.options[q.correct_index];
   const wrong = q.options.filter((_, i) => i !== q.correct_index);
   const dots = '●'.repeat(q.difficulty) + '○'.repeat(Math.max(0, 5 - q.difficulty));
@@ -42,20 +40,30 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
       setState({ message: 'Write what needs fixing, then send it back.', error: true });
       return;
     }
+    // Retiring can't be undone (using it again means a new review), so it asks first.
+    if (action === 'retire' && !confirming) {
+      setConfirming(true);
+      return;
+    }
     start(async () => {
       const result = await moveQuestion(q.id, action, action === 'send_back' ? note : '');
-      setState(result.error ? result : { message: `${ACTION_LABEL[action]}: done.`, error: false });
-      if (!result.error) {
-        setNoting(false);
-        setNote('');
+      if (result.error) {
+        setState(result);
+        return;
       }
+      setState({ message: null, error: false });
+      setNoting(false);
+      setNote('');
+      setConfirming(false);
+      // The card usually leaves this tab now, so the notice outside it confirms what happened.
+      notify({ id: q.id, ref, action });
     });
   };
 
   return (
-    <article className={`qcard s-${q.status}`} data-testid={`qcard-${q.external_ref ?? q.id}`}>
+    <article className={`qcard s-${q.status}`} data-testid={`qcard-${ref}`}>
       <div className="qcard-meta">
-        <span className="mono">{q.external_ref ?? q.id}</span>
+        <span className="mono">{ref}</span>
         <span className="chip">{CATEGORY_NAME[q.category_id] ?? q.category_id}</span>
         <span className="dots" title={`Difficulty ${q.difficulty} of 5`}>
           {dots}
@@ -135,7 +143,7 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
             key={action}
             type="button"
             className={
-              DANGER.includes(action)
+              action === 'send_back'
                 ? 'danger'
                 : action === 'approve' || action === 'publish'
                   ? 'primary'
@@ -151,7 +159,48 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
         <Link className="button" href={`/questions/${q.id}`}>
           Edit or see history
         </Link>
+        {out.length > 0 ? (
+          <details className="qcard-more">
+            <summary data-testid={`card-more-${q.id}`}>More</summary>
+            <div className="qcard-more-list">
+              {out.map((action) => (
+                <button
+                  key={action}
+                  type="button"
+                  className="danger"
+                  disabled={pending}
+                  onClick={() => run(action)}
+                  data-testid={`card-${action}-${q.id}`}
+                >
+                  {ACTION_LABEL[action]}
+                </button>
+              ))}
+            </div>
+          </details>
+        ) : null}
       </div>
+      {confirming ? (
+        <div className="confirm" role="alertdialog" aria-label={`Retire ${ref}?`}>
+          <p>
+            Retire <span className="mono">{ref}</span>? It leaves the game for good; to use it again it has to
+            go through review again.
+          </p>
+          <div className="row">
+            <button
+              type="button"
+              className="danger"
+              disabled={pending}
+              onClick={() => run('retire')}
+              data-testid={`card-retire-confirm-${q.id}`}
+            >
+              Retire it
+            </button>
+            <button type="button" onClick={() => setConfirming(false)}>
+              Keep it
+            </button>
+          </div>
+        </div>
+      ) : null}
       {state.message ? <p className={state.error ? 'error' : 'ok'}>{state.message}</p> : null}
     </article>
   );

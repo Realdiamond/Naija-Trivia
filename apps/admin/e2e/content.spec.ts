@@ -143,6 +143,30 @@ test('a refused save keeps everything the writer chose, the right answer include
   await expect(page.getByTestId('trending')).toBeChecked();
 });
 
+test('suspending from a card can be undone, and retiring asks first', async ({ page }) => {
+  const editor = `e2e-editor-out-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await signIn(page, editor);
+  await page.goto('/questions?status=live');
+  const card = page.getByTestId('question-list').locator('article').first();
+  const id = (await card.getByTestId(/^card-more-/).getAttribute('data-testid'))!.replace('card-more-', '');
+
+  // Retire is behind More and asks first; "Keep it" changes nothing.
+  await page.getByTestId(`card-more-${id}`).click();
+  await page.getByTestId(`card-retire-${id}`).click();
+  await expect(page.getByRole('alertdialog')).toContainText('leaves the game for good');
+  await page.getByRole('button', { name: 'Keep it' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+  // Suspend acts at once; the notice stays after the card leaves the Live tab, with Undo.
+  await page.getByTestId(`card-suspend-${id}`).click();
+  await expect(page.getByTestId('question-notice')).toContainText('Suspended');
+  await expect(page.getByTestId(`card-more-${id}`)).toHaveCount(0);
+  await page.getByTestId('notice-undo').click();
+  await expect(page.getByTestId('question-notice')).toContainText('back live');
+  await expect(page.getByTestId(`card-more-${id}`)).toBeVisible();
+});
+
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {
   const n = randomInt(1e9);
   const editor = `e2e-packs-${n}@sheyyousabi.app`;
