@@ -42,7 +42,9 @@ test('a guest plays the taste test, signs up with a phone code and keeps their p
   await page.getByTestId('age-18_plus').click();
   await page.getByTestId('profile-continue').click();
 
-  await expect(page).toHaveURL(/\/home$/);
+  // Home says "You're in" once, after setup.
+  await expect(page).toHaveURL(/\/home\?welcome=1$/);
+  await expect(page.getByTestId('home-welcome')).toContainText(`You're in, ${username}`);
   await expect(page.getByTestId('greeting')).toHaveText(`Hi, ${username}`);
 
   // The refresh cookie brings the same player back after a reload.

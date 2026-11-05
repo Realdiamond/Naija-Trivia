@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { Redirect, router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { routes, type DuelSummary, type Me } from '@sheyyousabi/shared-types';
 import { api } from '../api';
@@ -44,6 +44,8 @@ export default function Home() {
   const daily = useDailyToday(signedIn);
   const wallet = useWallet(signedIn);
   const random = useRandomDuel();
+  // Just finished profile setup: a one-line "You're in" (UX audit L6).
+  const welcome = useLocalSearchParams<{ welcome?: string }>().welcome === '1';
   const partyOn = useFlag('party.enabled');
 
   // Coming back from a duel or the Daily: show the new state at once.
@@ -148,6 +150,14 @@ export default function Home() {
         </View>
       </View>
 
+      {welcome ? (
+        <View style={styles.welcome} accessibilityLiveRegion="polite" testID="home-welcome">
+          <Icon name="check" color={colors.primaryInk} strokeWidth={3} />
+          <Text variant="label" style={styles.grow}>
+            {t('home.welcomeIn', { name })}
+          </Text>
+        </View>
+      ) : null}
       <StatusBanner />
       {me.data?.notices
         .filter((n) => n.kind === 'warning')
@@ -431,6 +441,16 @@ function Action({
 }
 
 const styles = StyleSheet.create({
+  welcome: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: radius.card,
+    backgroundColor: colors.primaryTint,
+    marginBottom: 8,
+  },
+  grow: { flex: 1 },
   actionSpinner: { height: 28 },
   topBar: {
     flexDirection: 'row',

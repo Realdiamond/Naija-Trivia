@@ -102,7 +102,8 @@ export default function ProfileSetup() {
       updateUser({ username: updated.username, status: updated.status });
       if (renamed) noticeSeen(renamed.id);
       useProfileDraft.setState({ draft: null });
-      router.replace('/home');
+      // Home says "You're in" once, for a finish that feels like one.
+      router.replace('/home?welcome=1');
     } catch (e) {
       if (e instanceof ApiError && USERNAME_ERRORS.has(e.code)) {
         setUsernameError(e.detail ? `${e.message}. ${e.detail}` : e.message);

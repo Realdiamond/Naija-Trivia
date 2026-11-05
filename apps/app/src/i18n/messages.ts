@@ -90,6 +90,7 @@ export const en = {
   'profile.pickAge': 'Choose your age to continue.',
 
   'home.greeting': 'Hi, {name}',
+  'home.welcomeIn': "You're in, {name}! Your progress is saved on your account.",
   'home.guestName': 'Guest',
   'home.level': 'Level {level}',
   'home.coins': '{coins} coins',
@@ -796,6 +797,7 @@ export const pcm: Record<MessageKey, string> = {
   'profile.pickAge': 'Choose your age make you continue.',
 
   'home.greeting': 'How far, {name}',
+  'home.welcomeIn': 'You don enter, {name}! Your progress dey safe for your account.',
   'home.guestName': 'Guest',
   'home.level': 'Level {level}',
   'home.coins': '{coins} coins',
