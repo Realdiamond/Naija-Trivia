@@ -145,6 +145,13 @@ export default function Settings() {
       ) : null}
 
       <Row icon="arrow-right" label="settings.help" onPress={() => router.push('/help')} testID="open-help" />
+      <Row
+        icon="arrow-right"
+        label="legal.privacy"
+        onPress={() => router.push('/privacy')}
+        testID="open-privacy"
+      />
+      <Row icon="arrow-right" label="legal.terms" onPress={() => router.push('/terms')} testID="open-terms" />
 
       <Text variant="heading" style={styles.section}>
         {t('settings.yourData')}

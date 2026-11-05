@@ -164,7 +164,25 @@ export default function SignIn() {
       back
       footer={
         <Text variant="caption" align="center">
-          {t('signin.terms')}
+          {t('signin.agree')}{' '}
+          <Text
+            variant="caption"
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => router.push('/terms')}
+          >
+            {t('legal.terms')}
+          </Text>{' '}
+          {t('signin.and')}{' '}
+          <Text
+            variant="caption"
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => router.push('/privacy')}
+          >
+            {t('legal.privacy')}
+          </Text>
+          . {t('signin.free')}
         </Text>
       }
     >
@@ -277,6 +295,7 @@ function useNow(on: boolean): number {
 }
 
 const styles = StyleSheet.create({
+  link: { color: colors.primaryInk, textDecorationLine: 'underline' },
   form: { gap: 18 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   line: { flex: 1, height: 1, backgroundColor: colors.border },

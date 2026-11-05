@@ -77,6 +77,20 @@ test('back on the code step returns to the number, still filled in', async ({ pa
   await expect(page.getByTestId('phone')).toHaveValue(phone);
 });
 
+test('the terms and the privacy policy open from sign-in, and at their own web address', async ({ page }) => {
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+  await expect(page.getByText(/help@sheyyousabi\.app/).first()).toBeVisible();
+
+  await page.goto('/');
+  await page.getByTestId('start').click();
+  await playTasteTest(page);
+  await page.getByTestId('signin-phone').click();
+  await page.getByRole('link', { name: 'Terms' }).click();
+  await expect(page).toHaveURL(/\/terms$/);
+  await expect(page.getByRole('heading', { name: 'Play fair' })).toBeVisible();
+});
+
 test('a guest signs up with a code by email instead', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('start').click();

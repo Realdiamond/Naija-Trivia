@@ -54,8 +54,11 @@ export const en = {
   'signin.loading': 'Loading the ways to sign in…',
   'signin.noMethods':
     'Sign-in is not switched on yet. Keep playing as a guest; your progress stays on this device.',
-  'signin.terms':
-    'By continuing you agree to the Terms and Privacy Policy. No cash, no wallet: Shey You Sabi? is free to play.',
+  'signin.agree': 'By continuing you agree to the',
+  'signin.and': 'and',
+  'signin.free': 'No cash, no wallet: Shey You Sabi? is free to play.',
+  'legal.terms': 'Terms',
+  'legal.privacy': 'Privacy Policy',
   'signin.codeTitle': 'Enter the code',
   'signin.codeSent': 'We sent a 6-digit code to {phone}.',
   'signin.code': '6-digit code',
@@ -712,8 +715,11 @@ export const pcm: Record<MessageKey, string> = {
   'signin.signingIn': 'We dey sign you in…',
   'signin.loading': 'Sign-in options dey load…',
   'signin.noMethods': 'Sign-in never start yet. Dey play as guest; your progress dey this device.',
-  'signin.terms':
-    'If you continue, you agree to the Terms and Privacy Policy. No cash, no wallet: Shey You Sabi? na free.',
+  'signin.agree': 'If you continue, you agree to the',
+  'signin.and': 'and',
+  'signin.free': 'No cash, no wallet: Shey You Sabi? na free.',
+  'legal.terms': 'Terms',
+  'legal.privacy': 'Privacy Policy',
   'signin.codeTitle': 'Put the code',
   'signin.codeSent': 'We don send 6-digit code to {phone}.',
   'signin.code': '6-digit code',

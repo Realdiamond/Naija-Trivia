@@ -5,6 +5,7 @@
  */
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
@@ -36,7 +37,16 @@ export function ConsentBanner({ hidden = false }: { hidden?: boolean }) {
       <View style={styles.card}>
         <Text variant="label">{t('consent.title')}</Text>
         <Text variant="caption" color={colors.inkSoft}>
-          {t('consent.body')}
+          {t('consent.body')}{' '}
+          <Text
+            variant="caption"
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => router.push('/privacy')}
+            testID="consent-privacy"
+          >
+            {t('legal.privacy')}
+          </Text>
         </Text>
         <View style={styles.row}>
           <Button
@@ -62,6 +72,7 @@ export function ConsentBanner({ hidden = false }: { hidden?: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  link: { color: colors.primaryInk, textDecorationLine: 'underline' },
   wrap: { backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border, padding: 12 },
   card: {
     width: '100%',
