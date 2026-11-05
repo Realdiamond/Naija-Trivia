@@ -44,38 +44,65 @@ export default async function Players({ searchParams }: { searchParams: Promise<
         Phone numbers and emails match exactly and are logged. Results never show them in full.
       </p>
       {error ? <p className="error">{error}</p> : null}
+      {q.length === 1 ? (
+        <p className="warn-note" data-testid="search-too-short">
+          Type at least 2 characters to search.
+        </p>
+      ) : null}
       {result ? (
         <div className="card">
           {result.users.length === 0 ? (
-            <p className="muted">Nobody found for “{q}”.</p>
+            <div className="stack">
+              <p className="muted">Nobody found for “{q}”.</p>
+              <p className="small muted">
+                Check the spelling of a username. Phone numbers and emails must be complete (0803 123 4567 or
+                234803…); a user ID, device ID or duel ID must be the whole ID.
+              </p>
+            </div>
           ) : (
-            <table data-testid="results">
-              <thead>
-                <tr>
-                  <th>Player</th>
-                  <th>Status</th>
-                  <th>Level</th>
-                  <th>Joined</th>
-                  <th>Last seen</th>
-                  <th>Found by</th>
-                </tr>
-              </thead>
-              <tbody>
+            <>
+              {/* On a phone, one card per player, the whole card a link (the table scrolls sideways). */}
+              <ul className="result-cards" data-testid="result-cards">
                 {result.users.map((user) => (
-                  <tr key={user.id}>
-                    <td>
-                      <Link href={`/players/${user.id}`}>{user.username ?? 'Guest'}</Link>
-                      <div className="mono muted">{user.id}</div>
-                    </td>
-                    <td>{user.status}</td>
-                    <td>{user.level}</td>
-                    <td>{watDateTime(user.created_at)}</td>
-                    <td>{watDateTime(user.last_seen_at)}</td>
-                    <td>{MATCHED[user.matched]}</td>
-                  </tr>
+                  <li key={user.id}>
+                    <Link href={`/players/${user.id}`}>
+                      <strong>{user.username ?? 'Guest'}</strong>
+                      <span className="muted small">
+                        {user.status} · level {user.level} · found by {MATCHED[user.matched]}
+                      </span>
+                      <span className="muted small">Last seen {watDateTime(user.last_seen_at)}</span>
+                    </Link>
+                  </li>
                 ))}
-              </tbody>
-            </table>
+              </ul>
+              <table className="result-table" data-testid="results">
+                <thead>
+                  <tr>
+                    <th>Player</th>
+                    <th>Status</th>
+                    <th>Level</th>
+                    <th>Joined</th>
+                    <th>Last seen</th>
+                    <th>Found by</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.users.map((user) => (
+                    <tr key={user.id}>
+                      <td>
+                        <Link href={`/players/${user.id}`}>{user.username ?? 'Guest'}</Link>
+                        <div className="mono muted">{user.id}</div>
+                      </td>
+                      <td>{user.status}</td>
+                      <td>{user.level}</td>
+                      <td>{watDateTime(user.created_at)}</td>
+                      <td>{watDateTime(user.last_seen_at)}</td>
+                      <td>{MATCHED[user.matched]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
         </div>
       ) : null}
