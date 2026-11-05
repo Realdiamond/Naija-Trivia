@@ -255,6 +255,19 @@ test('on a phone, buttons, fields, chips, menu links and the right-answer pick a
   await tall(page.getByTestId('save-question'));
 });
 
+test("a page that can't load says so in plain words, with Try again and the menu still there", async ({
+  page,
+}) => {
+  const editor = `e2e-editor-err-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await signIn(page, editor);
+  // The API refuses this id as malformed (400, not 404), so the page can't load.
+  await page.goto('/questions/q');
+  await expect(page.getByTestId('page-error')).toContainText("This page didn't load");
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page.getByTestId('staff-name')).toBeVisible();
+});
+
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {
   const n = randomInt(1e9);
   const editor = `e2e-packs-${n}@sheyyousabi.app`;
