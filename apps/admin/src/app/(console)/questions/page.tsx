@@ -21,12 +21,15 @@ interface Search {
 
 export default async function Questions({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
+  // "all": a search across every status, so an id found nowhere in this tab is still found.
+  const all = search.status === 'all';
   const status = ORDER.includes(search.status as QuestionStatus)
     ? (search.status as QuestionStatus)
     : 'in_review';
   const category = search.category && CATEGORY_NAME[search.category] ? search.category : '';
   const q = (search.q ?? '').trim();
-  const query = new URLSearchParams({ status, limit: '50' });
+  const query = new URLSearchParams({ limit: '50' });
+  if (!all) query.set('status', status);
   if (category) query.set('category', category);
   if (q) query.set('q', q);
   if (search.cursor) query.set('cursor', search.cursor);
@@ -36,7 +39,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
   ]);
   const link = (over: Partial<Search>) => {
     const params = new URLSearchParams();
-    const next = { status, category, q, ...over };
+    const next = { status: all ? 'all' : status, category, q, ...over };
     for (const [k, v] of Object.entries(next)) if (v) params.set(k, v);
     return `/questions?${params}`;
   };
@@ -65,7 +68,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
           <Link
             key={s}
             href={link({ status: s, cursor: undefined })}
-            aria-current={s === status ? 'page' : undefined}
+            aria-current={!all && s === status ? 'page' : undefined}
           >
             {STATUS_LABEL[s]} <span className="muted">{page.counts[s].toLocaleString('en-NG')}</span>
           </Link>
@@ -88,7 +91,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
       </nav>
 
       <form action="/questions" className="inline" role="search">
-        <input type="hidden" name="status" value={status} />
+        <input type="hidden" name="status" value={all ? 'all' : status} />
         {category ? <input type="hidden" name="category" value={category} /> : null}
         <label style={{ flex: 1 }}>
           Search
@@ -97,13 +100,27 @@ export default async function Questions({ searchParams }: { searchParams: Promis
         <button type="submit">Search</button>
       </form>
 
+      {q && !all ? (
+        <p className="small">
+          <Link href={link({ status: 'all', cursor: undefined })} data-testid="search-all">
+            Search every status for “{q}”
+          </Link>
+        </p>
+      ) : null}
+      {all ? <p className="small muted">Results from every status for “{q}”.</p> : null}
       {page.questions.length === 0 ? (
         <div className="card">
-          <p className="muted">No {STATUS_LABEL[status].toLowerCase()} questions here.</p>
+          <p className="muted" data-testid="questions-empty">
+            {q
+              ? `No ${all ? '' : `${STATUS_LABEL[status].toLowerCase()} `}questions match “${q}”.`
+              : `No ${STATUS_LABEL[status].toLowerCase()} questions here.`}
+          </p>
         </div>
       ) : (
         <>
-          {status === 'approved' && canPublish ? <PublishAll ids={page.questions.map((r) => r.id)} /> : null}
+          {!all && status === 'approved' && canPublish ? (
+            <PublishAll ids={page.questions.map((r) => r.id)} />
+          ) : null}
           <div className="qcards" data-testid="question-list">
             {page.questions.map((r) => (
               <QuestionCard key={r.id} q={r} />

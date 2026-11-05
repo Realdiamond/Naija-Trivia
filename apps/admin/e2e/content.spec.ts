@@ -284,6 +284,22 @@ test('after the session ends, signing in again comes back to the same page', asy
   await expect(page).toHaveURL(/\/questions\?status=live$/);
 });
 
+test('a search that finds nothing in this tab offers every status, and names the search', async ({
+  page,
+}) => {
+  const editor = `e2e-editor-search-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await signIn(page, editor);
+  await page.goto('/questions?status=live');
+  const text = (await page.getByTestId('question-list').locator('article h3').first().innerText()).trim();
+  const words = text.split(' ').slice(0, 4).join(' ');
+
+  await page.goto(`/questions?status=in_review&q=${encodeURIComponent(words)}`);
+  await expect(page.getByTestId('questions-empty')).toContainText(`match “${words}”`);
+  await page.getByTestId('search-all').click();
+  await expect(page.getByTestId('question-list')).toContainText(words);
+});
+
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {
   const n = randomInt(1e9);
   const editor = `e2e-packs-${n}@sheyyousabi.app`;
