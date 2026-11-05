@@ -359,9 +359,15 @@ form.inline {
 .login {
   max-width: 420px;
   margin: 12vh auto;
+  /* Side room on phones, so nothing touches the edges. */
+  padding: 0 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.google-host {
+  width: 100%;
+  max-width: 400px;
 }
 
 /* Content module (step 2.6a): the question editor, its side panel and the reports queue. */

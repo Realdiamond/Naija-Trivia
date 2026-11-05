@@ -11,6 +11,8 @@ interface GoogleId {
 export function GoogleSignIn({ clientId }: { clientId: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
+  // After an account is picked, while the API checks the staff list.
+  const [signingIn, setSigningIn] = useState(false);
 
   useEffect(() => {
     const script = document.createElement('script');
@@ -21,10 +23,20 @@ export function GoogleSignIn({ clientId }: { clientId: string }) {
       id.initialize({
         client_id: clientId,
         callback: ({ credential }) => {
-          void signInWithGoogle(credential).then((state) => setError(state.error));
+          setSigningIn(true);
+          setError(null);
+          void signInWithGoogle(credential).then((state) => {
+            // On success the page moves on; a refusal shows the button again with the reason.
+            setError(state.error);
+            setSigningIn(false);
+          });
         },
       });
-      if (host.current) id.renderButton(host.current, { theme: 'filled_black', size: 'large', width: 360 });
+      // As wide as there is room for, up to Google's 400 px, so it fits a narrow phone.
+      if (host.current) {
+        const width = Math.min(400, Math.max(200, host.current.clientWidth || 360));
+        id.renderButton(host.current, { theme: 'filled_black', size: 'large', width });
+      }
     };
     script.onerror = () => setError('Google sign-in could not load. Check your connection.');
     document.head.appendChild(script);
@@ -33,7 +45,12 @@ export function GoogleSignIn({ clientId }: { clientId: string }) {
 
   return (
     <>
-      <div ref={host} />
+      <div ref={host} className="google-host" hidden={signingIn} />
+      {signingIn ? (
+        <p className="muted" role="status" data-testid="signing-in">
+          Signing you in…
+        </p>
+      ) : null}
       {error ? <p className="error">{error}</p> : null}
     </>
   );
