@@ -284,6 +284,8 @@ function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
           </Text>
         ) : null}
         <Button label={t('me.save')} onPress={() => void save()} loading={saving} testID="me-save" />
+        {/* A plain way out, besides tapping outside or Back. */}
+        <Button label={t('me.cancel')} variant="link" onPress={onClose} testID="me-cancel" />
       </View>
     </Modal>
   );
@@ -334,6 +336,10 @@ const styles = StyleSheet.create({
   },
   backdrop: { flex: 1, backgroundColor: 'rgba(14, 26, 20, 0.5)' },
   sheet: {
+    // Phone-width, centred, on a computer too.
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     gap: 12,
     padding: 20,
     borderTopLeftRadius: radius.card,
