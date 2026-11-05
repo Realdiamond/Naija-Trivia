@@ -177,13 +177,33 @@ function Lobby({
 }) {
   const host = room.players.find((p) => p.id === room.host_id);
   const connected = room.players.filter((p) => p.connected).length;
+  // Leaving and removing someone both ask first, right where they were tapped.
+  const [leaving, setLeaving] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const message = `Join my Shey You Sabi? party! Room ${room.code}: ${room.link}`;
   return (
     <main class="page">
       <header class="lobby-head">
-        <button class="close" aria-label="Leave the room" onClick={onLeave}>
+        <button class="close" aria-label="Leave the room" onClick={() => setLeaving(true)}>
           ×
         </button>
+        {leaving ? (
+          <div class="confirm" role="alertdialog" aria-label="Leave the room?">
+            <p>
+              {isHost
+                ? 'Leave the room? You are the host: someone else becomes the host.'
+                : 'Leave the room? You can come back with the link while it is open.'}
+            </p>
+            <div class="row-buttons">
+              <button class="button small" onClick={onLeave} data-testid="party-leave-confirm">
+                Leave
+              </button>
+              <button class="button ghost small" onClick={() => setLeaving(false)}>
+                Stay
+              </button>
+            </div>
+          </div>
+        ) : null}
         <p class="overline gold">Room code</p>
         <p class="code" data-testid="party-code">
           {room.code}
@@ -216,13 +236,27 @@ function Lobby({
                 {p.id === room.host_id ? <span class="soft small"> · Host</span> : null}
               </span>
               {isHost && p.id !== view.you?.id ? (
-                <button
-                  class="x"
-                  aria-label={`Remove ${p.name}`}
-                  onClick={() => send({ type: 'kick', player_id: p.id })}
-                >
-                  ×
-                </button>
+                removing === p.id ? (
+                  <span class="row-buttons" role="alertdialog" aria-label={`Remove ${p.name}?`}>
+                    <button
+                      class="button danger small"
+                      onClick={() => {
+                        setRemoving(null);
+                        send({ type: 'kick', player_id: p.id });
+                      }}
+                      data-testid={`party-kick-confirm-${p.name}`}
+                    >
+                      Remove
+                    </button>
+                    <button class="button plain small" onClick={() => setRemoving(null)}>
+                      Keep
+                    </button>
+                  </span>
+                ) : (
+                  <button class="x" aria-label={`Remove ${p.name}`} onClick={() => setRemoving(p.id)}>
+                    ×
+                  </button>
+                )
               ) : null}
             </li>
           ))}

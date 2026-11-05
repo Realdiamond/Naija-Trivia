@@ -218,12 +218,45 @@ h2 {
 }
 .close {
   align-self: flex-start;
+  /* A 44 px box, not just the × (UX audit M36). */
+  min-width: 44px;
+  min-height: 44px;
+  margin: -6px 0 0 -10px;
   background: none;
   border: 0;
   color: #fff;
   font-size: 32px;
   line-height: 1;
   cursor: pointer;
+}
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #1a2b22;
+}
+.confirm p {
+  margin: 0;
+}
+.row-buttons {
+  display: flex;
+  gap: 8px;
+}
+.button.small {
+  width: auto;
+  padding: 10px 16px;
+  font-size: 16px;
+  min-height: 44px;
+}
+.button.danger {
+  background: var(--wrong-ink);
+  color: #fff;
+}
+.button.plain {
+  background: var(--sand);
+  color: var(--ink);
 }
 .code {
   font-size: 52px;
@@ -253,6 +286,8 @@ h2 {
   opacity: 0.5;
 }
 .x {
+  min-width: 44px;
+  min-height: 44px;
   background: none;
   border: 0;
   font-size: 22px;
