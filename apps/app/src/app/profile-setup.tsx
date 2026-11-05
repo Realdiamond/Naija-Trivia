@@ -121,6 +121,9 @@ export default function ProfileSetup() {
               {error}
             </Text>
           ) : null}
+          <Text variant="caption" align="center">
+            {t('profile.lastStep')}
+          </Text>
           <Button
             label={t('profile.continue')}
             loading={busy}

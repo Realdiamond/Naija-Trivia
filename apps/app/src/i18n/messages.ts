@@ -38,6 +38,7 @@ export const en = {
   'signin.phoneHint': 'Nigerian mobile numbers. We text you a 6-digit code.',
   'signin.phoneInvalid': "That's not a Nigerian mobile number yet. It has 11 digits, like 0803 123 4567.",
   'signin.sendCode': 'Send code',
+  'signin.step': 'Step {n} of 2',
   'signin.or': 'or',
   'signin.google': 'Continue with Google',
   'signin.googleFailed': 'Google sign-in did not work on this phone. Try again, or use another way in.',
@@ -82,6 +83,7 @@ export const en = {
   'profile.stateNote': '(optional, for state leaderboards)',
   'profile.stateNone': 'Choose your state',
   'profile.continue': 'Continue',
+  'profile.lastStep': 'Last step, then you are in.',
   'profile.pickAge': 'Choose your age to continue.',
 
   'home.greeting': 'Hi, {name}',
@@ -695,6 +697,7 @@ export const pcm: Record<MessageKey, string> = {
   'signin.phoneHint': 'Naija numbers only. We go text you 6-digit code.',
   'signin.phoneInvalid': 'This one never be Naija mobile number. E get 11 digits, like 0803 123 4567.',
   'signin.sendCode': 'Send code',
+  'signin.step': 'Step {n} of 2',
   'signin.or': 'or',
   'signin.google': 'Continue with Google',
   'signin.googleFailed': 'Google sign-in no work for this phone. Try again, or use another way.',
@@ -737,6 +740,7 @@ export const pcm: Record<MessageKey, string> = {
   'profile.stateNote': '(optional, for state leaderboards)',
   'profile.stateNone': 'Choose your state',
   'profile.continue': 'Continue',
+  'profile.lastStep': 'Last step, then you don enter.',
   'profile.pickAge': 'Choose your age make you continue.',
 
   'home.greeting': 'How far, {name}',

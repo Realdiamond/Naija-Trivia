@@ -134,6 +134,9 @@ export default function SignIn() {
             error={error}
             testID="code"
           />
+          <Text variant="caption" testID="signin-step">
+            {t('signin.step', { n: 2 })}
+          </Text>
           <Button
             label={t('signin.verify')}
             loading={busy}
@@ -192,6 +195,9 @@ export default function SignIn() {
               onBlur={() => setChecking('phone')}
               testID="phone"
             />
+            <Text variant="caption" testID="signin-step">
+              {t('signin.step', { n: 1 })}
+            </Text>
             <Button
               label={t('signin.sendCode')}
               loading={busy}
@@ -218,6 +224,9 @@ export default function SignIn() {
               onBlur={() => setChecking('email')}
               testID="email"
             />
+            <Text variant="caption" testID="signin-step">
+              {t('signin.step', { n: 1 })}
+            </Text>
             <Button
               label={t('signin.sendCode')}
               loading={busy}

@@ -26,11 +26,14 @@ export function CategoryDot({ id, size = 12 }: { id: string; size?: number }) {
 }
 
 /** One bar per question: done ones filled, the rest sand. */
+/** One segment per question; the one being played is half filled, so the bar never starts empty. */
 export function ProgressSegments({ total, done }: { total: number; done: number }) {
   return (
     <View style={styles.segments} accessibilityElementsHidden importantForAccessibility="no">
       {Array.from({ length: total }, (_, i) => (
-        <View key={i} style={[styles.segment, i < done && styles.segmentDone]} />
+        <View key={i} style={[styles.segment, i < done && styles.segmentDone]}>
+          {i === done ? <View style={styles.segmentNow} /> : null}
+        </View>
       ))}
     </View>
   );
@@ -147,8 +150,9 @@ const styles = StyleSheet.create({
   },
   dot: { width: 12, height: 12, borderRadius: 6 },
   segments: { flexDirection: 'row', gap: 6 },
-  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: '#E5DFCF' },
+  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: '#E5DFCF', overflow: 'hidden' },
   segmentDone: { backgroundColor: colors.primary },
+  segmentNow: { width: '50%', height: '100%', backgroundColor: colors.primary },
   timer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: '#EEE8DA', overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 5 },
