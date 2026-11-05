@@ -29,8 +29,14 @@ test('a guest plays the taste test, signs up with a phone code and keeps their p
   // A new account picks a username, an avatar and an age band.
   await expect(page).toHaveURL(/\/profile-setup$/);
   const username = `e2e_${Date.now().toString(36)}`;
+  // The rule shows when the box is left with a name that breaks it, not only on Continue.
+  await page.getByTestId('username').fill('ab');
+  await page.getByTestId('username').blur();
+  await expect(page.getByText('use 3–20 letters, numbers or _')).toBeVisible();
   await page.getByTestId('username').fill(username);
+  // Under 13 is explained at once, under the age choices.
   await page.getByTestId('age-under_13').click();
+  await expect(page.getByTestId('age-error')).toContainText('for ages 13 and up');
   await page.getByTestId('profile-continue').click();
   await expect(page.getByText(/for ages 13 and up/)).toBeVisible();
   await page.getByTestId('age-18_plus').click();

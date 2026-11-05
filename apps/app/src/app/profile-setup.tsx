@@ -48,6 +48,8 @@ export default function ProfileSetup() {
   const [homeState, setHomeState] = useState<HomeState | null>(draft?.home_state ?? null);
   const [picking, setPicking] = useState(false);
   const [usernameError, setUsernameError] = useState<string | null>(null);
+  // Shown under the age choices, not by the button: "choose one", or at once for under 13.
+  const [ageError, setAgeError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const noticeSeen = useNoticeSeen();
@@ -70,11 +72,11 @@ export default function ProfileSetup() {
       return;
     }
     if (!ageSet && !age) {
-      setError(t('profile.pickAge'));
+      setAgeError(t('profile.pickAge'));
       return;
     }
     if (age === 'under_13') {
-      setError(t('profile.under13Blocked'));
+      setAgeError(t('profile.under13Blocked'));
       return;
     }
     setBusy(true);
@@ -150,6 +152,10 @@ export default function ProfileSetup() {
             setUsername(text.trim());
             setUsernameError(null);
           }}
+          // Checked when they leave the box, not while they are still typing it.
+          onBlur={() => {
+            if (username && !checked.success) setUsernameError(checked.error.issues[0]?.message ?? null);
+          }}
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="username"
@@ -198,6 +204,7 @@ export default function ProfileSetup() {
                   onPress={() => {
                     setAge(value);
                     setError(null);
+                    setAgeError(value === 'under_13' ? t('profile.under13Blocked') : null);
                   }}
                   style={[styles.age, age === value && styles.ageChosen]}
                   testID={`age-${value}`}
@@ -208,6 +215,16 @@ export default function ProfileSetup() {
                 </Pressable>
               ))}
             </View>
+            {ageError ? (
+              <Text
+                variant="body"
+                color={colors.wrongInk}
+                accessibilityLiveRegion="polite"
+                testID="age-error"
+              >
+                {ageError}
+              </Text>
+            ) : null}
           </View>
         ) : null}
 

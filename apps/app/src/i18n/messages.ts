@@ -74,7 +74,7 @@ export const en = {
 
   'profile.title': 'Make it yours',
   'profile.username': 'Username',
-  'profile.usernameHint': 'You pick it once, so choose well.',
+  'profile.usernameHint': 'Use 3–20 letters, numbers or _. You pick it once, so choose well.',
   'profile.avatar': 'Avatar',
   'profile.avatarNote': '{name} · more outfits unlock as you level up',
   'profile.age': 'How old are you?',
@@ -734,7 +734,7 @@ export const pcm: Record<MessageKey, string> = {
 
   'profile.title': 'Make am your own',
   'profile.username': 'Username',
-  'profile.usernameHint': 'You go pick am once, so choose well.',
+  'profile.usernameHint': 'Use 3–20 letters, numbers or _. You go pick am once, so choose well.',
   'profile.avatar': 'Avatar',
   'profile.avatarNote': '{name} · more outfits go open as you level up',
   'profile.age': 'How old you be?',
