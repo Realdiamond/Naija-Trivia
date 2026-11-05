@@ -39,7 +39,8 @@ a {
   color: var(--primary-ink);
 }
 :focus-visible {
-  outline: 3px solid var(--accent);
+  /* Dark ink: 16:1 on white and on the page (the orange was 2.6:1). */
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 h1,
@@ -1192,6 +1193,8 @@ details.grant summary {
   .cat-chips a {
     display: flex;
     align-items: center;
+    /* A flex box drops the space before a count ("In review 5"), so the gap puts it back. */
+    gap: 0.3em;
     min-height: 44px;
   }
   .cat-chips a {
@@ -1260,5 +1263,27 @@ details.grant summary {
 @keyframes skeleton-pulse {
   50% {
     opacity: 0.55;
+  }
+}
+
+/* Phones: body and table text at 16 px with room between lines, and chart labels that stay
+   readable when the 640-wide chart is shrunk to the screen (UX audit M58, M59). */
+@media (max-width: 760px) {
+  body {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  table,
+  td,
+  th,
+  label,
+  .small,
+  .qcard-fact,
+  .qcard-foot,
+  .history {
+    font-size: 15px;
+  }
+  .chart .axis {
+    font-size: 20px;
   }
 }

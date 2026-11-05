@@ -4,7 +4,8 @@
  */
 const W = 640;
 const H = 220;
-const PAD = { left: 36, right: 12, top: 12, bottom: 24 };
+// Room on the left for the axis numbers at the larger size phones use (globals.css).
+const PAD = { left: 60, right: 12, top: 12, bottom: 32 };
 
 function niceMax(n: number): number {
   if (n <= 5) return 5;
