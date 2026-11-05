@@ -17,9 +17,14 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof AdminApiError ? e.message : 'The export did not work.' },
-      { status: e instanceof AdminApiError ? e.status : 500 },
+    // Back to the dashboard with the reason, not a page of raw JSON.
+    const back = new URL('/analytics', request.nextUrl);
+    for (const [key, value] of params) if (key !== 'reason') back.searchParams.set(key, value);
+    back.searchParams.set('board', board);
+    back.searchParams.set(
+      'export_error',
+      e instanceof AdminApiError ? e.message : 'The download did not work.',
     );
+    return NextResponse.redirect(back, 303);
   }
 }

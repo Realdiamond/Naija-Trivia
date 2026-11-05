@@ -865,6 +865,8 @@ export default async function Analytics({
     window?: string;
     version?: string;
     segment?: string;
+    /** Set when a CSV download was refused: the reason, shown by the download form. */
+    export_error?: string;
   }>;
 }) {
   const asked = await searchParams;
@@ -895,15 +897,35 @@ export default async function Analytics({
       : {};
   const query = new URLSearchParams({ ...filters, ...funnel }).toString();
 
+  const link = (params: Record<string, string>) => `/analytics?${new URLSearchParams(params).toString()}`;
   let data: AnalyticsResponse;
   try {
     data = await adminApi<AnalyticsResponse>(routes.admin.analytics(board, query ? `?${query}` : ''));
   } catch (e) {
+    // Refused filters (say, dates the wrong way round): keep the page's frame, say what was wrong,
+    // and offer a way back, rather than a page with one line on it.
     return (
-      <p className="error">{e instanceof AdminApiError ? e.message : 'Could not load the dashboard.'}</p>
+      <>
+        <h1>Analytics</h1>
+        <nav className="tabs" aria-label="Dashboards">
+          {boards.map((b) => (
+            <Link key={b} href={link({ board: b })} aria-current={b === board ? 'page' : undefined}>
+              {TITLES[b]}
+            </Link>
+          ))}
+        </nav>
+        <p className="error" role="alert" data-testid="analytics-error">
+          {e instanceof AdminApiError ? e.message : 'Could not load the dashboard.'}
+        </p>
+        <p>
+          <Link href={link({ board })} data-testid="analytics-clear">
+            Clear the filters
+          </Link>{' '}
+          to see this dashboard with its usual dates.
+        </p>
+      </>
     );
   }
-  const link = (params: Record<string, string>) => `/analytics?${new URLSearchParams(params).toString()}`;
 
   return (
     <>
@@ -989,6 +1011,11 @@ export default async function Analytics({
         )}
         <button type="submit">Show</button>
       </form>
+      {asked.export_error ? (
+        <p className="error" role="alert" data-testid="export-error">
+          The download didn&apos;t work: {asked.export_error}
+        </p>
+      ) : null}
       <form className="inline filters" method="get" action="/analytics/export" data-testid="export-board">
         <input type="hidden" name="board" value={board} />
         {Object.entries({ ...filters, ...funnel }).map(([key, value]) => (

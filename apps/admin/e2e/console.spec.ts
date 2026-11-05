@@ -809,3 +809,19 @@ test('someone not on the staff list is turned away', async ({ page }) => {
   await page.getByTestId('dev-sign-in').click();
   await expect(page.getByText(/not on the staff list/)).toBeVisible();
 });
+
+test('refused dashboard filters keep the tabs and offer to clear them', async ({ page }) => {
+  const email = `e2e-analyst-bad-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(email, 'analyst');
+  await page.goto('/login');
+  await page.getByTestId('dev-email').fill(email);
+  await page.getByTestId('dev-sign-in').click();
+  await expect(page.getByTestId('staff-name')).toBeVisible();
+
+  // Not a date the API takes.
+  await page.goto('/analytics?board=engagement&from=2026-13-45');
+  await expect(page.getByTestId('analytics-error')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Dashboards' })).toBeVisible();
+  await page.getByTestId('analytics-clear').click();
+  await expect(page.getByTestId('analytics-error')).toHaveCount(0);
+});
