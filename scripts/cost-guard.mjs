@@ -1,6 +1,6 @@
 /**
- * Heroku cost guard (docs/deploy/heroku.md, "Cost guard"). GitHub Actions runs it every 30
- * minutes with a Heroku API key, so it keeps checking even while the Eco apps sleep. It covers the
+ * Heroku cost guard (docs/deploy/heroku.md, "Cost guard"). GitHub Actions runs it every
+ * hour with a Heroku API key, so it keeps checking even while the Eco apps sleep. It covers the
  * whole account, every app on it, not one app:
  *
  *  - It adds up the monthly price of everything on the account: the Eco plan, every paid dyno and
@@ -400,7 +400,7 @@ async function notify(gh, { env, alerts, kinds, body, now }) {
     '',
     body,
     '',
-    `[This check](${run}). It runs every 30 minutes and closes this issue when all is well again.`,
+    `[This check](${run}). It runs every hour and closes this issue when all is well again.`,
     `<!-- cost-guard:kinds=${kinds} -->`,
   ].join('\n');
   if (!open) {

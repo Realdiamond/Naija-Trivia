@@ -1,11 +1,13 @@
 name: Heroku cost guard
 
-# Every 30 minutes, checks the whole Heroku account against the monthly budget, acts when it is
+# Every hour, checks the whole Heroku account against the monthly budget, acts when it is
 # over, and opens an issue when something needs you (scripts/cost-guard.mjs, docs/deploy/heroku.md "Cost guard"). It needs the
 # HEROKU_API_KEY repository secret; until that is set, runs do nothing.
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    # Once an hour: in a private repository every run counts as a whole minute of the free monthly
+    # Actions minutes (720 a month this way). Off the hour, where GitHub delays and drops more runs.
+    - cron: '19 * * * *'
   workflow_dispatch:
     inputs:
       check_only:

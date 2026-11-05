@@ -165,14 +165,38 @@ async function checkEco(request) {
   }
 }
 
-/** Builds this commit and waits for the release (the game's runs the migrations). */
-async function buildAndRelease(request, info, env, summary) {
+/**
+ * Where Heroku downloads this commit from. With the job's GitHub token it asks GitHub for a signed
+ * link, which works for a private repository too; the link lasts a few minutes, and Heroku fetches
+ * it as soon as the build starts. Without a token, the public archive link.
+ */
+export async function sourceUrl(env) {
   const sha = env.GITHUB_SHA;
   const repo = env.GITHUB_REPOSITORY ?? 'Realdiamond/Naija-Trivia';
   if (!sha) throw new Error('GITHUB_SHA is not set: which commit should be built?');
+  if (!env.GITHUB_TOKEN) return `https://github.com/${repo}/archive/${sha}.tar.gz`;
+  const res = await fetch(`https://api.github.com/repos/${repo}/tarball/${sha}`, {
+    headers: {
+      authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      accept: 'application/vnd.github+json',
+      'x-github-api-version': '2022-11-28',
+    },
+    redirect: 'manual',
+  });
+  const location = res.headers.get('location');
+  if (res.status < 300 || res.status >= 400 || !location) {
+    throw new Error(`GitHub gave no download link for ${sha.slice(0, 7)} (HTTP ${res.status}).`);
+  }
+  return location;
+}
+
+/** Builds this commit and waits for the release (the game's runs the migrations). */
+async function buildAndRelease(request, info, env, summary) {
+  const sha = env.GITHUB_SHA;
+  const url = await sourceUrl(env);
   let build = await request(`/apps/${info.id}/builds`, {
     method: 'POST',
-    body: { source_blob: { url: `https://github.com/${repo}/archive/${sha}.tar.gz`, version: sha } },
+    body: { source_blob: { url, version: sha } },
   });
   console.log(`Building ${sha.slice(0, 7)} (5 to 10 minutes)…`);
   await stream(build.output_stream_url);

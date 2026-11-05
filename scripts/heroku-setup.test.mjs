@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { afterEach, describe, it } from 'node:test';
-import { addonsToCreate, adminPlan, googleChanges, main, newSecrets, plan } from './heroku-setup.mjs';
+import {
+  addonsToCreate,
+  adminPlan,
+  googleChanges,
+  main,
+  newSecrets,
+  plan,
+  sourceUrl,
+} from './heroku-setup.mjs';
 
 const SECRETS = {
   JWT_PRIVATE_KEY: 'new-private',
@@ -106,6 +114,44 @@ describe('addonsToCreate', () => {
     assert.deepEqual(
       addonsToCreate(existing).map((a) => a.plan),
       ['heroku-redis:mini'],
+    );
+  });
+});
+
+describe('sourceUrl', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it('uses the public archive link without a GitHub token', async () => {
+    assert.equal(
+      await sourceUrl({ GITHUB_SHA: 'abc1234', GITHUB_REPOSITORY: 'o/r' }),
+      'https://github.com/o/r/archive/abc1234.tar.gz',
+    );
+  });
+
+  it("asks GitHub for a signed link with the job's token, so a private repository builds too", async () => {
+    let asked;
+    globalThis.fetch = async (url, init) => {
+      asked = { url: String(url), init };
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'https://codeload.github.com/o/r/x?token=t' },
+      });
+    };
+    const url = await sourceUrl({ GITHUB_SHA: 'abc1234', GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 'gh' });
+    assert.equal(url, 'https://codeload.github.com/o/r/x?token=t');
+    assert.equal(asked.url, 'https://api.github.com/repos/o/r/tarball/abc1234');
+    assert.equal(asked.init.headers.authorization, 'Bearer gh');
+    assert.equal(asked.init.redirect, 'manual');
+  });
+
+  it('stops when GitHub gives no link', async () => {
+    globalThis.fetch = async () => new Response('{}', { status: 404 });
+    await assert.rejects(
+      sourceUrl({ GITHUB_SHA: 'abc1234', GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 'gh' }),
+      /no download link for abc1234 \(HTTP 404\)/,
     );
   });
 });
