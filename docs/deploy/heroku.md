@@ -41,7 +41,15 @@ If the name is taken, Heroku says so; pick another and use it everywhere below. 
 
 ## 2. Set its settings
 
-**From a phone, with no computer:** set the `HEROKU_API_KEY` secret first (steps 1 and 2 of the [cost guard](#cost-guard)). Then on GitHub open **Actions → Set up Heroku app → Run workflow**, check the app's name and run it. It makes the secret keys below, sends them straight to Heroku and sets the other settings in this step, with the app's own address. The run's log lists only the names of the settings, never their values. It fills in only what is missing, so running it again is safe. Google sign-in (below) you add yourself under the app's **Settings → Reveal Config Vars**.
+**From a phone, with no computer (steps 1 to 4 in one go):** create the app in the dashboard (**New → Create new app**, Europe), subscribe to Eco (Account settings → Billing), and set the `HEROKU_API_KEY` secret (steps 1 and 2 of the [cost guard](#cost-guard)). Then on GitHub open **Actions → Set up and deploy Heroku app → Run workflow**, check the app's name, tick **seed_questions** the first time on staging, and run it. It:
+
+- stops before starting anything if the Eco plan is off, so nothing runs on a Basic dyno;
+- adds Heroku Postgres (Essential 0) and Key-Value Store (Mini) if the app has none;
+- makes the secret keys below and sends them straight to Heroku, and sets the other settings in this step with the app's own address (the log lists only the names of the settings, never their values);
+- builds and releases the commit it runs on (the migrations run in the release), and starts `web` and `worker` on one Eco dyno each;
+- with **seed_questions**, loads the repository's questions as live, as in step 4.
+
+It only adds what is missing, so running it again is safe; running it with **deploy** ticked later deploys the newest `main`. Google sign-in (below) and the first staff owner (step 4) you still add yourself.
 
 **From a computer:** make the secret keys from the repository folder:
 
