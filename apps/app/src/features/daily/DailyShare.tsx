@@ -10,7 +10,7 @@ import { trackEvent } from '../../analytics';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
-import { colors, radius } from '../../ui/theme';
+import { colors, radius, WHATSAPP_GREEN } from '../../ui/theme';
 import { SharePicture } from '../share/SharePicture';
 
 export function DailyShare({ id, text }: { id: number; text: string }) {
@@ -36,22 +36,26 @@ export function DailyShare({ id, text }: { id: number; text: string }) {
         </Text>
       </View>
       <Text variant="caption">{t('daily.shareNote')}</Text>
+      {/* WhatsApp first and full width, where Naija shares; each app with its own logo. */}
+      <Button
+        label={t('daily.whatsapp')}
+        // An outline: the screen's one filled button is "Challenge a friend".
+        variant="outline"
+        icon="whatsapp"
+        iconColor={WHATSAPP_GREEN}
+        size="medium"
+        onPress={() => open('whatsapp', `https://wa.me/?text=${encodeURIComponent(text)}`)}
+        testID="daily-share-whatsapp"
+      />
       <View style={styles.row}>
-        <Button
-          label={t('daily.whatsapp')}
-          // An outline: the screen's one filled button is "Challenge a friend".
-          variant="outline"
-          size="medium"
-          style={styles.button}
-          onPress={() => open('whatsapp', `https://wa.me/?text=${encodeURIComponent(text)}`)}
-          testID="daily-share-whatsapp"
-        />
         <Button
           label={t('daily.x')}
           variant="outline"
+          icon="x-logo"
           size="medium"
           style={styles.button}
           onPress={() => open('x', `https://x.com/intent/post?text=${encodeURIComponent(text)}`)}
+          testID="daily-share-x"
         />
         <Button
           label={copied ? t('daily.copied') : t('daily.copy')}

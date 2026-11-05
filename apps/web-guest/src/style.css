@@ -189,6 +189,16 @@ h2 {
   background: var(--orange);
   color: var(--ink);
 }
+/* A button with an app's logo before its words. */
+.button.with-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.button.with-logo svg {
+  flex: none;
+}
 .button.ghost {
   background: transparent;
   color: #fff;

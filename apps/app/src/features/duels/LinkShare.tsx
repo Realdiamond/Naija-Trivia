@@ -36,7 +36,7 @@ export function LinkShare({ url }: { url: string }) {
           {url}
         </Text>
       </View>
-      <Button label={t('duel.whatsapp')} onPress={whatsapp} testID="share-whatsapp" />
+      <Button label={t('duel.whatsapp')} icon="whatsapp" onPress={whatsapp} testID="share-whatsapp" />
       <View style={styles.row}>
         <Button
           label={copied ? t('duel.copied') : t('duel.copy')}

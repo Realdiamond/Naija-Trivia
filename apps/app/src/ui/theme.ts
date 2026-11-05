@@ -103,4 +103,7 @@ export const fonts = {
 export const radius = { card: 16, button: 12, pill: 999 } as const;
 
 /** Phone-width column, centred on bigger screens (TRD FR-WEB-4). */
+/** WhatsApp's own green, for its logo on share buttons. */
+export const WHATSAPP_GREEN = '#25D366';
+
 export const CONTENT_MAX_WIDTH = 480;
