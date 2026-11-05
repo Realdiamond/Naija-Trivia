@@ -243,7 +243,7 @@ function SwitchRow({
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: colors.primary, false: colors.borderStrong }}
+        trackColor={{ true: colors.primary, false: colors.inputBorder }}
         accessibilityLabel={label}
       />
     </View>

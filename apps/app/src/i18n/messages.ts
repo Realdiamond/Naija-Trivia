@@ -252,6 +252,10 @@ export const en = {
   'help.answered': 'Answered',
   'help.answeredByEmail': 'Answered by email.',
   'settings.delete': 'Delete my account',
+  'settings.playing': 'Playing',
+  'settings.privacy': 'Privacy',
+  'settings.helpHeading': 'Help',
+  'settings.saveFailed': "Couldn't save that. Try again.",
   'settings.signOutTitle': 'Sign out?',
   'settings.signOutBody':
     'Your downloaded practice packs, and practice games not sent yet, leave this phone. Your account and everything saved on it stay.',
@@ -920,6 +924,10 @@ export const pcm: Record<MessageKey, string> = {
   'help.answered': 'Answered',
   'help.answeredByEmail': 'We don answer you for email.',
   'settings.delete': 'Delete my account',
+  'settings.playing': 'How you dey play',
+  'settings.privacy': 'Privacy',
+  'settings.helpHeading': 'Help',
+  'settings.saveFailed': 'We no fit save am. Try again.',
   'settings.signOutTitle': 'You wan sign out?',
   'settings.signOutBody':
     'The practice packs wey you download, and practice games wey never send, go comot for this phone. Your account and everything wey dey inside am go remain.',

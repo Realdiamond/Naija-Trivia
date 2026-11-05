@@ -35,6 +35,8 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  // A change the server refused: the switch goes back, and this says so beside it.
+  const [failed, setFailed] = useState<keyof UpdateMeRequest | null>(null);
 
   // Signing out takes the downloaded practice packs, and practice games not sent yet, off this
   // phone. Games are sent first if they can be; it asks only when something would still be lost.
@@ -55,9 +57,15 @@ export default function Settings() {
 
   const save = useMutation({
     mutationFn: (changes: UpdateMeRequest) => api.request<Me>('PATCH', routes.me(), { body: changes }),
-    onMutate: (changes) => queryClient.setQueryData<Me>(['me'], (old) => old && { ...old, ...changes }),
+    onMutate: (changes) => {
+      setFailed(null);
+      queryClient.setQueryData<Me>(['me'], (old) => old && { ...old, ...changes });
+    },
     onSuccess: (data) => queryClient.setQueryData(['me'], data),
-    onError: () => void queryClient.invalidateQueries({ queryKey: ['me'] }),
+    onError: (_error, changes) => {
+      setFailed((Object.keys(changes)[0] as keyof UpdateMeRequest | undefined) ?? null);
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+    },
   });
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
@@ -94,7 +102,7 @@ export default function Settings() {
         {t('settings.title')}
       </Text>
 
-      <Text variant="heading" style={styles.section}>
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
         {t('settings.language')}
       </Text>
       <View style={styles.choices} accessibilityRole="radiogroup">
@@ -112,6 +120,11 @@ export default function Settings() {
         ))}
       </View>
 
+      {failed === 'language' ? <SaveFailed /> : null}
+
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
+        {t('settings.playing')}
+      </Text>
       <Row
         icon="bell"
         label="settings.notifications"
@@ -144,27 +157,31 @@ export default function Settings() {
       ) : null}
 
       {me.data && status === 'account' ? (
-        <>
-          <Toggle
-            label="settings.familyMode"
-            hint={restricted ? 'settings.familyModeLocked' : 'settings.familyModeHint'}
-            value={me.data.family_mode}
-            disabled={restricted}
-            onChange={(family_mode) => save.mutate({ family_mode })}
-            testID="family-mode"
-          />
-          <Toggle
-            label="settings.discoverable"
-            hint="settings.discoverableHint"
-            value={me.data.discoverable}
-            disabled={restricted}
-            onChange={(discoverable) => save.mutate({ discoverable })}
-            testID="discoverable"
-          />
-        </>
+        <Toggle
+          label="settings.familyMode"
+          hint={restricted ? 'settings.familyModeLocked' : 'settings.familyModeHint'}
+          value={me.data.family_mode}
+          disabled={restricted}
+          failed={failed === 'family_mode'}
+          onChange={(family_mode) => save.mutate({ family_mode })}
+          testID="family-mode"
+        />
       ) : null}
 
-      <Row icon="arrow-right" label="settings.help" onPress={() => router.push('/help')} testID="open-help" />
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
+        {t('settings.privacy')}
+      </Text>
+      {me.data && status === 'account' ? (
+        <Toggle
+          label="settings.discoverable"
+          hint="settings.discoverableHint"
+          value={me.data.discoverable}
+          disabled={restricted}
+          failed={failed === 'discoverable'}
+          onChange={(discoverable) => save.mutate({ discoverable })}
+          testID="discoverable"
+        />
+      ) : null}
       <Row
         icon="arrow-right"
         label="legal.privacy"
@@ -173,7 +190,12 @@ export default function Settings() {
       />
       <Row icon="arrow-right" label="legal.terms" onPress={() => router.push('/terms')} testID="open-terms" />
 
-      <Text variant="heading" style={styles.section}>
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
+        {t('settings.helpHeading')}
+      </Text>
+      <Row icon="arrow-right" label="settings.help" onPress={() => router.push('/help')} testID="open-help" />
+
+      <Text variant="heading" accessibilityRole="header" style={styles.section}>
         {t('settings.yourData')}
       </Text>
       <Row
@@ -262,6 +284,7 @@ function Toggle({
   hint,
   value,
   disabled,
+  failed = false,
   onChange,
   testID,
 }: {
@@ -269,25 +292,40 @@ function Toggle({
   hint: MessageKey;
   value: boolean;
   disabled: boolean;
+  /** The last change didn't save: the switch is back where it was, and this says so. */
+  failed?: boolean;
   onChange: (value: boolean) => void;
   testID: string;
 }) {
   const t = useT();
   return (
-    <View style={styles.row}>
-      <View style={styles.grow}>
-        <Text variant="body">{t(label)}</Text>
-        <Text variant="caption">{t(hint)}</Text>
+    <View>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          <Text variant="body">{t(label)}</Text>
+          <Text variant="caption">{t(hint)}</Text>
+        </View>
+        <Switch
+          value={value}
+          disabled={disabled}
+          onValueChange={onChange}
+          accessibilityLabel={t(label)}
+          // The off track at 3.5:1, so an off switch can be seen (WCAG 1.4.11).
+          trackColor={{ true: colors.primary, false: colors.inputBorder }}
+          testID={testID}
+        />
       </View>
-      <Switch
-        value={value}
-        disabled={disabled}
-        onValueChange={onChange}
-        accessibilityLabel={t(label)}
-        trackColor={{ true: colors.primary, false: colors.border }}
-        testID={testID}
-      />
+      {failed ? <SaveFailed /> : null}
     </View>
+  );
+}
+
+function SaveFailed() {
+  const t = useT();
+  return (
+    <Text variant="body" color={colors.wrongInk} accessibilityLiveRegion="polite" testID="save-failed">
+      {t('settings.saveFailed')}
+    </Text>
   );
 }
 

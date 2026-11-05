@@ -112,7 +112,7 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
               <Switch
                 value={room.locked}
                 onValueChange={onLock}
-                trackColor={{ true: colors.primary, false: colors.borderStrong }}
+                trackColor={{ true: colors.primary, false: colors.inputBorder }}
                 accessibilityLabel={t('party.lock')}
                 testID="party-lock"
               />

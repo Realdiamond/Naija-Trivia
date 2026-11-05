@@ -66,3 +66,18 @@ test('signing out asks first when downloaded practice packs would leave the phon
   await page.getByTestId('sign-out-dialog').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/welcome$/);
 });
+
+test("a setting that doesn't save goes back and says so", async ({ page }) => {
+  await signUp(page, randomPhone(), uniqueName('set'));
+  await page.getByTestId('tab-profile').click();
+  await page.getByTestId('me-link-settings').click();
+  await expect(page.getByRole('heading', { name: 'Privacy' })).toBeVisible();
+  await page.route('**/v1/me', (route) =>
+    route.request().method() === 'PATCH' ? route.abort() : route.continue(),
+  );
+  const toggle = page.getByTestId('discoverable').locator('input');
+  const before = await toggle.isChecked();
+  await toggle.click();
+  await expect(page.getByTestId('save-failed')).toHaveText("Couldn't save that. Try again.");
+  await expect(toggle).toBeChecked({ checked: before });
+});
