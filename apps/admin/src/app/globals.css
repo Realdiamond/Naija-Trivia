@@ -609,10 +609,10 @@ textarea {
   border-color: #f2c48d;
   color: #9a4d00;
 }
-.dots {
-  letter-spacing: 1px;
-  color: var(--accent);
-  font-size: 11px;
+.difficulty {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
 }
 .pill {
   margin-left: auto;

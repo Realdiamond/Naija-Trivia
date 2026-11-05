@@ -106,6 +106,8 @@ test('a question goes from a writer to live, an import lands, and reports get an
   await expect(page.getByTestId('import-result')).toContainText('Added 1: 1 approved');
   await page.goto('/questions?status=approved');
   await expect(page.getByText(`Which soup is the e2e import ${n} about?`)).toBeVisible();
+  // Difficulty in words on the card (UX audit L43).
+  await expect(page.getByTestId(`difficulty-${ref}`)).toHaveText('Difficulty 2/5');
 
   // Five players say the live question's answer is wrong: it leaves the game until an editor decides.
   const qid = questionUrl.split('/').at(-1)!;

@@ -29,7 +29,6 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
   const out = OUT.filter((a) => q.allowed_actions.includes(a));
   const right = q.correct_index === null ? null : q.options[q.correct_index];
   const wrong = q.options.filter((_, i) => i !== q.correct_index);
-  const dots = '●'.repeat(q.difficulty) + '○'.repeat(Math.max(0, 5 - q.difficulty));
 
   const run = (action: QuestionAction) => {
     if (action === 'send_back' && !noting) {
@@ -70,8 +69,9 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
       <div className="qcard-meta">
         <span className="mono">{ref}</span>
         <span className="chip">{CATEGORY_NAME[q.category_id] ?? q.category_id}</span>
-        <span className="dots" title={`Difficulty ${q.difficulty} of 5`}>
-          {dots}
+        {/* In words, dark enough to read; it was pale orange dots explained on hover (UX audit L43). */}
+        <span className="difficulty" data-testid={`difficulty-${ref}`}>
+          Difficulty {q.difficulty}/5
         </span>
         {q.region_tag ? <span className="chip">{q.region_tag}</span> : null}
         {q.valid_until ? <span className="chip">until {q.valid_until}</span> : null}
