@@ -5,17 +5,29 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type { PublicUser } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../../api';
 import { GoogleButton, googleAvailable } from '../../auth/GoogleButton';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
+import { Skeleton } from '../../ui/Skeleton';
 import { Text } from '../../ui/Text';
-import { colors } from '../../ui/theme';
+import { colors, radius } from '../../ui/theme';
+
+const methodsQuery = {
+  queryKey: ['auth-methods'],
+  queryFn: () => api.methods(),
+  staleTime: 5 * 60_000,
+} as const;
 
 export function useAuthMethods() {
-  return useQuery({ queryKey: ['auth-methods'], queryFn: () => api.methods(), staleTime: 5 * 60_000 });
+  return useQuery(methodsQuery);
+}
+
+/** Asks early (during the taste test), so the save-progress buttons are ready when it ends. */
+export function prefetchAuthMethods(queryClient: QueryClient): void {
+  void queryClient.prefetchQuery(methodsQuery);
 }
 
 /** Where a player goes once signed in: pick a username first if they have none. */
@@ -41,7 +53,15 @@ export function SignInOptions({ showCodes = true, lead = true }: { showCodes?: b
     }
   };
 
-  if (methods.isPending) return null;
+  // Grey outlines in the buttons' place while it asks, so nothing jumps when they arrive.
+  if (methods.isPending) {
+    return (
+      <View style={styles.wrap}>
+        <Skeleton style={styles.buttonSkeleton} label={t('signin.loading')} />
+        <Skeleton style={styles.buttonSkeleton} />
+      </View>
+    );
+  }
   // Couldn't ask which ways are on (usually the connection): say so and offer a retry, rather
   // than "sign-in is not switched on", which would hide sign-up from someone who can use it.
   if (methods.isError) {
@@ -116,4 +136,7 @@ export function SignInOptions({ showCodes = true, lead = true }: { showCodes?: b
   );
 }
 
-const styles = StyleSheet.create({ wrap: { gap: 12 } });
+const styles = StyleSheet.create({
+  wrap: { gap: 12 },
+  buttonSkeleton: { height: 56, borderRadius: radius.button + 4 },
+});

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   routes,
   type AnswerRequest,
@@ -12,6 +13,7 @@ import {
 import { trackEvent } from '../analytics';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
+import { prefetchAuthMethods } from '../features/auth/SignInOptions';
 import { QuestionView } from '../features/play/QuestionView';
 import { sampleRtt } from '../features/play/rtt';
 import { useQuestionFlow } from '../features/play/useQuestionFlow';
@@ -44,6 +46,12 @@ export default function TasteTest() {
   useEffect(() => {
     if (signedIn && !round) void start();
   }, [signedIn, round, start]);
+
+  // Ask which sign-in ways are on now, so the save-progress buttons are ready at the end.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (signedIn) prefetchAuthMethods(queryClient);
+  }, [signedIn, queryClient]);
 
   const roundId = round?.round_id;
   const serve = useCallback(
