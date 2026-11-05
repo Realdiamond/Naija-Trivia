@@ -66,6 +66,8 @@ export function PushPrompt({ reason, name }: { reason: 'duel' | 'daily'; name?: 
           <View style={styles.row}>
             <Button
               label={t('push.turnOn')}
+              // An outline: it sits on result screens whose own main button comes first.
+              variant="outline"
               size="medium"
               loading={busy}
               onPress={() => void turnOn()}
