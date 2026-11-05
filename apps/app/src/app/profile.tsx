@@ -350,7 +350,8 @@ const styles = StyleSheet.create({
   },
   avatars: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   avatar: { padding: 3, borderRadius: 30, borderWidth: 3, borderColor: 'transparent' },
-  avatarChosen: { borderColor: colors.accent },
+  // The darker orange, 6:1 on the page, so the chosen ring is plain to see.
+  avatarChosen: { borderColor: colors.accentInk },
   select: {
     padding: 14,
     borderRadius: radius.card,

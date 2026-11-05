@@ -210,9 +210,15 @@ export default function ProfileSetup() {
                   style={[styles.age, age === value && styles.ageChosen]}
                   testID={`age-${value}`}
                 >
-                  <Text variant="label" align="center">
-                    {label}
-                  </Text>
+                  {/* A tick as well as the colour, so the choice shows without colour too. */}
+                  <View style={styles.ageLabel}>
+                    {age === value ? (
+                      <Icon name="check" size={18} color={colors.primaryInk} strokeWidth={3} />
+                    ) : null}
+                    <Text variant="label" align="center">
+                      {label}
+                    </Text>
+                  </View>
                 </Pressable>
               ))}
             </View>
@@ -274,7 +280,9 @@ const styles = StyleSheet.create({
   group: { gap: 10 },
   avatars: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   avatar: { padding: 3, borderRadius: 30, borderWidth: 3, borderColor: 'transparent' },
-  avatarChosen: { borderColor: colors.accent },
+  // The darker orange, 6:1 on the page, so the chosen ring is plain to see.
+  avatarChosen: { borderColor: colors.accentInk },
+  ageLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   ages: { flexDirection: 'row', gap: 10 },
   age: {
     flex: 1,
