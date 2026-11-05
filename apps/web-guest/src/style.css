@@ -177,6 +177,10 @@ h2 {
   background: #1a2b22;
   color: #fff;
 }
+.field-hint {
+  font-weight: 700;
+  color: var(--gold);
+}
 .people {
   display: flex;
   align-items: center;

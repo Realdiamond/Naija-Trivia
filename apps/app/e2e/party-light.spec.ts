@@ -31,7 +31,13 @@ test('a party link opens the light client, and its player plays to the podium', 
   await expect(ada.getByTestId('party-joining')).toHaveText("You're joining Tolu's party");
   expect(scripts.length).toBeGreaterThan(0);
   expect(scripts.every((s) => s.startsWith('/party-client/'))).toBe(true);
+  // A one-letter name: on leaving the box, it says why Join is grey.
+  await ada.getByTestId('party-nickname').fill('A');
+  await ada.getByTestId('party-nickname').blur();
+  await expect(ada.getByTestId('party-nickname-hint')).toHaveText('Use at least 2 letters or numbers.');
+  await expect(ada.getByTestId('party-join')).toBeDisabled();
   await ada.getByTestId('party-nickname').fill('Ada');
+  await expect(ada.getByTestId('party-nickname-hint')).toHaveCount(0);
   await ada.getByTestId('party-join').click();
   await expect(ada.getByTestId('party-waiting')).toHaveText('Waiting for Tolu to start the game.');
   await expect(tolu.getByTestId('party-player-Ada')).toBeVisible();

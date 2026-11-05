@@ -10,6 +10,9 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set once they leave the box: from then on, a name that's too short says why Join is grey.
+  const [left, setLeft] = useState(false);
+  const tooShort = nickname.trim().length < 2;
 
   useEffect(() => {
     let live = true;
@@ -83,8 +86,16 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
               placeholder="e.g. Big Bolu"
               maxLength={20}
               autoComplete="nickname"
+              onBlur={() => setLeft(true)}
+              aria-invalid={left && tooShort}
+              aria-describedby={left && tooShort ? 'nickname-hint' : undefined}
               data-testid="party-nickname"
             />
+            {left && tooShort ? (
+              <span id="nickname-hint" class="field-hint" role="alert" data-testid="party-nickname-hint">
+                Use at least 2 letters or numbers.
+              </span>
+            ) : null}
           </label>
           <p class="soft small">That's all. No app, no sign-up.</p>
           {error ? (
@@ -92,12 +103,7 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
               {error}
             </p>
           ) : null}
-          <button
-            class="button accent"
-            type="submit"
-            disabled={busy || nickname.trim().length < 2}
-            data-testid="party-join"
-          >
+          <button class="button accent" type="submit" disabled={busy || tooShort} data-testid="party-join">
             {busy ? 'Joining…' : 'Join the game →'}
           </button>
           <a class="link" href={fullApp(code)}>
