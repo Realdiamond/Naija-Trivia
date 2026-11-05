@@ -168,7 +168,7 @@ export default function Profile() {
         {status === 'account' ? <LinkRow icon="users" label="me.friends" path="/friends" /> : null}
         <LinkRow icon="coin" label="me.coins" path="/coins" />
         <LinkRow icon="settings" label="me.settings" path="/settings" />
-        <LinkRow icon="search" label="me.help" path="/help" />
+        <LinkRow icon="help" label="me.help" path="/help" />
       </View>
 
       {status === 'guest' ? (
