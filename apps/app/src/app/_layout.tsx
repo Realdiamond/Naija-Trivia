@@ -122,6 +122,9 @@ function RootLayout() {
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
                 <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
                 <Stack.Screen name="taste" options={{ gestureEnabled: false }} />
+                {/* No swipe-back mid-question: Leave (or Android back) asks first. */}
+                <Stack.Screen name="duel/[id]" options={{ gestureEnabled: false }} />
+                <Stack.Screen name="daily/play" options={{ gestureEnabled: false }} />
               </Stack>
               {!desktop && signedIn && showsTabBar(pathname) ? <TabBar /> : null}
             </View>

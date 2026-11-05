@@ -98,7 +98,8 @@ export function QuestionView({ flow, overline, finishLabel, onLeave, lifelines }
   return (
     <View style={styles.root}>
       <View style={[styles.band, { backgroundColor: band }]} />
-      <Screen footer={footer}>
+      {/* Android's back button asks first, like Leave: the clock keeps running behind it. */}
+      <Screen footer={footer} onBack={() => setLeaving(true)}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
