@@ -1,10 +1,11 @@
 /** A finished round, question by question (mockup 12): the right answer, both players, the fact. */
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { DuelView, ReviewQuestion } from '@sheyyousabi/shared-types';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/icons';
 import { Screen } from '../../ui/Screen';
+import { Skeleton } from '../../ui/Skeleton';
 import { Text } from '../../ui/Text';
 import { category, colors, radius } from '../../ui/theme';
 import { useKeys } from '../play/keys';
@@ -78,7 +79,11 @@ export function RoundReview({ duel, round, continueLabel, onContinue, busy = fal
             ))}
           </View>
         ) : (
-          <ActivityIndicator style={styles.loading} color={colors.primary} />
+          <View style={styles.list}>
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} style={styles.skeleton} label={i === 0 ? t('common.loading') : undefined} />
+            ))}
+          </View>
         )}
       </Screen>
     </View>
@@ -129,13 +134,13 @@ function QuestionCard({ question, name }: { question: ReviewQuestion; name: stri
 }
 
 const styles = StyleSheet.create({
+  skeleton: { height: 120, borderRadius: radius.card },
   root: { flex: 1, backgroundColor: colors.bg },
   band: { height: 6 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 },
   headerText: { flex: 1 },
   thisRound: { alignItems: 'flex-end' },
   list: { gap: 12, marginTop: 16, marginBottom: 8 },
-  loading: { marginTop: 48 },
   card: {
     gap: 10,
     padding: 16,

@@ -3,7 +3,7 @@
  * week's Daily points (resets Monday) or today's Daily. Guests and 13–17s show without a name.
  */
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { routes, type LeaderboardEntry, type LeaderboardScope, type Me } from '@sheyyousabi/shared-types';
@@ -15,6 +15,7 @@ import { useT } from '../i18n';
 import { Avatar, InitialAvatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Screen } from '../ui/Screen';
+import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, fonts, radius } from '../ui/theme';
 
@@ -81,7 +82,11 @@ export default function Leaderboards() {
       />
 
       {board.isLoading || (period === 'daily' && today.isLoading) ? (
-        <ActivityIndicator style={styles.loading} color={colors.primary} size="large" />
+        <View style={styles.skeletons}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} style={styles.skeletonRow} label={i === 0 ? t('common.loading') : undefined} />
+          ))}
+        </View>
       ) : board.isError || today.isError ? (
         <View style={styles.empty}>
           <Text variant="body" align="center">
@@ -208,7 +213,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 1,
   },
-  loading: { marginTop: 48 },
+  skeletons: { gap: 8, marginTop: 16 },
+  skeletonRow: { height: 56, borderRadius: 12 },
   empty: { marginTop: 32, gap: 16 },
   row: {
     flexDirection: 'row',

@@ -55,10 +55,22 @@ function Room({ seat }: { seat: PartySeat }) {
     );
   }
   if (!room || !view.you) {
+    // Can take a while on a bad connection: say what's happening, and keep a way out.
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={colors.primary} size="large" />
-      </View>
+      <Screen>
+        <View style={styles.center} testID="party-connecting">
+          <ActivityIndicator color={colors.primary} size="large" />
+          <Text variant="heading" align="center">
+            {t('party.connecting')}
+          </Text>
+          <Button
+            label={t('party.leave')}
+            variant="outline"
+            onPress={goHome}
+            testID="party-connecting-leave"
+          />
+        </View>
+      </Screen>
     );
   }
 

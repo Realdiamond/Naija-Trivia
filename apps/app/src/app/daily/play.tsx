@@ -3,7 +3,7 @@
  * where the player stopped, then the result. Played already: straight to the result.
  */
 import { useCallback, useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AnswerRequest, DailyToday } from '@sheyyousabi/shared-types';
@@ -16,8 +16,8 @@ import { useQuestionFlow } from '../../features/play/useQuestionFlow';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
+import { Skeleton } from '../../ui/Skeleton';
 import { Text } from '../../ui/Text';
-import { colors } from '../../ui/theme';
 
 export default function DailyPlay() {
   const t = useT();
@@ -56,8 +56,14 @@ export default function DailyPlay() {
 
   if (!data || finished) {
     return (
-      <Screen>
-        <ActivityIndicator style={styles.loading} color={colors.primary} size="large" />
+      <Screen back backTo="/home">
+        <View style={styles.skeletons}>
+          <Skeleton style={styles.skeletonCounter} label={t('common.loading')} />
+          <Skeleton style={styles.skeletonQuestion} />
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} style={styles.skeletonOption} />
+          ))}
+        </View>
       </Screen>
     );
   }
@@ -94,6 +100,9 @@ function DailyQuestions({ today }: { today: DailyToday }) {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: 80 },
+  skeletons: { gap: 12, marginTop: 8 },
+  skeletonCounter: { height: 26, width: '45%' },
+  skeletonQuestion: { height: 64, marginBottom: 12 },
+  skeletonOption: { height: 56, borderRadius: 14 },
   center: { flex: 1, justifyContent: 'center', gap: 20 },
 });

@@ -4,7 +4,7 @@
  * sees the review. Opening the same link again picks up exactly where they left off.
  */
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { DuelNextAction, DuelView } from '@sheyyousabi/shared-types';
@@ -21,8 +21,9 @@ import { Tiebreak } from '../../features/duels/Tiebreak';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
+import { Skeleton } from '../../ui/Skeleton';
 import { Text } from '../../ui/Text';
-import { colors } from '../../ui/theme';
+import { radius } from '../../ui/theme';
 
 export default function DuelScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -119,15 +120,24 @@ function continueLabel(next: DuelNextAction | null, t: ReturnType<typeof useT>):
   return t('duel.continue');
 }
 
+/** A grey outline of the duel while it loads, with a way back, rather than a bare spinner. */
 function Loading() {
+  const t = useT();
   return (
-    <View style={styles.loading}>
-      <ActivityIndicator color={colors.primary} size="large" />
-    </View>
+    <Screen back backTo="/home">
+      <View style={styles.skeletons}>
+        <Skeleton style={styles.skeletonTitle} label={t('common.loading')} />
+        <Skeleton style={styles.skeletonCard} />
+        <Skeleton style={styles.skeletonButton} />
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', gap: 20 },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  skeletons: { gap: 16, marginTop: 8 },
+  skeletonTitle: { height: 30, width: '60%' },
+  skeletonCard: { height: 160, borderRadius: radius.card },
+  skeletonButton: { height: 56, borderRadius: radius.button + 4 },
 });

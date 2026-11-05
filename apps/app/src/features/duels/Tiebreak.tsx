@@ -3,7 +3,7 @@
  * wins; if both are as near, the faster answer does.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { DuelView, ServedQuestion, TiebreakAnswerResponse } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { useT } from '../../i18n';
@@ -11,6 +11,7 @@ import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { TimerBar } from '../../ui/game';
 import { Screen } from '../../ui/Screen';
+import { Skeleton } from '../../ui/Skeleton';
 import { Text } from '../../ui/Text';
 import { colors, radius } from '../../ui/theme';
 import { duels } from './api';
@@ -107,7 +108,12 @@ export function Tiebreak({ duel, onAnswered }: Props) {
     >
       <Text variant="overline">{t('duel.tiebreakOverline')}</Text>
       <Text variant="heading">{t('duel.vs', { name })}</Text>
-      {!question && !error ? <ActivityIndicator style={styles.loading} color={colors.primary} /> : null}
+      {!question && !error ? (
+        <View style={styles.body}>
+          <Skeleton style={styles.skeletonQuestion} label={t('common.loading')} />
+          <Skeleton style={styles.skeletonField} />
+        </View>
+      ) : null}
       {question ? (
         <View style={styles.body}>
           <Text variant="title" accessibilityRole="header" testID="question-text">
@@ -162,7 +168,8 @@ export function Tiebreak({ duel, onAnswered }: Props) {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: 48 },
+  skeletonQuestion: { height: 64 },
+  skeletonField: { height: 56, borderRadius: 14 },
   body: { gap: 20, marginTop: 24 },
   reveal: { gap: 8, padding: 16, borderRadius: radius.card, backgroundColor: colors.primaryTint },
 });
