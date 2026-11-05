@@ -54,7 +54,7 @@ const ACTIONS = [
   { type: 'sign_out', label: 'Sign out everywhere' },
 ] as const;
 
-export function SupportActions({ userId }: { userId: string }) {
+export function SupportActions({ userId, coinLimit }: { userId: string; coinLimit: number }) {
   const [type, setType] = useState<(typeof ACTIONS)[number]['type']>('grant_coins');
   const { state, pending, form } = useForm(playerAction.bind(null, userId), IDLE);
   return (
@@ -82,11 +82,17 @@ export function SupportActions({ userId }: { userId: string }) {
             name="amount"
             type="number"
             min={1}
-            max={5000}
+            max={coinLimit}
             required
             defaultValue={100}
+            aria-describedby="amount-limit"
             data-testid="action-amount"
           />
+          {/* Said before the server refuses, not after (UX audit L50). */}
+          <span id="amount-limit" className="muted small" data-testid="action-amount-limit">
+            Up to {coinLimit.toLocaleString('en-NG')} a day for this player, counting what was given earlier
+            today.
+          </span>
         </label>
       ) : null}
       {type === 'restore_streak' ? (

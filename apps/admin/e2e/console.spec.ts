@@ -214,7 +214,9 @@ test('support leaves a note, grants coins within the limit and signs a player ou
   await page.getByTestId('note-save').click();
   await expect(page.getByTestId('notes')).toContainText('E2E: says a duel froze on question 3');
 
-  // 100 coins, then 450 more is over support's 500 a day.
+  // 100 coins, then 450 more is over support's 500 a day, which the box says up front (UX audit L50).
+  await expect(page.getByTestId('action-amount-limit')).toContainText('Up to 500 a day for this player');
+  await expect(page.getByTestId('action-amount')).toHaveAttribute('max', '500');
   await page.getByTestId('action-amount').fill('100');
   await page.getByTestId('action-reason').fill('E2E ticket 77: frozen duel');
   await page.getByTestId('action-confirm').click();

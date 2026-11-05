@@ -387,10 +387,13 @@ export async function DevicesTab({ user }: { user: AdminUserSummary }) {
 export async function SupportTab({
   userId,
   canAct,
+  coinLimit,
   canLogDsar,
 }: {
   userId: string;
   canAct: boolean;
+  /** Coins this staff member may give a player in a WAT day. */
+  coinLimit: number;
   canLogDsar: boolean;
 }) {
   const [n, tickets] = await Promise.all([
@@ -433,7 +436,7 @@ export async function SupportTab({
       <section className="card">
         <h2>Actions</h2>
         {canAct ? (
-          <SupportActions userId={userId} />
+          <SupportActions userId={userId} coinLimit={coinLimit} />
         ) : (
           <Empty>Coin grants, streak restores and sign-outs are for support, admins and owners.</Empty>
         )}
