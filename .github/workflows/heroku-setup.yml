@@ -1,17 +1,36 @@
 name: Set up and deploy Heroku app
 
-# Sets up and deploys a Heroku game app from the Actions tab, with nobody at a computer and no
-# secret copied by hand (scripts/heroku-setup.mjs, docs/deploy/heroku.md steps 1 to 4): it checks
-# the Eco plan is on, adds the database and Redis if missing, fills in the settings and secret keys,
-# builds the commit it runs on, starts web and worker on Eco, and can load the questions. It only
-# adds what is missing, so running it again is safe. Needs the HEROKU_API_KEY secret.
+# Sets up and deploys a Heroku app from the Actions tab, with nobody at a computer and no secret
+# copied by hand (scripts/heroku-setup.mjs, docs/deploy/heroku.md steps 1 to 5). The game: checks
+# the Eco plan, adds the database and Redis if missing, fills in the settings and secret keys,
+# builds and starts web and worker on Eco, and can load the questions and turn on Google sign-in.
+# The admin console: creates the app if missing, points it at the game, turns on staff sign-in
+# with Google and starts web on Eco. Either can make an email the console's owner. It only adds
+# what is missing, so running it again is safe. Needs the HEROKU_API_KEY secret.
 on:
   workflow_dispatch:
     inputs:
+      kind:
+        description: Which app to set up
+        type: choice
+        options: [game, admin]
+        default: game
       app:
-        description: The Heroku game app's name
+        description: The Heroku app's name (the admin console's is created if missing)
         default: sheyyousabi-staging
         required: true
+      game_app:
+        description: For the admin console, the game app it works with
+        default: sheyyousabi-staging
+      google_client_id:
+        description: Google OAuth web client ID (not the secret). Game, player sign-in; admin, staff sign-in
+        default: ''
+      owner_email:
+        description: Make this Google email the admin console's owner (optional)
+        default: ''
+      owner_name:
+        description: The owner's name as the console shows it
+        default: ''
       deploy:
         description: Build and start this commit (otherwise only add-ons and settings)
         type: boolean
@@ -48,7 +67,12 @@ jobs:
       - run: node scripts/heroku-setup.mjs
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          KIND: ${{ inputs.kind }}
           HEROKU_APP: ${{ inputs.app }}
+          GAME_APP: ${{ inputs.game_app }}
+          GOOGLE_CLIENT_ID: ${{ inputs.google_client_id }}
+          OWNER_EMAIL: ${{ inputs.owner_email }}
+          OWNER_NAME: ${{ inputs.owner_name }}
           DEPLOY: ${{ inputs.deploy }}
           SEED: ${{ inputs.seed_questions }}
           REPLACE_KEYS: ${{ inputs.replace_keys }}
