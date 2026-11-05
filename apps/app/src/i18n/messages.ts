@@ -62,7 +62,7 @@ export const en = {
   'signin.codeTitle': 'Enter the code',
   'signin.codeSent': 'We sent a 6-digit code to {phone}.',
   'signin.code': '6-digit code',
-  'signin.verify': 'Confirm',
+  'signin.verify': 'Sign in',
   'signin.resend': 'Send again',
   'signin.resendIn': 'Send again in {seconds}s',
   'signin.changeNumber': 'Change number',
@@ -85,7 +85,7 @@ export const en = {
   'profile.state': 'Home state',
   'profile.stateNote': '(optional, for state leaderboards)',
   'profile.stateNone': 'Choose your state',
-  'profile.continue': 'Continue',
+  'profile.continue': 'Save and play',
   'profile.lastStep': 'Last step, then you are in.',
   'profile.pickAge': 'Choose your age to continue.',
 
@@ -533,7 +533,7 @@ export const en = {
   'consent.title': 'Your data, your choice',
   'consent.body':
     'We keep you signed in on this device. With your OK we also count which screens get used, so we can make the game better. No ad tracking, and you can change your mind later.',
-  'consent.allow': 'That is fine',
+  'consent.allow': 'Allow usage stats',
   'consent.necessary': 'Only what is needed',
   'question.leave': 'Leave',
   'question.leaveTitle': 'Leave this round?',
@@ -769,7 +769,7 @@ export const pcm: Record<MessageKey, string> = {
   'signin.codeTitle': 'Put the code',
   'signin.codeSent': 'We don send 6-digit code to {phone}.',
   'signin.code': '6-digit code',
-  'signin.verify': 'Confirm',
+  'signin.verify': 'Sign in',
   'signin.resend': 'Send am again',
   'signin.resendIn': 'Send again in {seconds}s',
   'signin.changeNumber': 'Change number',
@@ -791,7 +791,7 @@ export const pcm: Record<MessageKey, string> = {
   'profile.state': 'Home state',
   'profile.stateNote': '(optional, for state leaderboards)',
   'profile.stateNone': 'Choose your state',
-  'profile.continue': 'Continue',
+  'profile.continue': 'Save make I play',
   'profile.lastStep': 'Last step, then you don enter.',
   'profile.pickAge': 'Choose your age make you continue.',
 
@@ -1241,7 +1241,7 @@ export const pcm: Record<MessageKey, string> = {
   'consent.title': 'Your data, your choice',
   'consent.body':
     'We dey keep you signed in for this device. If you gree, we go also count which screens people dey use, make we fit make the game better. No ad tracking, and you fit change your mind later.',
-  'consent.allow': 'E dey okay',
+  'consent.allow': 'Gree for usage stats',
   'consent.necessary': 'Only wetin dey necessary',
   'question.leave': 'Comot',
   'question.leaveTitle': 'You wan comot this round?',
