@@ -80,7 +80,7 @@ test('support finds a player, sees their game, reveals the phone with a reason, 
 
   // Search by user id from the top bar, then open User 360.
   await page.getByTestId('search').fill(player.id);
-  await page.getByTestId('search').press('Enter');
+  await page.getByTestId('search-go').click();
   await page.getByTestId('results').getByRole('link').first().click();
   await expect(page).toHaveURL(new RegExp(`/players/${player.id}`));
   await expect(page.getByTestId('masked-phone')).toHaveText(`+234 80• ••• ${player.phone.slice(-4)}`);
@@ -830,4 +830,15 @@ test('refused dashboard filters keep the tabs and offer to clear them', async ({
   await expect(page.getByRole('navigation', { name: 'Dashboards' })).toBeVisible();
   await page.getByTestId('analytics-clear').click();
   await expect(page.getByTestId('analytics-error')).toHaveCount(0);
+});
+
+test('the console loads its own font, so it looks the same on every computer', async ({ page }) => {
+  await page.goto('/login');
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return document.fonts.check('800 16px Nunito') && [...document.fonts].some((f) => f.status === 'loaded');
+  });
+  expect(loaded).toBe(true);
+  const font = await page.request.get('/fonts/nunito-latin.woff2');
+  expect(font.status()).toBe(200);
 });

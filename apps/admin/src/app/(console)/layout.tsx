@@ -85,12 +85,20 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
         </Link>
         {me.permissions.includes('players.search') ? (
           <form className="search" action="/players" role="search">
+            {/* A search box, with a button for it, not only placeholder text (UX audit L39). */}
             <input
+              type="search"
               name="q"
               aria-label="Search players"
               placeholder="Username, user ID, phone, device ID or duel ID"
               data-testid="search"
             />
+            <button type="submit" aria-label="Search players" title="Search players" data-testid="search-go">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
+                <path d="m15.5 15.5 5 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+              </svg>
+            </button>
           </form>
         ) : null}
         <div className="who">
