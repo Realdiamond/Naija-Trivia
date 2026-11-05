@@ -138,7 +138,16 @@ export default function Home() {
         </View>
       </View>
       <View style={styles.header}>
-        <Avatar id={me.data?.avatar_id} size={52} />
+        {/* Tapping your picture opens your profile, as people expect. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('nav.profile')}
+          onPress={() => router.push('/profile')}
+          style={({ pressed }) => pressed && styles.pressed}
+          testID="home-avatar"
+        >
+          <Avatar id={me.data?.avatar_id} size={52} />
+        </Pressable>
         <View style={styles.headerText}>
           <Text variant="heading" numberOfLines={1} testID="greeting">
             {t('home.greeting', { name })}
