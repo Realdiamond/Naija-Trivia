@@ -1,5 +1,5 @@
 /**
- * A new party room (mockup 17): packs, how many questions, how long each, family-safe, the
+ * A new party room (mockup 17): the categories, how many questions, how long each, family-safe, the
  * Wahala Round, and whether the host plays or their screen is the big screen (UX §2.3).
  */
 import { useState } from 'react';
@@ -43,7 +43,7 @@ export default function NewParty() {
   if (status === 'signed_out') return <Redirect href="/welcome" />;
 
   const all = categories.data?.categories.map((c) => c.id) ?? [];
-  // Every pack to begin with.
+  // Every category to begin with.
   const chosen = picked ?? all;
   const toggle = (id: string) =>
     setPicked(chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]);
