@@ -581,7 +581,10 @@ test('an analyst reads the KPI dashboards and narrows them to a platform', async
   await expect(page.getByTestId('d1')).toBeVisible();
 
   // Its numbers as CSV, with a reason and the analyst's name on it (step 2.7r).
+  // Folded under Download…, below the main Show button (UX audit L49).
   const exportForm = page.getByTestId('export-board');
+  await expect(exportForm).toBeHidden();
+  await page.getByTestId('export-open').click();
   await exportForm.getByLabel('Why export it?').fill('Weekly KPI pack');
   const [download] = await Promise.all([
     page.waitForEvent('download'),

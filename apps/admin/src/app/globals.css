@@ -713,6 +713,24 @@ textarea {
   gap: 8px;
 }
 /* Suspend and Retire, kept away from Approve and Publish (UX audit H7). */
+/* Analytics' Download…: folded until asked for (UX audit L49). */
+.export summary {
+  display: inline-flex;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 800;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+}
+.export summary::-webkit-details-marker {
+  display: none;
+}
+.export[open] summary {
+  margin-bottom: 10px;
+}
 .qcard-more summary {
   display: inline-flex;
   align-items: center;
@@ -1301,7 +1319,8 @@ details.grant summary {
   input,
   select,
   .qcard-more summary,
-  .nav-more summary {
+  .nav-more summary,
+  .export summary {
     min-height: 44px;
   }
   textarea {
