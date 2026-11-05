@@ -9,7 +9,7 @@ import { createRedis } from './redis';
 
 const config = loadConfig();
 startMonitoring(config, 'api');
-const pool = createPool(config.databaseUrl);
+const pool = createPool(config.databaseUrl, config.databasePoolMax);
 const redis = createRedis(config, { maxRetriesPerRequest: 2 });
 const tokens = await createTokenService(
   { privateKeyPem: config.jwtPrivateKeyPem, publicKeyPem: config.jwtPublicKeyPem },

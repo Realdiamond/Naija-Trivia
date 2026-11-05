@@ -51,6 +51,9 @@ export function plan({ existing, webUrl, replaceKeys, secrets }) {
     EVENTS_IN_API: 'true',
     PUBLIC_WEB_URL: address,
     CORS_ORIGINS: address,
+    // Essential-0 allows 20 connections: web and worker take 4 each, leaving room for one-off
+    // jobs and for the old and new dynos overlapping while a deploy restarts them.
+    DATABASE_POOL_MAX: '4',
   };
   const has = (name) => Boolean(existing[name]);
   const changes = {};

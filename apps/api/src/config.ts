@@ -24,6 +24,12 @@ const Env = z.object({
   /** The admin console, for links in support emails to the player's page. */
   ADMIN_WEB_URL: z.url().default('https://admin.sheyyousabi.app'),
   DATABASE_URL: z.string().min(1),
+  /**
+   * Database connections each process may hold. Heroku Postgres Essential-0 allows 20 in all,
+   * shared by web, worker, one-off jobs and the old and new dynos while a deploy restarts them,
+   * so production runs with 4 (docs/deploy/heroku.md).
+   */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
   REDIS_URL: z.string().min(1),
   /**
    * Check the Redis server's TLS certificate (rediss:// URLs). Heroku Key-Value Store uses
@@ -129,6 +135,7 @@ export interface Config {
   adminWebUrl: string;
   slackAlertsWebhookUrl?: string;
   databaseUrl: string;
+  databasePoolMax: number;
   redisUrl: string;
   redisTlsVerify: boolean;
   webAppDir?: string;
@@ -205,6 +212,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     adminWebUrl: e.ADMIN_WEB_URL.replace(/\/+$/, ''),
     slackAlertsWebhookUrl: e.SLACK_ALERTS_WEBHOOK_URL,
     databaseUrl: e.DATABASE_URL,
+    databasePoolMax: e.DATABASE_POOL_MAX,
     redisUrl: e.REDIS_URL,
     redisTlsVerify: e.REDIS_TLS_VERIFY === 'true',
     webAppDir: e.WEB_APP_DIR,

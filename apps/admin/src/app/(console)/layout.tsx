@@ -1,45 +1,46 @@
-/** The signed-in console: the top bar with search, and the sections this staff member may use. */
+/** The signed-in console: the top bar with search, and a sidebar of the sections this staff member may use. */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ANALYTICS_BOARD_PERMISSION, ANALYTICS_BOARDS, type AdminProfile } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../lib/api';
 import { signOut } from '../login/actions';
-import { NavLinks } from './NavLinks';
+import { NavLinks, type NavLink } from './NavLinks';
 
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
   const me = await adminApi<AdminProfile>('/admin/me');
-  const links = [
-    ...(me.permissions.includes('overview.view')
+  const can = (permission: AdminProfile['permissions'][number]) => me.permissions.includes(permission);
+  const links: NavLink[] = [
+    ...(can('overview.view')
       ? [
-          { href: '/overview', label: 'Overview' },
-          { href: '/live', label: 'Live' },
+          { href: '/overview', label: 'Overview', group: 'Dashboards' },
+          { href: '/live', label: 'Live', group: 'Dashboards' },
         ]
       : []),
-    ...(ANALYTICS_BOARDS.some((b) => me.permissions.includes(ANALYTICS_BOARD_PERMISSION[b]))
-      ? [{ href: '/analytics', label: 'Analytics' }]
+    ...(ANALYTICS_BOARDS.some((b) => can(ANALYTICS_BOARD_PERMISSION[b]))
+      ? [{ href: '/analytics', label: 'Analytics', group: 'Dashboards' }]
       : []),
-    ...(me.permissions.includes('segments.manage') ? [{ href: '/segments', label: 'Segments' }] : []),
-    ...(me.permissions.includes('players.search') ? [{ href: '/players', label: 'Players' }] : []),
-    ...(me.permissions.includes('players.support') ? [{ href: '/support', label: 'Support' }] : []),
-    ...(me.permissions.includes('players.moderate') ? [{ href: '/integrity', label: 'Integrity' }] : []),
-    ...(me.permissions.includes('liveops.daily') ? [{ href: '/daily', label: 'Daily' }] : []),
-    ...(me.permissions.includes('liveops.flags') || me.permissions.includes('liveops.config')
-      ? [{ href: '/liveops', label: 'LiveOps' }]
+    ...(can('segments.manage') ? [{ href: '/segments', label: 'Segments', group: 'Dashboards' }] : []),
+    ...(can('players.search') ? [{ href: '/players', label: 'Players', group: 'Players' }] : []),
+    ...(can('players.support') ? [{ href: '/support', label: 'Support', group: 'Players' }] : []),
+    ...(can('players.moderate') ? [{ href: '/integrity', label: 'Integrity', group: 'Players' }] : []),
+    ...(can('liveops.daily') ? [{ href: '/daily', label: 'Daily', group: 'Game' }] : []),
+    ...(can('liveops.flags') || can('liveops.config')
+      ? [{ href: '/liveops', label: 'LiveOps', group: 'Game' }]
       : []),
-    ...(me.permissions.includes('content.view')
+    ...(can('content.view')
       ? [
-          { href: '/questions', label: 'Questions' },
-          { href: '/packs', label: 'Packs' },
-          { href: '/reports', label: 'Reports' },
+          { href: '/questions', label: 'Questions', group: 'Questions' },
+          { href: '/packs', label: 'Packs', group: 'Questions' },
+          { href: '/reports', label: 'Reports', group: 'Questions' },
         ]
       : []),
-    ...(me.permissions.includes('content.import') ? [{ href: '/import', label: 'Import' }] : []),
-    ...(me.permissions.includes('commerce.view') ? [{ href: '/commerce', label: 'Commerce' }] : []),
-    ...(me.permissions.includes('compliance.view') ? [{ href: '/compliance', label: 'Compliance' }] : []),
-    ...(me.permissions.includes('audit.view') ? [{ href: '/audit', label: 'Audit log' }] : []),
-    ...(me.permissions.includes('staff.manage') ? [{ href: '/staff', label: 'Staff and roles' }] : []),
-    ...(me.permissions.includes('alerts.manage') ? [{ href: '/alerts', label: 'Alert rules' }] : []),
-    { href: '/phones', label: 'Staff phones' },
+    ...(can('content.import') ? [{ href: '/import', label: 'Import', group: 'Questions' }] : []),
+    ...(can('commerce.view') ? [{ href: '/commerce', label: 'Commerce', group: 'Business' }] : []),
+    ...(can('compliance.view') ? [{ href: '/compliance', label: 'Compliance', group: 'Business' }] : []),
+    ...(can('audit.view') ? [{ href: '/audit', label: 'Audit log', group: 'Settings' }] : []),
+    ...(can('staff.manage') ? [{ href: '/staff', label: 'Staff and roles', group: 'Settings' }] : []),
+    ...(can('alerts.manage') ? [{ href: '/alerts', label: 'Alert rules', group: 'Settings' }] : []),
+    { href: '/phones', label: 'Staff phones', group: 'Settings' },
   ];
   return (
     <>

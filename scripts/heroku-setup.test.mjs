@@ -24,6 +24,7 @@ describe('plan', () => {
     assert.deepEqual(Object.keys(changes).sort(), [
       'ANALYTICS_KEY',
       'CORS_ORIGINS',
+      'DATABASE_POOL_MAX',
       'EVENTS_IN_API',
       'JWT_PRIVATE_KEY',
       'JWT_PUBLIC_KEY',
@@ -50,6 +51,7 @@ describe('plan', () => {
       EVENTS_IN_API: 'true',
       PUBLIC_WEB_URL: 'https://sheyyousabi.app',
       CORS_ORIGINS: 'https://sheyyousabi.app',
+      DATABASE_POOL_MAX: '4',
     };
     assert.deepEqual(plan({ existing, webUrl: WEB_URL, replaceKeys: false, secrets: newSecrets() }), {});
   });

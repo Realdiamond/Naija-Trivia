@@ -93,17 +93,8 @@ export default function Home() {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Avatar id={me.data?.avatar_id} size={52} />
-        <View style={styles.headerText}>
-          <Text variant="heading" testID="greeting">
-            {t('home.greeting', { name })}
-          </Text>
-          <Text variant="caption">
-            {t('home.level', { level })}
-            {me.data ? ` · ${me.data.tier.name} · ${Math.round(me.data.rating).toLocaleString('en-NG')}` : ''}
-          </Text>
-        </View>
+      {/* Two rows, so a long name never fights the icons: coins and shortcuts, then who you are. */}
+      <View style={styles.topBar}>
         {wallet.data ? (
           <Pressable
             accessibilityRole="button"
@@ -117,56 +108,72 @@ export default function Home() {
               {wallet.data.coins.toLocaleString('en-NG')}
             </Text>
           </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('nav.leaderboards')}
-          hitSlop={8}
-          onPress={() => router.push('/leaderboards')}
-          testID="open-leaderboards"
-        >
-          <Icon name="trophy" size={26} />
-        </Pressable>
-        {me.data?.staff && staffToolsHere ? (
+        ) : (
+          <View />
+        )}
+        <View style={styles.shortcuts}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Staff tools"
+            accessibilityLabel={t('nav.leaderboards')}
             hitSlop={8}
-            onPress={() => router.push('/staff')}
-            testID="open-staff"
+            onPress={() => router.push('/leaderboards')}
+            testID="open-leaderboards"
           >
-            <Icon name="shield" size={26} color={colors.primaryInk} />
+            <Icon name="trophy" size={26} />
           </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('nav.notifications')}
-          hitSlop={8}
-          onPress={() => router.push('/notifications')}
-          testID="open-notifications"
-        >
-          <Icon name="bell" size={26} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('settings.title')}
-          hitSlop={8}
-          onPress={() => router.push('/settings')}
-          testID="open-settings"
-        >
-          <Icon name="settings" size={26} />
-        </Pressable>
-        {status === 'account' ? (
+          {me.data?.staff && staffToolsHere ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Staff tools"
+              hitSlop={8}
+              onPress={() => router.push('/staff')}
+              testID="open-staff"
+            >
+              <Icon name="shield" size={26} color={colors.primaryInk} />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('home.friends')}
+            accessibilityLabel={t('nav.notifications')}
             hitSlop={8}
-            onPress={() => router.push('/friends')}
-            testID="open-friends"
+            onPress={() => router.push('/notifications')}
+            testID="open-notifications"
           >
-            <Icon name="users" size={26} />
+            <Icon name="bell" size={26} />
           </Pressable>
-        ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('settings.title')}
+            hitSlop={8}
+            onPress={() => router.push('/settings')}
+            testID="open-settings"
+          >
+            <Icon name="settings" size={26} />
+          </Pressable>
+          {status === 'account' ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('home.friends')}
+              hitSlop={8}
+              onPress={() => router.push('/friends')}
+              testID="open-friends"
+            >
+              <Icon name="users" size={26} />
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.header}>
+        <Avatar id={me.data?.avatar_id} size={52} />
+        <View style={styles.headerText}>
+          <Text variant="heading" numberOfLines={1} testID="greeting">
+            {t('home.greeting', { name })}
+          </Text>
+          <Text variant="caption" numberOfLines={2}>
+            {t('home.level', { level })}
+            {me.data ? ` · ${me.data.tier.name} · ${Math.round(me.data.rating).toLocaleString('en-NG')}` : ''}
+          </Text>
+        </View>
       </View>
 
       <StatusBanner />
@@ -443,6 +450,14 @@ function Action({
 }
 
 const styles = StyleSheet.create({
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 14,
+  },
+  shortcuts: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 8 },
   headerText: { flex: 1, gap: 2 },
   coins: {

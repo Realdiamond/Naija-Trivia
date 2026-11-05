@@ -3,8 +3,9 @@ import pg from 'pg';
 export type Pool = pg.Pool;
 export type PoolClient = pg.PoolClient;
 
-export function createPool(connectionString: string): Pool {
-  return new pg.Pool({ connectionString, max: 10, idleTimeoutMillis: 30_000 });
+/** `max` is the most connections this process holds (DATABASE_POOL_MAX for web and worker). */
+export function createPool(connectionString: string, max = 10): Pool {
+  return new pg.Pool({ connectionString, max, idleTimeoutMillis: 30_000 });
 }
 
 export async function withTransaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {

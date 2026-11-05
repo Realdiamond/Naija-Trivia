@@ -23,7 +23,8 @@ const parsedRoles = roles.map((r) => AdminRole.parse(r));
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is not set');
 
-const pool = createPool(url);
+// A one-off job: two connections are plenty and leave the rest to the app (Essential-0 has 20).
+const pool = createPool(url, 2);
 try {
   const id = await withTransaction(pool, async (client) => {
     // The system's own row, so its grants have a granter; it can never sign in.

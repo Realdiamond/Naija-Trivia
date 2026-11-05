@@ -142,7 +142,8 @@ async function main(): Promise<void> {
     for (const row of parsed) if (wanted(row.id ?? '')) rows.push(reviewedRow(row, reviews[row.id!]!));
   }
 
-  const pool = createPool(await databaseUrl());
+  // Two connections are plenty and leave the rest to the running app (Essential-0 has 20).
+  const pool = createPool(await databaseUrl(), 2);
   try {
     const now = Date.now();
     if (rows.length > 0) {
