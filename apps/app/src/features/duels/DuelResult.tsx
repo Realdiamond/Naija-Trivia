@@ -257,7 +257,9 @@ export function DuelResult({ duel, onReview }: { duel: DuelView; onReview: () =>
                 testID="duel-share-picture"
               />
             ) : null}
-            {played ? <Button label={t('duel.review')} variant="outline" onPress={onReview} /> : null}
+            {played ? (
+              <Button label={t('duel.review')} variant="outline" onPress={onReview} testID="duel-review" />
+            ) : null}
             <Button
               label={t('duel.home')}
               variant="link"

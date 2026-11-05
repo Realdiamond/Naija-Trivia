@@ -74,6 +74,7 @@ function Duel({ id }: { id: string }) {
             review.fromResult && review.round < 3 ? { round: review.round + 1, fromResult: true } : null,
           )
         }
+        onClose={review.fromResult ? () => setReview(null) : undefined}
       />
     );
   }

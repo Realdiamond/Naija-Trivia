@@ -89,6 +89,12 @@ test('two players finish a duel through a link, both in the browser', async ({ b
   await tolu.getByTestId('duel-share-picture').click();
   expect((await download).suggestedFilename()).toMatch(/^sheyyousabi-duel-d_[A-Za-z0-9_-]+\.png$/);
 
+  // Looking back over the rounds, a ✕ goes straight back to the result (UX audit L18).
+  await tolu.getByTestId('duel-review').click();
+  await expect(tolu.getByTestId('round-review')).toBeVisible();
+  await tolu.getByTestId('review-close').click();
+  await expect(tolu.getByTestId('result-title')).toBeVisible();
+
   // The finished duel shows under recent results, with a rematch on offer.
   await expect(tolu.getByTestId('rematch')).toBeVisible();
   await tolu.getByTestId('result-home').click();
