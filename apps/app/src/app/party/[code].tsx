@@ -5,6 +5,7 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { normaliseRoomCode } from '@sheyyousabi/game-rules';
 import type { PartySeat } from '@sheyyousabi/shared-types';
 import { useSession } from '../../auth/session';
@@ -30,6 +31,7 @@ export default function PartyRoomScreen() {
 
 function Room({ seat }: { seat: PartySeat }) {
   const t = useT();
+  const insets = useSafeAreaInsets();
   const signedIn = useSession((s) => s.status === 'guest' || s.status === 'account');
   const { view, act } = useParty(seat);
   const room = view.room;
@@ -126,15 +128,21 @@ function Room({ seat }: { seat: PartySeat }) {
   }
   return (
     <View style={styles.root}>
-      {screen}
-      <PartyToast toast={view.toast} />
       {view.status === 'reconnecting' ? (
-        <View style={styles.banner} accessibilityLiveRegion="polite">
+        // Above the screen, pushing it down, so it hides neither Start and the answers nor the
+        // Leave button (UX audit L24). The screen below then leaves no second gap for the notch.
+        <View
+          style={[styles.banner, { paddingTop: insets.top + 12 }]}
+          accessibilityLiveRegion="polite"
+          testID="party-reconnecting"
+        >
           <Text variant="label" color={colors.white}>
             {t('party.reconnecting')}
           </Text>
         </View>
       ) : null}
+      <View style={styles.root}>{screen}</View>
+      <PartyToast toast={view.toast} />
     </View>
   );
 }
@@ -144,10 +152,6 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
   center: { flex: 1, justifyContent: 'center', gap: 20 },
   banner: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     padding: 12,
     alignItems: 'center',
     backgroundColor: colors.accentInk,

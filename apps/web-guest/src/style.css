@@ -514,11 +514,14 @@ h2 {
   background: #1a2b22;
 }
 .banner {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  /* Above the page and pushing it down, so it covers nothing; it stays in view on a scrolled page,
+     and taps go through it then (UX audit L24). */
+  pointer-events: none;
+  position: sticky;
+  z-index: 10;
+  top: 0;
   padding: 12px;
+  padding-top: calc(12px + env(safe-area-inset-top));
   text-align: center;
   font-weight: 800;
   color: #fff;

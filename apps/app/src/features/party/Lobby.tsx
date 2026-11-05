@@ -139,9 +139,10 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
                   {p.id === view.you?.id ? ` (${t('party.you')})` : ''}
                 </Text>
                 <Text variant="caption" numberOfLines={1}>
+                  {/* Faded and said in words: they dropped out and may come back (UX audit L22).
+                      First, so a narrow card that cuts the line short still shows it. */}
+                  {p.connected ? '' : `${t('party.away')} · `}
                   {p.id === room.host_id ? `${t('party.host')} · ${kindLabel(p.kind)}` : kindLabel(p.kind)}
-                  {/* Faded and said in words: they dropped out and may come back (UX audit L22). */}
-                  {p.connected ? '' : ` · ${t('party.away')}`}
                 </Text>
               </View>
               {isHost && p.id !== view.you?.id ? (

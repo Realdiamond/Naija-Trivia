@@ -134,8 +134,14 @@ export function Room({
   }
   return (
     <>
+      {/* Above the page, pushing it down, so it hides neither Start and the answers nor the
+          Leave button (UX audit L24). */}
+      {view.status === 'reconnecting' ? (
+        <div class="banner" role="status">
+          Connection lost. Trying again…
+        </div>
+      ) : null}
       {screen}
-      {view.status === 'reconnecting' ? <div class="banner">Connection lost. Trying again…</div> : null}
       <Toast toast={view.toast} />
     </>
   );
