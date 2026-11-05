@@ -192,7 +192,13 @@ function Lobby({
           {room.settings.questions} questions · {room.settings.timer_s} s
           {room.settings.wahala ? ' · Wahala Round on' : ''}
         </p>
-        <a class="button accent" href={whatsapp(message)} target="_blank" rel="noopener">
+        {/* For the host, Start below is the one filled button; for players, inviting is. */}
+        <a
+          class={isHost ? 'button ghost' : 'button accent'}
+          href={whatsapp(message)}
+          target="_blank"
+          rel="noopener"
+        >
           Invite on WhatsApp
         </a>
       </header>
@@ -451,16 +457,21 @@ function Podium({
         ))}
       </ol>
       <div class="stack">
-        <a class="button accent" href={whatsapp(text)} target="_blank" rel="noopener">
-          Share the result
-        </a>
+        {/* The host's Play again comes first and is the one filled button; sharing is an outline. */}
         {isHost ? (
           <button class="button" onClick={onAgain} data-testid="party-again">
             Play again
           </button>
-        ) : (
-          <p class="soft small center-text">Waiting for the host to start another game.</p>
-        )}
+        ) : null}
+        <a
+          class={isHost ? 'button ghost' : 'button accent'}
+          href={whatsapp(text)}
+          target="_blank"
+          rel="noopener"
+        >
+          Share the result
+        </a>
+        {!isHost ? <p class="soft small center-text">Waiting for the host to start another game.</p> : null}
         <div class="next">
           <p class="strong">Enjoyed it? Keep the trivia going.</p>
           <a class="button ghost" href={PLAY_STORE} data-testid="get-app">

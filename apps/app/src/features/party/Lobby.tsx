@@ -85,7 +85,8 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
           <View style={styles.shareRow}>
             <Button
               label={t('party.shareWhatsapp')}
-              variant="accent"
+              // For the host, Start below is the one filled button; for players, inviting is.
+              variant={isHost ? 'ghost-light' : 'accent'}
               size="medium"
               onPress={whatsapp}
               style={styles.grow}

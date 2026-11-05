@@ -124,16 +124,14 @@ export function Podium({ podium, code, youId, isHost, onPlayAgain, onHome }: Pro
         </View>
       </ScrollView>
       <View style={[styles.column, styles.footer]}>
-        <Button label={t('party.shareResult')} variant="accent" onPress={() => void share()} />
+        {/* The host's Play again comes first and is the one filled button; sharing is an outline. */}
+        {isHost ? <Button label={t('party.playAgain')} onPress={onPlayAgain} testID="party-again" /> : null}
+        <Button
+          label={t('party.shareResult')}
+          variant={isHost ? 'ghost-light' : 'accent'}
+          onPress={() => void share()}
+        />
         <View style={styles.buttons}>
-          {isHost ? (
-            <Button
-              label={t('party.playAgain')}
-              onPress={onPlayAgain}
-              style={styles.grow}
-              testID="party-again"
-            />
-          ) : null}
           <Button
             label={t('party.home')}
             variant="ghost-light"
