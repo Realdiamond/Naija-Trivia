@@ -75,18 +75,51 @@ export function addonsToCreate(existing) {
 }
 
 const SEED_COMMAND = 'cd apps/api && node dist/scripts/seed.js --live';
+// The values come from the dyno's environment, so nothing typed into the button reaches the shell.
+const OWNER_COMMAND = 'cd apps/api && node dist/scripts/admin-add.js "$OWNER_EMAIL" "$OWNER_NAME" owner';
+const EMAIL = /^[^\s@"$`\\]+@[^\s@"$`\\]+\.[^\s@"$`\\]+$/;
+const CLIENT_ID = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
 
-export async function main(env = process.env) {
-  if (!env.HEROKU_API_KEY)
-    throw new Error('HEROKU_API_KEY is not set: add it under Settings → Secrets and variables → Actions.');
-  const app = (env.HEROKU_APP || 'sheyyousabi-staging').trim();
-  const deploy = env.DEPLOY === 'true';
-  const seed = env.SEED === 'true';
-  const summary = (text) => {
-    console.log(text);
-    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${text}\n\n`);
+/** The admin console's settings: what is missing, plus the Google client when it changed. */
+export function adminPlan({ existing, gameUrl, clientId }) {
+  const fixed = {
+    SHEYYOUSABI_APP: 'admin',
+    NODE_ENV: 'production',
+    NEXT_TELEMETRY_DISABLED: '1',
+    API_URL: gameUrl.replace(/\/+$/, ''),
   };
-  const request = async (path, { method = 'GET', body, variant, headers = {} } = {}) => {
+  const changes = {};
+  for (const [name, value] of Object.entries(fixed)) if (!existing[name]) changes[name] = value;
+  if (clientId && existing.ADMIN_GOOGLE_CLIENT_ID !== clientId) changes.ADMIN_GOOGLE_CLIENT_ID = clientId;
+  return changes;
+}
+
+/**
+ * What the game app needs for a Google client: staff sign-in always (ADMIN_GOOGLE_CLIENT_IDS, and
+ * the console's address for links when given), player sign-in only when `players`.
+ */
+export function googleChanges({ existing, clientId, players, adminUrl }) {
+  const changes = {};
+  const add = (name) => {
+    const items = (existing[name] ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!items.includes(clientId)) changes[name] = [...items, clientId].join(',');
+  };
+  add('ADMIN_GOOGLE_CLIENT_IDS');
+  if (players) {
+    add('GOOGLE_CLIENT_IDS');
+    if (existing.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID !== clientId)
+      changes.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = clientId;
+  }
+  const url = adminUrl?.replace(/\/+$/, '');
+  if (url && existing.ADMIN_WEB_URL !== url) changes.ADMIN_WEB_URL = url;
+  return changes;
+}
+
+function heroku(env) {
+  return async function request(path, { method = 'GET', body, variant } = {}) {
     const res = await fetch(`https://api.heroku.com${path}`, {
       method,
       headers: {
@@ -94,7 +127,6 @@ export async function main(env = process.env) {
         Authorization: `Bearer ${env.HEROKU_API_KEY}`,
         'Content-Type': 'application/json',
         'User-Agent': 'sheyyousabi-setup',
-        ...headers,
       },
       body: body ? JSON.stringify(body) : undefined,
     });
@@ -106,32 +138,166 @@ export async function main(env = process.env) {
     }
     return res.json();
   };
-  /** Prints a build or release log as it streams in. */
-  const stream = async (url) => {
-    if (!url) return;
-    const res = await fetch(url).catch(() => null);
-    if (!res?.body) return;
-    for await (const chunk of res.body) process.stdout.write(chunk);
-  };
+}
 
-  const info = await request(`/apps/${encodeURIComponent(app)}`);
+/** Prints a build or release log as it streams in. */
+async function stream(url) {
+  if (!url) return;
+  const res = await fetch(url).catch(() => null);
+  if (!res?.body) return;
+  for await (const chunk of res.body) process.stdout.write(chunk);
+}
+
+/** Eco first: a build starts a web dyno, and without the Eco plan Heroku makes it Basic (US$7).
+ * Heroku also reports this quota to accounts without the plan, so `startOnEco` checks again. */
+async function checkEco(request) {
   const account = await request('/account');
-  summary(`**${app}** (${info.web_url})`);
-
-  // 1. Eco first: a build starts a web dyno, and without the Eco plan Heroku makes it Basic (US$7).
-  // Heroku also reports this quota to accounts without the plan, so step 4 checks again for real.
-  if (deploy || seed) {
-    const quota = await request(`/accounts/${account.id}/actions/get-quota`, {
-      variant: 'account-quotas',
-    }).catch((error) => (error.status === 404 ? null : Promise.reject(error)));
-    if (!quota?.account_quota) {
-      throw new Error(
-        'The Eco plan is not on. On Heroku: Account settings → Billing → Subscribe to Eco, then run this again. Nothing was built or started, so no dyno is charged.',
-      );
-    }
+  const quota = await request(`/accounts/${account.id}/actions/get-quota`, {
+    variant: 'account-quotas',
+  }).catch((error) => (error.status === 404 ? null : Promise.reject(error)));
+  if (!quota?.account_quota) {
+    throw new Error(
+      'The Eco plan is not on. On Heroku: Account settings → Billing → Subscribe to Eco, then run this again. Nothing was built or started, so no dyno is charged.',
+    );
   }
+}
 
-  // 2. The database and Redis.
+/** Builds this commit and waits for the release (the game's runs the migrations). */
+async function buildAndRelease(request, info, env, summary) {
+  const sha = env.GITHUB_SHA;
+  const repo = env.GITHUB_REPOSITORY ?? 'Realdiamond/Naija-Trivia';
+  if (!sha) throw new Error('GITHUB_SHA is not set: which commit should be built?');
+  let build = await request(`/apps/${info.id}/builds`, {
+    method: 'POST',
+    body: { source_blob: { url: `https://github.com/${repo}/archive/${sha}.tar.gz`, version: sha } },
+  });
+  console.log(`Building ${sha.slice(0, 7)} (5 to 10 minutes)…`);
+  await stream(build.output_stream_url);
+  while (build.status === 'pending') {
+    await sleep(5_000);
+    build = await request(`/apps/${info.id}/builds/${build.id}`);
+  }
+  if (build.status !== 'succeeded') throw new Error('The build failed: its log is above.');
+  let release = await request(`/apps/${info.id}/releases/${build.release.id}`);
+  await stream(release.output_stream_url);
+  while (release.status === 'pending') {
+    await sleep(5_000);
+    release = await request(`/apps/${info.id}/releases/${release.id}`);
+  }
+  if (release.status !== 'succeeded') throw new Error('The release failed: its log is above.');
+  summary(`Built and released ${sha.slice(0, 7)} as v${release.version}.`);
+}
+
+/** Runs the given process types on one Eco dyno each and stops the rest; stops all if Eco is refused. */
+async function startOnEco(request, info, running, stopped, summary) {
+  const sizes = await request('/dyno-sizes');
+  const eco = sizes.find((s) => String(s.name).toLowerCase() === 'eco');
+  const ecoSize = eco ? { id: eco.id } : { name: 'eco' };
+  try {
+    await request(`/apps/${info.id}/formation`, {
+      method: 'PATCH',
+      body: {
+        updates: [
+          ...running.map((type) => ({ type, quantity: 1, dyno_size: ecoSize })),
+          ...stopped.map((type) => ({ type, quantity: 0 })),
+        ],
+      },
+    });
+  } catch (error) {
+    // Heroku starts the web dyno at the release, on Basic (US$7) without the Eco plan: stop it now.
+    await request(`/apps/${info.id}/formation`, {
+      method: 'PATCH',
+      body: { updates: [...running, ...stopped].map((type) => ({ type, quantity: 0 })) },
+    });
+    throw new Error(
+      `Couldn't start ${info.name} on Eco (${error.message}). Its dynos are stopped, so nothing runs on Basic. If the Eco plan is off, subscribe on Heroku (Account settings → Billing → Subscribe to Eco) and run this again.`,
+      { cause: error },
+    );
+  }
+  summary(`Running ${running.join(' and ')} on one Eco dyno each.`);
+}
+
+/** Runs a command in a one-off Eco dyno on the app and returns the log lines it wrote. */
+async function runOnce(request, info, command, dynoEnv) {
+  const dyno = await request(`/apps/${info.id}/dynos`, {
+    method: 'POST',
+    body: { command, env: dynoEnv, attach: false, size: 'eco', time_to_live: 900 },
+  });
+  console.log(`Running in ${dyno.name}…`);
+  for (let i = 0; i < 90; i++) {
+    await sleep(5_000);
+    const done = await request(`/apps/${info.id}/dynos/${dyno.name}`).then(
+      () => false,
+      (error) => (error.status === 404 ? true : Promise.reject(error)),
+    );
+    if (done) break;
+  }
+  await sleep(5_000);
+  const logs = await request(`/apps/${info.id}/log-sessions`, {
+    method: 'POST',
+    body: { dyno_name: dyno.name, lines: 50 },
+  });
+  const text = await fetch(logs.logplex_url)
+    .then((r) => r.text())
+    .catch(() => '');
+  return text
+    .split('\n')
+    .filter((line) => line.includes(`[${dyno.name}]`))
+    .map((line) => line.replace(/^.*?: /, ''));
+}
+
+async function waitUntilUp(url, what, summary) {
+  for (let i = 0; i < 24; i++) {
+    const ok = await fetch(url)
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (ok) {
+      summary(`${what} is up: ${url.replace(/\/(health|login)$/, '/')}`);
+      return;
+    }
+    await sleep(5_000);
+  }
+  throw new Error(
+    `${what} didn't answer at ${url} within two minutes: check its logs on Heroku (More → View logs).`,
+  );
+}
+
+/** Makes OWNER_EMAIL the console's owner, in the game app's database. */
+async function addOwner(request, game, env, summary) {
+  const email = (env.OWNER_EMAIL ?? '').trim().toLowerCase();
+  if (!email) return;
+  if (!EMAIL.test(email)) throw new Error(`"${email}" is not an email address.`);
+  const name = (env.OWNER_NAME ?? '').trim().replace(/["$`\\]/g, '') || 'Owner';
+  const lines = await runOnce(request, game, OWNER_COMMAND, { OWNER_EMAIL: email, OWNER_NAME: name });
+  summary(
+    lines.find((l) => /owner|added|already/i.test(l)) ??
+      `Asked to make ${email} the owner; check the game app's logs.`,
+  );
+}
+
+export async function main(env = process.env) {
+  if (!env.HEROKU_API_KEY)
+    throw new Error('HEROKU_API_KEY is not set: add it under Settings → Secrets and variables → Actions.');
+  const kind = env.KIND === 'admin' ? 'admin' : 'game';
+  const clientId = (env.GOOGLE_CLIENT_ID ?? '').trim();
+  if (clientId && !CLIENT_ID.test(clientId)) {
+    throw new Error('That is not a Google client ID: it looks like 1234-abc.apps.googleusercontent.com.');
+  }
+  const summary = (text) => {
+    console.log(text);
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${text}\n\n`);
+  };
+  const request = heroku(env);
+  if (kind === 'admin') return admin(request, env, clientId, summary);
+
+  const app = (env.HEROKU_APP || 'sheyyousabi-staging').trim();
+  const deploy = env.DEPLOY === 'true';
+  const seed = env.SEED === 'true';
+  const info = await request(`/apps/${encodeURIComponent(app)}`);
+  summary(`**${app}** (${info.web_url})`);
+  if (deploy || seed) await checkEco(request);
+
+  // The database and Redis.
   const missing = addonsToCreate(await request(`/apps/${info.id}/addons`));
   for (const addon of missing) {
     await request(`/apps/${info.id}/addons`, { method: 'POST', body: { plan: addon.plan } });
@@ -147,13 +313,16 @@ export async function main(env = process.env) {
   if (notReady.length)
     throw new Error(`Still waiting for ${notReady.join(' and ')} after 10 minutes: run this again later.`);
 
-  // 3. Settings.
-  const changes = plan({
-    existing,
-    webUrl: info.web_url,
-    replaceKeys: env.REPLACE_KEYS === 'true',
-    secrets: newSecrets(),
-  });
+  // Settings, and Google sign-in for players when a client is given.
+  const changes = {
+    ...plan({
+      existing,
+      webUrl: info.web_url,
+      replaceKeys: env.REPLACE_KEYS === 'true',
+      secrets: newSecrets(),
+    }),
+    ...(clientId ? googleChanges({ existing, clientId, players: true }) : {}),
+  };
   const names = Object.keys(changes);
   if (names.length) await request(`/apps/${info.id}/config-vars`, { method: 'PATCH', body: changes });
   summary(
@@ -162,118 +331,56 @@ export async function main(env = process.env) {
       : 'The app already has all its settings.',
   );
 
-  // 4. Build this commit, wait for the release (it runs the migrations), then start on Eco.
   if (deploy) {
-    const sha = env.GITHUB_SHA;
-    const repo = env.GITHUB_REPOSITORY ?? 'Realdiamond/Naija-Trivia';
-    if (!sha) throw new Error('GITHUB_SHA is not set: which commit should be built?');
-    let build = await request(`/apps/${info.id}/builds`, {
-      method: 'POST',
-      body: { source_blob: { url: `https://github.com/${repo}/archive/${sha}.tar.gz`, version: sha } },
-    });
-    console.log(`Building ${sha.slice(0, 7)} (5 to 10 minutes)…`);
-    await stream(build.output_stream_url);
-    while (build.status === 'pending') {
-      await sleep(5_000);
-      build = await request(`/apps/${info.id}/builds/${build.id}`);
-    }
-    if (build.status !== 'succeeded') throw new Error('The build failed: its log is above.');
-    let release = await request(`/apps/${info.id}/releases/${build.release.id}`);
-    await stream(release.output_stream_url);
-    while (release.status === 'pending') {
-      await sleep(5_000);
-      release = await request(`/apps/${info.id}/releases/${release.id}`);
-    }
-    if (release.status !== 'succeeded')
-      throw new Error('The release (database migrations) failed: its log is above.');
-    summary(`Built and released ${sha.slice(0, 7)} as v${release.version}.`);
-
-    const sizes = await request('/dyno-sizes');
-    const eco = sizes.find((s) => String(s.name).toLowerCase() === 'eco');
-    const ecoSize = eco ? { id: eco.id } : { name: 'eco' };
-    try {
-      await request(`/apps/${info.id}/formation`, {
-        method: 'PATCH',
-        body: {
-          updates: [
-            { type: 'web', quantity: 1, dyno_size: ecoSize },
-            { type: 'worker', quantity: 1, dyno_size: ecoSize },
-          ],
-        },
-      });
-    } catch (error) {
-      // Heroku starts the web dyno at the release, on Basic (US$7) without the Eco plan: stop it now.
-      await request(`/apps/${info.id}/formation`, {
-        method: 'PATCH',
-        body: {
-          updates: [
-            { type: 'web', quantity: 0 },
-            { type: 'worker', quantity: 0 },
-          ],
-        },
-      });
-      throw new Error(
-        `Couldn't start the game on Eco (${error.message}). Its dynos are stopped, so nothing runs on Basic. If the Eco plan is off, subscribe on Heroku (Account settings → Billing → Subscribe to Eco) and run this again.`,
-        { cause: error },
-      );
-    }
-    summary('Running web and worker on one Eco dyno each.');
+    await buildAndRelease(request, info, env, summary);
+    await startOnEco(request, info, ['web', 'worker'], [], summary);
   }
-
-  // 5. Questions, in a one-off dyno that has the built app.
   if (seed) {
-    const dyno = await request(`/apps/${info.id}/dynos`, {
-      method: 'POST',
-      body: {
-        command: SEED_COMMAND,
-        env: { SEED_LIVE_ALLOWED: 'yes' },
-        attach: false,
-        size: 'eco',
-        time_to_live: 900,
-      },
-    });
-    console.log(`Loading questions in ${dyno.name}…`);
-    for (let i = 0; i < 90; i++) {
-      await sleep(5_000);
-      const done = await request(`/apps/${info.id}/dynos/${dyno.name}`).then(
-        () => false,
-        (error) => (error.status === 404 ? true : Promise.reject(error)),
-      );
-      if (done) break;
-    }
-    await sleep(5_000);
-    const logs = await request(`/apps/${info.id}/log-sessions`, {
-      method: 'POST',
-      body: { dyno_name: dyno.name, lines: 50 },
-    });
-    const text = await fetch(logs.logplex_url)
-      .then((r) => r.text())
-      .catch(() => '');
-    const seeded = text.split('\n').find((line) => line.includes('Seeded'));
+    const lines = await runOnce(request, info, SEED_COMMAND, { SEED_LIVE_ALLOWED: 'yes' });
     summary(
-      seeded
-        ? seeded.replace(/^.*?: /, '')
-        : "Questions: the log had no result line yet; check the app's logs.",
+      lines.find((l) => l.includes('Seeded')) ?? "Questions: no result line yet; check the app's logs.",
     );
   }
+  await addOwner(request, info, env, summary);
+  if (deploy) await waitUntilUp(`${info.web_url.replace(/\/+$/, '')}/health`, 'The game', summary);
+}
 
-  // Is it up? An Eco dyno takes a few seconds to start.
-  if (deploy) {
-    const health = `${info.web_url.replace(/\/+$/, '')}/health`;
-    for (let i = 0; i < 24; i++) {
-      const ok = await fetch(health)
-        .then((r) => r.ok)
-        .catch(() => false);
-      if (ok) {
-        summary(`The game is up: ${info.web_url}`);
-        return;
-      }
-      await sleep(5_000);
-    }
-    throw new Error(
-      `The game didn't answer at ${health} within two minutes: check the app's logs on Heroku (More → View logs).`,
-    );
+/** The admin console: created if missing, pointed at the game, started on Eco (web only). */
+async function admin(request, env, clientId, summary) {
+  const app = (env.HEROKU_APP || 'sheyyousabi-admin-staging').trim();
+  const gameName = (env.GAME_APP || 'sheyyousabi-staging').trim();
+  const deploy = env.DEPLOY === 'true';
+  const game = await request(`/apps/${encodeURIComponent(gameName)}`);
+  if (deploy) await checkEco(request);
+  let info = await request(`/apps/${encodeURIComponent(app)}`).catch((error) =>
+    error.status === 404 ? null : Promise.reject(error),
+  );
+  if (!info) {
+    info = await request('/apps', { method: 'POST', body: { name: app, region: game.region?.name ?? 'eu' } });
+    summary(`Created ${app}.`);
   }
+  summary(`**${app}** (${info.web_url}), for the game at ${game.web_url}`);
+
+  const existing = await request(`/apps/${info.id}/config-vars`);
+  const changes = adminPlan({ existing, gameUrl: game.web_url, clientId });
+  if (Object.keys(changes).length)
+    await request(`/apps/${info.id}/config-vars`, { method: 'PATCH', body: changes });
+  if (clientId) {
+    const gameVars = await request(`/apps/${game.id}/config-vars`);
+    const forGame = googleChanges({ existing: gameVars, clientId, players: false, adminUrl: info.web_url });
+    if (Object.keys(forGame).length)
+      await request(`/apps/${game.id}/config-vars`, { method: 'PATCH', body: forGame });
+    summary(`Staff sign-in with Google is on: the game accepts ${clientId}.`);
+  }
+  if (deploy) {
+    await buildAndRelease(request, info, env, summary);
+    await startOnEco(request, info, ['web'], ['worker'], summary);
+  }
+  await addOwner(request, game, env, summary);
+  if (deploy) await waitUntilUp(`${info.web_url.replace(/\/+$/, '')}/login`, 'The admin console', summary);
+  summary(
+    `Next: in Google Cloud, add ${info.web_url.replace(/\/+$/, '')} to the client's Authorized JavaScript origins.`,
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

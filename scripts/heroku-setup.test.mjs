@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { afterEach, describe, it } from 'node:test';
-import { addonsToCreate, main, newSecrets, plan } from './heroku-setup.mjs';
+import { addonsToCreate, adminPlan, googleChanges, main, newSecrets, plan } from './heroku-setup.mjs';
 
 const SECRETS = {
   JWT_PRIVATE_KEY: 'new-private',
@@ -211,7 +211,7 @@ describe('main', () => {
       // The first PATCH (to Eco) is refused, the second (stop) goes through.
       'PATCH api.heroku.com/apps/app-1/formation': () => (patches.push(1) === 1 ? undefined : []),
     });
-    await assert.rejects(main(env), /Couldn't start the game on Eco.*Its dynos are stopped/);
+    await assert.rejects(main(env), /Couldn't start sheyyousabi-staging on Eco.*Its dynos are stopped/);
     const formation = calls.filter((c) => c.url.endsWith('/formation')).map((c) => c.body.updates);
     assert.deepEqual(formation[1], [
       { type: 'web', quantity: 0 },
@@ -234,5 +234,136 @@ describe('main', () => {
     await assert.rejects(main(env), /build failed/);
     assert.equal(calls.filter((c) => c.url.endsWith('/formation')).length, 0);
     assert.equal(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/addons')).length, 0);
+  });
+});
+
+const CID = '50441350715-1r6hh7bhscjkc9f6b30vt6916l852a85.apps.googleusercontent.com';
+
+describe('adminPlan', () => {
+  it('points a new console at the game and its Google client', () => {
+    assert.deepEqual(adminPlan({ existing: {}, gameUrl: 'https://game.herokuapp.com/', clientId: CID }), {
+      SHEYYOUSABI_APP: 'admin',
+      NODE_ENV: 'production',
+      NEXT_TELEMETRY_DISABLED: '1',
+      API_URL: 'https://game.herokuapp.com',
+      ADMIN_GOOGLE_CLIENT_ID: CID,
+    });
+  });
+
+  it('changes nothing once set', () => {
+    const existing = {
+      SHEYYOUSABI_APP: 'admin',
+      NODE_ENV: 'production',
+      NEXT_TELEMETRY_DISABLED: '1',
+      API_URL: 'https://game.herokuapp.com',
+      ADMIN_GOOGLE_CLIENT_ID: CID,
+    };
+    assert.deepEqual(adminPlan({ existing, gameUrl: 'https://game.herokuapp.com/', clientId: CID }), {});
+  });
+});
+
+describe('googleChanges', () => {
+  it('adds the client to the staff list and the console address, keeping other clients', () => {
+    const changes = googleChanges({
+      existing: { ADMIN_GOOGLE_CLIENT_IDS: 'other.apps.googleusercontent.com' },
+      clientId: CID,
+      players: false,
+      adminUrl: 'https://admin.herokuapp.com/',
+    });
+    assert.deepEqual(changes, {
+      ADMIN_GOOGLE_CLIENT_IDS: `other.apps.googleusercontent.com,${CID}`,
+      ADMIN_WEB_URL: 'https://admin.herokuapp.com',
+    });
+  });
+
+  it('turns on player sign-in only when asked, and only once', () => {
+    const on = googleChanges({ existing: {}, clientId: CID, players: true });
+    assert.equal(on.GOOGLE_CLIENT_IDS, CID);
+    assert.equal(on.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID, CID);
+    assert.deepEqual(
+      googleChanges({ existing: { ...on, ADMIN_GOOGLE_CLIENT_IDS: CID }, clientId: CID, players: true }),
+      {},
+    );
+  });
+});
+
+describe('main, admin console', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it('creates the console, points it at the game, sets staff sign-in on both and starts web only', async () => {
+    const calls = [];
+    let created = false;
+    const admin = {
+      id: 'adm-1',
+      name: 'sheyyousabi-admin-staging',
+      web_url: 'https://sheyyousabi-admin-staging-x.herokuapp.com/',
+    };
+    const routes = {
+      'GET api.heroku.com/apps/sheyyousabi-staging': {
+        id: 'game-1',
+        name: 'sheyyousabi-staging',
+        web_url: 'https://game-y.herokuapp.com/',
+        region: { name: 'eu' },
+      },
+      'GET api.heroku.com/apps/sheyyousabi-admin-staging': () => (created ? admin : undefined),
+      'POST api.heroku.com/apps': () => {
+        created = true;
+        return admin;
+      },
+      'GET api.heroku.com/account': { id: 'me' },
+      'GET api.heroku.com/accounts/me/actions/get-quota': { account_quota: 3600000 },
+      'GET api.heroku.com/apps/adm-1/config-vars': {},
+      'PATCH api.heroku.com/apps/adm-1/config-vars': {},
+      'GET api.heroku.com/apps/game-1/config-vars': { DATABASE_URL: 'x' },
+      'PATCH api.heroku.com/apps/game-1/config-vars': {},
+      'POST api.heroku.com/apps/adm-1/builds': { id: 'b', status: 'succeeded', release: { id: 'r' } },
+      'GET api.heroku.com/apps/adm-1/releases/r': { id: 'r', status: 'succeeded', version: 1 },
+      'GET api.heroku.com/dyno-sizes': [{ id: 'size-eco', name: 'Eco' }],
+      'PATCH api.heroku.com/apps/adm-1/formation': [],
+      'GET sheyyousabi-admin-staging-x.herokuapp.com/login': {},
+    };
+    globalThis.fetch = async (url, init = {}) => {
+      const method = init.method ?? 'GET';
+      calls.push({ method, url: String(url), body: init.body ? JSON.parse(init.body) : undefined });
+      const key = Object.keys(routes)
+        .filter((k) => k.split(' ')[0] === method && String(url).includes(k.split(' ')[1]))
+        .sort((a, b) => b.length - a.length)[0];
+      const reply = key ? routes[key] : undefined;
+      const value = typeof reply === 'function' ? reply() : reply;
+      if (value === undefined) return new Response('{}', { status: 404 });
+      return new Response(JSON.stringify(value), { status: 200 });
+    };
+    await main({
+      HEROKU_API_KEY: 'k',
+      KIND: 'admin',
+      HEROKU_APP: 'sheyyousabi-admin-staging',
+      GAME_APP: 'sheyyousabi-staging',
+      DEPLOY: 'true',
+      GOOGLE_CLIENT_ID: CID,
+      GITHUB_SHA: 'abc1234',
+    });
+    const patch = (id) =>
+      calls.find((c) => c.method === 'PATCH' && c.url.endsWith(`/apps/${id}/config-vars`)).body;
+    assert.equal(calls.find((c) => c.method === 'POST' && c.url.endsWith('/apps')).body.region, 'eu');
+    assert.equal(patch('adm-1').API_URL, 'https://game-y.herokuapp.com');
+    assert.equal(patch('adm-1').ADMIN_GOOGLE_CLIENT_ID, CID);
+    assert.deepEqual(patch('game-1'), {
+      ADMIN_GOOGLE_CLIENT_IDS: CID,
+      ADMIN_WEB_URL: 'https://sheyyousabi-admin-staging-x.herokuapp.com',
+    });
+    assert.deepEqual(calls.find((c) => c.url.endsWith('/apps/adm-1/formation')).body.updates, [
+      { type: 'web', quantity: 1, dyno_size: { id: 'size-eco' } },
+      { type: 'worker', quantity: 0 },
+    ]);
+  });
+
+  it('refuses something that is not a Google client ID', async () => {
+    await assert.rejects(
+      main({ HEROKU_API_KEY: 'k', GOOGLE_CLIENT_ID: 'my-secret-123' }),
+      /not a Google client ID/,
+    );
   });
 });
