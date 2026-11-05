@@ -12,10 +12,12 @@ import { api, errorMessage } from '../api';
 import { trackEvent } from '../analytics';
 import { signOut, useSession } from '../auth/session';
 import { dataSaverOn } from '../features/dataSaver/rules';
+import { sendQueued, usePractice } from '../features/practice/store';
 import { chooseDataSaver, useDataSaver } from '../features/dataSaver/store';
 import { useLanguage, useT, type MessageKey } from '../i18n';
 import { saveFromApi } from '../platform/saveData';
 import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/icons';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
@@ -31,6 +33,24 @@ export default function Settings() {
   const setLanguage = useLanguage((s) => s.setLanguage);
   const [note, setNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  // Signing out takes the downloaded practice packs, and practice games not sent yet, off this
+  // phone. Games are sent first if they can be; it asks only when something would still be lost.
+  const leave = async () => {
+    setSigningOut(true);
+    await signOut();
+    router.replace('/welcome');
+  };
+  const askSignOut = async () => {
+    setSigningOut(true);
+    await sendQueued().catch(() => undefined);
+    const { packs, queue } = usePractice.getState();
+    setSigningOut(false);
+    if (Object.keys(packs).length > 0 || queue.length > 0) setConfirmingSignOut(true);
+    else void leave();
+  };
   const dataSaver = useDataSaver();
 
   const save = useMutation({
@@ -182,9 +202,24 @@ export default function Settings() {
           variant="link"
           size="medium"
           icon="logout"
-          onPress={() => void signOut().then(() => router.replace('/welcome'))}
+          loading={signingOut}
+          onPress={() => void askSignOut()}
+          testID="sign-out"
         />
       ) : null}
+      <Dialog
+        visible={confirmingSignOut}
+        title={t('settings.signOutTitle')}
+        body={t('settings.signOutBody')}
+        confirmLabel={t('home.signOut')}
+        cancelLabel={t('settings.signOutStay')}
+        onConfirm={() => {
+          setConfirmingSignOut(false);
+          void leave();
+        }}
+        onCancel={() => setConfirmingSignOut(false)}
+        testID="sign-out-dialog"
+      />
     </Screen>
   );
 }

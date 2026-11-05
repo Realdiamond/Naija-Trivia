@@ -4,7 +4,7 @@
  * how (Google Play's account deletion rule).
  */
 import { expect, test } from '@playwright/test';
-import { API } from './helpers';
+import { API, randomPhone, signUp, uniqueName } from './helpers';
 
 test('a player downloads their data, then deletes their account for good', async ({ page, request }) => {
   await page.goto('/');
@@ -41,4 +41,28 @@ test('the web page for deleting an account tells a signed-out visitor how', asyn
   await expect(page.getByText('Delete your account')).toBeVisible();
   await expect(page.getByTestId('delete-sign-in')).toBeVisible();
   await expect(page.getByText(/help@sheyyousabi\.app/)).toBeVisible();
+});
+
+test('signing out asks first when downloaded practice packs would leave the phone', async ({ page }) => {
+  await signUp(page, randomPhone(), uniqueName('out'));
+  // A pack saved for offline play on this phone.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'sheyyousabi.practice',
+      JSON.stringify({ packs: { food: {} }, plays: {}, queue: [] }),
+    ),
+  );
+  await page.goto('/');
+  await page.getByTestId('tab-profile').click();
+  await page.getByTestId('me-link-settings').click();
+
+  await page.getByTestId('sign-out').click();
+  await expect(page.getByTestId('sign-out-dialog')).toContainText('practice packs');
+  await page.getByTestId('sign-out-dialog').getByRole('button', { name: 'Stay signed in' }).click();
+  await expect(page.getByTestId('sign-out-dialog')).toBeHidden();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await page.getByTestId('sign-out').click();
+  await page.getByTestId('sign-out-dialog').getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
 });

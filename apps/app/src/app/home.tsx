@@ -8,7 +8,7 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { routes, type DuelSummary, type Me } from '@sheyyousabi/shared-types';
 import { api } from '../api';
-import { signOut, updateUser, useSession } from '../auth/session';
+import { updateUser, useSession } from '../auth/session';
 import { useDailyToday } from '../features/daily/api';
 import { DailyBanner } from '../features/daily/DailyBanner';
 import { InstallCard } from '../features/install/InstallCard';
@@ -262,18 +262,6 @@ export default function Home() {
           />
         </View>
       ) : null}
-
-      <View style={styles.footer}>
-        {status === 'account' ? (
-          <Button
-            label={t('home.signOut')}
-            variant="link"
-            size="medium"
-            icon="logout"
-            onPress={() => void signOut().then(() => router.replace('/welcome'))}
-          />
-        ) : null}
-      </View>
     </Screen>
   );
 }
@@ -487,5 +475,4 @@ const styles = StyleSheet.create({
     marginTop: 24,
     backgroundColor: colors.accentTint,
   },
-  footer: { marginTop: 16, alignItems: 'center' },
 });

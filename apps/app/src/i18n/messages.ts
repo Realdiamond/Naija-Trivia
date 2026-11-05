@@ -252,6 +252,10 @@ export const en = {
   'help.answered': 'Answered',
   'help.answeredByEmail': 'Answered by email.',
   'settings.delete': 'Delete my account',
+  'settings.signOutTitle': 'Sign out?',
+  'settings.signOutBody':
+    'Your downloaded practice packs, and practice games not sent yet, leave this phone. Your account and everything saved on it stay.',
+  'settings.signOutStay': 'Stay signed in',
   'deleteAccount.title': 'Delete your account',
   'deleteAccount.what': 'This happens at once and for good. You will be signed out on every device.',
   'deleteAccount.goes': 'Deleted',
@@ -916,6 +920,10 @@ export const pcm: Record<MessageKey, string> = {
   'help.answered': 'Answered',
   'help.answeredByEmail': 'We don answer you for email.',
   'settings.delete': 'Delete my account',
+  'settings.signOutTitle': 'You wan sign out?',
+  'settings.signOutBody':
+    'The practice packs wey you download, and practice games wey never send, go comot for this phone. Your account and everything wey dey inside am go remain.',
+  'settings.signOutStay': 'Make I stay',
   'deleteAccount.title': 'Delete your account',
   'deleteAccount.what':
     'E go happen sharp sharp and e no dey come back. We go sign you out for every device.',
