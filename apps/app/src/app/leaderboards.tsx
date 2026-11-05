@@ -174,7 +174,7 @@ function Segments({
             style={[styles.segment, small && styles.segmentSmall, active && styles.segmentActive]}
             testID={`${testPrefix}-${item.key}`}
           >
-            <Text variant="label" numberOfLines={1} color={active ? colors.ink : colors.inkSoft}>
+            <Text variant="label" numberOfLines={1} color={active ? colors.white : colors.inkSoft}>
               {item.label}
             </Text>
           </Pressable>
@@ -201,18 +201,13 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 0,
     flexBasis: 'auto',
-    paddingVertical: 8,
+    // At least 44 px tall (the Week / Today switch was 36).
+    paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: radius.pill,
   },
-  segmentActive: {
-    backgroundColor: colors.surface,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
+  // Filled green with white text, so the choice is clear (not a white pill on sand, 1.16:1).
+  segmentActive: { backgroundColor: colors.primary },
   skeletons: { gap: 8, marginTop: 16 },
   skeletonRow: { height: 56, borderRadius: 12 },
   empty: { marginTop: 32, gap: 16 },

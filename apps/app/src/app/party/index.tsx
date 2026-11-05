@@ -262,7 +262,7 @@ function Segments<T extends number>({
           style={[styles.segment, v === value && styles.segmentOn]}
           testID={`${testID}-${v}`}
         >
-          <Text variant="label" color={v === value ? colors.ink : colors.inkSoft}>
+          <Text variant="label" color={v === value ? colors.white : colors.inkSoft}>
             {label(v)}
           </Text>
         </Pressable>
@@ -321,7 +321,8 @@ const styles = StyleSheet.create({
   chipOn: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
   segments: { flexDirection: 'row', padding: 4, borderRadius: radius.card, backgroundColor: colors.sand },
   segment: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12 },
-  segmentOn: { backgroundColor: colors.surface },
+  // Filled green with white text, so the choice is clear (not a white pill on sand, 1.16:1).
+  segmentOn: { backgroundColor: colors.primary },
   switches: {
     marginTop: 20,
     borderRadius: radius.card,
