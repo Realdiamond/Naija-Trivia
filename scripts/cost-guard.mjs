@@ -1,11 +1,16 @@
 /**
- * Heroku cost guard (docs/deploy/heroku.md, "Cost guard"). GitHub Actions runs it every three
- * hours with a Heroku API key, so it keeps checking even while the Eco apps sleep:
+ * Heroku cost guard (docs/deploy/heroku.md, "Cost guard"). GitHub Actions runs it every 30
+ * minutes with a Heroku API key, so it keeps checking even while the Eco apps sleep. It covers the
+ * whole account, every app on it, not one app:
  *
  *  - It adds up the monthly price of everything on the account: the Eco plan, every paid dyno and
  *    every add-on. Heroku bills none of these by use, so the total is the most the month can cost.
- *  - Over the budget, it switches paid dynos back to Eco (or stops them if that fails) so the bill
- *    stops growing. It never removes an add-on: that would delete the data in it.
+ *    A paid add-on from a company other than Heroku counts as over budget whatever the total, since
+ *    the Student credit doesn't pay for those.
+ *  - Over the budget it acts, cheapest loss first: paid dynos go back to Eco (or stop if that
+ *    fails); then add-ons added in the last 24 hours are removed, newest first, until it is within
+ *    budget. Older add-ons, and the game app's own database and Redis, are never removed, because
+ *    removing an add-on deletes its data: it alerts about those instead.
  *  - It warns when the Eco hours are nearly used up (the apps then sleep until next month) and
  *    when Heroku has an unpaid bill and plans to suspend the account.
  *
@@ -26,18 +31,24 @@ const ECO_PLAN_CENTS = 500;
 const UNKNOWN_DYNO_CENTS = 700;
 const REMIND_EVERY_MS = 12 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+/** An add-on this new has had little time to gather data, so removing it loses little. */
+const NEW_ADDON_MS = 24 * HOUR_MS;
+/** The game app's planned add-ons, which the guard never removes. */
+const PLANNED_PLANS = ['heroku-postgresql:essential-0', 'heroku-redis:mini'];
 
 const dollars = (cents) => `US$${(cents / 100).toFixed(2)}`;
 const isEco = (name) => String(name ?? '').toLowerCase() === 'eco';
 
 /**
  * The monthly price of what is on the account. `formations` are every owned app's process types
- * (with `app.name`), `sizes` Heroku's dyno sizes and `addons` the owned apps' add-ons.
+ * (with `app.name`), `sizes` Heroku's dyno sizes and `addons` the owned apps' add-ons. Paid
+ * add-ons from other companies are also listed in `notCovered`: the Student credit skips them.
  */
 export function monthlyCost({ formations, sizes, addons, ecoPlan }) {
   const sizeById = new Map(sizes.map((s) => [s.id, s]));
   const lines = [];
   const paidApps = new Set();
+  const paidAddons = [];
   if (ecoPlan) lines.push({ what: 'Eco dyno plan (1,000 hours, all apps)', cents: ECO_PLAN_CENTS });
   for (const f of formations) {
     if (!f.quantity) continue;
@@ -51,9 +62,59 @@ export function monthlyCost({ formations, sizes, addons, ecoPlan }) {
   for (const a of addons) {
     const price = a.billed_price;
     const cents = price && price.unit === 'month' ? price.cents : 0;
-    lines.push({ what: `${a.app?.name ?? 'account'}: ${a.plan?.name ?? a.name}`, cents });
+    const plan = a.plan?.name ?? a.name;
+    const thirdParty = !String(a.addon_service?.name ?? plan).startsWith('heroku-');
+    lines.push({
+      what: `${a.app?.name ?? 'account'}: ${plan}${thirdParty && cents ? ' (not paid by the credit)' : ''}`,
+      cents,
+    });
+    if (cents > 0) {
+      paidAddons.push({
+        id: a.id,
+        appId: a.app?.id,
+        appName: a.app?.name,
+        plan,
+        cents,
+        thirdParty,
+        createdAt: a.created_at,
+      });
+    }
   }
-  return { totalCents: lines.reduce((sum, l) => sum + l.cents, 0), lines, paidApps: [...paidApps] };
+  return {
+    totalCents: lines.reduce((sum, l) => sum + l.cents, 0),
+    lines,
+    paidApps: [...paidApps],
+    paidAddons,
+    notCovered: paidAddons.filter((a) => a.thirdParty),
+  };
+}
+
+/** Over budget: more than the budget in all, or any paid add-on the credit doesn't cover. */
+export const isOver = (cost, budgetCents) => cost.totalCents > budgetCents || cost.notCovered.length > 0;
+
+/**
+ * The add-ons to remove to get back within budget: only ones added in the last 24 hours, never the
+ * game app's planned database and Redis. Paid add-ons the credit doesn't cover go first, then the
+ * newest, until the total fits.
+ */
+export function addonsToRemove(cost, { budgetCents, gameApp, now }) {
+  const removable = cost.paidAddons
+    .filter((a) => now.getTime() - new Date(a.createdAt).getTime() < NEW_ADDON_MS)
+    .filter((a) => !(a.appName === gameApp && PLANNED_PLANS.includes(a.plan)))
+    .sort(
+      (a, b) => Number(b.thirdParty) - Number(a.thirdParty) || new Date(b.createdAt) - new Date(a.createdAt),
+    );
+  const picked = [];
+  let total = cost.totalCents;
+  let notCovered = cost.notCovered.length;
+  for (const a of removable) {
+    if (total <= budgetCents && notCovered === 0) break;
+    if (total <= budgetCents && !a.thirdParty) continue;
+    picked.push(a);
+    total -= a.cents;
+    if (a.thirdParty) notCovered -= 1;
+  }
+  return picked;
 }
 
 /** Eco hours left this month, and when they run out at the rate so far (from day 3 on). */
@@ -80,6 +141,12 @@ export function assess({ cost, budgetCents, eco, ecoWarningHours, delinquency, a
     alerts.push({
       kind: 'over-budget',
       text: `Everything on Heroku now costs ${dollars(cost.totalCents)} a month, over the ${dollars(budgetCents)} budget.`,
+    });
+  }
+  if (cost.notCovered?.length) {
+    alerts.push({
+      kind: 'not-covered',
+      text: `${cost.notCovered.map((a) => `${a.plan} on ${a.appName}`).join(', ')} is from another company, so the Student credit doesn't pay for it: it is charged to your card.`,
     });
   }
   if (eco && eco.left < ecoWarningHours) {
@@ -218,6 +285,7 @@ export async function main(env = process.env, now = new Date()) {
   const budgetCents = Math.round(Number(env.HEROKU_MONTHLY_BUDGET || 13) * 100);
   const ecoWarningHours = Number(env.ECO_HOURS_WARNING || 100);
   const stopOverBudget = (env.COST_GUARD_STOP || 'true') !== 'false';
+  const gameApp = env.HEROKU_APP || 'sheyyousabi-staging';
   const api = heroku(env.HEROKU_API_KEY);
 
   let alerts;
@@ -228,7 +296,7 @@ export async function main(env = process.env, now = new Date()) {
       Boolean(snap.quota?.account_quota) || snap.formations.some((f) => isEco(f.dyno_size?.name ?? f.size));
     let cost = monthlyCost({ ...snap, ecoPlan });
     const actions = [];
-    if (cost.totalCents > budgetCents && stopOverBudget) {
+    if (isOver(cost, budgetCents) && stopOverBudget) {
       for (const appName of cost.paidApps) {
         const app = snap.owned.find((a) => a.name === appName);
         const { toEco, stop } = fixesFor(
@@ -249,6 +317,17 @@ export async function main(env = process.env, now = new Date()) {
         snap = await snapshot(api);
         cost = monthlyCost({ ...snap, ecoPlan });
       }
+      const removals = isOver(cost, budgetCents) ? addonsToRemove(cost, { budgetCents, gameApp, now }) : [];
+      for (const a of removals) {
+        await api(`/apps/${a.appId}/addons/${a.id}`, { method: 'DELETE' });
+        actions.push(
+          `Removed ${a.plan} from ${a.appName} (${dollars(a.cents)} a month, added in the last day).`,
+        );
+      }
+      if (removals.length) {
+        snap = await snapshot(api);
+        cost = monthlyCost({ ...snap, ecoPlan });
+      }
     }
     const eco = ecoHours(snap.quota, now);
     alerts = assess({
@@ -259,20 +338,20 @@ export async function main(env = process.env, now = new Date()) {
       delinquency: snap.delinquency,
       account: snap.account,
     });
-    if (actions.length && cost.totalCents <= budgetCents) {
+    if (actions.length && !isOver(cost, budgetCents)) {
       alerts.unshift({
         kind: 'fixed',
         text: 'The account went over budget, and the guard brought it back under.',
       });
     }
-    if (cost.totalCents > budgetCents) {
+    if (isOver(cost, budgetCents)) {
       const raise =
         'If the extra is on purpose, raise HEROKU_MONTHLY_BUDGET (repository Settings → Secrets and variables → Actions → Variables).';
       alerts.push(
         stopOverBudget
           ? {
               kind: 'still-over',
-              text: `What keeps it over budget is add-ons, which the guard won't remove (that would delete their data): change or remove them on Heroku. ${raise}`,
+              text: `What keeps it over budget is add-ons older than a day or the game's own database and Redis, which the guard won't remove because that would delete their data: change or remove them on Heroku. ${raise}`,
             }
           : { kind: 'still-over', text: `COST_GUARD_STOP is false, so the guard only warns. ${raise}` },
       );
@@ -321,7 +400,7 @@ async function notify(gh, { env, alerts, kinds, body, now }) {
     '',
     body,
     '',
-    `[This check](${run}). It runs every three hours and closes this issue when all is well again.`,
+    `[This check](${run}). It runs every 30 minutes and closes this issue when all is well again.`,
     `<!-- cost-guard:kinds=${kinds} -->`,
   ].join('\n');
   if (!open) {

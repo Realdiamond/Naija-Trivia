@@ -1,7 +1,17 @@
 /** node --test scripts/cost-guard.test.mjs (run by `pnpm test`) */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { assess, ecoHours, fixesFor, ISSUE_TITLE, main, monthlyCost, shouldPost } from './cost-guard.mjs';
+import {
+  addonsToRemove,
+  assess,
+  ecoHours,
+  fixesFor,
+  isOver,
+  ISSUE_TITLE,
+  main,
+  monthlyCost,
+  shouldPost,
+} from './cost-guard.mjs';
 
 const SIZES = [
   { id: 'size-eco', name: 'Eco', cost: null },
@@ -298,5 +308,149 @@ describe('main', () => {
     });
     assert.equal(await main(env, now), 1);
     assert.equal(calls.filter((c) => c.method === 'POST').length, 0);
+  });
+});
+
+describe('the strict US$13 rule', () => {
+  const now = new Date('2026-11-05T12:00:00Z');
+  const hoursAgo = (h) => new Date(now.getTime() - h * 3600 * 1000).toISOString();
+  const other = { id: 'app-other', name: 'my-second-app' };
+  const addon = (app, plan, cents, createdAt, service = plan.split(':')[0]) => ({
+    id: `${app.name}-${plan}`,
+    app,
+    plan: { name: plan },
+    addon_service: { name: service },
+    billed_price: { cents, unit: 'month' },
+    created_at: createdAt,
+  });
+  const planned = [
+    addon(game, 'heroku-postgresql:essential-0', 500, hoursAgo(1)),
+    addon(game, 'heroku-redis:mini', 300, hoursAgo(1)),
+  ];
+  const costOf = (addons) => monthlyCost({ formations: [], sizes: SIZES, addons, ecoPlan: true });
+
+  it('counts a paid add-on from another company as over, whatever the total', () => {
+    const cost = costOf([addon(game, 'papertrail:choklad', 700, hoursAgo(1), 'papertrail')]);
+    assert.equal(cost.totalCents, 1200);
+    assert.equal(isOver(cost, 1300), true);
+    assert.deepEqual(
+      assess({ cost, budgetCents: 1300, ecoWarningHours: 100, eco: null }).map((a) => a.kind),
+      ['not-covered'],
+    );
+  });
+
+  it("removes a second app's new database, never the game's planned ones", () => {
+    const cost = costOf([...planned, addon(other, 'heroku-postgresql:essential-0', 500, hoursAgo(0.5))]);
+    assert.equal(cost.totalCents, 1800);
+    const picked = addonsToRemove(cost, { budgetCents: 1300, gameApp: 'sheyyousabi-staging', now });
+    assert.deepEqual(
+      picked.map((a) => `${a.appName} ${a.plan}`),
+      ['my-second-app heroku-postgresql:essential-0'],
+    );
+  });
+
+  it('leaves add-ons older than a day, whose data it would delete', () => {
+    const cost = costOf([...planned, addon(other, 'heroku-postgresql:essential-0', 500, hoursAgo(30))]);
+    assert.deepEqual(addonsToRemove(cost, { budgetCents: 1300, gameApp: 'sheyyousabi-staging', now }), []);
+  });
+
+  it('removes a new add-on the credit skips even when the total fits', () => {
+    const cost = costOf([addon(game, 'papertrail:choklad', 700, hoursAgo(2), 'papertrail')]);
+    assert.deepEqual(
+      addonsToRemove(cost, { budgetCents: 1300, gameApp: 'sheyyousabi-staging', now }).map((a) => a.plan),
+      ['papertrail:choklad'],
+    );
+  });
+});
+
+describe('main, strict rule', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it("removes a second app's new database and says so on GitHub", async () => {
+    const now = new Date('2026-11-05T12:00:00Z');
+    const other = { id: 'app-other', name: 'my-second-app' };
+    const keep = [
+      {
+        id: 'pg',
+        app: game,
+        plan: { name: 'heroku-postgresql:essential-0' },
+        addon_service: { name: 'heroku-postgresql' },
+        billed_price: { cents: 500, unit: 'month' },
+        created_at: '2026-11-05T11:00:00Z',
+      },
+      {
+        id: 'kv',
+        app: game,
+        plan: { name: 'heroku-redis:mini' },
+        addon_service: { name: 'heroku-redis' },
+        billed_price: { cents: 300, unit: 'month' },
+        created_at: '2026-11-05T11:00:00Z',
+      },
+    ];
+    const extra = {
+      id: 'pg2',
+      app: other,
+      plan: { name: 'heroku-postgresql:essential-0' },
+      addon_service: { name: 'heroku-postgresql' },
+      billed_price: { cents: 500, unit: 'month' },
+      created_at: '2026-11-05T11:40:00Z',
+    };
+    let removed = false;
+    const calls = [];
+    const routes = {
+      'GET api.heroku.com/account/delinquency': { scheduled_suspension_time: null },
+      'GET api.heroku.com/account': { id: 'me' },
+      'GET api.heroku.com/accounts/me/actions/get-quota': {
+        account_quota: 1000 * HOUR,
+        quota_used: 10 * HOUR,
+      },
+      'GET api.heroku.com/apps/app-game/formation': [],
+      'GET api.heroku.com/apps/app-other/formation': [],
+      'GET api.heroku.com/apps': [
+        { ...game, owner: { id: 'me' } },
+        { ...other, owner: { id: 'me' } },
+      ],
+      'GET api.heroku.com/addons': () => (removed ? keep : [...keep, extra]),
+      'GET api.heroku.com/dyno-sizes': SIZES,
+      'DELETE api.heroku.com/apps/app-other/addons/pg2': () => {
+        removed = true;
+        return {};
+      },
+      'GET api.github.com/repos/owner/repo/issues': [],
+      'POST api.github.com/repos/owner/repo/issues': { number: 9 },
+    };
+    globalThis.fetch = async (url, init = {}) => {
+      const method = init.method ?? 'GET';
+      calls.push({ method, url: String(url), body: init.body ? JSON.parse(init.body) : undefined });
+      const key = Object.keys(routes)
+        .filter((k) => k.split(' ')[0] === method && String(url).includes(k.split(' ')[1]))
+        .sort((a, b) => b.length - a.length)[0];
+      const reply = key ? routes[key] : undefined;
+      const value = typeof reply === 'function' ? reply() : reply;
+      if (value === undefined) return new Response('{}', { status: 404 });
+      return new Response(JSON.stringify(value), { status: 200 });
+    };
+    const code = await main(
+      {
+        HEROKU_API_KEY: 'k',
+        GITHUB_TOKEN: 't',
+        GITHUB_REPOSITORY: 'owner/repo',
+        GITHUB_REPOSITORY_OWNER: 'owner',
+        GITHUB_RUN_ID: '1',
+      },
+      now,
+    );
+    assert.equal(code, 1);
+    const deletes = calls.filter((c) => c.method === 'DELETE');
+    assert.deepEqual(
+      deletes.map((c) => c.url.split('api.heroku.com')[1]),
+      ['/apps/app-other/addons/pg2'],
+    );
+    const issue = calls.find((c) => c.method === 'POST' && c.url.endsWith('/issues'));
+    assert.match(issue.body.body, /Removed heroku-postgresql:essential-0 from my-second-app/);
+    assert.match(issue.body.body, /brought it back under/);
   });
 });
