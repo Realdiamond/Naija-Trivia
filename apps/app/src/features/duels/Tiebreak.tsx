@@ -14,6 +14,7 @@ import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { colors, radius } from '../../ui/theme';
 import { duels } from './api';
+import { parseGuess } from './format';
 import { useOpponentName } from './parts';
 
 interface Props {
@@ -33,6 +34,8 @@ export function Tiebreak({ duel, onAnswered }: Props) {
   const [error, setError] = useState<string | null>(null);
   const shownAt = useRef(0);
   const sent = useRef(false);
+  // The number in the box, for the clock: when time runs out, what was typed still counts.
+  const typed = useRef<number | null>(null);
 
   const serve = useCallback(async () => {
     setError(null);
@@ -79,13 +82,14 @@ export function Tiebreak({ duel, onAnswered }: Props) {
     const timer = setInterval(() => {
       const left = question.time_limit_ms - (Date.now() - shownAt.current);
       setRemainingMs(Math.max(0, left));
-      if (left <= 0) void submit(null);
+      if (left <= 0) void submit(typed.current);
     }, 100);
     return () => clearInterval(timer);
   }, [question, result, submit]);
 
-  const parsed = Number(guess.replace(/[,\s]/g, ''));
-  const valid = guess.trim() !== '' && Number.isFinite(parsed);
+  const parsed = parseGuess(guess);
+  const valid = parsed !== null;
+  typed.current = parsed;
 
   return (
     <Screen
@@ -96,15 +100,7 @@ export function Tiebreak({ duel, onAnswered }: Props) {
             onPress={onAnswered}
             testID="tiebreak-done"
           />
-        ) : question ? (
-          <Button
-            label={t('duel.lockIn')}
-            loading={busy}
-            disabled={!valid}
-            onPress={() => void submit(parsed)}
-            testID="tiebreak-submit"
-          />
-        ) : error ? (
+        ) : !question && error ? (
           <Button label={t('question.retry')} onPress={() => void serve()} />
         ) : null
       }
@@ -144,6 +140,14 @@ export function Tiebreak({ duel, onAnswered }: Props) {
                 testID="tiebreak-guess"
               />
               <Text variant="caption">{t('duel.tiebreakHint')}</Text>
+              {/* Right under the box, not in the footer, so the keyboard never covers it. */}
+              <Button
+                label={t('duel.lockIn')}
+                loading={busy}
+                disabled={!valid}
+                onPress={() => void submit(parsed)}
+                testID="tiebreak-submit"
+              />
             </>
           )}
         </View>
