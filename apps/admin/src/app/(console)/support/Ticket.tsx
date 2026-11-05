@@ -1,9 +1,10 @@
 'use client';
 /** One message to support (step 2.7p), with the answer form and the ready answers (macros) to start from. */
 import Link from 'next/link';
-import { useActionState, useState } from 'react';
+import { useState, useTransition } from 'react';
 import { SUPPORT_MACROS, type AdminSupportTicket } from '@sheyyousabi/shared-types';
 import { watDateTime } from '../../../lib/format';
+import { useForm } from '../../../lib/useForm';
 import { answerTicket, answeredByEmail, reopenTicket, type FormState } from './actions';
 
 const IDLE: FormState = { done: null, error: null };
@@ -27,8 +28,16 @@ export function Ticket({
   canAnswer: boolean;
   showPlayer?: boolean;
 }) {
-  const [state, action, pending] = useActionState(answerTicket.bind(null, ticket.id, ticket.user_id), IDLE);
+  const { state, pending, form } = useForm(answerTicket.bind(null, ticket.id, ticket.user_id), IDLE);
   const [answer, setAnswer] = useState('');
+  // "Answered by email" and "Open again": busy while they work, and a failure is shown.
+  const [other, setOther] = useState<FormState>(IDLE);
+  const [working, start] = useTransition();
+  const run = (work: () => Promise<FormState>) =>
+    start(async () => {
+      setOther(IDLE);
+      setOther(await work());
+    });
   const macros = SUPPORT_MACROS.filter((m) => m.topic === ticket.topic || m.topic === 'other');
   return (
     <article className="card stack" data-testid={`ticket-${ticket.id}`}>
@@ -62,15 +71,26 @@ export function Ticket({
             {ticket.answered_by ?? 'Staff'} · {watDateTime(ticket.answered_at)}
           </p>
           {canAnswer ? (
-            <form action={reopenTicket.bind(null, ticket.id, ticket.user_id)}>
-              <button type="submit" className="small">
-                Open again
+            <div className="row">
+              <button
+                type="button"
+                className="small"
+                disabled={working}
+                onClick={() => run(() => reopenTicket(ticket.id, ticket.user_id))}
+                data-testid="reopen"
+              >
+                {working ? 'Opening…' : 'Open again'}
               </button>
-            </form>
+            </div>
+          ) : null}
+          {other.error ? (
+            <p className="error" role="alert">
+              {other.error}
+            </p>
           ) : null}
         </>
       ) : canAnswer ? (
-        <form action={action} className="stack">
+        <form {...form} className="stack">
           <label>
             Start from a ready answer
             <select
@@ -105,20 +125,22 @@ export function Ticket({
             />
           </label>
           <div className="row">
-            <button type="submit" className="primary" disabled={pending} data-testid="send-answer">
+            <button type="submit" className="primary" disabled={pending || working} data-testid="send-answer">
               Send the answer
             </button>
             <button
-              type="submit"
-              formAction={answeredByEmail.bind(null, ticket.id, ticket.user_id)}
+              type="button"
               className="small"
+              disabled={pending || working}
+              onClick={() => run(() => answeredByEmail(ticket.id, ticket.user_id))}
+              data-testid="answered-by-email"
             >
-              Answered by email
+              {working ? 'Saving…' : 'Answered by email'}
             </button>
           </div>
-          {state.error ? (
+          {state.error || other.error ? (
             <p className="error" role="alert">
-              {state.error}
+              {state.error ?? other.error}
             </p>
           ) : null}
         </form>
