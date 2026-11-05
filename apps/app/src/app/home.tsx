@@ -3,7 +3,7 @@
  * the other player and recent results. The tab bar arrives with its features (M2).
  */
 import { useCallback, useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { routes, type DuelSummary, type Me } from '@sheyyousabi/shared-types';
@@ -416,7 +416,12 @@ function Action({
       ]}
       testID={testID}
     >
-      <Icon name={icon} size={28} color={main ? colors.white : colors.primaryInk} />
+      {/* Busy (finding a random opponent): a spinner where the icon was, not just a dimmer tile. */}
+      {busy ? (
+        <ActivityIndicator color={main ? colors.white : colors.primaryInk} style={styles.actionSpinner} />
+      ) : (
+        <Icon name={icon} size={28} color={main ? colors.white : colors.primaryInk} />
+      )}
       <Text variant="label" align="center" color={main ? colors.white : colors.ink}>
         {label}
       </Text>
@@ -426,6 +431,7 @@ function Action({
 }
 
 const styles = StyleSheet.create({
+  actionSpinner: { height: 28 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',

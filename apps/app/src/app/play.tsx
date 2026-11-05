@@ -1,5 +1,5 @@
 /** The Play tab (UX §1): every way to play, one tap each. */
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useSession } from '../auth/session';
 import { useFlag } from '../features/liveops/config';
@@ -64,14 +64,9 @@ export default function Play() {
       note: 'play.practiceNote',
       onPress: () => router.push('/practice'),
     },
-    {
-      key: 'leaderboards',
-      icon: 'trophy',
-      title: 'play.leaderboards',
-      note: 'play.leaderboardsNote',
-      onPress: () => router.push('/leaderboards'),
-    },
   ];
+  // The way most people play, highlighted (one card stands out, Von Restorff).
+  const MAIN = 'friend';
 
   return (
     <Screen>
@@ -79,36 +74,60 @@ export default function Play() {
         {t('play.title')}
       </Text>
       <View style={styles.list}>
-        {modes.map((mode) => (
-          <Pressable
-            key={mode.key}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: mode.off || mode.busy, busy: mode.busy }}
-            disabled={mode.off || mode.busy}
-            onPress={mode.onPress}
-            style={({ pressed }) => [
-              styles.card,
-              mode.off && styles.off,
-              (pressed || mode.busy) && styles.pressed,
-            ]}
-            testID={`play-${mode.key}`}
-          >
-            <View style={styles.icon}>
-              <Icon name={mode.icon} size={26} color={colors.primaryInk} />
+        {modes.map((mode) => {
+          const main = mode.key === MAIN;
+          const fg = main ? colors.white : colors.ink;
+          return (
+            <View key={mode.key}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: mode.off || mode.busy, busy: mode.busy }}
+                disabled={mode.off || mode.busy}
+                onPress={mode.onPress}
+                style={({ pressed }) => [
+                  styles.card,
+                  main && styles.cardMain,
+                  mode.off && styles.off,
+                  pressed && styles.pressed,
+                ]}
+                testID={`play-${mode.key}`}
+              >
+                <View style={[styles.icon, main && styles.iconMain]}>
+                  <Icon name={mode.icon} size={26} color={colors.primaryInk} />
+                </View>
+                <View style={styles.text}>
+                  <Text variant="label" color={fg}>
+                    {t(mode.title)}
+                  </Text>
+                  {/* While a random duel is being found, the card says so. */}
+                  <Text variant="caption" color={main ? colors.white : undefined}>
+                    {mode.off ? t('home.paused') : mode.busy ? t('play.finding') : t(mode.note)}
+                  </Text>
+                </View>
+                {mode.busy ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : (
+                  <Icon name="chevron-right" size={18} color={main ? colors.white : colors.inkSoft} />
+                )}
+              </Pressable>
+              {mode.key === 'random' && random.error ? (
+                <Text variant="body" color={colors.wrongInk} style={styles.error}>
+                  {random.error}
+                </Text>
+              ) : null}
             </View>
-            <View style={styles.text}>
-              <Text variant="label">{t(mode.title)}</Text>
-              <Text variant="caption">{mode.off ? t('home.paused') : t(mode.note)}</Text>
-            </View>
-            <Icon name="chevron-right" size={18} color={colors.inkSoft} />
-          </Pressable>
-        ))}
+          );
+        })}
       </View>
-      {random.error ? (
-        <Text variant="body" color={colors.wrongInk} style={styles.error}>
-          {random.error}
-        </Text>
-      ) : null}
+      {/* Not a way to play: a link below the ways to play (it is in Profile too). */}
+      <Button
+        label={t('play.seeLeaderboards')}
+        variant="link"
+        size="medium"
+        icon="trophy"
+        onPress={() => router.push('/leaderboards')}
+        testID="play-leaderboards"
+      />
       <Button
         label={t('home.playAgain')}
         variant="link"
@@ -141,8 +160,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.primaryTint,
   },
+  cardMain: { backgroundColor: colors.primary, borderColor: colors.primary },
+  iconMain: { backgroundColor: colors.white },
   text: { flex: 1, gap: 2 },
   off: { opacity: 0.6 },
   pressed: { opacity: 0.85 },
-  error: { marginTop: 12 },
+  error: { marginTop: 6 },
 });
