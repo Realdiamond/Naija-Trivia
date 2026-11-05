@@ -121,7 +121,6 @@ export function DailyResultView({ result }: { result: DailyResult }) {
       <NextDaily date={result.date} />
 
       <DailyShare id={result.id} text={result.share_text} />
-      <PushPrompt reason="daily" />
 
       <Button
         label={t('daily.leaderboards')}
@@ -163,6 +162,9 @@ export function DailyResultView({ result }: { result: DailyResult }) {
           ))}
         </View>
       ) : null}
+      {/* Last: it only shows once the phone has said whether it may ask, so anywhere higher it
+          popped in late and pushed the page down (UX audit L28). */}
+      <PushPrompt reason="daily" />
     </Screen>
   );
 }

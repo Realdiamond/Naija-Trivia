@@ -84,7 +84,6 @@ export function DuelWaiting({ duel }: { duel: DuelView }) {
         </Text>
       ) : null}
       {duel.invite_url ? <LinkShare url={duel.invite_url} /> : null}
-      {duel.opponent ? <PushPrompt reason="duel" name={name} /> : null}
       {canCancel ? (
         <View style={styles.cancel}>
           <Button
@@ -101,6 +100,9 @@ export function DuelWaiting({ duel }: { duel: DuelView }) {
           {error}
         </Text>
       ) : null}
+      {/* Last: it only shows once the phone has said whether it may ask, so anywhere higher it
+          popped in late and pushed the page down (UX audit L28). */}
+      {duel.opponent ? <PushPrompt reason="duel" name={name} /> : null}
       <Dialog
         visible={confirming}
         title={t('duel.cancelTitle')}
