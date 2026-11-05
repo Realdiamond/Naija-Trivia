@@ -97,7 +97,8 @@ export function Tiebreak({ duel, onAnswered }: Props) {
       footer={
         result ? (
           <Button
-            label={result.decided ? t('duel.seeResult') : t('duel.home')}
+            // Still waiting on the other player: this opens the waiting screen, not home (UX audit L19).
+            label={result.decided ? t('duel.seeResult') : t('duel.continue')}
             onPress={onAnswered}
             testID="tiebreak-done"
           />
