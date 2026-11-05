@@ -2,9 +2,10 @@
  * The Daily result (mockup 16): score and time, the streak and its freeze, the grid by category,
  * how much of Naija you beat, your state, XP, the share box, then the answers and facts.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { nextWatDayStart } from '@sheyyousabi/game-rules';
 import type { DailyResult } from '@sheyyousabi/shared-types';
 import { ResultsBanner } from '../../ads/ResultsBanner';
 import { useT } from '../../i18n';
@@ -117,6 +118,7 @@ export function DailyResultView({ result }: { result: DailyResult }) {
           {t('daily.reward', { coins: result.coins, xp: result.xp })}
         </Text>
       </View>
+      <NextDaily date={result.date} />
 
       <DailyShare id={result.id} text={result.share_text} />
       <PushPrompt reason="daily" />
@@ -165,7 +167,31 @@ export function DailyResultView({ result }: { result: DailyResult }) {
   );
 }
 
+/** How long until the next Daily opens, at midnight WAT (UX audit L27); gone once it has. */
+function NextDaily({ date }: { date: string }) {
+  const t = useT();
+  const opens = nextWatDayStart(date);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const minutes = Math.ceil((opens - now) / 60_000);
+  if (minutes <= 0) return null;
+  const hours = Math.floor(minutes / 60);
+  const time = hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
+  return (
+    <View style={styles.next}>
+      <Icon name="clock" size={18} color={colors.inkSoft} />
+      <Text variant="bodySoft" testID="daily-next">
+        {t('daily.nextIn', { time })}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   reward: {
     flexDirection: 'row',
     alignItems: 'center',

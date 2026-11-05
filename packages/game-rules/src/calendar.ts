@@ -12,6 +12,11 @@ export function watDate(at: Date | number): string {
   return new Date(ms + WAT_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** The instant the WAT day after `date` begins (midnight WAT, 23:00 UTC): when the next Daily opens. */
+export function nextWatDayStart(date: string): number {
+  return parseDate(addDays(date, 1)) - WAT_OFFSET_MS;
+}
+
 export function addDays(date: string, days: number): string {
   return new Date(parseDate(date) + days * DAY_MS).toISOString().slice(0, 10);
 }

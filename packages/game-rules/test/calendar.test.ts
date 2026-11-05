@@ -6,6 +6,7 @@ import {
   isoWeek,
   isoWeekStart,
   NEW_STREAK,
+  nextWatDayStart,
   recordDailyPlay,
   watDate,
 } from '../src/calendar';
@@ -15,6 +16,13 @@ describe('WAT dates', () => {
     expect(watDate(Date.UTC(2026, 10, 2, 22, 59, 59))).toBe('2026-11-02');
     expect(watDate(Date.UTC(2026, 10, 2, 23, 0, 0))).toBe('2026-11-03');
     expect(watDate(new Date('2026-12-31T23:30:00Z'))).toBe('2027-01-01');
+  });
+
+  it('knows when the next WAT day, and so the next Daily, begins', () => {
+    expect(nextWatDayStart('2026-11-02')).toBe(Date.UTC(2026, 10, 2, 23, 0, 0));
+    expect(nextWatDayStart('2026-12-31')).toBe(Date.UTC(2026, 11, 31, 23, 0, 0));
+    expect(watDate(nextWatDayStart('2026-11-02'))).toBe('2026-11-03');
+    expect(watDate(nextWatDayStart('2026-11-02') - 1)).toBe('2026-11-02');
   });
 
   it('does date arithmetic across months and years', () => {

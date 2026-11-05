@@ -35,6 +35,8 @@ test('a guest plays the Daily, shares the grid and finds themselves on the board
   await expect(page.getByTestId('daily-streak')).toHaveText('1 day');
   // The first day of a streak pays 20 coins (step 2.4a).
   await expect(page.getByTestId('daily-reward')).toHaveText(/^\+20 coins · \+\d+ XP$/);
+  // When the next one opens, counted to midnight WAT (UX audit L27).
+  await expect(page.getByTestId('daily-next')).toHaveText(/^Next Daily in (\d+ h )?\d+ min$/);
   const share = await page.getByTestId('daily-share-text').textContent();
   expect(share).toMatch(new RegExp(`^Shey You Sabi\\? #${id} [0-7]/7 ⏱ \\d+s`));
   expect(share).toMatch(/[🟩🟥]{7}/u);
