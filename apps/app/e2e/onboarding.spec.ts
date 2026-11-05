@@ -44,6 +44,24 @@ test('a guest plays the taste test, signs up with a phone code and keeps their p
   await expect(page.getByTestId('greeting')).toHaveText(`Hi, ${username}`);
 });
 
+test('when the sign-in check fails, the save-progress card says so and Try again brings the buttons back', async ({
+  page,
+}) => {
+  let fail = true;
+  await page.route('**/v1/auth/methods', (route) => (fail ? route.abort() : route.continue()));
+  await page.goto('/');
+  await page.getByTestId('start').click();
+  await playTasteTest(page);
+
+  // Not "sign-in is not switched on": that would hide sign-up from someone who can use it.
+  await expect(page.getByTestId('signin-methods-error')).toBeVisible();
+  await expect(page.getByTestId('signin-none')).toHaveCount(0);
+  fail = false;
+  await page.getByTestId('signin-retry').click();
+  await expect(page.getByTestId('signin-phone')).toBeVisible();
+  await expect(page.getByTestId('signin-methods-error')).toHaveCount(0);
+});
+
 test('a guest signs up with a code by email instead', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('start').click();

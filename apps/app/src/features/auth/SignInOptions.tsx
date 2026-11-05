@@ -42,6 +42,29 @@ export function SignInOptions({ showCodes = true, lead = true }: { showCodes?: b
   };
 
   if (methods.isPending) return null;
+  // Couldn't ask which ways are on (usually the connection): say so and offer a retry, rather
+  // than "sign-in is not switched on", which would hide sign-up from someone who can use it.
+  if (methods.isError) {
+    return (
+      <View style={styles.wrap}>
+        <Text
+          variant="body"
+          color={colors.wrongInk}
+          accessibilityLiveRegion="polite"
+          testID="signin-methods-error"
+        >
+          {errorMessage(methods.error, t('error.network'))}
+        </Text>
+        <Button
+          label={t('error.retry')}
+          variant={lead ? 'primary' : 'outline'}
+          loading={methods.isFetching}
+          onPress={() => void methods.refetch()}
+          testID="signin-retry"
+        />
+      </View>
+    );
+  }
   const phoneOn = methods.data?.phone === true;
   const emailOn = methods.data?.email === true;
   const withGoogle = methods.data?.google === true && googleAvailable;
