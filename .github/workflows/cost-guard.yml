@@ -1,15 +1,15 @@
 name: Heroku cost guard
 
-# Every three hours, checks the Heroku account against the monthly budget and opens an issue when
-# something needs you (scripts/cost-guard.mjs, docs/deploy/heroku.md "Cost guard"). It needs the
+# Every 30 minutes, checks the whole Heroku account against the monthly budget, acts when it is
+# over, and opens an issue when something needs you (scripts/cost-guard.mjs, docs/deploy/heroku.md "Cost guard"). It needs the
 # HEROKU_API_KEY repository secret; until that is set, runs do nothing.
 on:
   schedule:
-    - cron: '17 */3 * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       check_only:
-        description: Only report, never switch or stop a dyno (for checking access)
+        description: Only report, never switch a dyno or remove an add-on (for checking access)
         type: boolean
         default: false
 
@@ -38,6 +38,8 @@ jobs:
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           HEROKU_MONTHLY_BUDGET: ${{ vars.HEROKU_MONTHLY_BUDGET }}
+          # The game app, whose database and Redis the guard never removes (default sheyyousabi-staging).
+          HEROKU_APP: ${{ vars.HEROKU_GAME_APP }}
           ECO_HOURS_WARNING: ${{ vars.ECO_HOURS_WARNING }}
           COST_GUARD_STOP: ${{ inputs.check_only && 'false' || vars.COST_GUARD_STOP }}
           GITHUB_TOKEN: ${{ github.token }}
