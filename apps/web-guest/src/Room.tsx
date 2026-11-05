@@ -257,6 +257,8 @@ function Lobby({
                 {p.name}
                 {p.id === view.you?.id ? ' (you)' : ''}
                 {p.id === room.host_id ? <span class="soft small"> · Host</span> : null}
+                {/* Faded and said in words: they dropped out and may come back (UX audit L22). */}
+                {p.connected ? null : <span class="soft small"> · Away</span>}
               </span>
               {isHost && p.id !== view.you?.id ? (
                 removing === p.id ? (

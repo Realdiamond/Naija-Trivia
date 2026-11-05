@@ -44,6 +44,21 @@ test('a party link opens the light client, and its player plays to the podium', 
   await expect(ada.getByTestId('party-waiting')).toHaveText('Waiting for Tolu to start the game.');
   await expect(tolu.getByTestId('party-player-Ada')).toBeVisible();
 
+  // Bola joins and closes the tab: the host sees "Away", not only a faded row (UX audit L22),
+  // and removes Bola after being asked.
+  const bola = await newPlayer(browser);
+  await bola.goto(`/r/${code}`);
+  await bola.getByTestId('party-nickname').fill('Bola');
+  await bola.getByTestId('party-join').click();
+  await expect(tolu.getByTestId('party-player-Bola')).toBeVisible();
+  await expect(ada.getByTestId('party-player-Bola')).not.toContainText('Away');
+  await bola.close();
+  await expect(tolu.getByTestId('party-player-Bola')).toContainText('Away');
+  await expect(ada.getByTestId('party-player-Bola')).toContainText('Away');
+  await tolu.getByTestId('party-kick-Bola').click();
+  await tolu.getByTestId('party-kick-dialog-confirm').click();
+  await expect(tolu.getByTestId('party-player-Bola')).toHaveCount(0);
+
   await tolu.getByTestId('party-start').click();
   for (let n = 1; n <= 5; n++) {
     for (const page of [tolu, ada]) {
