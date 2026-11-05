@@ -32,7 +32,8 @@ export default function TasteTest() {
   const start = useCallback(async () => {
     setStartError(null);
     try {
-      await sampleRtt();
+      // Read by the server only when an answer arrives, so it needn't hold up the first question.
+      void sampleRtt();
       setRound(await api.post<StartRoundResponse>(routes.rounds(), { mode: 'taste_test' }));
       startedAt.current = Date.now();
     } catch (e) {

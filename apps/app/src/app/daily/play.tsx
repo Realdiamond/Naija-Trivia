@@ -2,7 +2,7 @@
  * Playing today's Daily (PRD US-8): the 7 questions on the shared question screen, picking up
  * where the player stopped, then the result. Played already: straight to the result.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -24,7 +24,6 @@ export default function DailyPlay() {
   const status = useSession((s) => s.status);
   const signedIn = status === 'guest' || status === 'account';
   const today = useDailyToday(signedIn);
-  const [ready, setReady] = useState(false);
   const data = today.data;
   const finished = Boolean(data && (data.played || data.answered >= data.total));
 
@@ -33,9 +32,11 @@ export default function DailyPlay() {
   }, [data, finished]);
 
   useEffect(() => {
-    // One round-trip sample first, so the server can time the answers fairly (TRD §5.3).
-    if (data && !finished && !ready) void sampleRtt().finally(() => setReady(true));
-  }, [data, finished, ready]);
+    // One round-trip sample, so the server can time the answers fairly (TRD §5.3). The server
+    // only reads it when an answer arrives, so it runs alongside the lookup instead of holding
+    // up the first question.
+    if (signedIn) void sampleRtt();
+  }, [signedIn]);
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
 
@@ -53,7 +54,7 @@ export default function DailyPlay() {
     );
   }
 
-  if (!data || finished || !ready) {
+  if (!data || finished) {
     return (
       <Screen>
         <ActivityIndicator style={styles.loading} color={colors.primary} size="large" />
