@@ -9,8 +9,8 @@
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import type { AdminQuestionRow, QuestionAction } from '@sheyyousabi/shared-types';
-import { ACTION_LABEL, CATEGORY_NAME, percent, STATUS_LABEL } from '../../../lib/content';
-import { useNotify } from './ActionNotices';
+import { ACTION_LABEL, CATEGORY_NAME, DONE_LABEL, percent, STATUS_LABEL } from '../../../lib/content';
+import { useToast } from '../../../lib/toast';
 import { moveQuestion, type FormState } from './actions';
 
 const MAIN: readonly QuestionAction[] = ['approve', 'publish', 'submit', 'restore', 'reopen', 'send_back'];
@@ -23,7 +23,7 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
   const [noting, setNoting] = useState(false);
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState(false);
-  const notify = useNotify();
+  const toast = useToast();
   const ref = q.external_ref ?? q.id;
   const actions = MAIN.filter((a) => q.allowed_actions.includes(a));
   const out = OUT.filter((a) => q.allowed_actions.includes(a));
@@ -55,8 +55,13 @@ export function QuestionCard({ q }: { q: AdminQuestionRow }) {
       setNoting(false);
       setNote('');
       setConfirming(false);
-      // The card usually leaves this tab now, so the notice outside it confirms what happened.
-      notify({ id: q.id, ref, action });
+      // The card usually leaves this tab now; the notice in the layout says what happened.
+      toast({
+        text: `${DONE_LABEL[action]}: ${ref}`,
+        ...(action === 'suspend'
+          ? { undo: () => moveQuestion(q.id, 'restore', ''), undone: `${ref} is back live.` }
+          : {}),
+      });
     });
   };
 

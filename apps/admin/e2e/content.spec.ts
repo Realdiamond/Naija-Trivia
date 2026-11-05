@@ -160,10 +160,10 @@ test('suspending from a card can be undone, and retiring asks first', async ({ p
 
   // Suspend acts at once; the notice stays after the card leaves the Live tab, with Undo.
   await page.getByTestId(`card-suspend-${id}`).click();
-  await expect(page.getByTestId('question-notice')).toContainText('Suspended');
+  await expect(page.getByTestId('toast')).toContainText('Suspended');
   await expect(page.getByTestId(`card-more-${id}`)).toHaveCount(0);
-  await page.getByTestId('notice-undo').click();
-  await expect(page.getByTestId('question-notice')).toContainText('back live');
+  await page.getByTestId('toast-undo').click();
+  await expect(page.getByTestId('toast')).toContainText('back live');
   await expect(page.getByTestId(`card-more-${id}`)).toBeVisible();
 });
 
@@ -211,6 +211,27 @@ test('workflow buttons wait for unsaved edits, and leaving asks first', async ({
   await page.getByTestId('save-question').click();
   await expect(page.getByTestId('unsaved-note')).toHaveCount(0);
   await expect(page.getByTestId('action-submit')).toBeEnabled();
+});
+
+test('taking a role away asks first, naming the person and the role', async ({ page }) => {
+  const n = randomInt(1e9);
+  const owner = `e2e-owner-${n}@sheyyousabi.app`;
+  const writer = `e2e-writer-role-${n}@sheyyousabi.app`;
+  addStaff(owner, 'owner');
+  addStaff(writer, 'writer');
+  await signIn(page, owner);
+  await page.goto('/staff');
+  const card = page.getByTestId(`staff-${writer}`);
+
+  await card.getByTestId('remove-writer').click();
+  await expect(card.getByRole('alertdialog')).toContainText('Take Writer away from E2E writer?');
+  await card.getByRole('button', { name: 'Keep it' }).click();
+  await expect(card.getByRole('alertdialog')).toHaveCount(0);
+
+  await card.getByTestId('remove-writer').click();
+  await card.getByTestId('remove-writer-confirm').click();
+  await expect(page.getByTestId('toast')).toHaveText(/Writer taken away from E2E writer\./);
+  await expect(card.getByTestId('remove-writer')).toHaveCount(0);
 });
 
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {

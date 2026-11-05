@@ -2,6 +2,7 @@
 import { useActionState, useTransition, useState } from 'react';
 import { AdminRole, PRIVILEGED_ROLES } from '@sheyyousabi/shared-types';
 import { ROLE_INFO } from '../../../lib/roles';
+import { useToast } from '../../../lib/toast';
 import { addStaff, approveRole, grantRole, revokeRole, type StaffState } from './actions';
 
 const initial: StaffState = { message: null, error: false };
@@ -84,26 +85,83 @@ export function GrantRoleForm({ id, has }: { id: string; has: string[] }) {
   );
 }
 
-export function GrantActions({ id, role, canApprove }: { id: string; role: string; canApprove: boolean }) {
+/**
+ * Approve (a second owner) and Remove for one role. Removing takes effect at once and the row
+ * goes with it, so it asks first, naming the person and the role, and the result shows in the
+ * notice at the bottom rather than in the row.
+ */
+export function GrantActions({
+  id,
+  name,
+  role,
+  roleName,
+  privileged,
+  canApprove,
+}: {
+  id: string;
+  name: string;
+  role: string;
+  roleName: string;
+  privileged: boolean;
+  canApprove: boolean;
+}) {
   const [state, setState] = useState<StaffState>(initial);
+  const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
-  const act = (work: () => Promise<StaffState>) => start(async () => setState(await work()));
+  const toast = useToast();
+  const act = (work: () => Promise<StaffState>, done: string) =>
+    start(async () => {
+      const result = await work();
+      setConfirming(false);
+      if (result.error) setState(result);
+      else toast({ text: done });
+    });
   return (
-    <span className="row">
-      {canApprove ? (
-        <button type="button" disabled={pending} onClick={() => act(() => approveRole(id, role))}>
-          Approve
+    <div className="stack">
+      <span className="row">
+        {canApprove ? (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => act(() => approveRole(id, role), `${roleName} approved for ${name}.`)}
+          >
+            Approve
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="danger"
+          disabled={pending || confirming}
+          onClick={() => setConfirming(true)}
+          data-testid={`remove-${role}`}
+        >
+          Remove
         </button>
+      </span>
+      {confirming ? (
+        <div className="confirm" role="alertdialog" aria-label={`Take ${roleName} away from ${name}?`}>
+          <p>
+            Take <strong>{roleName}</strong> away from <strong>{name}</strong>? They lose what it lets them do
+            at once.
+            {privileged ? ' Giving it back needs a second owner.' : ''}
+          </p>
+          <div className="row">
+            <button
+              type="button"
+              className="danger"
+              disabled={pending}
+              onClick={() => act(() => revokeRole(id, role), `${roleName} taken away from ${name}.`)}
+              data-testid={`remove-${role}-confirm`}
+            >
+              Take it away
+            </button>
+            <button type="button" onClick={() => setConfirming(false)}>
+              Keep it
+            </button>
+          </div>
+        </div>
       ) : null}
-      <button
-        type="button"
-        className="danger"
-        disabled={pending}
-        onClick={() => act(() => revokeRole(id, role))}
-      >
-        Remove
-      </button>
       <Message state={state} />
-    </span>
+    </div>
   );
 }

@@ -7,7 +7,6 @@ import Link from 'next/link';
 import type { AdminProfile, AdminQuestionListResponse, QuestionStatus } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
 import { CATEGORY_NAME, STATUS_LABEL } from '../../../lib/content';
-import { ActionNotices } from './ActionNotices';
 import { PublishAll } from './PublishAll';
 import { QuestionCard } from './QuestionCard';
 
@@ -98,25 +97,20 @@ export default async function Questions({ searchParams }: { searchParams: Promis
         <button type="submit">Search</button>
       </form>
 
-      {/* Around both, so the notice stays when the last card leaves this tab. */}
-      <ActionNotices>
-        {page.questions.length === 0 ? (
-          <div className="card">
-            <p className="muted">No {STATUS_LABEL[status].toLowerCase()} questions here.</p>
+      {page.questions.length === 0 ? (
+        <div className="card">
+          <p className="muted">No {STATUS_LABEL[status].toLowerCase()} questions here.</p>
+        </div>
+      ) : (
+        <>
+          {status === 'approved' && canPublish ? <PublishAll ids={page.questions.map((r) => r.id)} /> : null}
+          <div className="qcards" data-testid="question-list">
+            {page.questions.map((r) => (
+              <QuestionCard key={r.id} q={r} />
+            ))}
           </div>
-        ) : (
-          <>
-            {status === 'approved' && canPublish ? (
-              <PublishAll ids={page.questions.map((r) => r.id)} />
-            ) : null}
-            <div className="qcards" data-testid="question-list">
-              {page.questions.map((r) => (
-                <QuestionCard key={r.id} q={r} />
-              ))}
-            </div>
-          </>
-        )}
-      </ActionNotices>
+        </>
+      )}
       {page.next_cursor ? <Link href={link({ cursor: page.next_cursor })}>Next page →</Link> : null}
     </>
   );

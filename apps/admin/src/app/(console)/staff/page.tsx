@@ -67,7 +67,10 @@ export default async function Staff() {
                 </div>
                 <GrantActions
                   id={member.id}
+                  name={member.name}
                   role={grant.role}
+                  roleName={ROLE_INFO[grant.role].name}
+                  privileged={PRIVILEGED_ROLES.includes(grant.role)}
                   canApprove={
                     !grant.active &&
                     PRIVILEGED_ROLES.includes(grant.role) &&

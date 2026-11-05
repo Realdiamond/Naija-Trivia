@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ANALYTICS_BOARD_PERMISSION, ANALYTICS_BOARDS, type AdminProfile } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../lib/api';
+import { ToastProvider } from '../../lib/toast';
 import { signOut } from '../login/actions';
 import { NavLinks, type NavLink } from './NavLinks';
 
@@ -69,7 +70,9 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
       </header>
       <div className="shell">
         <NavLinks links={links} />
-        <main className="main">{children}</main>
+        <main className="main">
+          <ToastProvider>{children}</ToastProvider>
+        </main>
       </div>
     </>
   );
