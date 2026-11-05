@@ -120,6 +120,29 @@ test('a question goes from a writer to live, an import lands, and reports get an
   await expect(page.getByTestId('history')).toContainText('Reports closed: nothing wrong');
 });
 
+test('a refused save keeps everything the writer chose, the right answer included', async ({ page }) => {
+  const writer = `e2e-writer-keep-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(writer, 'writer');
+  await signIn(page, writer);
+  await page.goto('/questions/new');
+  await page.getByTestId('field-category').selectOption('music');
+  // Longer than the server takes, so the save is refused.
+  await page.getByTestId('field-text').fill(`Which song ${'is very long '.repeat(16)}?`);
+  for (const [i, option] of ['One', 'Two', 'Three', 'Four'].entries()) {
+    await page.getByTestId(`field-option${i}`).fill(option);
+  }
+  await page.getByTestId('field-correct2').check();
+  await page.getByTestId('field-source').fill('https://example.com/song');
+  await page.getByTestId('trending').check();
+  await page.getByTestId('save-question').click();
+
+  await expect(page.getByTestId('question-form').locator('.error')).toBeVisible();
+  await expect(page.getByTestId('field-category')).toHaveValue('music');
+  await expect(page.getByTestId('field-correct2')).toBeChecked();
+  await expect(page.getByTestId('field-source')).toHaveValue('https://example.com/song');
+  await expect(page.getByTestId('trending')).toBeChecked();
+});
+
 test('an editor makes a coins pack and chooses its questions', async ({ page }) => {
   const n = randomInt(1e9);
   const editor = `e2e-packs-${n}@sheyyousabi.app`;
