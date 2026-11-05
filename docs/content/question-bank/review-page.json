@@ -1,0 +1,416 @@
+{
+ "SEED-0001": {
+  "decision": "approved"
+ },
+ "SEED-0002": {
+  "decision": "approved"
+ },
+ "SEED-0003": {
+  "decision": "approved"
+ },
+ "SEED-0004": {
+  "decision": "approved"
+ },
+ "SEED-0005": {
+  "decision": "approved"
+ },
+ "SEED-0006": {
+  "decision": "approved"
+ },
+ "SEED-0007": {
+  "decision": "approved"
+ },
+ "SEED-0008": {
+  "decision": "approved"
+ },
+ "SEED-0009": {
+  "decision": "approved"
+ },
+ "SEED-0010": {
+  "decision": "approved"
+ },
+ "SEED-0011": {
+  "decision": "approved"
+ },
+ "SEED-0012": {
+  "decision": "fix"
+ },
+ "SEED-0013": {
+  "decision": "fix"
+ },
+ "SEED-0014": {
+  "decision": "fix"
+ },
+ "SEED-0015": {
+  "decision": "fix"
+ },
+ "SEED-0016": {
+  "decision": "fix"
+ },
+ "SEED-0017": {
+  "decision": "approved"
+ },
+ "SEED-0018": {
+  "decision": "fix"
+ },
+ "SEED-0019": {
+  "decision": "approved"
+ },
+ "SEED-0020": {
+  "decision": "fix"
+ },
+ "SEED-0021": {
+  "decision": "approved",
+  "edits": {
+   "fact": "Women in authority are often called \"madam\" or \"ọ̀gá madam\".",
+   "q": "What does \"ọ̀gá\" mean?"
+  }
+ },
+ "SEED-0022": {
+  "decision": "fix",
+  "edits": {
+   "right": "What's up?"
+  }
+ },
+ "SLG-0001": {
+  "decision": "fix",
+  "edits": {
+   "right": "A white person"
+  }
+ },
+ "SLG-0002": {
+  "decision": "approved"
+ },
+ "SLG-0003": {
+  "decision": "approved"
+ },
+ "SLG-0004": {
+  "decision": "approved"
+ },
+ "SLG-0005": {
+  "decision": "fix",
+  "edits": {
+   "right": "Agreement"
+  }
+ },
+ "SLG-0006": {
+  "decision": "approved"
+ },
+ "SLG-0007": {
+  "decision": "fix",
+  "edits": {
+   "right": "Come on"
+  }
+ },
+ "SLG-0008": {
+  "decision": "fix",
+  "edits": {
+   "right": "Trouble"
+  }
+ },
+ "SLG-0009": {
+  "decision": "fix",
+  "edits": {
+   "right": "It is useless"
+  }
+ },
+ "SLG-0010": {
+  "decision": "approved",
+  "edits": {
+   "right": "A cheap eatery"
+  }
+ },
+ "SLG-0011": {
+  "decision": "approved",
+  "edits": {
+   "right": "Unbelievable"
+  }
+ },
+ "SLG-0012": {
+  "decision": "approved"
+ },
+ "SLG-0013": {
+  "decision": "approved"
+ },
+ "SLG-0014": {
+  "decision": "approved"
+ },
+ "SLG-0015": {
+  "decision": "approved",
+  "edits": {
+   "wrong": [
+    "Spelling and tone",
+    "",
+    ""
+   ]
+  }
+ },
+ "SLG-0016": {
+  "decision": "approved"
+ },
+ "SLG-0017": {
+  "decision": "approved",
+  "edits": {
+   "wrong": [
+    "Acts very shy",
+    "Acts like can cooks well",
+    ""
+   ]
+  }
+ },
+ "SLG-0018": {
+  "decision": "fix",
+  "edits": {
+   "right": "Fool"
+  }
+ },
+ "SLG-0019": {
+  "decision": "fix"
+ },
+ "SLG-0020": {
+  "decision": "fix",
+  "edits": {
+   "right": "Opponent"
+  }
+ },
+ "SLG-0021": {
+  "decision": "fix",
+  "edits": {
+   "right": "something you cannot forget"
+  }
+ },
+ "SLG-0022": {
+  "decision": "fix",
+  "edits": {
+   "q": "\"Long leg\", means having…"
+  }
+ },
+ "SLG-0023": {
+  "decision": "approved"
+ },
+ "SLG-0024": {
+  "decision": "fix"
+ },
+ "SLG-0025": {
+  "decision": "approved"
+ },
+ "SLG-0026": {
+  "decision": "approved"
+ },
+ "SLG-0027": {
+  "decision": "fix",
+  "edits": {
+   "right": "An inexperienced person"
+  }
+ },
+ "SLG-0028": {
+  "decision": "fix"
+ },
+ "SLG-0029": {
+  "decision": "rejected"
+ },
+ "SLG-0030": {
+  "decision": "approved"
+ },
+ "SLG-0031": {
+  "decision": "approved"
+ },
+ "SLG-0032": {
+  "decision": "fix"
+ },
+ "SLG-0033": {
+  "decision": "approved"
+ },
+ "SLG-0034": {
+  "decision": "approved"
+ },
+ "SLG-0035": {
+  "decision": "approved"
+ },
+ "SLG-0036": {
+  "decision": "approved"
+ },
+ "SLG-0037": {
+  "decision": "fix",
+  "edits": {
+   "right": "Exactly"
+  }
+ },
+ "SLG-0038": {
+  "decision": "approved"
+ },
+ "SLG-0039": {
+  "decision": "approved"
+ },
+ "SLG-0040": {
+  "decision": "fix"
+ },
+ "SLG-0041": {
+  "decision": "approved"
+ },
+ "SLG-0042": {
+  "decision": "approved"
+ },
+ "SLG-0043": {
+  "decision": "approved"
+ },
+ "SLG-0044": {
+  "decision": "approved"
+ },
+ "SLG-0045": {
+  "decision": "fix"
+ },
+ "SLG-0046": {
+  "decision": "approved"
+ },
+ "SLG-0047": {
+  "decision": "fix"
+ },
+ "SLG-0048": {
+  "decision": "approved"
+ },
+ "SLG-0049": {
+  "decision": "fix"
+ },
+ "SLG-0050": {
+  "decision": "approved"
+ },
+ "SLG-0051": {
+  "decision": "approved"
+ },
+ "SLG-0052": {
+  "decision": "fix"
+ },
+ "SLG-0053": {
+  "decision": "approved"
+ },
+ "SLG-0054": {
+  "decision": "approved"
+ },
+ "SLG-0055": {
+  "decision": "fix"
+ },
+ "SLG-0056": {
+  "decision": "fix"
+ },
+ "SLG-0057": {
+  "decision": "approved"
+ },
+ "SLG-0058": {
+  "decision": "approved"
+ },
+ "SLG-0059": {
+  "decision": "approved"
+ },
+ "SLG-0060": {
+  "decision": "fix"
+ },
+ "SLG-0061": {
+  "decision": "fix"
+ },
+ "SLG-0062": {
+  "decision": "approved"
+ },
+ "SLG-0063": {
+  "decision": "approved"
+ },
+ "SLG-0064": {
+  "decision": "approved"
+ },
+ "SLG-0065": {
+  "decision": "approved"
+ },
+ "SLG-0066": {
+  "decision": "approved"
+ },
+ "SLG-0067": {
+  "decision": "approved"
+ },
+ "SLG-0068": {
+  "decision": "approved"
+ },
+ "SLG-0069": {
+  "decision": "fix"
+ },
+ "SLG-0070": {
+  "decision": "approved"
+ },
+ "SLG-0071": {
+  "decision": "approved"
+ },
+ "SLG-0072": {
+  "decision": "approved"
+ },
+ "SLG-0073": {
+  "decision": "approved"
+ },
+ "SLG-0074": {
+  "decision": "approved"
+ },
+ "SLG-0075": {
+  "decision": "fix"
+ },
+ "SLG-0076": {
+  "decision": "fix"
+ },
+ "SLG-0077": {
+  "decision": "approved"
+ },
+ "SLG-0078": {
+  "decision": "approved"
+ },
+ "SLG-0079": {
+  "decision": "fix"
+ },
+ "SLG-0080": {
+  "decision": "approved"
+ },
+ "SLG-0081": {
+  "decision": "fix"
+ },
+ "SLG-0082": {
+  "decision": "approved"
+ },
+ "SLG-0083": {
+  "decision": "fix"
+ },
+ "SLG-0084": {
+  "decision": "approved"
+ },
+ "SLG-0085": {
+  "decision": "approved"
+ },
+ "SLG-0086": {
+  "decision": "approved"
+ },
+ "SLG-0087": {
+  "decision": "approved"
+ },
+ "SLG-0088": {
+  "decision": "approved"
+ },
+ "SLG-0089": {
+  "decision": "approved"
+ },
+ "SLG-0090": {
+  "decision": "approved"
+ },
+ "SLG-0091": {
+  "decision": "rejected"
+ },
+ "SLG-0092": {
+  "decision": "rejected"
+ },
+ "SLG-0093": {
+  "decision": "fix"
+ },
+ "SLG-0094": {
+  "decision": "approved"
+ },
+ "SLG-0095": {
+  "decision": "rejected"
+ },
+ "SLG-0096": {
+  "decision": "approved"
+ }
+}
