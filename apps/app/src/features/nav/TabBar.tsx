@@ -8,7 +8,7 @@ import { router, usePathname } from 'expo-router';
 import { useT, type MessageKey } from '../../i18n';
 import { Icon, type IconName } from '../../ui/icons';
 import { Text } from '../../ui/Text';
-import { colors } from '../../ui/theme';
+import { colors, fonts } from '../../ui/theme';
 
 const TABS: Array<{ path: string; label: MessageKey; icon: IconName }> = [
   { path: '/home', label: 'nav.home', icon: 'home' },
@@ -40,8 +40,15 @@ export function TabBar() {
             style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
             testID={`tab-${tab.path.slice(1)}`}
           >
-            <Icon name={tab.icon} size={24} color={active ? colors.primaryInk : colors.inkSoft} />
-            <Text variant="caption" color={active ? colors.primaryInk : colors.inkSoft}>
+            {/* The current tab gets a pill behind its icon and a bolder label, not just a colour. */}
+            <View style={[styles.pill, active && styles.pillActive]}>
+              <Icon name={tab.icon} size={24} color={active ? colors.primaryInk : colors.inkSoft} />
+            </View>
+            <Text
+              variant="caption"
+              color={active ? colors.primaryInk : colors.inkSoft}
+              style={active ? styles.labelActive : undefined}
+            >
               {t(tab.label)}
             </Text>
           </Pressable>
@@ -60,5 +67,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   tab: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 4 },
+  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  pillActive: { backgroundColor: colors.primaryTint },
+  labelActive: { fontFamily: fonts.heavy },
   pressed: { opacity: 0.7 },
 });
