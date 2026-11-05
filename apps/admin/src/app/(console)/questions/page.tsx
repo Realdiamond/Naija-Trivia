@@ -1,13 +1,14 @@
 /**
- * The question bank (doc 18 §12): every question by where it is in the workflow, with how it
- * plays. Writers see their own; editors can publish approved questions in a batch.
+ * The question bank (doc 18 §12): every question by where it is in the workflow, as review cards
+ * with the answers, the fact and the source, and the buttons to move each one on. Writers see
+ * their own; editors can publish all the approved questions on the page at once.
  */
 import Link from 'next/link';
 import type { AdminProfile, AdminQuestionListResponse, QuestionStatus } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
-import { CATEGORY_NAME, percent, STATUS_LABEL, STATUS_TONE } from '../../../lib/content';
-import { watDateTime } from '../../../lib/format';
-import { PublishTable } from './PublishTable';
+import { CATEGORY_NAME, STATUS_LABEL } from '../../../lib/content';
+import { PublishAll } from './PublishAll';
+import { QuestionCard } from './QuestionCard';
 
 const ORDER: QuestionStatus[] = ['in_review', 'approved', 'live', 'draft', 'suspended', 'retired'];
 
@@ -71,72 +72,45 @@ export default async function Questions({ searchParams }: { searchParams: Promis
         ))}
       </nav>
 
+      <nav className="cat-chips" aria-label="Category">
+        <Link href={link({ category: '', cursor: undefined })} aria-current={!category ? 'page' : undefined}>
+          All categories
+        </Link>
+        {Object.entries(CATEGORY_NAME).map(([value, name]) => (
+          <Link
+            key={value}
+            href={link({ category: value, cursor: undefined })}
+            aria-current={category === value ? 'page' : undefined}
+          >
+            {name}
+          </Link>
+        ))}
+      </nav>
+
       <form action="/questions" className="inline" role="search">
         <input type="hidden" name="status" value={status} />
-        <label>
-          Category
-          <select name="category" defaultValue={category}>
-            <option value="">All categories</option>
-            {Object.entries(CATEGORY_NAME).map(([value, name]) => (
-              <option key={value} value={value}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {category ? <input type="hidden" name="category" value={category} /> : null}
         <label style={{ flex: 1 }}>
-          Words or id
-          <input name="q" defaultValue={q} placeholder="e.g. Wedding Party, or SPT-0007" />
+          Search
+          <input name="q" defaultValue={q} placeholder="Words in the question, or an id like SLG-0007" />
         </label>
-        <button type="submit">Filter</button>
+        <button type="submit">Search</button>
       </form>
 
-      <div className="card">
-        {page.questions.length === 0 ? (
+      {page.questions.length === 0 ? (
+        <div className="card">
           <p className="muted">No {STATUS_LABEL[status].toLowerCase()} questions here.</p>
-        ) : status === 'approved' && canPublish ? (
-          <PublishTable rows={page.questions} />
-        ) : (
-          <table data-testid="question-list">
-            <thead>
-              <tr>
-                <th>Question</th>
-                <th>Category</th>
-                <th>Difficulty</th>
-                <th>Plays</th>
-                <th>Right</th>
-                <th>Reports</th>
-                <th>Changed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.questions.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <Link href={`/questions/${r.id}`}>{r.text}</Link>
-                    <div className="mono muted">
-                      {r.external_ref ?? r.id}
-                      {r.author ? ` · ${r.author}` : ''}
-                    </div>
-                  </td>
-                  <td>{CATEGORY_NAME[r.category_id] ?? r.category_id}</td>
-                  <td>{r.difficulty}</td>
-                  <td>{r.plays.toLocaleString('en-NG')}</td>
-                  <td>{percent(r.correct_rate)}</td>
-                  <td>
-                    {r.open_reports > 0 ? (
-                      <span className={`badge ${STATUS_TONE.suspended}`}>{r.open_reports}</span>
-                    ) : (
-                      '0'
-                    )}
-                  </td>
-                  <td>{watDateTime(r.updated_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+        </div>
+      ) : (
+        <>
+          {status === 'approved' && canPublish ? <PublishAll ids={page.questions.map((r) => r.id)} /> : null}
+          <div className="qcards" data-testid="question-list">
+            {page.questions.map((r) => (
+              <QuestionCard key={r.id} q={r} />
+            ))}
+          </div>
+        </>
+      )}
       {page.next_cursor ? <Link href={link({ cursor: page.next_cursor })}>Next page →</Link> : null}
     </>
   );

@@ -205,8 +205,18 @@ export class QuestionBank {
       correct: string;
       open_reports: number;
       updated_at: Date;
+      options: string[];
+      correct_index: number | null;
+      numeric_answer: string | null;
+      fact: string | null;
+      source_url: string | null;
+      region_tag: string | null;
+      valid_until: string | null;
+      author_id: string | null;
     }>(
       `SELECT q.id, q.external_ref, q.text, q.category_id, q.type, q.difficulty, q.status, q.version,
+              q.options, q.correct_index, q.numeric_answer, q.fact, q.source_url, q.region_tag,
+              to_char(q.valid_until, 'YYYY-MM-DD') AS valid_until, q.author_id,
               a.name AS author, COALESCE(s.plays, 0) AS plays, COALESCE(s.correct, 0) AS correct,
               (SELECT count(*)::int FROM question_reports r WHERE r.question_id = q.id AND r.resolution IS NULL)
                 AS open_reports,
@@ -251,6 +261,14 @@ export class QuestionBank {
         correct_rate: Number(r.plays) > 0 ? Number(r.correct) / Number(r.plays) : null,
         open_reports: r.open_reports,
         updated_at: r.updated_at.toISOString(),
+        options: r.options,
+        correct_index: r.correct_index,
+        numeric_answer: r.numeric_answer === null ? null : Number(r.numeric_answer),
+        fact: r.fact,
+        source_url: r.source_url,
+        region_tag: r.region_tag,
+        valid_until: r.valid_until,
+        allowed_actions: allowedActions(actor, { status: r.status, author_id: r.author_id }),
       })),
       next_cursor:
         rows.rows.length > query.limit && last ? encodeCursor(last.updated_at.getTime(), last.id) : null,
