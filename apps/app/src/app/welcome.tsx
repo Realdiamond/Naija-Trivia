@@ -1,11 +1,11 @@
 /** First open (mockup 01): the name, the language and straight into the taste test. */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { routes } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
-import { ensureSignedIn } from '../auth/session';
+import { ensureSignedIn, useSession } from '../auth/session';
 import { useLanguage, useT, type AppLanguage } from '../i18n';
 import { Button } from '../ui/Button';
 import { Text } from '../ui/Text';
@@ -16,6 +16,16 @@ export default function Welcome() {
   const { language, setLanguage } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // First run leaves Welcome under Home in the stack, so Back on Home came back here. A player
+  // who is already in goes on instead. Only when the screen comes into view, not when "Start
+  // playing" signs a new guest in here.
+  useFocusEffect(
+    useCallback(() => {
+      const { status } = useSession.getState();
+      if (status === 'guest' || status === 'account') router.replace('/');
+    }, []),
+  );
 
   const start = async () => {
     setBusy(true);

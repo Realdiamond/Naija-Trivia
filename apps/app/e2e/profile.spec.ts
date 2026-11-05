@@ -11,6 +11,10 @@ test('the tab bar, the Play tab and the Profile with its numbers and changes', a
   await playTasteTest(page);
   await page.getByTestId('later').click();
   await expect(page.getByTestId('greeting')).toBeVisible();
+  // Back from Home doesn't bring the first-run Welcome back.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByTestId('greeting')).toBeVisible();
 
   // Play lists every way to play.
   await page.getByTestId('tab-play').click();
