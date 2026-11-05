@@ -4,7 +4,7 @@
  * coins; the row only asks.
  */
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { lifelineCost, LIFELINES } from '@sheyyousabi/game-rules';
 import type { Lifeline, Wallet } from '@sheyyousabi/shared-types';
@@ -59,24 +59,37 @@ export function LifelineRow({ duelId, round, flow }: Props) {
           const spent = used.includes(type);
           // 50/50 needs four options to take two away.
           const fits = type !== 'fifty' || question.options.length === 4;
-          const disabled = spent || !fits || cost > coins || busy !== null || flow.phase !== 'asking';
+          const short = !spent && cost > coins;
+          // Faded only for a reason that lasts; while one lifeline works the others just wait, and
+          // the tapped one spins (UX audit L20).
+          const off = spent || !fits || short || flow.phase !== 'asking';
+          const working = busy === type;
+          const caption = spent
+            ? t('lifeline.used')
+            : short
+              ? t('lifeline.need', { coins: cost })
+              : t('lifeline.cost', { coins: cost });
           return (
             <Pressable
               key={type}
               accessibilityRole="button"
-              accessibilityState={{ disabled }}
-              accessibilityLabel={`${t(`lifeline.${type}` as MessageKey)}, ${t('lifeline.cost', { coins: cost })}`}
-              disabled={disabled}
+              accessibilityState={{ disabled: off || busy !== null, busy: working }}
+              accessibilityLabel={`${t(`lifeline.${type}` as MessageKey)}, ${caption}`}
+              disabled={off || busy !== null}
               onPress={() => void use(type)}
-              style={({ pressed }) => [styles.button, disabled && styles.off, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.button, off && styles.off, pressed && styles.pressed]}
               testID={`lifeline-${type}`}
             >
               <Text variant="label" align="center">
                 {t(`lifeline.${type}` as MessageKey)}
               </Text>
-              <Text variant="caption" align="center">
-                {spent ? t('lifeline.used') : t('lifeline.cost', { coins: cost })}
-              </Text>
+              {working ? (
+                <ActivityIndicator size="small" color={colors.primary} style={styles.spinner} />
+              ) : (
+                <Text variant="caption" align="center">
+                  {caption}
+                </Text>
+              )}
             </Pressable>
           );
         })}
@@ -108,5 +121,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   off: { opacity: 0.45 },
+  // The caption's height, so the button doesn't shrink while it spins.
+  spinner: { height: 20 },
   pressed: { opacity: 0.8 },
 });
