@@ -26,6 +26,9 @@ on:
         description: Send a production build to Play's internal testing when it is built
         type: boolean
         default: false
+      build_id:
+        description: Only show an earlier build's links and log (its id from expo.dev)
+        default: ''
   push:
     branches: [main]
     paths:
@@ -60,27 +63,18 @@ jobs:
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-      # By hand, the run waits for Expo and ends with the build's links; a merge only starts it.
+      # By hand, the run waits for Expo and ends with the build's links (or, if it failed, the end
+      # of Expo's log); a merge only starts it. With a build id, it only shows that build's log.
       - name: Build on Expo
         working-directory: apps/app
         env:
           PROFILE: ${{ github.event_name == 'push' && 'production' || inputs.profile }}
           SUBMIT: ${{ github.event_name == 'push' || (inputs.submit && inputs.profile == 'production') }}
           WAIT: ${{ github.event_name == 'workflow_dispatch' }}
+          BUILD_ID: ${{ inputs.build_id }}
         run: |
-          args=(--platform android --profile "$PROFILE" --non-interactive --json)
-          if [ "$SUBMIT" = "true" ]; then args+=(--auto-submit); fi
-          if [ "$WAIT" != "true" ]; then args+=(--no-wait); fi
-          eas build "${args[@]}" > "$RUNNER_TEMP/builds.json"
-          node -e '
-            const builds = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-            for (const b of builds) {
-              const owner = b.project?.ownerAccount?.name ?? "realdiamonds-team";
-              const slug = b.project?.slug ?? "shey-you-sabi";
-              const page = `https://expo.dev/accounts/${owner}/projects/${slug}/builds/${b.id}`;
-              console.log(`### Android ${b.buildProfile} build: ${b.status}`);
-              console.log(`- Build page: ${page}`);
-              if (b.artifacts?.buildUrl) console.log(`- Download: ${b.artifacts.buildUrl}`);
-              if (b.appVersion) console.log(`- Version: ${b.appVersion} (${b.appBuildVersion})`);
-            }
-          ' "$RUNNER_TEMP/builds.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$BUILD_ID" ]; then node ../../scripts/eas-build.mjs --logs "$BUILD_ID"; exit; fi
+          args=("$PROFILE")
+          if [ "$SUBMIT" = "true" ]; then args+=(--submit); fi
+          if [ "$WAIT" = "true" ]; then args+=(--wait); fi
+          node ../../scripts/eas-build.mjs "${args[@]}"
