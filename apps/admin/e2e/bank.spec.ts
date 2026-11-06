@@ -65,6 +65,8 @@ test('the question bank: decisions are shared, and only approved questions go in
   await page.getByRole('link', { name: 'Question bank' }).first().click();
   await expect(page).toHaveURL(/\/bank$/);
   await page.getByTestId('bank-tab-food').click();
+  // Search from the Food tab once it has loaded, not from the page it is leaving.
+  await expect(page.getByTestId('bank-tab-food')).toHaveAttribute('aria-current', 'page');
   await page.getByTestId('bank-search').fill(prefix);
   await page.getByTestId('bank-search').press('Enter');
   // The old review page's decision came over: only two are left to review.
