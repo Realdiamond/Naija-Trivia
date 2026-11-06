@@ -21,6 +21,7 @@ import { useRandomDuel } from '../features/duels/useRandomDuel';
 import { useFlag } from '../features/liveops/config';
 import { sendQueued } from '../features/practice/store';
 import { StatusBanner } from '../features/liveops/StatusBanner';
+import { actionsLayout, type TilesLayout } from '../features/home/tiles';
 import { WarningCard } from '../features/moderation/notices';
 import { useT } from '../i18n';
 import { staffToolsHere } from '../platform/staffLock';
@@ -36,11 +37,12 @@ import { colors, radius } from '../ui/theme';
 
 export default function Home() {
   const t = useT();
-  // Four tiles across need room for their longest word ("Challenge", 66 px at the label size);
-  // on narrower phones, or with bigger text, they go two by two with the words beside the icon,
-  // so Android never breaks a word in the middle.
+  // The tiles need room for their longest word, "Challenge": about 75 px at the label size as
+  // Android draws it (wider than a browser does), more with bigger text. Four across when that
+  // fits; otherwise two by two, the words beside the icon, or under it on the smallest phones.
+  // So Android never breaks a word in the middle ("Challeng-e").
   const { width, fontScale } = useWindowDimensions();
-  const compact = width < 62 + 4 * (14 + 66 * fontScale);
+  const tiles = actionsLayout(width, fontScale);
   const { status, user } = useSession();
   const signedIn = status === 'guest' || status === 'account';
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<Me>(routes.me()), enabled: signedIn });
@@ -214,9 +216,9 @@ export default function Home() {
         </>
       ) : null}
 
-      <View style={[styles.actions, compact && styles.actionsCompact]}>
+      <View style={[styles.actions, tiles !== 'wide' && styles.actionsTwoByTwo]}>
         <Action
-          compact={compact}
+          layout={tiles}
           icon="swords"
           label={t('home.challenge')}
           main={main === 'challenge'}
@@ -224,7 +226,7 @@ export default function Home() {
           testID="challenge"
         />
         <Action
-          compact={compact}
+          layout={tiles}
           icon="users"
           label={t('home.party')}
           paused={!partyOn}
@@ -232,7 +234,7 @@ export default function Home() {
           testID="party"
         />
         <Action
-          compact={compact}
+          layout={tiles}
           icon="shuffle"
           label={t('home.random')}
           busy={random.busy}
@@ -240,7 +242,7 @@ export default function Home() {
           testID="random"
         />
         <Action
-          compact={compact}
+          layout={tiles}
           icon="book"
           label={t('home.practice')}
           onPress={() => router.push('/practice')}
@@ -414,11 +416,10 @@ function Action({
   paused = false,
   busy = false,
   main = false,
-  compact = false,
+  layout = 'wide',
   testID,
 }: {
-  /** Two by two, the words beside the icon (narrow phones). */
-  compact?: boolean;
+  layout?: TilesLayout;
   icon: IconName;
   label: string;
   onPress?: () => void;
@@ -441,7 +442,7 @@ function Action({
       onPress={onPress}
       style={({ pressed }) => [
         styles.action,
-        compact ? styles.actionCompact : styles.actionWide,
+        layout === 'wide' ? styles.actionWide : layout === 'beside' ? styles.actionBeside : styles.actionHalf,
         main && styles.actionMain,
         note && styles.actionSoon,
         (pressed || busy) && styles.pressed,
@@ -454,12 +455,16 @@ function Action({
       ) : (
         <Icon name={icon} size={28} color={main ? colors.white : colors.primaryInk} />
       )}
-      <View style={compact && styles.actionWords}>
-        <Text variant="label" align={compact ? 'left' : 'center'} color={main ? colors.white : colors.ink}>
+      <View style={layout === 'beside' && styles.actionWords}>
+        <Text
+          variant="label"
+          align={layout === 'beside' ? 'left' : 'center'}
+          color={main ? colors.white : colors.ink}
+        >
           {label}
         </Text>
         {note ? (
-          <Text variant="caption" align={compact ? 'left' : 'center'}>
+          <Text variant="caption" align={layout === 'beside' ? 'left' : 'center'}>
             {note}
           </Text>
         ) : null}
@@ -516,10 +521,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  actionsCompact: { flexWrap: 'wrap' },
+  actionsTwoByTwo: { flexWrap: 'wrap' },
   // Only the four-across tiles take flex: 1. Android does not let a later flexBasis undo it.
   actionWide: { flex: 1 },
-  actionCompact: {
+  actionHalf: { flexBasis: '40%', flexGrow: 1 },
+  actionBeside: {
     flexBasis: '40%',
     flexGrow: 1,
     flexDirection: 'row',
