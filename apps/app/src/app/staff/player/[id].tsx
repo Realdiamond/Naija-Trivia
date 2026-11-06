@@ -9,8 +9,11 @@ import { useQuery } from '@tanstack/react-query';
 import {
   describeEvent,
   routes,
+  STATE_NAMES,
+  type AdminDevicesResponse,
   type AdminTimelineResponse,
   type AdminUserSummary,
+  type HomeState,
 } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../../api';
 import { StaffGate } from '../../../features/staff/StaffGate';
@@ -30,6 +33,23 @@ const watTime = (iso: string | null) =>
       }).format(new Date(iso))
     : '—';
 
+/** A country's name where the phone knows it (not every Android's Intl does), else its code. */
+function countryName(code: string): string {
+  try {
+    const names = new Intl.DisplayNames(['en'], { type: 'region' });
+    return names.of(code) ?? code;
+  } catch {
+    return code === 'NG' ? 'Nigeria' : code;
+  }
+}
+
+/** "Nigeria · Lagos", "United Kingdom", or a dash when the address says nothing. */
+function place(country: string | null, state: string | null): string {
+  if (!country) return 'Unknown place';
+  const stateName = state ? (STATE_NAMES[state as HomeState] ?? state) : null;
+  return stateName ? `${countryName(country)} · ${stateName}` : countryName(country);
+}
+
 export default function StaffPlayer() {
   return (
     <StaffGate>
@@ -47,6 +67,10 @@ function Player() {
   const timeline = useQuery({
     queryKey: ['staff', 'timeline', id],
     queryFn: () => staffGet<AdminTimelineResponse>(`${routes.admin.timeline(id)}?limit=60`),
+  });
+  const devices = useQuery({
+    queryKey: ['staff', 'devices', id],
+    queryFn: () => staffGet<AdminDevicesResponse>(routes.admin.userDevices(id)),
   });
   const p = summary.data;
 
@@ -82,6 +106,42 @@ function Player() {
             />
           </View>
         </>
+      ) : null}
+
+      <Text variant="heading" style={styles.section}>
+        Where they connect from
+      </Text>
+      {devices.error ? (
+        <Text variant="body" color={colors.wrongInk}>
+          {errorMessage(devices.error, 'Could not load where they connect from.')}
+        </Text>
+      ) : null}
+      {devices.data?.connections.length === 0 ? (
+        <Text variant="bodySoft">
+          No address yet: one is noted each time they sign in or the app renews its session.
+        </Text>
+      ) : null}
+      {devices.data?.connections.slice(0, 5).map((c) => (
+        <View key={c.ip} style={styles.connection} testID={`staff-connection-${c.ip}`}>
+          <View style={styles.grow}>
+            <Text variant="label">{place(c.country, c.state)}</Text>
+            <Text variant="caption" selectable>
+              {c.ip}
+            </Text>
+          </View>
+          <View style={styles.right}>
+            <Text variant="caption">{watTime(c.last_seen_at)}</Text>
+            {c.others > 0 ? (
+              <Text variant="caption">{`${c.others} other${c.others === 1 ? '' : 's'} here`}</Text>
+            ) : null}
+          </View>
+        </View>
+      ))}
+      {devices.data?.connections.length ? (
+        <Text variant="caption">
+          Places are rough: Nigerian phone networks often show Lagos or Abuja wherever the player is. IP
+          geolocation by DB-IP.
+        </Text>
       ) : null}
 
       <Text variant="heading" style={styles.section}>
@@ -133,5 +193,15 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   time: { width: 92 },
+  connection: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 12,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  right: { alignItems: 'flex-end', gap: 2 },
   grow: { flex: 1 },
 });
