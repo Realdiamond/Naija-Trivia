@@ -110,6 +110,13 @@ describe('the web app from the API origin', () => {
     expect(manifest.headers['content-type']).toContain('application/manifest+json');
   });
 
+  it("answers app-ads.txt itself, not with the web app's page (AdMob reads it here)", async () => {
+    const res = await t.app.inject({ method: 'GET', url: '/app-ads.txt' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.body).toBe('google.com, pub-5569224178401864, DIRECT, f08c47fec0942fa0\n');
+  });
+
   it('keeps the API as it is: its routes, and problem+json for unknown API paths', async () => {
     expect((await t.app.inject({ method: 'GET', url: '/health' })).json()).toEqual({ ok: true });
     expect((await t.app.inject({ method: 'GET', url: '/v1/auth/methods' })).statusCode).toBe(200);
