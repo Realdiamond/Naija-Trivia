@@ -45,6 +45,14 @@
       "eas": {
         "projectId": "e898a782-2bcc-4aca-a93b-b5d7fae99d77"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/e898a782-2bcc-4aca-a93b-b5d7fae99d77",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   },
   "react-native-google-mobile-ads": {

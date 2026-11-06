@@ -15,7 +15,8 @@ import { useNoticeSeen } from '../features/moderation/notices';
 import { StateList } from '../features/profile/StateList';
 import { STATE_NAMES } from '../features/profile/states';
 import { useT } from '../i18n';
-import { Avatar, AVATARS } from '../ui/Avatar';
+import { AVATARS, DEFAULT_AVATAR } from '../ui/Avatar';
+import { AvatarPicker } from '../ui/AvatarPicker';
 import { Button } from '../ui/Button';
 import { useReducedMotion } from '../ui/motion';
 import { Field } from '../ui/Field';
@@ -46,7 +47,7 @@ export default function ProfileSetup() {
   // Back from asking a parent or guardian, with a name that was taken meanwhile: as they left it.
   const draft = useProfileDraft((s) => s.draft);
   const [username, setUsername] = useState(draft?.username ?? '');
-  const [avatar, setAvatar] = useState<string>(draft?.avatar_id ?? AVATARS[1].id);
+  const [avatar, setAvatar] = useState<string>(draft?.avatar_id ?? DEFAULT_AVATAR);
   const [age, setAge] = useState<AgeChoice | null>(null);
   const [homeState, setHomeState] = useState<HomeState | null>(draft?.home_state ?? null);
   const [picking, setPicking] = useState(false);
@@ -173,20 +174,7 @@ export default function ProfileSetup() {
 
         <View style={styles.group}>
           <Text variant="label">{t('profile.avatar')}</Text>
-          <View style={styles.avatars} accessibilityRole="radiogroup">
-            {AVATARS.map((a) => (
-              <Pressable
-                key={a.id}
-                accessibilityRole="radio"
-                accessibilityLabel={a.name}
-                accessibilityState={{ selected: avatar === a.id }}
-                onPress={() => setAvatar(a.id)}
-                style={[styles.avatar, avatar === a.id && styles.avatarChosen]}
-              >
-                <Avatar id={a.id} size={44} />
-              </Pressable>
-            ))}
-          </View>
+          <AvatarPicker value={avatar} onChange={setAvatar} testPrefix="setup-avatar" />
           <Text variant="caption">{t('profile.avatarNote', { name: avatarName })}</Text>
         </View>
 
@@ -277,10 +265,6 @@ export default function ProfileSetup() {
 const styles = StyleSheet.create({
   form: { gap: 24 },
   group: { gap: 10 },
-  avatars: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  avatar: { padding: 3, borderRadius: 30, borderWidth: 3, borderColor: 'transparent' },
-  // The darker orange, 6:1 on the page, so the chosen ring is plain to see.
-  avatarChosen: { borderColor: colors.accentInk },
   ageLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   ages: { flexDirection: 'row', gap: 10 },
   age: {

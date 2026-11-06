@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Runs inside the "Try the Android app" workflow's emulator: installs the APK, opens the app, waits,
-# then prints whether it is still running and Android's crash log, and saves a screenshot.
-#   scripts/android-smoke.sh <app.apk> <output dir>
+# then prints whether it is still running and Android's crash log, and saves a screenshot. Then it
+# can open more screens by their links (sheyyousabi://<path>) and save a screenshot of each; the
+# word "onboard" instead of a path goes through the first screens as a new player does (data
+# choice, the taste test, "play as a guest"), for screens that need a player.
+#   scripts/android-smoke.sh <app.apk> <output dir> [onboard] [path ...]
 set -u
 apk="$1"
 out="$2"
+shift 2
 pkg=ng.sheyyousabi.app
 mkdir -p "$out"
 
@@ -30,3 +34,58 @@ else
   echo "### The app is not running: it crashed or closed. See the crash log above." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
   exit 1
 fi
+
+# Taps the first thing on screen whose words or accessibility label match a pattern (Python regex),
+# looking again for up to 30 seconds while the screen loads.
+tap() {
+  for _ in $(seq 15); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb shell cat /sdcard/ui.xml > "$out/ui.xml" 2>/dev/null
+    xy=$(python3 - "$1" "$out/ui.xml" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+pattern = re.compile(sys.argv[1])
+try:
+    nodes = ET.parse(sys.argv[2]).iter('node')
+except ET.ParseError:
+    nodes = []
+for n in nodes:
+    if pattern.search(n.get('text', '')) or pattern.search(n.get('content-desc', '')):
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds', '')))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PY
+)
+    if [ -n "$xy" ]; then
+      adb shell input tap $xy
+      sleep 2
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Could not find \"$1\" on the screen."
+  adb exec-out screencap -p > "$out/stuck.png" || true
+  return 1
+}
+
+onboard() {
+  tap '^Only what is needed$' || true
+  tap '^Start playing$' || return 1
+  for _ in 1 2 3; do
+    tap '^A: ' || return 1
+    tap '^(Next question|See my result)$' || return 1
+  done
+  tap '^Later, play as a guest$' || return 1
+  echo "Went through the first screens as a guest."
+}
+
+for path in "$@"; do
+  if [ "$path" = onboard ]; then
+    onboard || echo "### Could not get through the first screens (see stuck.png)." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    adb exec-out screencap -p > "$out/onboard.png" || true
+    continue
+  fi
+  adb shell am start -a android.intent.action.VIEW -d "sheyyousabi://$path" "$pkg" >/dev/null
+  sleep 12
+  adb exec-out screencap -p > "$out/${path//\//-}.png" || true
+  echo "Saved a screenshot of $path."
+done

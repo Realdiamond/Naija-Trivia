@@ -1,0 +1,53 @@
+name: Send an app update
+
+# Sends a change to the app's JavaScript (screens, words, pictures) straight to the phones that
+# already have the app, without a new build or a Play Store review (EAS Update, over the air).
+# Phones fetch it when the app opens and use it from the next time it opens.
+#
+#  - preview: the .apk from "Build the Android app" (preview).
+#  - production: the app from the Play Store (the production .aab).
+#
+# Only for JavaScript changes: after a change to native code (a new native library, app.json or
+# app.config.ts) make a new build instead. The run says when an update cannot reach the current
+# build. Needs the EXPO_TOKEN secret.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Which phones get it
+        type: choice
+        options: [preview, production]
+        default: preview
+      message:
+        description: What changed (shows on expo.dev)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-update-${{ inputs.channel }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@sheyyousabi/app..."
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Send the update
+        working-directory: apps/app
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          MESSAGE: ${{ inputs.message }}
+        run: node ../../scripts/eas-update.mjs "$CHANNEL" "$MESSAGE"

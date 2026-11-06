@@ -65,7 +65,7 @@ export default function Leaderboards() {
   return (
     <Screen back backTo="/home" contentStyle={styles.content}>
       <View style={styles.header}>
-        <Text variant="title" accessibilityRole="header" style={styles.title}>
+        <Text variant="title" accessibilityRole="header">
           {t('lb.title')}
         </Text>
         <Text variant="label" color={colors.inkSoft}>
@@ -195,7 +195,11 @@ function Segments({
             accessibilityRole="tab"
             aria-selected={active}
             onPress={() => onSelect(item.key)}
-            style={[styles.segment, small && styles.segmentSmall, active && styles.segmentActive]}
+            style={[
+              styles.segment,
+              small ? styles.segmentSmall : styles.segmentWide,
+              active && styles.segmentActive,
+            ]}
             testID={`${testPrefix}-${item.key}`}
           >
             <Text variant="label" numberOfLines={1} color={active ? colors.white : colors.inkSoft}>
@@ -211,8 +215,14 @@ function Segments({
 const styles = StyleSheet.create({
   emptyBox: { gap: 12 },
   content: { gap: 14, paddingBottom: 24 },
-  header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
-  title: { flexShrink: 1 },
+  // "Resets Monday" moves under the title when both do not fit, so the title never breaks mid-word.
+  header: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    columnGap: 12,
+  },
   segments: {
     flexDirection: 'row',
     padding: 5,
@@ -221,16 +231,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sand,
   },
   segmentsSmall: { alignSelf: 'flex-start', borderRadius: radius.pill },
-  segment: { flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 8, borderRadius: 12 },
-  segmentSmall: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexBasis: 'auto',
-    // At least 44 px tall (the Week / Today switch was 36).
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: radius.pill,
-  },
+  segment: { alignItems: 'center', paddingVertical: 12, borderRadius: 12 },
+  // The full-width tabs share the row. Only these get flex: on Android, taking flex: 1 back
+  // with flexBasis 'auto' does not hold, and the small switch's words shrank to nothing.
+  segmentWide: { flex: 1, paddingHorizontal: 8 },
+  // As wide as its words; at least 44 px tall (the Week / Today switch was 36).
+  segmentSmall: { paddingHorizontal: 16, borderRadius: radius.pill },
   // Filled green with white text, so the choice is clear (not a white pill on sand, 1.16:1).
   segmentActive: { backgroundColor: colors.primary },
   skeletons: { gap: 8, marginTop: 16 },

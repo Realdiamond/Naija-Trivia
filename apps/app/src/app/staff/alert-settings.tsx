@@ -30,7 +30,7 @@ function Settings() {
   });
 
   return (
-    <Screen back backTo="/staff/alerts">
+    <Screen contentStyle={styles.body} back backTo="/staff/alerts">
       <Text variant="title">Alert settings</Text>
       <Text variant="bodySoft">
         These come to your phone straight away, day or night. Switch off what you don't want.
@@ -60,6 +60,8 @@ function Settings() {
 }
 
 const styles = StyleSheet.create({
+  // Room between everything on the screen: the Screen itself puts none.
+  body: { gap: 12 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

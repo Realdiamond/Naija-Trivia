@@ -51,7 +51,7 @@ function Player() {
   const p = summary.data;
 
   return (
-    <Screen back backTo="/staff/players">
+    <Screen contentStyle={styles.body} back backTo="/staff/players">
       {summary.error ? (
         <Text variant="body" color={colors.wrongInk}>
           {errorMessage(summary.error, 'Could not load this player.')}
@@ -112,6 +112,8 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  // Room between everything on the screen: the Screen itself puts none.
+  body: { gap: 12 },
   facts: {
     gap: 10,
     padding: 16,

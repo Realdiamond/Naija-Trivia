@@ -3,7 +3,7 @@
  * the other player and recent results. The tab bar arrives with its features (M2).
  */
 import { useCallback, useEffect } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { routes, type DuelSummary, type Me } from '@sheyyousabi/shared-types';
@@ -36,6 +36,11 @@ import { colors, radius } from '../ui/theme';
 
 export default function Home() {
   const t = useT();
+  // Four tiles across need room for their longest word ("Challenge", 66 px at the label size);
+  // on narrower phones, or with bigger text, they go two by two with the words beside the icon,
+  // so Android never breaks a word in the middle.
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 62 + 4 * (14 + 66 * fontScale);
   const { status, user } = useSession();
   const signedIn = status === 'guest' || status === 'account';
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<Me>(routes.me()), enabled: signedIn });
@@ -209,8 +214,9 @@ export default function Home() {
         </>
       ) : null}
 
-      <View style={styles.actions}>
+      <View style={[styles.actions, compact && styles.actionsCompact]}>
         <Action
+          compact={compact}
           icon="swords"
           label={t('home.challenge')}
           main={main === 'challenge'}
@@ -218,6 +224,7 @@ export default function Home() {
           testID="challenge"
         />
         <Action
+          compact={compact}
           icon="users"
           label={t('home.party')}
           paused={!partyOn}
@@ -225,6 +232,7 @@ export default function Home() {
           testID="party"
         />
         <Action
+          compact={compact}
           icon="shuffle"
           label={t('home.random')}
           busy={random.busy}
@@ -232,6 +240,7 @@ export default function Home() {
           testID="random"
         />
         <Action
+          compact={compact}
           icon="book"
           label={t('home.practice')}
           onPress={() => router.push('/practice')}
@@ -405,8 +414,11 @@ function Action({
   paused = false,
   busy = false,
   main = false,
+  compact = false,
   testID,
 }: {
+  /** Two by two, the words beside the icon (narrow phones). */
+  compact?: boolean;
   icon: IconName;
   label: string;
   onPress?: () => void;
@@ -429,6 +441,7 @@ function Action({
       onPress={onPress}
       style={({ pressed }) => [
         styles.action,
+        compact ? styles.actionCompact : styles.actionWide,
         main && styles.actionMain,
         note && styles.actionSoon,
         (pressed || busy) && styles.pressed,
@@ -441,10 +454,16 @@ function Action({
       ) : (
         <Icon name={icon} size={28} color={main ? colors.white : colors.primaryInk} />
       )}
-      <Text variant="label" align="center" color={main ? colors.white : colors.ink}>
-        {label}
-      </Text>
-      {note ? <Text variant="caption">{note}</Text> : null}
+      <View style={compact && styles.actionWords}>
+        <Text variant="label" align={compact ? 'left' : 'center'} color={main ? colors.white : colors.ink}>
+          {label}
+        </Text>
+        {note ? (
+          <Text variant="caption" align={compact ? 'left' : 'center'}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -488,7 +507,6 @@ const styles = StyleSheet.create({
   time: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
   action: {
-    flex: 1,
     alignItems: 'center',
     gap: 6,
     paddingVertical: 16,
@@ -498,6 +516,19 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  actionsCompact: { flexWrap: 'wrap' },
+  // Only the four-across tiles take flex: 1. Android does not let a later flexBasis undo it.
+  actionWide: { flex: 1 },
+  actionCompact: {
+    flexBasis: '40%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+  },
+  actionWords: { flexShrink: 1 },
   actionMain: { backgroundColor: colors.primary, borderColor: colors.primary },
   actionSoon: { opacity: 0.6 },
   error: { marginTop: 8 },
