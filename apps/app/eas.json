@@ -26,6 +26,12 @@
       "extends": "base",
       "channel": "production",
       "autoIncrement": true,
+      "env": {
+        "ADMOB_ANDROID_APP_ID": "ca-app-pub-5569224178401864~3552429204",
+        "EXPO_PUBLIC_ADMOB_REWARDED_UNIT": "ca-app-pub-5569224178401864/5763659571",
+        "EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT": "ca-app-pub-5569224178401864/7229764422",
+        "EXPO_PUBLIC_ADMOB_BANNER_UNIT": "ca-app-pub-5569224178401864/8585264038"
+      },
       "android": {
         "buildType": "app-bundle"
       }

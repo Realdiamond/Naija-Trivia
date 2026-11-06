@@ -1,7 +1,7 @@
 /**
  * The root of the app: fonts, the saved language, Data Saver, the session, the analytics tracker,
- * push notifications, the web app's service worker and the navigation stack. Screens decide
- * where a player goes from the session (see index.tsx).
+ * push notifications, the web app's service worker, the navigation stack and the level-up
+ * celebration. Screens decide where a player goes from the session (see index.tsx).
  */
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
@@ -24,6 +24,8 @@ import { restoreSession, useSession } from '../auth/session';
 import { ConsentBanner, hidesConsent } from '../features/consent/ConsentBanner';
 import { loadConsent } from '../features/consent/store';
 import { startDataSaver } from '../features/dataSaver/store';
+import { LevelUpCelebration } from '../features/levelUp/LevelUpCelebration';
+import { startLevelWatch } from '../features/levelUp/store';
 import { showsSideNav, SideNav } from '../features/nav/SideNav';
 import { showsTabBar, TabBar } from '../features/nav/TabBar';
 import { useLanguage } from '../i18n';
@@ -90,6 +92,7 @@ function RootLayout() {
     void useLanguage.getState().load();
     void loadConsent();
     const stopDataSaver = startDataSaver();
+    const stopLevelWatch = startLevelWatch();
     void countSession();
     void restoreSession();
     void startAnalytics().then(() => setAnalyticsReady(true));
@@ -97,6 +100,7 @@ function RootLayout() {
     return () => {
       sub.remove();
       stopDataSaver();
+      stopLevelWatch();
     };
   }, []);
 
@@ -139,6 +143,7 @@ function RootLayout() {
             </View>
           </View>
           <ConsentBanner hidden={hidesConsent(pathname)} />
+          <LevelUpCelebration />
         </View>
       </QueryClientProvider>
     </SafeAreaProvider>
