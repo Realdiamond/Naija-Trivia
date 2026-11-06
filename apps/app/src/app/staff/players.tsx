@@ -30,7 +30,7 @@ function Search() {
   });
 
   return (
-    <Screen back backTo="/staff">
+    <Screen contentStyle={styles.body} back backTo="/staff">
       <Text variant="title">Look up a player</Text>
       <View style={styles.searchRow}>
         <TextInput
@@ -81,6 +81,8 @@ function Search() {
 }
 
 const styles = StyleSheet.create({
+  // Room between everything on the screen: the Screen itself puts none.
+  body: { gap: 12 },
   searchRow: { flexDirection: 'row', gap: 8, marginVertical: 8 },
   input: {
     flex: 1,

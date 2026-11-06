@@ -60,7 +60,7 @@ function Alerts() {
   }, [newest, alerts.data?.unread, queryClient]);
 
   return (
-    <Screen back backTo="/staff">
+    <Screen contentStyle={styles.body} back backTo="/staff">
       <View style={styles.head}>
         <Text variant="title" style={styles.grow}>
           Alerts
@@ -107,6 +107,8 @@ function Alerts() {
 }
 
 const styles = StyleSheet.create({
+  // Room between everything on the screen: the Screen itself puts none.
+  body: { gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1, gap: 2 },
   row: {
