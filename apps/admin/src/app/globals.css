@@ -778,6 +778,175 @@ textarea {
 .confirm p {
   margin: 0;
 }
+/* The Question bank page: the old review page's progress bar, filters and decision buttons. */
+.bank-meter {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--border);
+}
+.bank-meter i {
+  display: block;
+  height: 100%;
+}
+.bank-meter .m-approved {
+  background: var(--primary);
+}
+.bank-meter .m-fix {
+  background: var(--accent);
+}
+.bank-meter .m-rejected {
+  background: var(--wrong);
+}
+.cat-chips a small {
+  font-weight: 700;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.bank-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.seg {
+  display: inline-flex;
+  max-width: 100%;
+  border: 2px solid var(--border-strong);
+  border-radius: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--surface);
+}
+.seg a {
+  flex: none;
+  padding: 6px 9px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+.seg a[aria-current='page'] {
+  background: var(--ink);
+  color: #fff;
+}
+.bank-search {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.bank-search input {
+  flex: 1;
+  min-width: 0;
+}
+.bank-send {
+  display: grid;
+  gap: 10px;
+  border-color: #b9dfc9;
+  background: var(--primary-tint);
+}
+.bank-send p {
+  margin: 0;
+}
+.chip.live {
+  background: var(--primary-tint);
+  border-color: #b9dfc9;
+  color: var(--primary-ink);
+}
+.bank-card.d-approved {
+  border-color: #7cc5a0;
+}
+.bank-card.d-fix {
+  border-color: #f2c48d;
+}
+.bank-card.d-rejected {
+  border-color: #f0b8b9;
+  opacity: 0.9;
+}
+.pill.d-approved {
+  background: var(--primary-tint);
+  color: var(--primary-ink);
+}
+.pill.d-fix {
+  background: #fff1e0;
+  color: #9a4d00;
+}
+.pill.d-rejected {
+  background: var(--wrong-tint);
+  color: var(--wrong);
+}
+.bank-was {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: line-through;
+  overflow-wrap: anywhere;
+}
+.bank-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.bank-edited,
+.bank-warn {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #9a4d00;
+}
+.bank-waiting {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--primary-ink);
+}
+.bank-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.bank-act {
+  padding: 10px 4px;
+}
+.bank-act.a-approved[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.bank-act.a-fix[aria-pressed='true'] {
+  background: #b85c00;
+  border-color: #b85c00;
+  color: #fff;
+}
+.bank-act.a-rejected[aria-pressed='true'] {
+  background: var(--wrong);
+  border-color: var(--wrong);
+  color: #fff;
+}
+.bank-edit summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--primary-ink);
+}
+.bank-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.bank-form input,
+.bank-form textarea {
+  width: 100%;
+}
+.bank-more {
+  justify-self: center;
+  align-self: center;
+  margin: 4px auto 24px;
+}
 /* Says what an action did, and stays when its card leaves the tab. */
 .toast {
   position: fixed;
