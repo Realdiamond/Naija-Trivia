@@ -11,6 +11,7 @@
     "icon": "./public/icons/icon-512.png",
     "android": {
       "package": "ng.sheyyousabi.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./public/icons/icon-512.png",
         "backgroundColor": "#008751"

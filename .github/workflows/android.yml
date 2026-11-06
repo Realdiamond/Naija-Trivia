@@ -2,8 +2,8 @@ name: Build the Android app
 
 # Builds the Android app on Expo's servers (EAS Build, apps/app/eas.json) and, once Google Play is
 # set up, sends each good build to Play's internal testing track by itself (EAS Submit: a failed
-# build is never sent). The run here only starts the build and finishes in a minute or two; the
-# build itself, its .apk or .aab and the submission show on expo.dev under the project's Builds.
+# build is never sent). Every build, its .apk or .aab and the submission show on expo.dev under the
+# project's Builds; a run started by hand waits for its build and ends with the links.
 #
 #  - By hand (Actions → Build the Android app → Run workflow): "preview" makes an .apk to install
 #    straight on a phone; "production" makes the .aab for Google Play.
@@ -45,7 +45,8 @@ jobs:
     # On a merge, only once Play is set up; by hand, always.
     if: github.event_name == 'workflow_dispatch' || vars.PLAY_SUBMIT == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Expo's free plan can queue a build for a while before it runs.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -59,12 +60,27 @@ jobs:
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-      - name: Start the build on Expo
+      # By hand, the run waits for Expo and ends with the build's links; a merge only starts it.
+      - name: Build on Expo
         working-directory: apps/app
         env:
           PROFILE: ${{ github.event_name == 'push' && 'production' || inputs.profile }}
           SUBMIT: ${{ github.event_name == 'push' || (inputs.submit && inputs.profile == 'production') }}
+          WAIT: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          args=(--platform android --profile "$PROFILE" --non-interactive --no-wait)
+          args=(--platform android --profile "$PROFILE" --non-interactive --json)
           if [ "$SUBMIT" = "true" ]; then args+=(--auto-submit); fi
-          eas build "${args[@]}"
+          if [ "$WAIT" != "true" ]; then args+=(--no-wait); fi
+          eas build "${args[@]}" > "$RUNNER_TEMP/builds.json"
+          node -e '
+            const builds = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            for (const b of builds) {
+              const owner = b.project?.ownerAccount?.name ?? "realdiamonds-team";
+              const slug = b.project?.slug ?? "shey-you-sabi";
+              const page = `https://expo.dev/accounts/${owner}/projects/${slug}/builds/${b.id}`;
+              console.log(`### Android ${b.buildProfile} build: ${b.status}`);
+              console.log(`- Build page: ${page}`);
+              if (b.artifacts?.buildUrl) console.log(`- Download: ${b.artifacts.buildUrl}`);
+              if (b.appVersion) console.log(`- Version: ${b.appVersion} (${b.appBuildVersion})`);
+            }
+          ' "$RUNNER_TEMP/builds.json" | tee -a "$GITHUB_STEP_SUMMARY"

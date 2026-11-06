@@ -10,18 +10,23 @@
         "EXPO_PUBLIC_API_URL": "https://sheyyousabi-staging-2599a5e6e41e.herokuapp.com",
         "EXPO_PUBLIC_EVENTS_URL": "https://sheyyousabi-staging-2599a5e6e41e.herokuapp.com",
         "LINK_HOST": "sheyyousabi-staging-2599a5e6e41e.herokuapp.com",
-        "EXPO_NO_TELEMETRY": "1"
+        "EXPO_NO_TELEMETRY": "1",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "50441350715-1r6hh7bhscjkc9f6b30vt6916l852a85.apps.googleusercontent.com"
       }
     },
     "preview": {
       "extends": "base",
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
       "extends": "base",
       "autoIncrement": true,
-      "android": { "buildType": "app-bundle" }
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {
