@@ -28,6 +28,7 @@ import { auditPage, writeAudit } from './audit';
 import { bearerToken, loadAdmin, requireAdmin, type AdminDeps } from './context';
 import { isActiveGrant, SYSTEM_ADMIN_ID, type GrantRow } from './permissions';
 import { adminContentRoutes } from './content';
+import { adminBankRoutes } from './bank';
 import { adminPhoneRoutes } from './phoneRoutes';
 import { isPhoneToken, phoneSessionFor, revokePhoneSession } from './phones';
 import { adminComplianceRoutes } from './compliance';
@@ -289,6 +290,7 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
   adminPlayerRoutes(app, deps, ctx);
   adminPlayer360Routes(app, deps, ctx);
   adminContentRoutes(app, deps, ctx);
+  adminBankRoutes(app, deps, ctx);
   adminPhoneRoutes(app, deps, ctx);
   adminLiveOpsRoutes(app, deps, ctx);
   adminEventRoutes(app, deps, ctx);

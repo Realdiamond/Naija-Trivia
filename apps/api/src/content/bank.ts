@@ -139,6 +139,19 @@ export async function loadQuestionRow(db: Db, id: string, forUpdate = false): Pr
   return result.rows[0] ?? null;
 }
 
+/** The game's copies of these question-bank ids (external_ref), by id. */
+export async function loadQuestionRowsByRef(
+  db: Db,
+  refs: readonly string[],
+): Promise<Map<string, QuestionRow>> {
+  if (refs.length === 0) return new Map();
+  const result = await db.query<QuestionRow>(
+    `SELECT ${COLUMNS} FROM questions WHERE external_ref = ANY($1)`,
+    [refs],
+  );
+  return new Map(result.rows.map((r) => [r.external_ref!, r]));
+}
+
 export async function addHistory(
   db: Db,
   entry: {
