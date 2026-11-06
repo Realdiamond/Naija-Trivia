@@ -65,15 +65,21 @@ const lines = [
   `- Update: https://expo.dev/accounts/realdiamonds-team/projects/shey-you-sabi/updates/${update.group}`,
   `- Runtime version: ${update.runtimeVersion}`,
 ];
+// EAS lists a build's runtime as runtime.version (older CLIs: runtimeVersion).
+const buildRuntime = build?.runtime?.version ?? build?.runtimeVersion;
 if (!build) {
   lines.push(`- No ${channel} build yet: the update waits for one with this runtime version.`);
-} else if (build.runtimeVersion === update.runtimeVersion) {
+} else if (!buildRuntime) {
+  lines.push(
+    `- Could not read the runtime version of the latest ${channel} build (${build.appVersion} (${build.appBuildVersion})): compare it with this one on expo.dev.`,
+  );
+} else if (buildRuntime === update.runtimeVersion) {
   lines.push(
     `- Reaches the latest ${channel} build (${build.appVersion} (${build.appBuildVersion})): phones get it the next time the app opens, and use it from the time after.`,
   );
 } else {
   lines.push(
-    `- ⚠️ It does NOT reach the latest ${channel} build (${build.appVersion} (${build.appBuildVersion}), runtime ${build.runtimeVersion}): native code changed since that build. Make a new build ("Build the Android app") instead.`,
+    `- ⚠️ It does NOT reach the latest ${channel} build (${build.appVersion} (${build.appBuildVersion}), runtime ${buildRuntime}): native code changed since that build. Make a new build ("Build the Android app") instead.`,
   );
 }
 summary(lines);
