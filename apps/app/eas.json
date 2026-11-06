@@ -1,0 +1,35 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "base": {
+      "pnpm": "10.28.0",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://sheyyousabi-staging-2599a5e6e41e.herokuapp.com",
+        "EXPO_PUBLIC_EVENTS_URL": "https://sheyyousabi-staging-2599a5e6e41e.herokuapp.com",
+        "LINK_HOST": "sheyyousabi-staging-2599a5e6e41e.herokuapp.com",
+        "EXPO_NO_TELEMETRY": "1"
+      }
+    },
+    "preview": {
+      "extends": "base",
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
+    "production": {
+      "extends": "base",
+      "autoIncrement": true,
+      "android": { "buildType": "app-bundle" }
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    }
+  }
+}

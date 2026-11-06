@@ -1,0 +1,70 @@
+name: Build the Android app
+
+# Builds the Android app on Expo's servers (EAS Build, apps/app/eas.json) and, once Google Play is
+# set up, sends each good build to Play's internal testing track by itself (EAS Submit: a failed
+# build is never sent). The run here only starts the build and finishes in a minute or two; the
+# build itself, its .apk or .aab and the submission show on expo.dev under the project's Builds.
+#
+#  - By hand (Actions → Build the Android app → Run workflow): "preview" makes an .apk to install
+#    straight on a phone; "production" makes the .aab for Google Play.
+#  - By itself, on every merge into main that changes the app, once the repository variable
+#    PLAY_SUBMIT is "true" (Settings → Secrets and variables → Actions → Variables): a production
+#    build that goes to Play's internal testing. Until then nothing builds on its own.
+#
+# Needs the EXPO_TOKEN secret (an Expo robot's token, Developer role). Sending to Play needs the Google
+# service account key uploaded on expo.dev (Credentials → Android → Google Service Account Key)
+# and the app's first .aab uploaded in Play Console by hand once (Google's rule).
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: preview (an .apk for phones) or production (the .aab for Google Play)
+        type: choice
+        options: [preview, production]
+        default: preview
+      submit:
+        description: Send a production build to Play's internal testing when it is built
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - 'apps/app/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # On a merge, only once Play is set up; by hand, always.
+    if: github.event_name == 'workflow_dispatch' || vars.PLAY_SUBMIT == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      # EAS reads the app's config (app.config.ts), which needs the app's packages.
+      - run: pnpm install --frozen-lockfile --filter "@sheyyousabi/app..."
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Start the build on Expo
+        working-directory: apps/app
+        env:
+          PROFILE: ${{ github.event_name == 'push' && 'production' || inputs.profile }}
+          SUBMIT: ${{ github.event_name == 'push' || (inputs.submit && inputs.profile == 'production') }}
+        run: |
+          args=(--platform android --profile "$PROFILE" --non-interactive --no-wait)
+          if [ "$SUBMIT" = "true" ]; then args+=(--auto-submit); fi
+          eas build "${args[@]}"

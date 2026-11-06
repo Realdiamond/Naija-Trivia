@@ -2,13 +2,19 @@
   "expo": {
     "name": "Shey You Sabi?",
     "slug": "shey-you-sabi",
+    "owner": "realdiamonds-team",
     "version": "0.1.0",
     "scheme": "sheyyousabi",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FFFDF7",
+    "icon": "./public/icons/icon-512.png",
     "android": {
       "package": "ng.sheyyousabi.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./public/icons/icon-512.png",
+        "backgroundColor": "#008751"
+      },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
     },
@@ -35,6 +41,11 @@
           "color": "#008751"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e898a782-2bcc-4aca-a93b-b5d7fae99d77"
+      }
+    }
   }
 }
