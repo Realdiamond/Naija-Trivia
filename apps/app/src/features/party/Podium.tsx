@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/icons';
 import { Text } from '../../ui/Text';
 import { colors, CONTENT_MAX_WIDTH, fonts, radius } from '../../ui/theme';
+import { useLevelMoment } from '../levelUp/store';
 import { PlayerAvatar, useKindLabel } from './parts';
 import { useWaiting } from './useWaiting';
 
@@ -36,6 +37,8 @@ const STEPS = [
 export function Podium({ podium, code, youId, isHost, onPlayAgain, onHome, error = null }: Props) {
   const t = useT();
   const [again, waitForAgain] = useWaiting(error);
+  // The game's XP can move the level: the celebration may show over the podium.
+  useLevelMoment(true);
   const kindLabel = useKindLabel();
   const winner = podium.ranking[0];
   const scored = winner && winner.score > 0;

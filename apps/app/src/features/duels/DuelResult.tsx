@@ -16,6 +16,7 @@ import { CategoryDot } from '../../ui/game';
 import { Icon } from '../../ui/icons';
 import { Text } from '../../ui/Text';
 import { category, colors, CONTENT_MAX_WIDTH, fonts, radius } from '../../ui/theme';
+import { useLevelMoment } from '../levelUp/store';
 import { SharePicture } from '../share/SharePicture';
 import { duelKeys, duels } from './api';
 import { useOpponentName } from './parts';
@@ -27,6 +28,8 @@ export function DuelResult({ duel, onReview }: { duel: DuelView; onReview: () =>
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A finished duel's XP can move the level: the celebration may show over the result.
+  useLevelMoment(duel.reward !== null);
 
   const random = useRandomDuel('replace');
   const played = duel.state === 'complete' || duel.state === 'forfeit';

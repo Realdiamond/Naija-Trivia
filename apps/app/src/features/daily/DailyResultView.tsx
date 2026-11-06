@@ -14,12 +14,15 @@ import { Icon } from '../../ui/icons';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { category, colors, fonts, radius } from '../../ui/theme';
+import { useLevelMoment } from '../levelUp/store';
 import { STATE_NAMES } from '../profile/states';
 import { PushPrompt } from '../push/PushPrompt';
 import { DailyShare } from './DailyShare';
 
 export function DailyResultView({ result }: { result: DailyResult }) {
   const t = useT();
+  // The Daily's XP can move the level: the celebration may show over the result.
+  useLevelMoment(true);
   const [review, setReview] = useState(false);
   const { streak } = result;
   const stateName = (code: string | null) => (code ? STATE_NAMES[code as keyof typeof STATE_NAMES] : '');

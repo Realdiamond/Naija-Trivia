@@ -12,6 +12,7 @@ import { nextPracticeGame } from '@sheyyousabi/game-rules';
 import type { AnswerRequest, PracticeResultResponse, PracticeSet } from '@sheyyousabi/shared-types';
 import { ApiError } from '../../api';
 import { useSession } from '../../auth/session';
+import { useLevelMoment } from '../../features/levelUp/store';
 import { practice, practiceKeys, usePacks } from '../../features/practice/api';
 import { localGame } from '../../features/practice/game';
 import { loadPractice, recordGame, savePack, sendQueued, usePractice } from '../../features/practice/store';
@@ -144,6 +145,8 @@ function PracticeGame({
       setOutcome((o) => o && { ...o, sending: false, paid: (result && paid.get(result.id)) ?? null }),
     );
   }, [flow.phase, game, record]);
+  // The XP it paid can move the level: the celebration may show over the result.
+  useLevelMoment(Boolean(outcome?.paid));
 
   if (outcome) {
     return (
