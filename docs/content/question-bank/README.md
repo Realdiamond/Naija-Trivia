@@ -16,10 +16,14 @@ The 114 older drafts are still in [`../seed-questions.csv`](../seed-questions.cs
 
 ## How to review (content team)
 
-1. Download `question-bank.xlsx` and open it in Excel or Google Sheets.
-2. On a category sheet, open each `source_url` and check the fact, the spelling and that only one answer is right. **The right answer is always in `option_a`**; the game shuffles the options for each player.
-3. Fill in only the yellow columns: `review_status` (approved, fix needed or rejected), `reviewer` and `review_notes`.
-4. Save it as `.xlsx` with the same name and upload it to this folder on GitHub (Add file → Upload files), or send it to whoever runs the next build. The next `build` copies your marks into the CSVs, so they are never lost.
+Review on the admin console's **Question bank** page (under Questions in the menu). Every question in this folder shows there by itself: the "Sync question bank" workflow copies the folder in whenever new questions are pushed, and once a day.
+
+1. Pick a category tab and keep **To review** on. Open each source link and check the fact, the spelling and that only one answer is right.
+2. Tap **Approve**, **Needs fix** or **Reject**. Use **Edit or add a note** to change the wording, the answers or the fact; a change marks it "needs fix" until someone approves it. Decisions are shared, so the whole team sees the same progress.
+3. Writers can edit, add notes and mark "needs fix"; fact-checkers and editors also approve and reject.
+4. An editor presses **Add N approved to the game**. Only approved questions go in, through the console's Question Bible and duplicate checks; any that fail stay on the page with the reason.
+
+The workbook (`question-bank.xlsx`) still opens for reading, but its review columns no longer reach the game: decide on the page.
 
 ## Columns
 

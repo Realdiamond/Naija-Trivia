@@ -5,6 +5,9 @@ name: Load reviewed questions
 # docs/content/question-bank/ on the question-bank branch: approved new questions go live,
 # "needs fix" ones arrive in review, starters that need a fix are suspended, rejected ones stay out.
 # Running it again changes nothing new. Needs the HEROKU_API_KEY secret.
+#
+# Replaced by the admin console's Question bank page ("Sync question bank" brings the decisions
+# over); kept for now while the page proves itself.
 on:
   workflow_dispatch:
     inputs:
