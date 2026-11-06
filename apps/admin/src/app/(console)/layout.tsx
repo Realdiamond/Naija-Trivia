@@ -39,6 +39,21 @@ function groupOrder(roles: readonly AdminRole[]): string[] {
   return [first, ...GROUPS.filter((g) => g !== first)];
 }
 
+/** "Ada Owner" → "AO", for the round badge in the top bar. */
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase() || '?';
+}
+
+function SearchIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
+      <path d="m15.5 15.5 5 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
   const me = await adminApi<AdminProfile>('/admin/me');
   const can = (permission: AdminProfile['permissions'][number]) => me.permissions.includes(permission);
@@ -76,6 +91,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
     ...(can('alerts.manage') ? [{ href: '/alerts', label: 'Alert rules', group: 'More' }] : []),
     { href: '/phones', label: 'Staff phones', group: 'More' },
   ];
+  const roles = me.roles.map(roleName).join(', ') || 'no roles';
   const order = groupOrder(me.roles);
   links.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
   return (
@@ -85,29 +101,67 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
           Shey You Sabi? <span>Admin</span>
         </Link>
         {me.permissions.includes('players.search') ? (
-          <form className="search" action="/players" role="search">
-            {/* A search box, with a button for it, not only placeholder text (UX audit L39). */}
-            <input
-              type="search"
-              name="q"
-              aria-label="Search players"
-              placeholder="Username, user ID, phone, device ID or duel ID"
-              data-testid="search"
-            />
-            <button type="submit" aria-label="Search players" title="Search players" data-testid="search-go">
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
-                <path d="m15.5 15.5 5 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-              </svg>
-            </button>
-          </form>
+          <>
+            <form className="search" action="/players" role="search">
+              {/* A search box, with a button for it, not only placeholder text (UX audit L39). */}
+              <input
+                type="search"
+                name="q"
+                aria-label="Search players"
+                placeholder="Username, user ID, phone, device ID or duel ID"
+                data-testid="search"
+              />
+              <button
+                type="submit"
+                aria-label="Search players"
+                title="Search players"
+                data-testid="search-go"
+              >
+                <SearchIcon />
+              </button>
+            </form>
+            {/* On a phone the search box waits behind its button, so the bar stays one slim row. */}
+            <details className="m-search">
+              <summary aria-label="Search players" title="Search players" data-testid="m-search-open">
+                <SearchIcon />
+              </summary>
+              <form className="m-search-box" action="/players" role="search">
+                <input
+                  type="search"
+                  name="q"
+                  aria-label="Search players"
+                  placeholder="Username, user ID, phone or duel ID"
+                  data-testid="m-search"
+                />
+                <button type="submit" className="primary">
+                  Search
+                </button>
+              </form>
+            </details>
+          </>
         ) : null}
         <div className="who">
-          <span data-testid="staff-name">
-            {me.name} · {me.roles.map(roleName).join(', ') || 'no roles'}
+          <span className="who-avatar" aria-hidden="true">
+            {initials(me.name)}
+          </span>
+          <span className="who-text" data-testid="staff-name" title={`${me.name} · ${roles}`}>
+            <span className="who-name">{me.name}</span>
+            <span className="who-roles"> · {roles}</span>
           </span>
           <form action={signOut}>
-            <button type="submit">Sign out</button>
+            <button type="submit" className="who-out" aria-label="Sign out" title="Sign out">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="who-out-text">Sign out</span>
+            </button>
           </form>
         </div>
       </header>
