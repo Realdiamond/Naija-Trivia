@@ -222,6 +222,41 @@ h2 {
   text-transform: uppercase;
   color: var(--muted);
 }
+/* A group heading folds its group away and opens it again: a full-width row with an arrow. */
+.nav-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+.nav-fold:hover {
+  background: var(--bg);
+  color: var(--ink);
+}
+.nav-fold::after {
+  content: '▾';
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.nav-fold[aria-expanded='false']::after {
+  content: '▸';
+}
+.nav-items {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+.nav-items[hidden] {
+  display: none;
+}
 /* More: the pages used least, folded under the other groups (UX audit L36). */
 .nav-more summary {
   cursor: pointer;
@@ -593,7 +628,19 @@ textarea {
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  /* Room between the chips and the scrollbar under them. */
+  padding-bottom: 12px;
+}
+/* Everything that scrolls sideways: a slim scrollbar, clear of what scrolls. */
+.cat-chips,
+.tabs,
+.heatmap-scroll,
+table {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.heatmap-scroll {
+  padding-bottom: 12px;
 }
 .cat-chips a {
   flex: none;
@@ -1455,6 +1502,16 @@ fieldset.choices label {
   .tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
+    /* Each tab carries its own line, so the scrollbar can sit under them with room. */
+    gap: 0;
+    border-bottom: 0;
+    padding-bottom: 12px;
+  }
+  .tabs a {
+    border-bottom-color: var(--border);
+  }
+  .tabs a[aria-current='page'] {
+    border-bottom-color: var(--primary);
   }
   .main {
     padding: 16px;
@@ -1479,6 +1536,7 @@ fieldset.choices label {
   table {
     display: block;
     overflow-x: auto;
+    padding-bottom: 12px;
   }
 }
 
@@ -1623,6 +1681,7 @@ details.grant summary {
   select,
   .qcard-more summary,
   .nav-more summary,
+  .nav-fold,
   .export summary {
     min-height: 44px;
   }
