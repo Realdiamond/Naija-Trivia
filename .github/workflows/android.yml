@@ -39,14 +39,16 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   build:
     # On a merge, only once Play is set up; by hand, always.
     if: github.event_name == 'workflow_dispatch' || vars.PLAY_SUBMIT == 'true'
+    # One build at a time; the next one waits its turn (GitHub keeps one waiting: a newer one
+    # replaces it). On the job, not the workflow, so a merge's run that skips the job (Play not
+    # set up yet) does not take the place of a build that is waiting.
+    concurrency:
+      group: android-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # Expo's free plan can queue a build for a while before it runs.
     timeout-minutes: 120
