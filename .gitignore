@@ -31,3 +31,6 @@ apps/api/data/geoip/
 # Local Redis snapshots
 dump.rdb
 
+
+# Launch videos made with /brag-slim (.claude/skills/brag-slim)
+brag-output*/

@@ -8,3 +8,6 @@ pnpm-lock.yaml
 apps/app/web-build/
 apps/app/android/
 apps/app/ios/
+
+# Copied unchanged from latent-spaces/brag (see its SOURCE.md)
+.claude/skills/brag-slim/SKILL.md
