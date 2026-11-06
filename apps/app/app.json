@@ -46,5 +46,8 @@
         "projectId": "e898a782-2bcc-4aca-a93b-b5d7fae99d77"
       }
     }
+  },
+  "react-native-google-mobile-ads": {
+    "android_sdk": "classic"
   }
 }
