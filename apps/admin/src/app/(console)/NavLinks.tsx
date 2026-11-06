@@ -3,11 +3,14 @@
  * The console's sections as a sidebar, grouped. On a wide screen it sits on the left; on a phone
  * it is a drawer behind a "Menu" button, so the page starts at the top instead of under a row
  * of links. It closes when a section is picked, on its Close button, on Escape, or on a tap
- * outside it.
+ * outside it. Each group's heading folds it away and opens it again; the browser remembers which
+ * are folded, and opening a page in a folded group opens that group.
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+
+const FOLDED_KEY = 'console-nav-folded';
 
 export interface NavLink {
   href: string;
@@ -24,6 +27,30 @@ export function NavLinks({ links }: { links: NavLink[] }) {
   const current = links.find((l) => isCurrent(l.href));
 
   useEffect(() => setOpen(false), [pathname]);
+
+  // Folded groups, remembered in this browser only; a missing or blocked store folds nothing.
+  const [folded, setFolded] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as unknown;
+      if (Array.isArray(saved)) setFolded(saved.filter((g): g is string => typeof g === 'string'));
+    } catch {
+      // No storage: every group stays open.
+    }
+  }, []);
+  const saveFolded = (next: string[]) => {
+    setFolded(next);
+    try {
+      localStorage.setItem(FOLDED_KEY, JSON.stringify(next));
+    } catch {
+      // Not remembered; it still folds for now.
+    }
+  };
+  // The group of the page being opened is never left folded.
+  const currentGroup = current?.group;
+  useEffect(() => {
+    if (currentGroup) setFolded((f) => (f.includes(currentGroup) ? f.filter((g) => g !== currentGroup) : f));
+  }, [currentGroup]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
@@ -89,8 +116,25 @@ export function NavLinks({ links }: { links: NavLink[] }) {
             </details>
           ) : (
             <div className="nav-group" key={group.name}>
-              <p className="nav-heading">{group.name}</p>
-              {items}
+              <button
+                type="button"
+                className="nav-heading nav-fold"
+                aria-expanded={!folded.includes(group.name)}
+                aria-controls={`nav-${group.name}`}
+                onClick={() =>
+                  saveFolded(
+                    folded.includes(group.name)
+                      ? folded.filter((g) => g !== group.name)
+                      : [...folded, group.name],
+                  )
+                }
+                data-testid={`nav-fold-${group.name}`}
+              >
+                {group.name}
+              </button>
+              <div id={`nav-${group.name}`} className="nav-items" hidden={folded.includes(group.name)}>
+                {items}
+              </div>
             </div>
           );
         })}

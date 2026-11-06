@@ -6,7 +6,10 @@
  *   {LINK_HOST}/.well-known/assetlinks.json, iOS /.well-known/apple-app-site-association; the
  *   API serves both once ANDROID_CERT_SHA256 / APPLE_TEAM_ID are set.
  * - AdMob (step 2.4c): ADMOB_ANDROID_APP_ID and ADMOB_IOS_APP_ID (AdMob → Apps → App settings).
- *   Without them the build uses Google's sample app ids, which only ever show test ads.
+ *   Without them the build uses Google's sample app ids, which only ever show test ads. The
+ *   "react-native-google-mobile-ads" section in app.json only repeats the default ads SDK: the
+ *   library's Android build (17.2.0) fails when app.json has no such section (it sets the wrong
+ *   property name), and the app id still comes from here.
  * - Crash reports (step 2.8e): EXPO_PUBLIC_SENTRY_DSN turns them on. With SENTRY_ORG and
  *   SENTRY_PROJECT too (and SENTRY_AUTH_TOKEN as an EAS secret), the build uploads its source
  *   maps, so reports show our code rather than the minified bundle.

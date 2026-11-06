@@ -11,12 +11,10 @@
     "icon": "./public/icons/icon-512.png",
     "android": {
       "package": "ng.sheyyousabi.app",
-      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./public/icons/icon-512.png",
         "backgroundColor": "#008751"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
     },
     "ios": {
@@ -48,5 +46,8 @@
         "projectId": "e898a782-2bcc-4aca-a93b-b5d7fae99d77"
       }
     }
+  },
+  "react-native-google-mobile-ads": {
+    "android_sdk": "classic"
   }
 }
