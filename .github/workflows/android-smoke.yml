@@ -4,7 +4,8 @@ name: Try the Android app
 # 40 seconds later (scripts/android-smoke.sh). The run ends with Android's crash log and the
 # app's errors, and keeps a screenshot and the full log as the run's "android-smoke" artifact.
 # With screens (e.g. "leaderboards play"), it then opens each by its link and adds its screenshot;
-# put "onboard" first for screens that need a player (it plays the first screens as a guest).
+# put "onboard" first for screens that need a player (it plays the first screens as a guest), and
+# "restart" to close and reopen the app (an over-the-air update takes over then).
 # Give it the build id from expo.dev (a preview build: an .apk). Needs the EXPO_TOKEN secret.
 on:
   workflow_dispatch:

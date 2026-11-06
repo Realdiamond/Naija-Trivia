@@ -3,8 +3,10 @@
 # then prints whether it is still running and Android's crash log, and saves a screenshot. Then it
 # can open more screens by their links (sheyyousabi://<path>) and save a screenshot of each; the
 # word "onboard" instead of a path goes through the first screens as a new player does (data
-# choice, the taste test, "play as a guest"), for screens that need a player.
-#   scripts/android-smoke.sh <app.apk> <output dir> [onboard] [path ...]
+# choice, the taste test, "play as a guest"), for screens that need a player; "restart" closes
+# the app and opens it again (when an over-the-air update it fetched takes over) and saves
+# restart.png.
+#   scripts/android-smoke.sh <app.apk> <output dir> [onboard] [restart] [path ...]
 set -u
 apk="$1"
 out="$2"
@@ -79,6 +81,17 @@ onboard() {
 }
 
 for path in "$@"; do
+  if [ "$path" = restart ]; then
+    # Time for an update fetched at the last start to finish downloading, then a cold start.
+    sleep 20
+    adb shell am force-stop "$pkg"
+    adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null
+    sleep 30
+    adb exec-out screencap -p > "$out/restart.png" || true
+    adb logcat -d | grep -iE "expo-updates|EXUpdates|updates" | tail -40 > "$out/updates.txt" || true
+    echo "Opened the app again (restart.png, updates.txt)."
+    continue
+  fi
   if [ "$path" = onboard ]; then
     onboard || echo "### Could not get through the first screens (see stuck.png)." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
     adb exec-out screencap -p > "$out/onboard.png" || true
