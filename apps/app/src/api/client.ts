@@ -183,7 +183,7 @@ export class ApiClient {
       { request_id: requestId, code, merge_guest: true },
       { auth: 'optional' },
     );
-    this.adopt(res);
+    await this.adopt(res);
     return res;
   }
 
@@ -202,7 +202,7 @@ export class ApiClient {
       { request_id: requestId, code, merge_guest: true },
       { auth: 'optional' },
     );
-    this.adopt(res);
+    await this.adopt(res);
     return res;
   }
 
@@ -212,7 +212,7 @@ export class ApiClient {
       { id_token: idToken, platform: this.opts.platform, merge_guest: true },
       { auth: 'optional' },
     );
-    this.adopt(res);
+    await this.adopt(res);
     return res;
   }
 
