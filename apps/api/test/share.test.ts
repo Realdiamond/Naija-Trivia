@@ -362,6 +362,13 @@ describe('app links', () => {
     });
   });
 
+  it('serves app-ads.txt for AdMob as plain text', async () => {
+    const res = await get(null, '/app-ads.txt');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.body).toBe('google.com, pub-5569224178401864, DIRECT, f08c47fec0942fa0\n');
+  });
+
   it('claims nothing until the app is signed', async () => {
     const plain = await createTestApp();
     try {

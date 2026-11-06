@@ -36,6 +36,8 @@ export default defineConfig(
       'apps/app/android/**',
       'apps/app/ios/**',
       'docs/**',
+      // /brag-slim's local output (git-ignored): its render scripts and pages, not app code.
+      'brag-output*/**',
     ],
   },
   js.configs.recommended,

@@ -4,6 +4,7 @@
  * - /og/…: the link-preview pictures WhatsApp and X fetch, public and cached.
  * - /v1/share/…: Status pictures of a finished duel or Daily, for the players in it only.
  * - /.well-known/…: the files that let Android and iOS open sheyyousabi.app links in the app.
+ * - /app-ads.txt: who may sell ads in the app, which AdMob checks before it serves them.
  */
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -14,6 +15,14 @@ import { ShareService } from './service';
 
 /** The app's id on both stores (apps/app/app.json). */
 export const APP_ID = 'ng.sheyyousabi.app';
+
+/**
+ * app-ads.txt (IAB Tech Lab): the ad sellers allowed to sell ads in the app. AdMob reads it at the
+ * root of the developer website on the app's Play listing (this origin) before it serves ads. The
+ * publisher id is public by design (AdMob → Settings → Account information); f08c47fec0942fa0 is
+ * Google's fixed certification authority id.
+ */
+export const APP_ADS_TXT = 'google.com, pub-5569224178401864, DIRECT, f08c47fec0942fa0\n';
 
 const DuelParams = z.object({ duelId: z.string().min(3).max(40) });
 const DailyParams = z.object({ dailyId: z.coerce.number().int().positive().max(1_000_000) });
@@ -87,6 +96,11 @@ export function shareRoutes(app: FastifyInstance, deps: AppDeps): void {
           },
         ];
   });
+
+  // A plain-text file, not the web app's page that any other path gets.
+  app.get('/app-ads.txt', async (_request, reply) =>
+    reply.type('text/plain; charset=utf-8').header('cache-control', 'public, max-age=3600').send(APP_ADS_TXT),
+  );
 
   // iOS Universal Links, once the Apple developer account exists.
   app.get('/.well-known/apple-app-site-association', async (_request, reply) => {
