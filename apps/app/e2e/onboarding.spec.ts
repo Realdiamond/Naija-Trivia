@@ -34,6 +34,9 @@ test('a guest plays the taste test, signs up with a phone code and keeps their p
   await page.getByTestId('username').blur();
   await expect(page.getByText('use 3–20 letters, numbers or _')).toBeVisible();
   await page.getByTestId('username').fill(username);
+  // The avatars scroll sideways: one from the end of the list.
+  await page.getByTestId('setup-avatar-av_nollywood_beret').click();
+  await expect(page.getByText('Nollywood · more outfits unlock as you level up')).toBeVisible();
   // Under 13 is explained at once, under the age choices.
   await page.getByTestId('age-under_13').click();
   await expect(page.getByTestId('age-error')).toContainText('for ages 13 and up');

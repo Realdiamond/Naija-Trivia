@@ -15,7 +15,8 @@ import { SignInOptions } from '../features/auth/SignInOptions';
 import { StateList } from '../features/profile/StateList';
 import { STATE_NAMES } from '../features/profile/states';
 import { useT, type MessageKey } from '../i18n';
-import { Avatar, AVATARS } from '../ui/Avatar';
+import { Avatar } from '../ui/Avatar';
+import { AvatarPicker } from '../ui/AvatarPicker';
 import { Button } from '../ui/Button';
 import { useReducedMotion } from '../ui/motion';
 import { Icon, type IconName } from '../ui/icons';
@@ -259,21 +260,7 @@ function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('practice.cancel')} />
       <View style={styles.sheet} testID="me-edit-sheet">
         <Text variant="label">{t('profile.avatar')}</Text>
-        <View style={styles.avatars} accessibilityRole="radiogroup">
-          {AVATARS.map((a) => (
-            <Pressable
-              key={a.id}
-              accessibilityRole="radio"
-              accessibilityLabel={a.name}
-              accessibilityState={{ selected: avatar === a.id }}
-              onPress={() => setAvatar(a.id)}
-              style={[styles.avatar, avatar === a.id && styles.avatarChosen]}
-              testID={`me-avatar-${a.id}`}
-            >
-              <Avatar id={a.id} size={44} />
-            </Pressable>
-          ))}
-        </View>
+        <AvatarPicker value={avatar} onChange={setAvatar} testPrefix="me-avatar" />
         <Text variant="label">{t('profile.state')}</Text>
         <Pressable accessibilityRole="button" onPress={() => setPicking(!picking)} style={styles.select}>
           <Text variant="body" color={homeState ? colors.ink : colors.muted}>
@@ -360,10 +347,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     maxHeight: '85%',
   },
-  avatars: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  avatar: { padding: 3, borderRadius: 30, borderWidth: 3, borderColor: 'transparent' },
-  // The darker orange, 6:1 on the page, so the chosen ring is plain to see.
-  avatarChosen: { borderColor: colors.accentInk },
   select: {
     padding: 14,
     borderRadius: radius.card,

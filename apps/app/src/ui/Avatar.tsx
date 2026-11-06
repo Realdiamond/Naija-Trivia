@@ -1,28 +1,65 @@
+import { useId, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path } from 'react-native-svg';
+import { ART_TRANSFORM, AVATARS as ART, avatarShapes, type Shape } from './avatarArt';
 import { Text } from './Text';
 import { colors, fonts } from './theme';
 
 /**
- * The starter avatars (PRD F2): one figure in six colours. Outfits that unlock with levels come
- * with the economy in step 2.4; the ids stay the same.
+ * The avatars (PRD F2): Naija characters (avatarArt.ts). The first six are the original starter
+ * avatars, so their ids stay the same; outfits that unlock with levels can join the list later.
  */
-export const AVATARS = [
-  { id: 'av_ankara_purple', color: '#8E44AD', name: 'Ankara' },
-  { id: 'av_agbada_green', color: '#008751', name: 'Agbada' },
-  { id: 'av_kaftan_blue', color: '#1F5F8B', name: 'Kaftan' },
-  { id: 'av_gele_red', color: '#C0392B', name: 'Gele' },
-  { id: 'av_buba_brown', color: '#7A5A1E', name: 'Buba' },
-  { id: 'av_jersey_black', color: '#14231B', name: 'Jersey' },
-] as const;
+export const AVATARS = ART;
 
 export type AvatarId = (typeof AVATARS)[number]['id'];
+
+/** The one picked for a new player until they choose. */
+export const DEFAULT_AVATAR = 'av_agbada_green';
 
 export const avatarColor = (id: string | null | undefined) =>
   AVATARS.find((a) => a.id === id)?.color ?? colors.primary;
 
-/** A preset avatar: a person on a coloured disc. */
+function draw(shape: Shape, key: number, clipId: string): ReactNode {
+  const paint = {
+    fill: 'fill' in shape && shape.fill ? shape.fill : 'none',
+    ...('stroke' in shape && shape.stroke
+      ? {
+          stroke: shape.stroke,
+          strokeWidth: shape.sw ?? 1,
+          strokeLinecap: 'round' as const,
+          strokeLinejoin: 'round' as const,
+        }
+      : {}),
+    ...('op' in shape && shape.op != null ? { opacity: shape.op } : {}),
+  };
+  switch (shape.el) {
+    case 'circle':
+      return <Circle key={key} cx={shape.cx} cy={shape.cy} r={shape.r} {...paint} />;
+    case 'ellipse':
+      return <Ellipse key={key} cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} {...paint} />;
+    case 'path':
+      return <Path key={key} d={shape.d} {...paint} />;
+    case 'clip': {
+      const id = `${clipId}-${key}`;
+      return (
+        <G key={key}>
+          <Defs>
+            <ClipPath id={id}>
+              <Path d={shape.d} />
+            </ClipPath>
+          </Defs>
+          <G clipPath={`url(#${id})`}>{shape.children.map((child, i) => draw(child, i, id))}</G>
+        </G>
+      );
+    }
+  }
+}
+
+/** A player's avatar: one of the Naija characters on its coloured disc. */
 export function Avatar({ id, size = 56 }: { id: string | null | undefined; size?: number }) {
+  // Clip ids must be unique on the page (on the web, every avatar's SVG shares one document).
+  const clipId = `av${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const shapes = avatarShapes(id);
   return (
     <Svg
       width={size}
@@ -31,9 +68,23 @@ export function Avatar({ id, size = 56 }: { id: string | null | undefined; size?
       accessibilityElementsHidden
       importantForAccessibility="no"
     >
+      <Defs>
+        <ClipPath id={clipId}>
+          <Circle cx={28} cy={28} r={28} />
+        </ClipPath>
+      </Defs>
       <Circle cx={28} cy={28} r={28} fill={avatarColor(id)} />
-      <Circle cx={28} cy={22} r={8} fill={colors.white} />
-      <Path d="M12 48c3-8 9-12 16-12s13 4 16 12a28 28 0 0 1-32 0z" fill={colors.white} />
+      {shapes ? (
+        <G clipPath={`url(#${clipId})`}>
+          <G transform={ART_TRANSFORM}>{shapes.map((shape, i) => draw(shape, i, clipId))}</G>
+        </G>
+      ) : (
+        // An id from before these drawings: a person on the disc.
+        <G>
+          <Circle cx={28} cy={22} r={8} fill={colors.white} />
+          <Path d="M12 48c3-8 9-12 16-12s13 4 16 12a28 28 0 0 1-32 0z" fill={colors.white} />
+        </G>
+      )}
     </Svg>
   );
 }
