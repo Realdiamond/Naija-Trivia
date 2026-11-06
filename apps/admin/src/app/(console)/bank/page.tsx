@@ -67,6 +67,15 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
   const done = approved + fix + rejected;
   const pct = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   const left = page.matching - page.items.length;
+  const here = page.categories.find((c) => c.id === cat);
+  // The filter buttons' counts, for this category.
+  const counts: Record<BankShow, number> = {
+    todo: here ? here.total - here.reviewed : 0,
+    approved: here?.approved ?? 0,
+    fix: here?.fix ?? 0,
+    rejected: here?.rejected ?? 0,
+    all: here?.total ?? 0,
+  };
 
   return (
     <>
@@ -82,10 +91,9 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
         <i className="m-fix" style={{ width: pct(fix) }} />
         <i className="m-rejected" style={{ width: pct(rejected) }} />
       </div>
-      <p className="small muted">
-        Researched questions waiting for a check against their source. Only the ones approved here go into the
-        game. New questions arrive by themselves
-        {page.synced_at ? ` (last copied from the bank ${watDateTime(page.synced_at)})` : ''}.
+      <p className="small muted bank-intro">
+        Only questions approved here go into the game. New ones arrive from the bank by themselves
+        {page.synced_at ? ` (last copied ${watDateTime(page.synced_at)})` : ''}.
       </p>
 
       {page.can_send && page.waiting.add + page.waiting.change > 0 ? (
@@ -109,7 +117,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
       </nav>
 
       <div className="bank-filters">
-        <nav className="seg" aria-label="Show">
+        <nav className="seg seg-5" aria-label="Show">
           {SHOW.map((s) => (
             <Link
               key={s.value}
@@ -117,11 +125,12 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
               aria-current={s.value === show ? 'page' : undefined}
               data-testid={`bank-show-${s.value}`}
             >
-              {s.label}
+              <span>{s.label}</span>
+              <small>{counts[s.value].toLocaleString('en-NG')}</small>
             </Link>
           ))}
         </nav>
-        <nav className="seg" aria-label="Which questions">
+        <nav className="seg seg-3" aria-label="Which questions">
           {SETS.map((s) => (
             <Link
               key={s.value}
@@ -129,7 +138,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
               aria-current={s.value === set ? 'page' : undefined}
               data-testid={`bank-set-${s.value}`}
             >
-              {s.label}
+              <span>{s.label}</span>
             </Link>
           ))}
         </nav>

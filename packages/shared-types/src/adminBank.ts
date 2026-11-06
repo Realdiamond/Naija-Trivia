@@ -82,7 +82,17 @@ export const AdminBankListResponse = z.object({
   items: z.array(AdminBankItem),
   /** How many match the filters; `items` is the first `limit` of them. */
   matching: z.number().int(),
-  categories: z.array(z.object({ id: CategoryId, total: z.number().int(), reviewed: z.number().int() })),
+  /** Each category's questions, and how many have each decision (for the tabs and the filters). */
+  categories: z.array(
+    z.object({
+      id: CategoryId,
+      total: z.number().int(),
+      reviewed: z.number().int(),
+      approved: z.number().int(),
+      fix: z.number().int(),
+      rejected: z.number().int(),
+    }),
+  ),
   totals: z.object({
     total: z.number().int(),
     approved: z.number().int(),

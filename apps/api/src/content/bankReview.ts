@@ -270,10 +270,14 @@ export class BankReviews {
       matching: matching.length,
       categories: CATEGORY_ORDER.map((id) => {
         const inCategory = items.filter((i) => i.category_id === id);
+        const with_ = (d: BankDecision) => inCategory.filter((i) => i.review?.decision === d).length;
         return {
           id,
           total: inCategory.length,
           reviewed: inCategory.filter((i) => i.review?.decision).length,
+          approved: with_('approved'),
+          fix: with_('fix'),
+          rejected: with_('rejected'),
         };
       }),
       totals: {
