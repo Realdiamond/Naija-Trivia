@@ -1,6 +1,7 @@
 /**
  * The Staff tab (build plan step 2.9): alerts, live numbers for today against yesterday, work
- * waiting, player lookup, and signing this phone out. Refreshes every 30 seconds while open, or on demand.
+ * waiting, player lookup, and signing this phone out. On Android, a card asks for the app's
+ * battery use to be unrestricted until it is, so alerts are not held back. Refreshes every 30 seconds while open, or on demand.
  */
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
@@ -12,6 +13,7 @@ import {
   type StaffAlertsResponse,
 } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
+import { BatteryCard } from '../../features/staff/BatteryCard';
 import { StaffGate } from '../../features/staff/StaffGate';
 import { staffGet, staffSignOut, useStaff } from '../../features/staff/session';
 import { Button } from '../../ui/Button';
@@ -45,6 +47,7 @@ function LiveNumbers() {
 
   return (
     <Screen
+      contentStyle={styles.body}
       back
       backTo="/home"
       footer={
@@ -64,6 +67,7 @@ function LiveNumbers() {
         <Text variant="caption">{admin?.name}</Text>
       </View>
 
+      <BatteryCard />
       <Button
         label={unread > 0 ? `Alerts · ${unread} new` : 'Alerts'}
         variant={unread > 0 ? 'accent' : 'outline'}
@@ -95,10 +99,10 @@ function LiveNumbers() {
             onPress={() => router.push('/staff/players')}
             testID="staff-players"
           />
-          <Text variant="heading" style={styles.section}>
-            Today so far
-          </Text>
-          <Text variant="caption">Against yesterday up to the same time</Text>
+          <View style={styles.section}>
+            <Text variant="heading">Today so far</Text>
+            <Text variant="caption">Against yesterday up to the same time</Text>
+          </View>
           <View style={styles.grid}>
             <Tile label="New players" count={o.new_players} />
             <Tile label="Sign-ups" count={o.signups} />
@@ -162,18 +166,19 @@ function Plain({ label, value, alert = false }: { label: string; value: number; 
 }
 
 const styles = StyleSheet.create({
+  // Room between everything on the screen: the Screen itself puts none.
+  body: { gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   grow: { flex: 1 },
   online: {
     alignItems: 'center',
     gap: 2,
     padding: 20,
-    marginTop: 8,
     borderRadius: radius.card,
     backgroundColor: colors.primary,
   },
-  section: { marginTop: 16 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: 8 },
+  section: { marginTop: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {
     flexBasis: '47%',
     flexGrow: 1,
