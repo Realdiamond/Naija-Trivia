@@ -3,6 +3,7 @@ name: Try the Android app
 # Installs an Android build from Expo on an emulator, opens it and checks that it is still running
 # 40 seconds later (scripts/android-smoke.sh). The run ends with Android's crash log and the
 # app's errors, and keeps a screenshot and the full log as the run's "android-smoke" artifact.
+# With screens (e.g. "leaderboards play"), it then opens each by its link and adds its screenshot.
 # Give it the build id from expo.dev (a preview build: an .apk). Needs the EXPO_TOKEN secret.
 on:
   workflow_dispatch:
@@ -10,6 +11,9 @@ on:
       build_id:
         description: The Expo build to try (its id from expo.dev; a preview .apk)
         required: true
+      screens:
+        description: More screens to open and screenshot, by path, space-separated (e.g. leaderboards)
+        default: ''
 
 permissions:
   contents: read
@@ -49,12 +53,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Open the app on an emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SCREENS: ${{ inputs.screens }}
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash scripts/android-smoke.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/smoke"
+          script: bash scripts/android-smoke.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/smoke" $SCREENS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
