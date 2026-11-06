@@ -1,0 +1,68 @@
+name: Sync question bank
+
+# Copies the question bank on the question-bank branch into the game app's database for the admin
+# console's Question bank page (apps/api/src/scripts/sync-bank.ts): new questions appear there by
+# themselves, changed ones are updated, and the old review page's decisions (review-page.json) are
+# brought over once. Nothing goes into the game's questions table: that only happens when someone
+# approves a question on the page and an editor adds it to the game. Running it again changes
+# nothing new. Needs the HEROKU_API_KEY secret.
+on:
+  # Whenever the daily job (or anyone) pushes new questions. This runs from the branch's own copy
+  # of this file, which the daily job brings over from main when it merges main in.
+  push:
+    branches: [question-bank]
+    paths: ['docs/content/question-bank/**']
+  # Every day after the daily job, in case a push run was missed.
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: The Heroku game app's name
+        default: sheyyousabi-staging
+        required: true
+      dry_run:
+        description: Only report what would change
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-question-bank-${{ inputs.app || 'sheyyousabi-staging' }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The code always comes from main, whatever started the run.
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/checkout@v5
+        with:
+          ref: question-bank
+          path: bank
+          sparse-checkout: docs/content/question-bank
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@sheyyousabi/api..."
+      - name: Copy the bank into the console
+        working-directory: apps/api
+        run: |
+          reviews="$GITHUB_WORKSPACE/bank/docs/content/question-bank/review-page.json"
+          pnpm exec tsx src/scripts/sync-bank.ts \
+            "$GITHUB_WORKSPACE/bank/docs/content/question-bank" \
+            "$GITHUB_WORKSPACE/docs/content/seed-questions.csv" \
+            $( [ -f "$reviews" ] && echo --reviews "$reviews" ) \
+            ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP: ${{ inputs.app || 'sheyyousabi-staging' }}
+          PGSSLMODE: no-verify
