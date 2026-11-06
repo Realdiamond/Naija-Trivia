@@ -1,0 +1,63 @@
+name: Try the Android app
+
+# Installs an Android build from Expo on an emulator, opens it and checks that it is still running
+# 40 seconds later (scripts/android-smoke.sh). The run ends with Android's crash log and the
+# app's errors, and keeps a screenshot and the full log as the run's "android-smoke" artifact.
+# Give it the build id from expo.dev (a preview build: an .apk). Needs the EXPO_TOKEN secret.
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: The Expo build to try (its id from expo.dev; a preview .apk)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      # eas reads the app's config to find the project.
+      - run: pnpm install --frozen-lockfile --filter "@sheyyousabi/app..."
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Download the APK from Expo
+        working-directory: apps/app
+        env:
+          BUILD_ID: ${{ inputs.build_id }}
+        run: |
+          eas build:view "$BUILD_ID" --json > "$RUNNER_TEMP/build.json"
+          url=$(node -e 'const b = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(b.artifacts?.buildUrl ?? "")' "$RUNNER_TEMP/build.json")
+          if [ -z "$url" ]; then echo "That build has no file to download (still building, or failed)."; exit 1; fi
+          curl -sSfL -o "$RUNNER_TEMP/app.apk" "$url"
+          ls -l "$RUNNER_TEMP/app.apk"
+      # The emulator needs the runner's hardware virtualisation.
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash scripts/android-smoke.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/smoke"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-smoke
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: ignore

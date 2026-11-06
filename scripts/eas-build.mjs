@@ -16,8 +16,10 @@ const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const DONE = new Set(['FINISHED', 'ERRORED', 'CANCELED']);
 
+/** `eas <command> --json`; only `eas build` takes --non-interactive (build:view refuses it). */
 function eas(command) {
-  const out = execFileSync('eas', [...command, '--json', '--non-interactive'], {
+  const flags = command[0] === 'build' ? ['--json', '--non-interactive'] : ['--json'];
+  const out = execFileSync('eas', [...command, ...flags], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
     maxBuffer: 64 * 1024 * 1024,
