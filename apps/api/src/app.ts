@@ -27,6 +27,7 @@ import { supportRoutes } from './support/routes';
 import type { Pool } from './db';
 import { registerErrorHandlers } from './errors';
 import { ingestRoutes } from '@sheyyousabi/ingest';
+import { loadIpLocator, type LocateIp } from './geo/ipLocation';
 import { ServerEvents } from './events';
 import { LiveOpsStore } from './liveops/store';
 import { liveOpsRoutes } from './liveops/routes';
@@ -53,6 +54,8 @@ export interface AppDeps {
   auth: AuthProviders;
   /** Flags, kill switches and the status banner (step 2.7c). */
   liveops: LiveOpsStore;
+  /** Where an IP address is, roughly (DB-IP Lite, on this server). */
+  locateIp: LocateIp;
 }
 
 export interface BuildOptions {
@@ -67,13 +70,17 @@ export interface BuildOptions {
   partyTimings?: Partial<PartyTimings>;
   /** AdMob's verifier keys; tests sign callbacks with their own. */
   adKeys?: AdKeys;
+  /** IP locations; tests give their own, otherwise from config.geoipDir's files. */
+  locateIp?: LocateIp;
 }
 
 export async function buildApp(options: BuildOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: options.config.logLevel },
     genReqId: () => newId('req'),
-    trustProxy: true,
+    // Only the proxies in front of us (Heroku's router): request.ip is then the real client, not
+    // an address the client put in X-Forwarded-For itself (rate limits and locations use it).
+    trustProxy: (_address, hop) => hop < options.config.trustedProxies,
     bodyLimit: 64 * 1024,
   });
 
@@ -83,6 +90,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     log: app.log,
     auth: { ...createAuthProviders(options.config, app.log, options.clock.now), ...options.auth },
     liveops: new LiveOpsStore(options.pool, options.clock.now),
+    locateIp: options.locateIp ?? loadIpLocator(options.config.geoipDir, app.log),
   };
 
   const { webAppDir, webGuestDir } = options.config;
@@ -168,6 +176,8 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       analyticsKey: options.config.analyticsKey,
       now: options.clock.now,
       verifyAccess: async (token) => ({ userId: (await options.tokens.verifyAccess(token)).userId }),
+      // The state an event came from, when its address says (doc 10 §3.1).
+      geoState: (ip) => deps.locateIp(ip).state ?? '',
     });
   }
   if (webAppDir) await serveWebApp(app, webAppDir);

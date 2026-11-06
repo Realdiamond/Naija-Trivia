@@ -11,7 +11,7 @@ import { PLATFORM } from '../../config';
 import { storage } from '../../platform/storage';
 
 /** The privacy policy version the choice is given under; bump it to ask again. */
-export const POLICY_VERSION = '2026-10';
+export const POLICY_VERSION = '2026-11';
 const KEY = 'sheyyousabi.consent';
 
 interface Choice {

@@ -132,6 +132,17 @@ describe('retention and compliance (step 2.7n)', () => {
         [newId('st'), a, at],
       );
     }
+    // Where player a connected from: an address last used long ago and one used lately.
+    for (const [ip, at] of [
+      ['203.0.113.1', OLD],
+      ['203.0.113.2', RECENT],
+    ] as const) {
+      await t.pool.query(
+        `INSERT INTO user_connections (user_id, ip, country, state, first_seen_at, last_seen_at)
+         VALUES ($1, $2, 'NG', 'LA', $3, $3)`,
+        [a, ip, at],
+      );
+    }
     for (const at of [OLD, RECENT]) {
       await t.pool.query(
         `INSERT INTO practice_sets (user_id, pack_id, week, question_ids, issued_at)
@@ -173,6 +184,7 @@ describe('retention and compliance (step 2.7n)', () => {
       'integrity_flags',
       'question_reports',
       'support_tickets',
+      'player_connections',
       'consent_records',
     ]);
     for (const n of Object.values(removed!)) expect(n).toBeGreaterThanOrEqual(1);
@@ -212,6 +224,9 @@ describe('retention and compliance (step 2.7n)', () => {
       (await t.pool.query('SELECT created_at FROM integrity_flags WHERE user_id = $1', [a])).rows,
     ).toEqual([{ created_at: RECENT }]);
     expect(await exists('SELECT 1 FROM question_reports WHERE id = $1', [oldReport])).toBe(false);
+    expect(
+      (await t.pool.query('SELECT host(ip) AS ip FROM user_connections WHERE user_id = $1', [a])).rows,
+    ).toEqual([{ ip: '203.0.113.2' }]);
     expect(await exists('SELECT 1 FROM consent_records WHERE user_id = $1', [b])).toBe(false);
     expect(await exists('SELECT 1 FROM consent_records WHERE user_id = $1', [a])).toBe(true);
 
@@ -248,6 +263,7 @@ describe('retention and compliance (step 2.7n)', () => {
       'integrity_flags',
       'question_reports',
       'support_tickets',
+      'player_connections',
       'consent_records',
       'admin_audit_log',
     ]);

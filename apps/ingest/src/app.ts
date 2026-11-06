@@ -26,6 +26,8 @@ export interface IngestRouteOptions {
   verifyAccess: (token: string) => Promise<AccessIdentity>;
   analyticsKey: string;
   now?: () => number;
+  /** The Nigerian state an address is in ('' when unknown), for the events' geo_state. */
+  geoState?: (ip: string) => string;
 }
 
 export interface IngestOptions extends IngestRouteOptions {
@@ -37,7 +39,8 @@ export async function buildIngestApp(options: IngestOptions): Promise<FastifyIns
   const app = Fastify({
     logger: { level: options.logLevel ?? 'info' },
     bodyLimit: MAX_COMPRESSED_BYTES,
-    trustProxy: true,
+    // One proxy in front (Heroku's router): the last X-Forwarded-For entry is the client.
+    trustProxy: (_address, hop) => hop < 1,
   });
 
   await app.register(cors, {
@@ -94,7 +97,7 @@ export async function ingestRoutes(app: FastifyInstance, options: IngestRouteOpt
     const batch = parsed.data;
 
     const userPid = pseudonymousId(identity.userId, options.analyticsKey);
-    const { rows, rejected } = rowsFromBatch(batch, now(), { userPid });
+    const { rows, rejected } = rowsFromBatch(batch, now(), { userPid }, options.geoState?.(request.ip) ?? '');
     // Players' consent choices are expected; anything else is a client bug worth a look.
     const suspicious = rejected.filter((r) => r.reason !== 'no_consent');
     if (suspicious.length > 0) {

@@ -98,6 +98,13 @@ const POLICY: Array<{
     oldest: 'SELECT min(created_at) AS at FROM support_tickets',
   },
   {
+    rule: 'player_connections',
+    data: 'Where players connect from (IP address, country, state)',
+    keep: '180 days after the address was last used',
+    by: 'retention job',
+    oldest: 'SELECT min(last_seen_at) AS at FROM user_connections',
+  },
+  {
     rule: 'consent_records',
     data: 'Consent records',
     keep: 'The account’s life and 6 years after',

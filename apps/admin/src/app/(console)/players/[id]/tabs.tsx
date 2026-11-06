@@ -5,6 +5,7 @@
  */
 import {
   routes,
+  STATE_NAMES,
   type AdminSafetyResponse,
   type AdminDevicesResponse,
   type AdminMatchesResponse,
@@ -13,6 +14,7 @@ import {
   type AdminSessionsResponse,
   type AdminSupportTicket,
   type AdminUserSummary,
+  type HomeState,
 } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../../lib/api';
 import { BarList, DayBars } from '../../../../lib/charts';
@@ -309,6 +311,21 @@ export async function MoneyTab({ userId }: { userId: string }) {
   );
 }
 
+const COUNTRIES = new Intl.DisplayNames(['en'], { type: 'region' });
+
+/** "Nigeria · Lagos", "United Kingdom", or a dash when the address says nothing. */
+function place(country: string | null, state: string | null): string {
+  if (!country) return '–';
+  let name = country;
+  try {
+    name = COUNTRIES.of(country) ?? country;
+  } catch {
+    // An unusual code: show it as it is.
+  }
+  const stateName = state ? (STATE_NAMES[state as HomeState] ?? state) : null;
+  return stateName ? `${name} · ${stateName}` : name;
+}
+
 export async function DevicesTab({ user }: { user: AdminUserSummary }) {
   const d = await adminApi<AdminDevicesResponse>(routes.admin.userDevices(user.id));
   return (
@@ -342,6 +359,50 @@ export async function DevicesTab({ user }: { user: AdminUserSummary }) {
               </tbody>
             </table>
           )}
+        </section>
+        <section className="card" data-testid="connections">
+          <h2>Where they connect from</h2>
+          {d.connections.length === 0 ? (
+            <Empty>
+              No address recorded yet (one is noted each time they sign in or the app renews its session).
+            </Empty>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>IP address</th>
+                  <th>Place (approximate)</th>
+                  <th>Last used (WAT)</th>
+                  <th title="Other players on this address in the last 30 days. Mobile networks share addresses, so a high number on MTN, Airtel or Glo is normal.">
+                    Others here
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.connections.map((c) => (
+                  <tr key={c.ip}>
+                    <td className="mono">{c.ip}</td>
+                    <td>{place(c.country, c.state)}</td>
+                    <td>
+                      {watDateTime(c.last_seen_at)}
+                      <div className="muted small">
+                        {c.times === 1 ? 'once' : `${c.times} times`} since {watDay(c.first_seen_at)}
+                      </div>
+                    </td>
+                    <td>{c.others}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="muted small">
+            Places come from the address, so they are rough: Nigerian phone networks often show Lagos or Abuja
+            wherever the player is. IP geolocation by{' '}
+            <a href="https://db-ip.com" target="_blank" rel="noreferrer">
+              DB-IP
+            </a>
+            .
+          </p>
         </section>
         <section className="card">
           <h2>Sign-in methods</h2>

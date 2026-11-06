@@ -62,6 +62,7 @@ export async function eraseAccount(
     );
     await client.query('DELETE FROM auth_identities WHERE user_id = ANY($1)', [ids]);
     await client.query('DELETE FROM devices WHERE user_id = ANY($1)', [ids]);
+    await client.query('DELETE FROM user_connections WHERE user_id = ANY($1)', [ids]);
     await client.query('DELETE FROM refresh_tokens WHERE user_id = ANY($1)', [ids]);
     await client.query('DELETE FROM user_notes WHERE user_id = $1', [userId]);
     // What they wrote to support, and the address they gave for the answer.

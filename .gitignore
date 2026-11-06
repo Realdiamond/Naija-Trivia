@@ -25,6 +25,9 @@ apps/app/ios/
 expo-env.d.ts
 apps/app/e2e/.output/
 
+# IP location files (scripts/geoip.mjs, downloaded at build time)
+apps/api/data/geoip/
+
 # Local Redis snapshots
 dump.rdb
 

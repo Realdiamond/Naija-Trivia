@@ -42,6 +42,13 @@ const Env = z.object({
   WEB_GUEST_DIR: z.string().min(1).optional(),
   /** Serve the event intake (POST /v1/events) in this process instead of the ingest service. */
   EVENTS_IN_API: z.enum(['true', 'false']).default('false'),
+  /** DB-IP's IP location files (scripts/geoip.mjs writes them at build time); none: no location. */
+  GEOIP_DIR: z.string().min(1).default('data/geoip'),
+  /**
+   * How many proxies stand in front (Heroku's router: 1). The client's address is the entry that
+   * many from the end of X-Forwarded-For; entries before it are whatever the client sent.
+   */
+  TRUSTED_PROXIES: z.coerce.number().int().min(0).max(5).default(1),
   /** ES256 keys as PEM (PKCS#8 private, SPKI public). Generated per process outside production. */
   JWT_PRIVATE_KEY: z.string().optional(),
   JWT_PUBLIC_KEY: z.string().optional(),
@@ -141,6 +148,8 @@ export interface Config {
   webAppDir?: string;
   webGuestDir?: string;
   eventsInApi: boolean;
+  geoipDir: string;
+  trustedProxies: number;
   jwtPrivateKeyPem?: string;
   jwtPublicKeyPem?: string;
   analyticsKey: string;
@@ -218,6 +227,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webAppDir: e.WEB_APP_DIR,
     webGuestDir: e.WEB_GUEST_DIR,
     eventsInApi: e.EVENTS_IN_API === 'true',
+    geoipDir: e.GEOIP_DIR,
+    trustedProxies: e.TRUSTED_PROXIES,
     // Hosts that take one-line settings may have the PEM's line breaks as "\n".
     jwtPrivateKeyPem: e.JWT_PRIVATE_KEY?.replace(/\\n/g, '\n'),
     jwtPublicKeyPem: e.JWT_PUBLIC_KEY?.replace(/\\n/g, '\n'),

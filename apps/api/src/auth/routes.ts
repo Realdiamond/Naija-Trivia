@@ -31,6 +31,7 @@ import { ApiError, conflict, parse, unauthorized } from '../errors';
 import { eventContextFor } from '../events';
 import { newId } from '../ids';
 import { bannedError, liftEndedBan } from '../moderation/bans';
+import { noteConnection } from '../geo/connections';
 import { signInWithIdentity, type IdentityProvider } from './accounts';
 import { sessionFromHeader } from './context';
 import { emailChannel, OtpService, phoneChannel, RESEND_AFTER_SECONDS } from './otp';
@@ -92,7 +93,7 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
     return { access, refresh: token };
   }
 
-  function sendSession(
+  async function sendSession(
     reply: FastifyReply,
     platform: Platform,
     session: { access: string; refresh: string },
@@ -100,6 +101,8 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
     status = 200,
     signIn?: { is_new: boolean; merged_guest: boolean },
   ) {
+    // Every new or renewed session: where the player connects from (migration 0037).
+    await noteConnection(pool, deps.locateIp, deps.log, user.id, reply.request.ip, clock.now());
     const body: AuthResponse | SignInResponse = {
       access: session.access,
       access_expires_in: ACCESS_TTL_SECONDS,
@@ -359,7 +362,7 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
     }
     return {
       userId: result.user.id,
-      reply: sendSession(reply, platform, result.session, result.user, result.isNew ? 201 : 200, {
+      reply: await sendSession(reply, platform, result.session, result.user, result.isNew ? 201 : 200, {
         is_new: result.isNew,
         merged_guest: result.mergedGuest,
       }),
