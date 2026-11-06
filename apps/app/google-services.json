@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "396396317681",
+    "project_id": "shey-you-sabi-48282",
+    "storage_bucket": "shey-you-sabi-48282.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:396396317681:android:7f1b91b7ee4926e1f41250",
+        "android_client_info": {
+          "package_name": "ng.sheyyousabi.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCrhqyxfDgsfkrXks6VFa_Xpd4ZLDWu8tk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
