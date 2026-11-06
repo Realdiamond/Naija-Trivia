@@ -377,8 +377,35 @@ export function adminPlayer360Routes(app: FastifyInstance, deps: AppDeps, ctx: A
          FROM devices WHERE user_id = ANY($1) ORDER BY last_seen_at DESC LIMIT 20`,
       [who.ids],
     );
+    const connections = await pool.query<{
+      ip: string;
+      country: string | null;
+      state: string | null;
+      first_seen_at: Date;
+      last_seen_at: Date;
+      times: number;
+      others: number;
+    }>(
+      `SELECT host(c.ip) AS ip, c.country, c.state, c.first_seen_at, c.last_seen_at, c.times,
+              (SELECT count(DISTINCT o.user_id) FROM user_connections o
+                WHERE o.ip = c.ip AND o.last_seen_at >= $2 AND NOT (o.user_id = ANY($1)))::int AS others
+         FROM user_connections c
+        WHERE c.user_id = ANY($1)
+        ORDER BY c.last_seen_at DESC
+        LIMIT 20`,
+      [who.ids, new Date(clock.now() - 30 * DAY)],
+    );
     await viewed(admin, who.id, 'devices', request.ip);
-    return { devices: devices.rows.map((d) => ({ ...d, last_seen_at: d.last_seen_at.toISOString() })) };
+    return {
+      devices: devices.rows.map((d) => ({ ...d, last_seen_at: d.last_seen_at.toISOString() })),
+      connections: connections.rows.map((c) => ({
+        ...c,
+        country: c.country?.trim() ?? null,
+        state: c.state?.trim() ?? null,
+        first_seen_at: c.first_seen_at.toISOString(),
+        last_seen_at: c.last_seen_at.toISOString(),
+      })),
+    };
   });
 
   async function notes(id: string): Promise<AdminNotesResponse> {

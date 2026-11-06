@@ -12,6 +12,7 @@ import { DevSms } from '../src/auth/sms';
 import { createTokenService } from '../src/auth/tokens';
 import { loadConfig } from '../src/config';
 import { createPool } from '../src/db';
+import type { LocateIp } from '../src/geo/ipLocation';
 import type { AdKeys } from '../src/economy/ads';
 
 export const TEST_GOOGLE_CLIENT = 'test-client.apps.googleusercontent.com';
@@ -96,7 +97,12 @@ export class TestClock {
 
 export async function createTestApp(
   env: Record<string, string> = {},
-  overrides: { auth?: Partial<AuthProviders>; partyTimings?: Partial<PartyTimings>; adKeys?: AdKeys } = {},
+  overrides: {
+    auth?: Partial<AuthProviders>;
+    partyTimings?: Partial<PartyTimings>;
+    adKeys?: AdKeys;
+    locateIp?: LocateIp;
+  } = {},
 ) {
   const clock = new TestClock();
   const config = loadConfig({
@@ -133,6 +139,7 @@ export async function createTestApp(
     auth,
     partyTimings: overrides.partyTimings,
     adKeys: overrides.adKeys,
+    locateIp: overrides.locateIp,
   });
   await app.ready();
   return {

@@ -668,6 +668,22 @@ export const AdminDevicesResponse = z.object({
       last_seen_at: z.iso.datetime(),
     }),
   ),
+  /**
+   * Where they connect from, most recent first: each IP address with its country and, for a
+   * Nigerian address, the state (DB-IP Lite: approximate). `others` counts other players seen on
+   * the same address in the last 30 days (mobile networks share addresses, so it can be high).
+   */
+  connections: z.array(
+    z.object({
+      ip: z.string(),
+      country: z.string().length(2).nullable(),
+      state: z.string().length(2).nullable(),
+      first_seen_at: z.iso.datetime(),
+      last_seen_at: z.iso.datetime(),
+      times: z.number().int().positive(),
+      others: z.number().int().min(0),
+    }),
+  ),
 });
 export type AdminDevicesResponse = z.infer<typeof AdminDevicesResponse>;
 

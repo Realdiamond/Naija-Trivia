@@ -23,6 +23,8 @@ const plans = {
   game: {
     build: [
       ['pnpm', ['--filter', '@sheyyousabi/api', 'build']],
+      // DB-IP's IP location files (where players connect from); the build goes on without them.
+      ['node', ['scripts/geoip.mjs', 'apps/api/data/geoip']],
       // The web app talks to its own origin, so its API and event URLs are empty.
       [
         'pnpm',
