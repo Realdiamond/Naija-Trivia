@@ -79,10 +79,12 @@ export const AdminBankItem = z.object({
 export type AdminBankItem = z.infer<typeof AdminBankItem>;
 
 export const AdminBankListResponse = z.object({
+  /** The category shown: the one asked for, or the first one this staff member works on. */
+  category: CategoryId,
   items: z.array(AdminBankItem),
   /** How many match the filters; `items` is the first `limit` of them. */
   matching: z.number().int(),
-  /** Each category's questions, and how many have each decision (for the tabs and the filters). */
+  /** The categories this staff member works on, with how many questions have each decision. */
   categories: z.array(
     z.object({
       id: CategoryId,

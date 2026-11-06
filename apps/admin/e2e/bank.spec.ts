@@ -28,14 +28,14 @@ function api(args: string[]) {
 
 const addStaff = (email: string, roles: string) => api(['admin:add', email, `E2E ${roles}`, roles]);
 
-/** Three food questions under their own ids, synced in with one decision from the old review page. */
-function syncBank(prefix: string) {
+/** Three questions under their own ids, synced in with one decision from the old review page. */
+function syncBank(prefix: string, category = 'food') {
   const dir = mkdtempSync(path.join(tmpdir(), 'bank-'));
   const header =
     'id,category,subcategory,type,difficulty,question,option_a,option_b,option_c,option_d,correct_option,fact,family_safe,valid_until,region_tag,status,source_url,source_title,added_on,review_status,reviewer,review_notes';
   const row = (i: number) =>
-    `${prefix}-000${i},food,soups,mcq4,2,Which soup did the e2e kitchen ${prefix} cook on day ${i}?,Egusi,Ogbono,Banga,Afang,a,Egusi soup is thickened with ground melon seeds.,true,,SS,draft,https://example.com/egusi-${i},Example ${i},2026-11-06,to check,,`;
-  writeFileSync(path.join(dir, 'food.csv'), [header, row(1), row(2), row(3)].join('\n'));
+    `${prefix}-000${i},${category},soups,mcq4,2,Which soup did the e2e kitchen ${prefix} cook on day ${i}?,Egusi,Ogbono,Banga,Afang,a,Egusi soup is thickened with ground melon seeds.,true,,SS,draft,https://example.com/egusi-${i},Example ${i},2026-11-06,to check,,`;
+  writeFileSync(path.join(dir, `${category}.csv`), [header, row(1), row(2), row(3)].join('\n'));
   const reviews = path.join(dir, 'review-page.json');
   writeFileSync(reviews, JSON.stringify({ [`${prefix}-0003`]: { decision: 'fix', notes: 'Check day 3.' } }));
   api(['exec', 'tsx', 'src/scripts/sync-bank.ts', dir, '--reviews', reviews]);
@@ -125,4 +125,39 @@ test('the question bank: decisions are shared, and only approved questions go in
   await page.goto(`/questions?status=all&q=${prefix}`);
   await expect(page.getByTestId('question-list').locator('.qcard')).toHaveCount(2);
   await expect(page.getByTestId(`qcard-${q1}`)).toContainText('Live');
+});
+
+test('an owner gives a fact-checker Sport only, and they see Sport only', async ({ page }) => {
+  const n = randomInt(1e6);
+  const owner = `e2e-bank-owner-${n}@sheyyousabi.app`;
+  const checker = `e2e-bank-sport-${n}@sheyyousabi.app`;
+  addStaff(owner, 'owner');
+  addStaff(checker, 'fact_checker');
+  syncBank(`E2S${n}`, 'sport');
+
+  await signIn(page, owner);
+  await page.goto('/staff');
+  const card = page.getByTestId(`staff-${checker}`);
+  await expect(card).toContainText('All categories');
+  await card.getByText('Change categories').click();
+  await card.locator('input[name="categories_mode"][value="some"]').check();
+  await card.locator('input[name="category"][value="sport"]').check();
+  await card.getByRole('button', { name: 'Save categories' }).click();
+  await expect(card.locator('[data-testid^="categories-adm_"]')).toHaveText('Sport');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  await signIn(page, checker);
+  // Asking for another category still lands on theirs.
+  await page.goto('/bank?cat=food');
+  await expect(page.locator('[data-testid^="bank-tab-"]')).toHaveCount(1);
+  await expect(page.getByTestId('bank-tab-sport')).toHaveAttribute('aria-current', 'page');
+  await page.goto(`/bank?show=all&q=E2S${n}`);
+  await expect(page.locator('.bank-card')).toHaveCount(3);
+  await expect(page.getByTestId(`bank-approved-E2S${n}-0001`)).toBeEnabled();
+  // Every filter is still there for their category.
+  for (const f of ['todo', 'approved', 'fix', 'rejected', 'all'])
+    await expect(page.getByTestId(`bank-show-${f}`)).toBeVisible();
+
+  await page.goto('/questions?status=live');
+  await expect(page.locator('.cat-chips a')).toHaveText(['All my categories', 'Sport']);
 });

@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { UserStatus } from './auth';
 import { Platform } from './common';
+import { CategoryId } from './content';
 import { AgeBand, Tier } from './profile';
 
 /** Doc 18 §3. Roles combine; anything not granted is denied. */
@@ -99,6 +100,8 @@ export const AdminProfile = z.object({
   name: z.string(),
   roles: z.array(AdminRole),
   permissions: z.array(AdminPermission),
+  /** The question categories they work on (Questions, Question bank, import, reports); null is all. */
+  categories: z.array(CategoryId).nullable(),
 });
 export type AdminProfile = z.infer<typeof AdminProfile>;
 
@@ -291,13 +294,27 @@ export const AdminStaffMember = z.object({
   last_login_at: z.iso.datetime().nullable(),
   created_at: z.iso.datetime(),
   grants: z.array(AdminRoleGrant),
+  /** The question categories they work on; null is all. */
+  categories: z.array(CategoryId).nullable(),
 });
 export type AdminStaffMember = z.infer<typeof AdminStaffMember>;
 
 export const AdminStaffResponse = z.object({ staff: z.array(AdminStaffMember) });
 export type AdminStaffResponse = z.infer<typeof AdminStaffResponse>;
 
-export const AdminAddStaff = z.object({ email: z.email(), name: z.string().trim().min(1).max(100) }).strict();
+/** Null or left out: every category. */
+const StaffCategories = z.array(CategoryId).min(1).max(6).nullable();
+
+export const AdminAddStaff = z
+  .object({
+    email: z.email(),
+    name: z.string().trim().min(1).max(100),
+    categories: StaffCategories.optional(),
+  })
+  .strict();
+
+/** Which question categories a staff member works on; null is all of them. */
+export const AdminSetStaffCategories = z.object({ categories: StaffCategories }).strict();
 export const AdminGrantRole = z
   .object({
     role: AdminRole,

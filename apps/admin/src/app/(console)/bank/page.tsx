@@ -45,10 +45,12 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
   const query = new URLSearchParams({ category: cat, show, set, limit: String(limit) });
   if (q) query.set('q', q);
   const page = await adminApi<AdminBankListResponse>(`/admin/bank?${query}`);
+  // Someone who works on some categories only gets one of theirs, whatever the link said.
+  const shown = page.category;
 
   const link = (over: Partial<Search>) => {
     const params = new URLSearchParams();
-    const next: Search = { cat, show, set, q, ...over };
+    const next: Search = { cat: shown, show, set, q, ...over };
     for (const [k, v] of Object.entries(next)) {
       if (
         !v ||
@@ -67,7 +69,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
   const done = approved + fix + rejected;
   const pct = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   const left = page.matching - page.items.length;
-  const here = page.categories.find((c) => c.id === cat);
+  const here = page.categories.find((c) => c.id === shown);
   // The filter buttons' counts, for this category.
   const counts: Record<BankShow, number> = {
     todo: here ? here.total - here.reviewed : 0,
@@ -105,7 +107,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
           <Link
             key={c.id}
             href={link({ cat: c.id, limit: undefined })}
-            aria-current={c.id === cat ? 'page' : undefined}
+            aria-current={c.id === shown ? 'page' : undefined}
             data-testid={`bank-tab-${c.id}`}
           >
             {CATEGORY_NAME[c.id] ?? c.id}{' '}
@@ -143,7 +145,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
           ))}
         </nav>
         <form action="/bank" className="bank-search" role="search">
-          <input type="hidden" name="cat" value={cat} />
+          <input type="hidden" name="cat" value={shown} />
           {show !== 'todo' ? <input type="hidden" name="show" value={show} /> : null}
           {set !== 'all' ? <input type="hidden" name="set" value={set} /> : null}
           <input

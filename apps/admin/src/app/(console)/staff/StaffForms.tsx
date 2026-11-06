@@ -2,15 +2,101 @@
 import { useTransition, useState } from 'react';
 import { useForm } from '../../../lib/useForm';
 import { AdminRole, PRIVILEGED_ROLES } from '@sheyyousabi/shared-types';
+import { CATEGORY_NAME } from '../../../lib/content';
 import { ROLE_INFO } from '../../../lib/roles';
 import { useToast } from '../../../lib/toast';
-import { addStaff, approveRole, grantRole, revokeRole, type StaffState } from './actions';
+import { addStaff, approveRole, grantRole, revokeRole, setCategories, type StaffState } from './actions';
 
 const initial: StaffState = { message: null, error: false };
 
 function Message({ state }: { state: StaffState }) {
   if (!state.message) return null;
   return <p className={state.error ? 'error' : 'ok'}>{state.message}</p>;
+}
+
+const CATEGORIES = ['slang', 'nollywood', 'music', 'food', 'mixed', 'sport'] as const;
+
+/**
+ * Which question categories someone works on: all of them, or only the ones ticked. It limits the
+ * Questions and Question bank pages, the import and the reports; their other work doesn't change.
+ */
+function CategoryPicker({ current, testid }: { current: string[] | null; testid: string }) {
+  const [some, setSome] = useState(current !== null);
+  return (
+    <fieldset className="cat-picker" data-testid={testid}>
+      <legend>Question categories they work on</legend>
+      <div className="cat-picker-mode">
+        <label className="pick">
+          <input
+            type="radio"
+            name="categories_mode"
+            value="all"
+            checked={!some}
+            onChange={() => setSome(false)}
+          />
+          All categories
+        </label>
+        <label className="pick">
+          <input
+            type="radio"
+            name="categories_mode"
+            value="some"
+            checked={some}
+            onChange={() => setSome(true)}
+            data-testid={`${testid}-some`}
+          />
+          Only some
+        </label>
+      </div>
+      {some ? (
+        <div className="cat-picker-list">
+          {CATEGORIES.map((c) => (
+            <label key={c} className="pick">
+              <input
+                type="checkbox"
+                name="category"
+                value={c}
+                defaultChecked={current?.includes(c) ?? false}
+                data-testid={`${testid}-${c}`}
+              />
+              {CATEGORY_NAME[c]}
+            </label>
+          ))}
+        </div>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** "Works on: Sport, Music", with the picker folded under "Change". */
+export function CategoriesForm({ id, current }: { id: string; current: string[] | null }) {
+  const { state, pending, form } = useForm(setCategories, initial);
+  return (
+    <div className="stack">
+      <h3 className="small-heading">Question categories</h3>
+      <p className="small" data-testid={`categories-${id}`}>
+        {current ? current.map((c) => CATEGORY_NAME[c] ?? c).join(', ') : 'All categories'}
+      </p>
+      <details className="grant">
+        <summary data-testid={`categories-change-${id}`}>Change categories</summary>
+        <form {...form} className="stack grant-form">
+          <input type="hidden" name="id" value={id} />
+          <CategoryPicker current={current} testid={`cat-${id}`} />
+          <div className="row">
+            <button
+              className="primary"
+              type="submit"
+              disabled={pending}
+              data-testid={`categories-save-${id}`}
+            >
+              Save categories
+            </button>
+          </div>
+          <Message state={state} />
+        </form>
+      </details>
+    </div>
+  );
 }
 
 export function AddStaffForm() {
@@ -25,6 +111,7 @@ export function AddStaffForm() {
         Name
         <input name="name" required maxLength={100} />
       </label>
+      <CategoryPicker current={null} testid="add-categories" />
       <button className="primary" type="submit" disabled={pending}>
         Add to staff
       </button>

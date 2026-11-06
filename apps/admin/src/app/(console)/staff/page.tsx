@@ -7,7 +7,7 @@ import { PRIVILEGED_ROLES } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 import { watDateTime } from '../../../lib/format';
 import { ROLE_INFO } from '../../../lib/roles';
-import { AddStaffForm, GrantActions, GrantRoleForm } from './StaffForms';
+import { AddStaffForm, CategoriesForm, GrantActions, GrantRoleForm } from './StaffForms';
 
 export default async function Staff() {
   let data: AdminStaffResponse;
@@ -83,6 +83,7 @@ export default async function Staff() {
             ))}
           </div>
           <GrantRoleForm id={member.id} has={member.grants.map((g) => g.role)} />
+          <CategoriesForm id={member.id} current={member.categories} />
         </section>
       ))}
     </>

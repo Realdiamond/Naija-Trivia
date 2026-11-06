@@ -30,7 +30,7 @@ import { ApiError, notFound } from '../errors';
 import { QuestionBank, inputOf, loadQuestionRowsByRef, type QuestionRow } from './bank';
 import { importQuestions } from './import';
 import { editedInput, reviewedRow, toCsv, type Review } from './reviewEdits';
-import type { Actor } from './workflow';
+import { inCategories, type Actor } from './workflow';
 
 export interface BankActor extends Actor {
   name: string;
@@ -233,13 +233,16 @@ export class BankReviews {
     this.questions = new QuestionBank(deps);
   }
 
-  private async load(ref?: string): Promise<{ stored: Stored[]; games: Map<string, QuestionRow> }> {
+  /** The bank's questions this staff member works on (their categories), with the game's copies. */
+  private async load(
+    actor: Actor,
+    ref?: string,
+  ): Promise<{ stored: Stored[]; games: Map<string, QuestionRow> }> {
     const stored = (
       await this.deps.pool.query<Stored>(
-        ref
-          ? `${SELECT} WHERE b.ref = $1 AND b.removed_at IS NULL`
-          : `${SELECT} WHERE b.removed_at IS NULL ORDER BY b.ref`,
-        ref ? [ref] : [],
+        `${SELECT} WHERE b.removed_at IS NULL AND ($1::text[] IS NULL OR b.category_id = ANY($1))
+           AND ($2::text IS NULL OR b.ref = $2) ORDER BY b.ref`,
+        [actor.categories ?? null, ref ?? null],
       )
     ).rows;
     return {
@@ -252,9 +255,12 @@ export class BankReviews {
   }
 
   async list(query: z.output<typeof AdminBankListQuery>, actor: Actor): Promise<AdminBankListResponse> {
-    const { stored, games } = await this.load();
+    const { stored, games } = await this.load(actor);
     const items = stored.map((s) => toItem(s, games.get(s.ref)));
-    const matching = items.filter((i) => matches(i, query));
+    const allowed = CATEGORY_ORDER.filter((c) => inCategories(actor, c));
+    // Someone who works on Sport only lands on Sport, whatever the link asked for.
+    const category = allowed.includes(query.category) ? query.category : (allowed[0] ?? query.category);
+    const matching = items.filter((i) => matches(i, { ...query, category }));
     const count = (d: BankDecision) => items.filter((i) => i.review?.decision === d).length;
     const waiting = { add: 0, change: 0 };
     for (const s of stored) {
@@ -266,9 +272,10 @@ export class BankReviews {
       'SELECT max(seen_at) AS at FROM bank_questions',
     );
     return {
+      category,
       items: matching.slice(0, query.limit),
       matching: matching.length,
-      categories: CATEGORY_ORDER.map((id) => {
+      categories: allowed.map((id) => {
         const inCategory = items.filter((i) => i.category_id === id);
         const with_ = (d: BankDecision) => inCategory.filter((i) => i.review?.decision === d).length;
         return {
@@ -294,8 +301,8 @@ export class BankReviews {
     };
   }
 
-  async item(ref: string): Promise<AdminBankItem> {
-    const { stored, games } = await this.load(ref);
+  async item(ref: string, actor: Actor): Promise<AdminBankItem> {
+    const { stored, games } = await this.load(actor, ref);
     const s = stored[0];
     if (!s) throw notFound('There is no question with this id in the bank.');
     return toItem(s, games.get(s.ref));
@@ -308,7 +315,7 @@ export class BankReviews {
     actor: BankActor,
     ip: string | null,
   ): Promise<AdminBankItem> {
-    const { stored, games } = await this.load(ref);
+    const { stored, games } = await this.load(actor, ref);
     const s = stored[0];
     if (!s) throw notFound('There is no question with this id in the bank.');
     const game = games.get(ref);
@@ -354,14 +361,15 @@ export class BankReviews {
       after: { decision, edits, note },
       ip,
     });
-    return this.item(ref);
+    return this.item(ref, actor);
   }
 
   /** "Add to the game": everything decided since the last time, in one go. */
   async send(actor: BankActor, ip: string | null, dryRun: boolean): Promise<AdminBankSendResponse> {
     if (!actor.permissions.includes('content.publish'))
       throw forbidden('Only an editor can add questions to the game.');
-    const { stored, games } = await this.load();
+    // An editor who works on some categories adds only those.
+    const { stored, games } = await this.load(actor);
     const result: AdminBankSendResponse = {
       dry_run: dryRun,
       added: 0,
