@@ -65,7 +65,7 @@ export default function Leaderboards() {
   return (
     <Screen back backTo="/home" contentStyle={styles.content}>
       <View style={styles.header}>
-        <Text variant="title" accessibilityRole="header" style={styles.title}>
+        <Text variant="title" accessibilityRole="header">
           {t('lb.title')}
         </Text>
         <Text variant="label" color={colors.inkSoft}>
@@ -215,8 +215,14 @@ function Segments({
 const styles = StyleSheet.create({
   emptyBox: { gap: 12 },
   content: { gap: 14, paddingBottom: 24 },
-  header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
-  title: { flexShrink: 1 },
+  // "Resets Monday" moves under the title when both do not fit, so the title never breaks mid-word.
+  header: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    columnGap: 12,
+  },
   segments: {
     flexDirection: 'row',
     padding: 5,
