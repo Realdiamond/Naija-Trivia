@@ -40,6 +40,7 @@ export function FriendCode() {
       </Text>
       <Button
         label={t('duel.whatsapp')}
+        icon="whatsapp"
         onPress={() => {
           trackEvent('invite_shared', { channel: 'whatsapp', context: 'profile' });
           void Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`);

@@ -22,6 +22,8 @@ interface Props {
   onPress?: () => void;
   variant?: Variant;
   icon?: IconName;
+  /** The icon's own colour, e.g. a brand logo's; otherwise it matches the label. */
+  iconColor?: string;
   /** Icon after the label, like the arrow on "Start playing". */
   trailingIcon?: IconName;
   loading?: boolean;
@@ -38,6 +40,7 @@ export function Button({
   onPress,
   variant = 'primary',
   icon,
+  iconColor,
   trailingIcon,
   loading = false,
   disabled = false,
@@ -71,7 +74,7 @@ export function Button({
         <ActivityIndicator color={fg} />
       ) : (
         <View style={styles.row}>
-          {icon ? <Icon name={icon} color={fg} size={22} /> : null}
+          {icon ? <Icon name={icon} color={iconColor ?? fg} size={22} /> : null}
           <Text
             style={[
               styles.label,
