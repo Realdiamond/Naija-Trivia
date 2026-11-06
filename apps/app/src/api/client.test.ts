@@ -22,7 +22,7 @@ interface Call {
 }
 
 /** A fake API: `routes` answers by "METHOD /path"; every call is recorded. */
-function setup(options: { inBody?: boolean; stored?: string | null } = {}) {
+function setup(options: { inBody?: boolean; stored?: string | null; slowStore?: boolean } = {}) {
   const calls: Call[] = [];
   const routes = new Map<string, (call: Call) => Response>();
   const store = { value: options.stored ?? null };
@@ -30,6 +30,8 @@ function setup(options: { inBody?: boolean; stored?: string | null } = {}) {
     inBody: options.inBody ?? true,
     get: async () => store.value,
     set: async (token) => {
+      // A phone's secure storage takes a moment to write.
+      if (options.slowStore) await new Promise((resolve) => setTimeout(resolve, 20));
       if (token) store.value = token;
     },
     clear: async () => {
@@ -93,6 +95,28 @@ describe('ApiClient', () => {
       'x-requested-with': 'sheyyousabi',
     });
     expect(t.calls[1]?.headers['content-type']).toBeUndefined();
+  });
+
+  it('a sign-in is finished when it returns: the session is kept and known, even with slow storage', async () => {
+    const t = setup({ slowStore: true });
+    const signedIn = (access: string) => ({
+      ...auth(access, `refresh-${access}-xxxxxxxxxxxxxx`),
+      user: { ...user, status: 'active' as const, username: 'tunde' },
+      is_new: false,
+      merged_guest: false,
+    });
+    t.routes.set('POST /v1/auth/google', () => json(200, signedIn('google')));
+    t.routes.set('POST /v1/auth/otp/verify', () => json(200, signedIn('phone')));
+    t.routes.set('POST /v1/auth/email/verify', () => json(200, signedIn('email')));
+
+    // The app goes straight to Home after these: Home must already see the player signed in.
+    await t.client.signInWithGoogle('id-token');
+    expect(t.sessions.at(-1)?.access).toBe('google');
+    expect(t.store.value).toBe('refresh-google-xxxxxxxxxxxxxx');
+    await t.client.verifyPhoneCode('req-1', '123456');
+    expect(t.sessions.at(-1)?.access).toBe('phone');
+    await t.client.verifyEmailCode('req-2', '123456');
+    expect(t.sessions.at(-1)?.access).toBe('email');
   });
 
   it('renews an expired access token once and retries the request', async () => {
