@@ -94,7 +94,11 @@ export async function reportQuestion(
 }
 
 /** Questions with open reports: suspended ones first, then the most reported. */
-export async function reportQueue(pool: Pool): Promise<AdminReportsResponse> {
+export async function reportQueue(
+  pool: Pool,
+  /** Staff given some categories only see those questions' reports; null is all. */
+  categories: readonly string[] | null = null,
+): Promise<AdminReportsResponse> {
   const groups = await pool.query<{
     question_id: string;
     external_ref: string | null;
@@ -122,10 +126,11 @@ export async function reportQueue(pool: Pool): Promise<AdminReportsResponse> {
        FROM question_reports r
        JOIN questions q ON q.id = r.question_id
        LEFT JOIN question_stats s ON s.question_id = q.id
-      WHERE r.resolution IS NULL
+      WHERE r.resolution IS NULL AND ($1::text[] IS NULL OR q.category_id = ANY($1))
       GROUP BY r.question_id, q.id, s.plays
       ORDER BY (q.status = 'suspended') DESC, count(*) DESC, max(r.created_at) DESC
       LIMIT 100`,
+    [categories],
   );
   return {
     groups: groups.rows.map((g): AdminReportGroup => ({
@@ -160,11 +165,14 @@ export async function resolveReports(
     actor: string;
     ip: string | null;
     now: number;
+    /** The staff member's categories; a question outside them is not theirs to close. */
+    categories?: readonly string[] | null;
   },
 ): Promise<number> {
   return withTransaction(pool, async (client) => {
     const row = await loadQuestionRow(client, input.questionId, true);
-    if (!row) throw notFound('There is no question with this id.');
+    if (!row || (input.categories && !input.categories.includes(row.category_id)))
+      throw notFound('There is no question with this id.');
     const closed = await client.query(
       `UPDATE question_reports SET resolution = $2, resolved_by = $3, resolved_at = $4
         WHERE question_id = $1 AND resolution IS NULL`,

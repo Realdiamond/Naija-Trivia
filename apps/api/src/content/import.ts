@@ -63,6 +63,8 @@ export interface ImportOptions {
   actor: string;
   ip: string | null;
   now: number;
+  /** The importer's categories: rows in any other category are left out. Null or left out is all. */
+  categories?: readonly string[] | null;
 }
 
 function invalidFile(detail: string): ApiError {
@@ -173,6 +175,10 @@ export async function importQuestions(
     const input = toInput(row);
     if (typeof input === 'string') {
       result.errors.push(problem(input));
+      continue;
+    }
+    if (options.categories && !options.categories.includes(input.category_id)) {
+      result.errors.push(problem(`You work on ${options.categories.join(', ')} questions only.`));
       continue;
     }
     const checks = checkQuestion(draftOf(input), { forReview: true });

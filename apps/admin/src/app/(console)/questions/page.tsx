@@ -77,17 +77,22 @@ export default async function Questions({ searchParams }: { searchParams: Promis
 
       <nav className="cat-chips" aria-label="Category">
         <Link href={link({ category: '', cursor: undefined })} aria-current={!category ? 'page' : undefined}>
-          All categories
+          {me.categories ? 'All my categories' : 'All categories'}
         </Link>
-        {Object.entries(CATEGORY_NAME).map(([value, name]) => (
-          <Link
-            key={value}
-            href={link({ category: value, cursor: undefined })}
-            aria-current={category === value ? 'page' : undefined}
-          >
-            {name}
-          </Link>
-        ))}
+        {/* Staff given some categories only see those (the Staff page sets them). */}
+        {Object.entries(CATEGORY_NAME)
+          .filter(
+            ([value]) => !me.categories || me.categories.includes(value as (typeof me.categories)[number]),
+          )
+          .map(([value, name]) => (
+            <Link
+              key={value}
+              href={link({ category: value, cursor: undefined })}
+              aria-current={category === value ? 'page' : undefined}
+            >
+              {name}
+            </Link>
+          ))}
       </nav>
 
       <form action="/questions" className="inline" role="search">

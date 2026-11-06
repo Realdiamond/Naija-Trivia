@@ -19,11 +19,35 @@ async function run(work: () => Promise<unknown>, done: string): Promise<StaffSta
   return { message: done, error: false };
 }
 
+/** The category picker's choice: null for every category, or the ticked ones. */
+function categoriesFrom(form: FormData): string[] | null {
+  if (form.get('categories_mode') !== 'some') return null;
+  return form.getAll('category').map(String);
+}
+
 export async function addStaff(_state: StaffState, form: FormData): Promise<StaffState> {
   const email = String(form.get('email') ?? '');
+  const categories = categoriesFrom(form);
+  if (categories && categories.length === 0) return { message: 'Tick at least one category.', error: true };
   return run(
-    () => adminApi('/admin/staff', { method: 'POST', body: { email, name: String(form.get('name') ?? '') } }),
+    () =>
+      adminApi('/admin/staff', {
+        method: 'POST',
+        body: { email, name: String(form.get('name') ?? ''), categories },
+      }),
     `${email} added. Grant them a role next.`,
+  );
+}
+
+/** Which question categories someone works on (Questions, Question bank, import, reports). */
+export async function setCategories(_state: StaffState, form: FormData): Promise<StaffState> {
+  const id = String(form.get('id') ?? '');
+  const categories = categoriesFrom(form);
+  if (categories && categories.length === 0) return { message: 'Tick at least one category.', error: true };
+  return run(
+    () =>
+      adminApi(`/admin/staff/${encodeURIComponent(id)}/categories`, { method: 'PUT', body: { categories } }),
+    categories ? 'Categories saved.' : 'They work on every category now.',
   );
 }
 

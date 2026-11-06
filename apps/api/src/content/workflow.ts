@@ -32,16 +32,25 @@ export const CHECKED_ACTIONS: readonly QuestionAction[] = ['submit', 'approve', 
 export interface Actor {
   id: string;
   permissions: readonly AdminPermission[];
+  /** The question categories they work on; null or left out is all of them. */
+  categories?: readonly string[] | null;
 }
 
 export interface QuestionState {
   status: QuestionStatus;
   author_id: string | null;
+  category_id: string;
 }
 
-/** Writers without review rights work on their own questions only. */
+/** Staff given some categories only work on those (the Staff page sets them). */
+export function inCategories(actor: Actor, category: string): boolean {
+  return !actor.categories || actor.categories.includes(category);
+}
+
+/** Writers without review rights work on their own questions only, and everyone on their categories. */
 export function canSee(actor: Actor, q: QuestionState): boolean {
   if (!actor.permissions.includes('content.view')) return false;
+  if (!inCategories(actor, q.category_id)) return false;
   return actor.permissions.includes('content.review') || q.author_id === actor.id;
 }
 

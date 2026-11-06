@@ -143,11 +143,50 @@ h2 {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   font-size: 14px;
+  min-width: 0;
 }
 .who form {
   margin: 0;
+}
+.who-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.who-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who-roles {
+  color: #b8c4bd;
+}
+.who-out {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid #9aa79f;
+  background: transparent;
+  color: #fff;
+}
+.who-out:hover {
+  background: #22332a;
+}
+/* The phone's search button and its drop-down box; hidden on wide screens. */
+.m-search {
+  display: none;
 }
 .shell {
   display: grid;
@@ -778,6 +817,201 @@ textarea {
 .confirm p {
   margin: 0;
 }
+/* The Question bank page: the old review page's progress bar, filters and decision buttons. */
+.bank-meter {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--border);
+}
+.bank-meter i {
+  display: block;
+  height: 100%;
+}
+.bank-meter .m-approved {
+  background: var(--primary);
+}
+.bank-meter .m-fix {
+  background: var(--accent);
+}
+.bank-meter .m-rejected {
+  background: var(--wrong);
+}
+.cat-chips a small {
+  font-weight: 700;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.bank-intro {
+  margin: 0;
+}
+/* The filters: full-width rows of equal buttons, each with its count, as on the review page. */
+.bank-filters {
+  display: grid;
+  gap: 10px;
+  max-width: 720px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border: 2px solid var(--border-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.seg a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 6px 2px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+.seg a + a {
+  border-left: 1px solid var(--border);
+}
+.seg a small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.seg a[aria-current='page'] {
+  background: var(--primary);
+  color: #fff;
+}
+.seg a[aria-current='page'] small {
+  color: inherit;
+  opacity: 0.9;
+}
+.bank-search {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.bank-search input {
+  flex: 1;
+  min-width: 0;
+}
+.bank-send {
+  display: grid;
+  gap: 10px;
+  border-color: #b9dfc9;
+  background: var(--primary-tint);
+}
+.bank-send p {
+  margin: 0;
+}
+.chip.live {
+  background: var(--primary-tint);
+  border-color: #b9dfc9;
+  color: var(--primary-ink);
+}
+.bank-card.d-approved {
+  border-color: #7cc5a0;
+}
+.bank-card.d-fix {
+  border-color: #f2c48d;
+}
+.bank-card.d-rejected {
+  border-color: #f0b8b9;
+  opacity: 0.9;
+}
+.pill.d-approved {
+  background: var(--primary-tint);
+  color: var(--primary-ink);
+}
+.pill.d-fix {
+  background: #fff1e0;
+  color: #9a4d00;
+}
+.pill.d-rejected {
+  background: var(--wrong-tint);
+  color: var(--wrong);
+}
+.bank-was {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: line-through;
+  overflow-wrap: anywhere;
+}
+.bank-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.bank-edited,
+.bank-warn {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #9a4d00;
+}
+.bank-waiting {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--primary-ink);
+}
+.bank-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.bank-act {
+  padding: 10px 4px;
+}
+.bank-act.a-approved[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.bank-act.a-fix[aria-pressed='true'] {
+  background: #b85c00;
+  border-color: #b85c00;
+  color: #fff;
+}
+.bank-act.a-rejected[aria-pressed='true'] {
+  background: var(--wrong);
+  border-color: var(--wrong);
+  color: #fff;
+}
+.bank-edit summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--primary-ink);
+}
+.bank-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.bank-form input,
+.bank-form textarea {
+  width: 100%;
+}
+.bank-more {
+  justify-self: center;
+  align-self: center;
+  margin: 4px auto 24px;
+}
 /* Says what an action did, and stays when its card leaves the tab. */
 .toast {
   position: fixed;
@@ -1059,15 +1293,84 @@ fieldset.choices label {
 /* On a phone (doc 18 §17: Overview and Live usable on a phone): one column, and the sidebar is a
    drawer behind the Menu button. */
 @media (max-width: 760px) {
+  /* One slim row: the name, then search, who is signed in and sign out as round buttons. */
   .topbar {
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 10px 16px;
+    position: relative;
+    gap: 8px;
+    padding: 8px 12px 8px 16px;
+  }
+  .brand {
+    font-size: 17px;
   }
   .search {
-    order: 3;
-    flex-basis: 100%;
-    max-width: none;
+    display: none;
+  }
+  .m-search {
+    display: block;
+    margin-left: auto;
+  }
+  .m-search summary {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    list-style: none;
+    cursor: pointer;
+    color: #fff;
+  }
+  .m-search summary::-webkit-details-marker {
+    display: none;
+  }
+  .m-search[open] summary {
+    background: #22332a;
+  }
+  .m-search-box {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 30;
+    display: flex;
+    gap: 8px;
+    padding: 10px 16px 12px;
+    background: var(--night);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.18);
+  }
+  .m-search-box input {
+    flex: 1;
+    min-width: 0;
+    border-color: #9aa79f;
+    background: #22332a;
+    color: #fff;
+  }
+  .m-search-box input::placeholder {
+    color: #9aa79f;
+  }
+  .m-search + .who {
+    margin-left: 0;
+  }
+  .who {
+    gap: 4px;
+  }
+  .who-text {
+    /* Read by screen readers and kept for the title; the badge says who it is. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .who-out {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+  }
+  .who-out-text {
+    display: none;
   }
   .shell {
     grid-template-columns: minmax(0, 1fr);
@@ -1354,6 +1657,31 @@ details.grant summary {
     width: 22px;
     height: 22px;
   }
+}
+/* The Staff page's "Question categories they work on". */
+.cat-picker {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.cat-picker legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.cat-picker-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cat-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
 }
 /* The right-answer pick beside each option: a 44 px box with a visible word, not a bare radio. */
 .pick {

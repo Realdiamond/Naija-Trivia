@@ -33,6 +33,7 @@ import {
   canEdit,
   canSee,
   CHECKED_ACTIONS,
+  inCategories,
   refusal,
   TRANSITIONS,
   type Actor,
@@ -131,12 +132,31 @@ const DONE: Record<QuestionAction, string> = {
 
 const notAllowed = (detail: string) => new ApiError(403, ErrorCode.forbidden, 'Not allowed', detail);
 
+/** Someone given some categories only can't move a question into another one. */
+function assertCategory(actor: Actor, category: string): void {
+  if (!inCategories(actor, category))
+    throw notAllowed(`You work on ${actor.categories!.join(', ')} questions only.`);
+}
+
 export async function loadQuestionRow(db: Db, id: string, forUpdate = false): Promise<QuestionRow | null> {
   const result = await db.query<QuestionRow>(
     `SELECT ${COLUMNS} FROM questions WHERE id = $1${forUpdate ? ' FOR UPDATE' : ''}`,
     [id],
   );
   return result.rows[0] ?? null;
+}
+
+/** The game's copies of these question-bank ids (external_ref), by id. */
+export async function loadQuestionRowsByRef(
+  db: Db,
+  refs: readonly string[],
+): Promise<Map<string, QuestionRow>> {
+  if (refs.length === 0) return new Map();
+  const result = await db.query<QuestionRow>(
+    `SELECT ${COLUMNS} FROM questions WHERE external_ref = ANY($1)`,
+    [refs],
+  );
+  return new Map(result.rows.map((r) => [r.external_ref!, r]));
 }
 
 export async function addHistory(
@@ -190,6 +210,7 @@ export class QuestionBank {
       cursor ? new Date(cursor.at) : null,
       cursor?.id ?? null,
       query.limit + 1,
+      actor.categories ?? null,
     ];
     const rows = await pool.query<{
       id: string;
@@ -230,6 +251,7 @@ export class QuestionBank {
           AND ($5::text IS NULL OR q.author_id = $5)
           AND (NOT $6 OR EXISTS (SELECT 1 FROM question_reports r WHERE r.question_id = q.id AND r.resolution IS NULL))
           AND ($7::timestamptz IS NULL OR (q.updated_at, q.id) < ($7, $8))
+          AND ($10::text[] IS NULL OR q.category_id = ANY($10))
         ORDER BY q.updated_at DESC, q.id DESC
         LIMIT $9`,
       params,
@@ -239,8 +261,9 @@ export class QuestionBank {
     const counts = await pool.query<{ status: QuestionStatus; n: number }>(
       `SELECT status, count(*)::int AS n FROM questions
         WHERE ($1::text IS NULL OR category_id = $1) AND ($2::text IS NULL OR author_id = $2)
+          AND ($3::text[] IS NULL OR category_id = ANY($3))
         GROUP BY status`,
-      [query.category ?? null, ownOnly],
+      [query.category ?? null, ownOnly, actor.categories ?? null],
     );
     const byStatus = Object.fromEntries(
       (['draft', 'in_review', 'approved', 'live', 'suspended', 'retired'] as const).map((s) => [s, 0]),
@@ -268,7 +291,11 @@ export class QuestionBank {
         source_url: r.source_url,
         region_tag: r.region_tag,
         valid_until: r.valid_until,
-        allowed_actions: allowedActions(actor, { status: r.status, author_id: r.author_id }),
+        allowed_actions: allowedActions(actor, {
+          status: r.status,
+          author_id: r.author_id,
+          category_id: r.category_id,
+        }),
       })),
       next_cursor:
         rows.rows.length > query.limit && last ? encodeCursor(last.updated_at.getTime(), last.id) : null,
@@ -353,6 +380,7 @@ export class QuestionBank {
   async create(input: AdminQuestionInput, actor: Actor, ip: string | null): Promise<string> {
     if (!actor.permissions.includes('content.write'))
       throw notAllowed("Your roles don't include content.write.");
+    assertCategory(actor, input.category_id);
     assertStorable(input);
     const now = this.deps.now();
     const id = newId('q', now);
@@ -398,6 +426,7 @@ export class QuestionBank {
 
   /** Saves an edit as a new version; the content before it stays in the history. */
   async update(id: string, input: AdminQuestionInput, actor: Actor, ip: string | null): Promise<void> {
+    assertCategory(actor, input.category_id);
     assertStorable(input);
     const now = this.deps.now();
     await withTransaction(this.deps.pool, async (client) => {
@@ -558,6 +587,7 @@ export class QuestionBank {
         const row = await loadQuestionRow(client, id, true);
         if (
           !row ||
+          !canSee(actor, row) ||
           row.status !== 'approved' ||
           checkQuestion(draftOf(inputOf(row)), { forReview: true }).errors.length > 0
         ) {

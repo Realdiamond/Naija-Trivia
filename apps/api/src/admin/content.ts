@@ -92,13 +92,14 @@ export function adminContentRoutes(app: FastifyInstance, deps: AppDeps, ctx: Adm
         actor: admin.id,
         ip: request.ip,
         now: clock.now(),
+        categories: admin.categories,
       });
     },
   );
 
   app.get('/admin/reports', async (request): Promise<AdminReportsResponse> => {
-    await requireAdmin(request, ctx, 'content.view');
-    return reportQueue(pool);
+    const admin = await requireAdmin(request, ctx, 'content.view');
+    return reportQueue(pool, admin.categories);
   });
 
   app.post('/admin/questions/:id/reports/resolve', async (request): Promise<AdminQuestion> => {
@@ -112,6 +113,7 @@ export function adminContentRoutes(app: FastifyInstance, deps: AppDeps, ctx: Adm
       actor: admin.id,
       ip: request.ip,
       now: clock.now(),
+      categories: admin.categories,
     });
     return bank.detail(id, admin);
   });

@@ -22,19 +22,17 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseCsv } from 'csv-parse/sync';
-import type { AdminPermission, AdminQuestionInput } from '@sheyyousabi/shared-types';
+import type { AdminPermission } from '@sheyyousabi/shared-types';
 import { QuestionBank, inputOf, loadQuestionRow } from '../content/bank';
 import { importQuestions } from '../content/import';
+import { editedInput, reviewedRow, toCsv, type Review } from '../content/reviewEdits';
 import { createPool } from '../db';
+import { databaseUrl } from './databaseUrl';
 
-export interface Review {
-  decision?: string;
-  edits?: { q?: string; right?: string; wrong?: string[]; fact?: string };
-  notes?: string;
-}
+// The helpers moved to content/reviewEdits.ts (the Question bank page uses them too).
+export { editedInput, reviewedRow, toCsv, type Review };
 
 type Row = Record<string, string>;
-const LETTERS = ['a', 'b', 'c', 'd'] as const;
 const ACTOR = {
   id: 'system',
   permissions: [
@@ -45,80 +43,6 @@ const ACTOR = {
     'content.import',
   ] as AdminPermission[],
 };
-
-/** A question-bank row with the reviewer's edits and decision written into it. */
-export function reviewedRow(row: Row, review: Review): Row {
-  const out = { ...row };
-  const e = review.edits ?? {};
-  if (e.q) out.question = e.q;
-  if (e.fact !== undefined) out.fact = e.fact;
-  if (row.type === 'closest_number') {
-    if (e.right) out.correct_option = e.right;
-  } else {
-    const right = (row.correct_option || 'a').toLowerCase();
-    if (e.right) out[`option_${right}`] = e.right;
-    const wrongLetters = LETTERS.filter((l) => l !== right && row[`option_${l}`] !== undefined);
-    (e.wrong ?? []).forEach((w, i) => {
-      const letter = wrongLetters[i];
-      if (w && letter) out[`option_${letter}`] = w;
-    });
-  }
-  // Slang rows cite two pages ("url1 | url2"); the console keeps one link and the rest go in the note.
-  const [source = '', ...moreSources] = (row.source_url ?? '')
-    .split('|')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  out.source_url = source;
-  out.review_status = review.decision === 'approved' ? 'approved' : 'fix needed';
-  out.reviewer = 'review page';
-  out.review_notes = [
-    review.notes || (review.decision === 'fix' ? 'Marked "needs fix" on the review page.' : ''),
-    moreSources.length ? `Also confirmed by ${moreSources.join(', ')}` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  return out;
-}
-
-/** A starter question's console input with the reviewer's edits, or null when nothing changes. */
-export function editedInput(input: AdminQuestionInput, review: Review): AdminQuestionInput | null {
-  const e = review.edits ?? {};
-  const next: AdminQuestionInput = { ...input, options: [...input.options] };
-  if (e.q) next.text = e.q;
-  if (e.fact !== undefined) next.fact = e.fact || null;
-  if (input.type === 'closest_number') {
-    if (e.right && Number.isFinite(Number(e.right))) next.numeric_answer = Number(e.right);
-  } else if (input.correct_index !== null) {
-    if (e.right) next.options[input.correct_index] = e.right;
-    const wrongIndexes = next.options.map((_, i) => i).filter((i) => i !== input.correct_index);
-    (e.wrong ?? []).forEach((w, i) => {
-      const at = wrongIndexes[i];
-      if (w && at !== undefined) next.options[at] = w;
-    });
-  }
-  return JSON.stringify(next) === JSON.stringify(input) ? null : next;
-}
-
-const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-export function toCsv(columns: string[], rows: Row[]): string {
-  return [columns, ...rows.map((r) => columns.map((c) => r[c] ?? ''))]
-    .map((cells) => cells.map(csvCell).join(','))
-    .join('\n');
-}
-
-async function databaseUrl(): Promise<string> {
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
-  const key = process.env.HEROKU_API_KEY;
-  const app = process.env.HEROKU_APP;
-  if (!key || !app) throw new Error('Set DATABASE_URL, or HEROKU_API_KEY and HEROKU_APP.');
-  const res = await fetch(`https://api.heroku.com/apps/${encodeURIComponent(app)}/config-vars`, {
-    headers: { Accept: 'application/vnd.heroku+json; version=3', Authorization: `Bearer ${key}` },
-  });
-  if (!res.ok) throw new Error(`Heroku answered ${res.status} for ${app}'s settings.`);
-  const url = ((await res.json()) as Record<string, string>).DATABASE_URL;
-  if (!url) throw new Error(`${app} has no DATABASE_URL.`);
-  return url;
-}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);

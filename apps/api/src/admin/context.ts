@@ -10,6 +10,7 @@ import {
   type AdminPermission,
   type AdminProfile,
   type AdminRole,
+  type CategoryId,
 } from '@sheyyousabi/shared-types';
 import type { Pool } from '../db';
 import { ApiError, unauthorized } from '../errors';
@@ -34,10 +35,13 @@ export function bearerToken(request: FastifyRequest): string | null {
 }
 
 export async function loadAdmin(pool: Pool, adminId: string, now: number): Promise<AdminProfile | null> {
-  const found = await pool.query<{ id: string; email: string; name: string; status: string }>(
-    'SELECT id, email, name, status FROM admin_users WHERE id = $1',
-    [adminId],
-  );
+  const found = await pool.query<{
+    id: string;
+    email: string;
+    name: string;
+    status: string;
+    content_categories: CategoryId[] | null;
+  }>('SELECT id, email, name, status, content_categories FROM admin_users WHERE id = $1', [adminId]);
   const admin = found.rows[0];
   if (!admin || admin.status !== 'active') return null;
   const grants = await pool.query<GrantRow>(
@@ -46,7 +50,14 @@ export async function loadAdmin(pool: Pool, adminId: string, now: number): Promi
   );
   const roles: AdminRole[] = grants.rows.filter((g) => isActiveGrant(g, now)).map((g) => g.role);
   roles.sort();
-  return { id: admin.id, email: admin.email, name: admin.name, roles, permissions: permissionsFor(roles) };
+  return {
+    id: admin.id,
+    email: admin.email,
+    name: admin.name,
+    roles,
+    permissions: permissionsFor(roles),
+    categories: admin.content_categories,
+  };
 }
 
 export async function requireAdmin(

@@ -7,6 +7,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   AdminAddStaff,
+  AdminSetStaffCategories,
   AdminAuditQuery,
   AdminDevSignIn,
   AdminGoogleSignIn,
@@ -18,6 +19,7 @@ import {
   type AdminProfile,
   type AdminSessionResponse,
   type AdminStaffMember,
+  type CategoryId,
   type AdminStaffResponse,
 } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
@@ -28,6 +30,7 @@ import { auditPage, writeAudit } from './audit';
 import { bearerToken, loadAdmin, requireAdmin, type AdminDeps } from './context';
 import { isActiveGrant, SYSTEM_ADMIN_ID, type GrantRow } from './permissions';
 import { adminContentRoutes } from './content';
+import { adminBankRoutes } from './bank';
 import { adminPhoneRoutes } from './phoneRoutes';
 import { isPhoneToken, phoneSessionFor, revokePhoneSession } from './phones';
 import { adminComplianceRoutes } from './compliance';
@@ -185,10 +188,11 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post('/admin/staff', async (request, reply) => {
     const admin = await requireAdmin(request, ctx, 'staff.manage');
     const body = parse(AdminAddStaff, request.body);
+    const categories = body.categories ? [...new Set(body.categories)].sort() : null;
     const inserted = await pool.query<{ id: string }>(
-      `INSERT INTO admin_users (id, email, name) VALUES ($1, $2, $3)
+      `INSERT INTO admin_users (id, email, name, content_categories) VALUES ($1, $2, $3, $4)
        ON CONFLICT (email) DO NOTHING RETURNING id`,
-      [newId('adm'), body.email.toLowerCase(), body.name],
+      [newId('adm'), body.email.toLowerCase(), body.name, categories],
     );
     const id = inserted.rows[0]?.id;
     if (!id) throw conflict(ErrorCode.conflict, 'Already on the staff list');
@@ -197,10 +201,33 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
       action: 'add_staff',
       entity: 'admin',
       entityId: id,
-      after: { email: body.email.toLowerCase(), name: body.name },
+      after: { email: body.email.toLowerCase(), name: body.name, categories },
       ip: request.ip,
     });
     return reply.code(201).send(await staffMember(pool, id, clock.now()));
+  });
+
+  // The question categories someone works on: some of them, or all (null).
+  app.put('/admin/staff/:id/categories', async (request): Promise<AdminStaffMember> => {
+    const admin = await requireAdmin(request, ctx, 'staff.manage');
+    const { id } = parse(StaffParams, request.params);
+    await requireStaff(pool, id);
+    const body = parse(AdminSetStaffCategories, request.body);
+    const categories = body.categories ? [...new Set(body.categories)].sort() : null;
+    const before = await pool.query<{ content_categories: string[] | null }>(
+      'UPDATE admin_users u SET content_categories = $2 FROM admin_users old WHERE u.id = $1 AND old.id = u.id RETURNING old.content_categories',
+      [id, categories],
+    );
+    await writeAudit(pool, {
+      actor: admin.id,
+      action: 'set_staff_categories',
+      entity: 'admin',
+      entityId: id,
+      before: { categories: before.rows[0]?.content_categories ?? null },
+      after: { categories },
+      ip: request.ip,
+    });
+    return staffMember(pool, id, clock.now());
   });
 
   app.post('/admin/staff/:id/roles', async (request): Promise<AdminStaffMember> => {
@@ -289,6 +316,7 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
   adminPlayerRoutes(app, deps, ctx);
   adminPlayer360Routes(app, deps, ctx);
   adminContentRoutes(app, deps, ctx);
+  adminBankRoutes(app, deps, ctx);
   adminPhoneRoutes(app, deps, ctx);
   adminLiveOpsRoutes(app, deps, ctx);
   adminEventRoutes(app, deps, ctx);
@@ -329,8 +357,10 @@ async function staffList(pool: Pool, now: number): Promise<AdminStaffMember[]> {
     status: AdminStaffMember['status'];
     last_login_at: Date | null;
     created_at: Date;
+    content_categories: CategoryId[] | null;
   }>(
-    'SELECT id, email, name, status, last_login_at, created_at FROM admin_users WHERE id <> $1 ORDER BY created_at',
+    `SELECT id, email, name, status, last_login_at, created_at, content_categories
+       FROM admin_users WHERE id <> $1 ORDER BY created_at`,
     [SYSTEM_ADMIN_ID],
   );
   const grants = await pool.query<GrantRow & { admin_id: string; created_at: Date }>(
@@ -353,6 +383,7 @@ async function staffList(pool: Pool, now: number): Promise<AdminStaffMember[]> {
         expires_at: g.expires_at?.toISOString() ?? null,
         created_at: g.created_at.toISOString(),
       })),
+    categories: u.content_categories,
   }));
 }
 
