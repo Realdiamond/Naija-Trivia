@@ -56,6 +56,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     ...(config.plugins ?? []),
+    // No code shrinking in release builds: R8 removed classes that libraries load by name, and
+    // the first release build closed as it opened (WorkManager's database, used by the ads,
+    // Firebase and notification libraries). Bigger app, but every library works as built.
+    [
+      'expo-build-properties',
+      { android: { enableMinifyInReleaseBuilds: false, enableShrinkResourcesInReleaseBuilds: false } },
+    ],
     [
       'react-native-google-mobile-ads',
       {
