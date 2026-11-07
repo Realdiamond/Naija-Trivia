@@ -89,6 +89,8 @@ export interface PlayerRow {
   status: string;
   family_mode: boolean;
   last_platform: Platform | null;
+  avatar_id: string | null;
+  home_state: string | null;
 }
 
 export function sideOf(duel: DuelRow, userId: string): DuelSide | null {
@@ -154,7 +156,8 @@ export async function getAnswers(db: Db, duelIds: readonly string[]): Promise<An
 export async function getPlayers(db: Db, ids: readonly string[]): Promise<Map<string, PlayerRow>> {
   if (ids.length === 0) return new Map();
   const result = await db.query<PlayerRow>(
-    'SELECT id, username, level, status, family_mode, last_platform FROM users WHERE id = ANY($1)',
+    `SELECT id, username, level, status, family_mode, last_platform, avatar_id, home_state
+       FROM users WHERE id = ANY($1)`,
     [ids],
   );
   return new Map(result.rows.map((row) => [row.id, row]));

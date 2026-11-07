@@ -45,6 +45,10 @@ export const DuelPlayer = z.object({
   id: z.string(),
   username: z.string().nullable(),
   level: z.number().int(),
+  /** Their picture and home state, to show who you're playing (the owner's ask of 7 Nov 2026). */
+  avatar_id: z.string().nullable(),
+  /** Null when not set, and always for 13–17 and family-mode accounts. */
+  home_state: z.string().nullable(),
 });
 export type DuelPlayer = z.infer<typeof DuelPlayer>;
 

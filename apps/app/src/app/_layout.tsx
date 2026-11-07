@@ -28,6 +28,7 @@ import { loadConsent } from '../features/consent/store';
 import { startDataSaver } from '../features/dataSaver/store';
 import { LevelUpCelebration } from '../features/levelUp/LevelUpCelebration';
 import { UpdatePrompt } from '../features/liveops/UpdatePrompt';
+import { TurnBanner } from '../features/duels/TurnBanner';
 import { startLevelWatch } from '../features/levelUp/store';
 import { showsSideNav, SideNav } from '../features/nav/SideNav';
 import { showsTabBar, TabBar } from '../features/nav/TabBar';
@@ -156,6 +157,7 @@ function RootLayout() {
           <ConsentBanner hidden={hidesConsent(pathname)} />
           <LevelUpCelebration />
           <UpdatePrompt />
+          <TurnBanner />
         </View>
       </QueryClientProvider>
     </SafeAreaProvider>

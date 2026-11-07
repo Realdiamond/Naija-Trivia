@@ -30,8 +30,10 @@ export function useDuelList(state: 'active' | 'done', enabled: boolean) {
     queryFn: () =>
       api.get<ListDuelsResponse>(`${routes.duels()}?state=${state}&limit=${state === 'active' ? 50 : 5}`),
     enabled,
-    // No push notifications yet (step 2.5): look again now and then while the list is open.
+    // Without notifications, the game looks now and then for a turn or a new challenge, and when
+    // the player comes back to it (the turn banner reads this list too).
     refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 }
 
