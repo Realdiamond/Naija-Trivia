@@ -38,6 +38,20 @@ export const AuthResponse = z.object({
 });
 export type AuthResponse = z.infer<typeof AuthResponse>;
 
+/**
+ * The Android app's shop pays on the website (the owner's ask of 7 Nov 2026): a one-time link
+ * that signs the website in to the app's account, for two minutes. Accounts only.
+ */
+export const WebHandoffResponse = z.object({
+  /** The website's shop, with the one-time token; the app adds `&sku=` for the pack tapped. */
+  url: z.string(),
+  expires_in: z.number().int(),
+});
+export type WebHandoffResponse = z.infer<typeof WebHandoffResponse>;
+
+export const WebHandoffRedeemRequest = z.object({ token: z.string().min(20).max(100) }).strict();
+export type WebHandoffRedeemRequest = z.infer<typeof WebHandoffRedeemRequest>;
+
 /** The apps send the refresh token in the body; the web sends no body and relies on the cookie. */
 export const RefreshRequest = z.object({
   refresh: z.string().min(20).max(200).optional(),

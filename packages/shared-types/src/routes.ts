@@ -12,6 +12,9 @@ export const routes = {
   authOtpVerify: () => `${API_PREFIX}/auth/otp/verify`,
   authEmailSend: () => `${API_PREFIX}/auth/email/send`,
   authEmailVerify: () => `${API_PREFIX}/auth/email/verify`,
+  /** The Android shop's one-time link to the website, and the website using it. */
+  authHandoff: () => `${API_PREFIX}/auth/handoff`,
+  authHandoffRedeem: () => `${API_PREFIX}/auth/handoff/redeem`,
   authGoogle: () => `${API_PREFIX}/auth/google`,
   authApple: () => `${API_PREFIX}/auth/apple`,
   me: () => `${API_PREFIX}/me`,

@@ -33,7 +33,7 @@ beforeAll(async () => {
 afterAll(async () => {
   // Flags and the banner are shared by every test file: leave them as the migration made them.
   await t.pool.query(
-    "UPDATE feature_flags SET enabled = true, rules = '[]' WHERE key IN ('ads.enabled', 'shop.enabled', 'party.enabled')",
+    "UPDATE feature_flags SET enabled = true, rules = '[]' WHERE key IN ('ads.enabled', 'shop.enabled', 'party.enabled', 'shop.web_checkout')",
   );
   await t.pool.query("DELETE FROM app_config WHERE key = 'status_banner'");
   await t.pool.query("DELETE FROM staff_alerts WHERE url = '/liveops'");
@@ -69,7 +69,7 @@ describe('flags and kill switches (step 2.7c)', () => {
   it('tells every app the kill switches, signed in or not', async () => {
     const anyone = await config();
     expect(anyone).toEqual({
-      flags: { 'ads.enabled': true, 'party.enabled': true, 'shop.enabled': true },
+      flags: { 'ads.enabled': true, 'party.enabled': true, 'shop.enabled': true, 'shop.web_checkout': true },
       banner: null,
       home: [],
       values: {
@@ -254,6 +254,7 @@ describe('flags and kill switches (step 2.7c)', () => {
       ['ads.enabled', true],
       ['party.enabled', true],
       ['shop.enabled', true],
+      ['shop.web_checkout', true],
     ]);
     expect((await setFlag(liveops, 'no.such.flag', true)).statusCode).toBe(404);
   });

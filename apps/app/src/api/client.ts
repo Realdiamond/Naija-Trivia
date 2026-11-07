@@ -230,6 +230,15 @@ export class ApiClient {
     }
   }
 
+  /**
+   * The website opened from the Android shop: signs in as the app's account with its one-time
+   * link (the owner's ask of 7 Nov 2026), in place of whoever was signed in on this browser.
+   */
+  async redeemHandoff(token: string): Promise<Session> {
+    const res = await this.post<AuthResponse>(routes.authHandoffRedeem(), { token }, { auth: 'none' });
+    return this.adopt(res);
+  }
+
   private async adopt(res: AuthResponse): Promise<Session> {
     const session: Session = {
       access: res.access,

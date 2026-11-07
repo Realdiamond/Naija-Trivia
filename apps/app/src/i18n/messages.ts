@@ -153,6 +153,11 @@ export const en = {
   'shop.emailBody': 'Paystack sends your receipt to this email.',
   'shop.toPaystack': 'Continue to pay',
   'shop.notNow': 'Not now',
+  'shop.webCheckout':
+    'You pay on our website with Paystack: card, bank transfer or USSD. The coins come to this account.',
+  'shop.backFromWebsite': 'Back in the game. If you paid, your coins arrive in a few seconds.',
+  'shop.buyingFor': 'Buying coins for {name}.',
+  'shop.yourAccount': 'your account',
   'coins.history': 'History',
   'coins.empty': 'Nothing yet. Play a duel or the Daily to earn your first coins.',
   'coins.more': 'Show more',
@@ -958,6 +963,11 @@ export const pcm: Record<MessageKey, string> = {
   'shop.emailBody': 'Paystack go send your receipt for this email.',
   'shop.toPaystack': 'Continue to pay',
   'shop.notNow': 'No be now',
+  'shop.webCheckout':
+    'You go pay for our website with Paystack: card, bank transfer or USSD. The coins go enter this account.',
+  'shop.backFromWebsite': 'You don come back. If you don pay, your coins go land in small time.',
+  'shop.buyingFor': 'You dey buy coins for {name}.',
+  'shop.yourAccount': 'your account',
   'coins.history': 'History',
   'coins.empty': 'Nothing yet. Play duel or the Daily to get your first coins.',
   'coins.more': 'Show more',

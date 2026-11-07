@@ -29,8 +29,11 @@ export interface FlagAudience {
   appVersion?: string | null;
 }
 
-/** The kill switches (doc 18 §11): on unless staff switch them off. */
-export const KILL_SWITCHES = ['ads.enabled', 'shop.enabled', 'party.enabled'] as const;
+/**
+ * The kill switches (doc 18 §11): on unless staff switch them off. `shop.web_checkout`: the
+ * Android app's coin packs open the website to pay (the owner's ask of 7 Nov 2026).
+ */
+export const KILL_SWITCHES = ['ads.enabled', 'shop.enabled', 'party.enabled', 'shop.web_checkout'] as const;
 export type KillSwitch = (typeof KILL_SWITCHES)[number];
 
 /** Compares dotted versions number by number ('1.10.0' is after '1.9.2'); null if either isn't one. */

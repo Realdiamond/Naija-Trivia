@@ -5,7 +5,15 @@
  * script here), Paystack's page when the pop-up can't load, and the coins afterwards.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { enterEmailCode, enterPhoneCode, playTasteTest, randomPhone, uniqueName } from './helpers';
+import {
+  API,
+  appAccount,
+  enterEmailCode,
+  enterPhoneCode,
+  playTasteTest,
+  randomPhone,
+  uniqueName,
+} from './helpers';
 
 const INLINE_JS = 'https://js.paystack.co/v2/inline.js';
 
@@ -100,4 +108,36 @@ test('Paystack opens over the shop: paying there adds the coins without leaving 
   await expect(page.getByTestId('shop-balance')).toHaveText(
     `${(before + 500).toLocaleString('en-NG')} coins`,
   );
+});
+
+test('the Android shop opens the website signed in as the app’s account, and Paystack for the pack', async ({
+  page,
+  request,
+}) => {
+  await popupSays(page, 'onSuccess');
+  // "The app": an account, and its one-time link to the website.
+  const app = await appAccount(request, randomPhone());
+  const link = await request.post(`${API}/v1/auth/handoff`, {
+    headers: { authorization: `Bearer ${app.access}` },
+  });
+  const { url } = (await link.json()) as { url: string };
+
+  // A browser that wasn't signed in: the link signs it in, then Paystack opens for that pack.
+  await page.goto(`${url}&sku=coins_medium`);
+  // A phone account has no email yet: asked once, for Paystack's receipt.
+  await expect(page.getByTestId('web-checkout-sheet')).toContainText('Where should the receipt go?');
+  await page.getByTestId('shop-email').fill('app-buyer@example.com');
+  await page.getByTestId('shop-email-continue').click();
+  await expect(page.getByTestId('shop-note')).toHaveText('Payment received! 1,000 coins are in your wallet.');
+  await expect(page).toHaveURL(/\/shop$/);
+  await expect(page.getByTestId('shop-balance')).toHaveText('1,000 coins');
+  // The coins are on the app's account.
+  const wallet = await request.get(`${API}/v1/wallet`, {
+    headers: { authorization: `Bearer ${app.access}` },
+  });
+  expect((await wallet.json()).coins).toBe(1000);
+
+  // The link worked once: opening it again goes to sign in.
+  await page.goto(`${url}&sku=coins_medium`);
+  await expect(page).toHaveURL(/\/sign-in\?then=shop$/);
 });

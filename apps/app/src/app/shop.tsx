@@ -20,7 +20,9 @@ import {
   type PaystackCheckoutResponse,
   type PaystackVerifyResponse,
   type ShopResponse,
+  type WebHandoffResponse,
 } from '@sheyyousabi/shared-types';
+import * as WebBrowser from 'expo-web-browser';
 import { trackEvent } from '../analytics';
 import { api, ApiError, errorMessage } from '../api';
 import { useSession } from '../auth/session';
@@ -72,6 +74,14 @@ export default function Shop() {
   const [ask, setAsk] = useState<WebCheckoutAsk>(null);
   const [askError, setAskError] = useState<string | null>(null);
   const paystackOn = PLATFORM === 'web' && shop.data?.paystack === true;
+  // The Android app pays on the website (the owner's ask of 7 Nov 2026), unless Google Play's
+  // own products are set up, or staff switch it off in LiveOps (shop.web_checkout).
+  const webCheckoutOn = useFlag('shop.web_checkout');
+  const webCheckout =
+    PLATFORM === 'android' &&
+    webCheckoutOn &&
+    shop.data?.paystack === true &&
+    Object.keys(prices).length === 0;
 
   const live = useRef(true);
   useEffect(
@@ -116,8 +126,39 @@ export default function Shop() {
     [queryClient, t],
   );
 
-  // Back from Paystack's page (/shop?reference=…), when the pop-up couldn't load.
-  const { reference, cancelled } = useLocalSearchParams<{ reference?: string; cancelled?: string }>();
+  // Back from Paystack's page (/shop?reference=…), when the pop-up couldn't load. Or opened from
+  // the Android shop (/shop?handoff=…&sku=…): signed in as the app's account, then that pack.
+  const {
+    reference,
+    cancelled,
+    handoff,
+    sku: wantedSku,
+  } = useLocalSearchParams<{
+    reference?: string;
+    cancelled?: string;
+    handoff?: string;
+    sku?: string;
+  }>();
+  const handedOff = useRef(false);
+  const packToBuy = useRef<string | null>(null);
+  useEffect(() => {
+    // After the browser's own session check, so it can't sign out the account handed over.
+    if (PLATFORM !== 'web' || !handoff || handedOff.current || status === 'loading') return;
+    handedOff.current = true;
+    window.history.replaceState(null, '', '/shop');
+    void (async () => {
+      try {
+        const session = await api.redeemHandoff(handoff);
+        if (!live.current) return;
+        // Whose coins these will be, in case this browser had someone else signed in.
+        setNote(t('shop.buyingFor', { name: session.user.username ?? t('shop.yourAccount') }));
+        packToBuy.current = wantedSku ?? null;
+      } catch {
+        // Expired or used: sign in by hand, then back to the shop.
+        router.replace('/sign-in?then=shop');
+      }
+    })();
+  }, [handoff, wantedSku, status, t]);
   const checked = useRef<string | null>(null);
   useEffect(() => {
     if (PLATFORM !== 'web' || status !== 'account' || !reference || !REFERENCE.test(reference)) return;
@@ -148,7 +189,8 @@ export default function Shop() {
     };
   }, [userId, skus]);
 
-  if (status === 'signed_out') return <Redirect href="/welcome" />;
+  // Opened from the Android shop: signing in from the link, not off to Welcome.
+  if (status === 'signed_out' && !handoff) return <Redirect href="/welcome" />;
 
   /** The website: Paystack's pop-up over the shop, or a question first (sign in, or an email). */
   const payOnWeb = async (sku: string, email?: string) => {
@@ -181,8 +223,37 @@ export default function Shop() {
     }
   };
 
+  /** Android: the website's shop in a browser tab over the app, signed in as this account. */
+  const payOnWebsite = async (pack: CoinPackView) => {
+    setBuying(pack.sku);
+    try {
+      const { url } = await api.post<WebHandoffResponse>(routes.authHandoff());
+      await WebBrowser.openBrowserAsync(`${url}&sku=${encodeURIComponent(pack.sku)}`);
+      // Back in the app: the coins come once Paystack tells the server it's paid.
+      setNote(t('shop.backFromWebsite'));
+      for (const ms of [0, 2000, 6000, 15000]) {
+        setTimeout(() => void queryClient.invalidateQueries({ queryKey: walletKeys.all }), ms);
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) setAsk({ kind: 'sign-in' });
+      else setNote(`${t('shop.failed')} ${errorMessage(e, t('error.network'))}`);
+    } finally {
+      setBuying(null);
+    }
+  };
+
   const purchase = async (pack: CoinPackView) => {
     setNote(null);
+    if (webCheckout) {
+      trackEvent('purchase_started', { sku: pack.sku, price_ngn: pack.price_ngn });
+      tellStaff('started', pack.sku);
+      if (status === 'guest') {
+        setAsk({ kind: 'sign-in' });
+        return;
+      }
+      await payOnWebsite(pack);
+      return;
+    }
     if (paystackOn) {
       trackEvent('purchase_started', { sku: pack.sku, price_ngn: pack.price_ngn });
       tellStaff('started', pack.sku);
@@ -213,7 +284,14 @@ export default function Shop() {
     }
   };
 
-  const canBuy = paystackOn || (storeAvailable && Object.keys(prices).length > 0);
+  // Opened from the Android shop with a pack: open Paystack for it once the shop is ready.
+  if (packToBuy.current && paystackOn && status === 'account' && buying === null) {
+    const pack = shop.data?.packs.find((p) => p.sku === packToBuy.current);
+    packToBuy.current = null;
+    if (pack) setTimeout(() => void purchase(pack), 0);
+  }
+
+  const canBuy = paystackOn || webCheckout || (storeAvailable && Object.keys(prices).length > 0);
 
   return (
     <Screen back backTo="/coins" contentStyle={styles.content}>
@@ -318,11 +396,11 @@ export default function Shop() {
         <Text variant="bodySoft" testID="shop-soon">
           {PLATFORM === 'web' ? t('shop.soonWeb') : t('shop.soonApp')}
         </Text>
-      ) : shopOn && paystackOn ? (
+      ) : shopOn && (paystackOn || webCheckout) ? (
         <View style={styles.secure} testID="shop-paystack">
           <Icon name="shield" size={16} color={colors.inkSoft} />
           <Text variant="caption" style={styles.grow}>
-            {t('shop.paystack')}
+            {webCheckout ? t('shop.webCheckout') : t('shop.paystack')}
           </Text>
         </View>
       ) : null}

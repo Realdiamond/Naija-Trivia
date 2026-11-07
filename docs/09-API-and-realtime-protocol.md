@@ -35,6 +35,8 @@
 | POST | `/auth/google` | `{id_token, platform, merge_guest?: true}` → same as verify. The server checks the token's signature, issuer, audience (our client ids) and expiry (`ID_TOKEN_INVALID`); `503 PROVIDER_UNAVAILABLE` when Google sign-in is not set up |
 | POST | `/auth/apple` | `{identity_token, nonce, platform, merge_guest?: true}` → same as verify. `nonce` is the raw value; the token must carry its SHA-256 |
 | POST | `/auth/refresh` | App: `{refresh}` → rotated tokens. Web: no body; the cookie is read and rotated, and `X-Requested-With` plus an allowed `Origin` are required. Reuse → 401 and the whole family revoked |
+| POST | `/auth/handoff` | The Android app's shop pays on the website (the owner's ask of 7 Nov 2026). Needs an account's access token (a guest is `403` "Sign in to buy") → `{url, expires_in: 120}`: the website's `/shop?handoff=<token>`, to which the app adds `&sku=` for the pack tapped and opens in a browser tab. The token works once, for two minutes; only its SHA-256 is kept (Redis). 10 a minute. The shop's LiveOps kill switch `shop.web_checkout` turns this off in the app |
+| POST | `/auth/handoff/redeem` | The website only (same-site check, like the cookie refresh). `{token}` → a web session (refresh cookie) for that token's account, in place of whoever was signed in on that browser; then the shop shows whose coins they are and opens Paystack for `sku`. Used, expired or unknown: `401` "This link has expired". 20 a minute |
 | POST | `/auth/logout` | – → 204 |
 | POST | `/auth/logout-all` | Needs the access token. Revokes every session on every platform ("Sign out everywhere") → 204 |
 
