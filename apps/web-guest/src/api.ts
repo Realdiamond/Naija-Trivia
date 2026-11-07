@@ -38,6 +38,30 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const preview = (code: string) => call<PartyRoomPreview>(routes.partyRoom(code));
 
+/**
+ * Whether this browser is signed in to an account with a username (the owner's ask of 7 Nov
+ * 2026): then the full web app joins them as themselves. The sign-in cookie only goes to the
+ * auth routes, so this asks the refresh route, as the full app does on start.
+ */
+export async function signedInAccount(): Promise<boolean> {
+  const ask = async () => {
+    try {
+      const res = await fetch(`${API_URL}${routes.authRefresh()}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'x-requested-with': 'sheyyousabi' },
+      });
+      if (!res.ok) return false;
+      const body = (await res.json()) as { user?: { status?: string; username?: string | null } };
+      return body.user?.status !== 'guest' && Boolean(body.user?.username);
+    } catch {
+      return false;
+    }
+  };
+  // A slow answer never keeps a guest from joining.
+  return Promise.race([ask(), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 4000))]);
+}
+
 export const join = (code: string, nickname: string) =>
   call<PartySeat>(routes.partyJoin(code), {
     method: 'POST',

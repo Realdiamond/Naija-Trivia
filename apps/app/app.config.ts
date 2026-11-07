@@ -34,7 +34,8 @@ const hosts = (process.env.LINK_HOST ?? 'sheyyousabi.app')
   .split(',')
   .map((h) => h.trim())
   .filter(Boolean);
-const paths = ['/d/', '/duel/', '/daily/', '/u/'];
+// Party links too (the owner's ask of 7 Nov 2026): a player with the app joins as themselves.
+const paths = ['/d/', '/duel/', '/daily/', '/u/', '/r/'];
 
 /** Google's published sample app ids: test ads only. App ids are not secret. */
 const ADMOB_SAMPLE = {
