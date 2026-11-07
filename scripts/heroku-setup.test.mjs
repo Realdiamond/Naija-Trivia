@@ -449,8 +449,10 @@ describe('the domain', () => {
     const table = dnsTable([
       { hostname: 'sheyyousabi.app', cname: 'a.herokudns.com', ready: false },
       { hostname: 'www.sheyyousabi.app', cname: 'b.herokudns.com', ready: true },
+      { hostname: 'admin.sheyyousabi.app', cname: 'c.herokudns.com', dns: true, ready: false },
     ]);
     assert.match(table, /\| ANAME \(or ALIAS\) \| @ \(leave empty\) \| `a\.herokudns\.com` \| not yet \|/);
     assert.match(table, /\| CNAME \| www \| `b\.herokudns\.com` \| working ✅ \|/);
+    assert.match(table, /\| CNAME \| admin \| `c\.herokudns\.com` \| DNS working ✅, HTTPS on its way \|/);
   });
 });

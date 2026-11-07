@@ -155,7 +155,8 @@ export function gameDomainChanges({ existing, domain }) {
 export function dnsTable(domains) {
   const rows = domains.map((d) => {
     const apex = d.hostname.split('.').length === 2;
-    return `| ${apex ? 'ANAME (or ALIAS)' : 'CNAME'} | ${apex ? '@ (leave empty)' : d.hostname.split('.')[0]} | \`${d.cname}\` | ${d.ready ? 'working ✅' : 'not yet'} |`;
+    const now = d.ready ? 'working ✅' : d.dns ? 'DNS working ✅, HTTPS on its way' : 'not yet';
+    return `| ${apex ? 'ANAME (or ALIAS)' : 'CNAME'} | ${apex ? '@ (leave empty)' : d.hostname.split('.')[0]} | \`${d.cname}\` | ${now} |`;
   });
   return ['| Type | Host | Points to | Now |', '|---|---|---|---|', ...rows].join('\n');
 }
@@ -202,6 +203,16 @@ async function connectDomain(request, info, hostnames, summary) {
   summary(
     `DNS records to add at your domain's registrar (name.com: Domains → DNS records):\n\n${dnsTable(checked)}`,
   );
+  // A certificate asked for before the DNS pointed here fails, and Heroku doesn't try again by
+  // itself (what `heroku certs:auto:refresh` does).
+  if (checked.some((d) => d.dns && /^fail/.test(d.acm))) {
+    await request(`/apps/${info.id}/acm`, {
+      method: 'PATCH',
+      body: { acm_refresh: true },
+      variant: 'cedar-acm',
+    });
+    summary('The DNS works now, so Heroku was asked to issue the certificates again.');
+  }
   for (const d of checked.filter((c) => c.dns && !c.ready)) {
     summary(`${d.hostname}: the DNS works; the certificate is ${d.acm}. Heroku issues it within an hour.`);
   }
