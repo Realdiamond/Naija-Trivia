@@ -10,6 +10,7 @@ import {
   ISSUE_TITLE,
   main,
   monthlyCost,
+  usedThisMonth,
   shouldPost,
 } from './cost-guard.mjs';
 
@@ -452,5 +453,29 @@ describe('main, strict rule', () => {
     const issue = calls.find((c) => c.method === 'POST' && c.url.endsWith('/issues'));
     assert.match(issue.body.body, /Removed heroku-postgresql:essential-0 from my-second-app/);
     assert.match(issue.body.body, /brought it back under/);
+  });
+});
+
+describe('used so far this month', () => {
+  it('counts the Eco plan in full and each add-on for its hours this month', () => {
+    const cost = {
+      totalCents: 1300,
+      paidAddons: [
+        // On the account since before the month: 163 hours of November so far.
+        { cents: 500, createdAt: '2026-10-20T00:00:00Z' },
+        // Added on the 3rd: 115 hours.
+        { cents: 300, createdAt: '2026-11-03T00:00:00Z' },
+      ],
+    };
+    // 500 + 500 × 163/720 + 300 × 115/720 = 500 + 113.2 + 47.9
+    assert.equal(usedThisMonth({ cost, ecoPlan: true, now: new Date('2026-11-07T19:00:00Z') }), 661);
+    // At the month's end: the older add-on in full, the one added on the 3rd for 28 days (672 hours).
+    assert.equal(usedThisMonth({ cost, ecoPlan: true, now: new Date('2026-11-30T23:59:59Z') }), 1280);
+    // Never more than an add-on's monthly price, however late.
+    const addonsOnly = { ...cost, totalCents: 800 };
+    assert.equal(
+      usedThisMonth({ cost: addonsOnly, ecoPlan: false, now: new Date('2026-12-31T23:00:00Z') }),
+      800,
+    );
   });
 });

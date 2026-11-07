@@ -196,9 +196,59 @@ export function shouldPost({ kinds, lastPost, now }) {
 
 const KINDS_MARK = /<!-- cost-guard:kinds=([^ ]*) -->/;
 
-function report({ cost, budgetCents, eco, actions }) {
+const HOUR = 3_600_000;
+/** Heroku prorates a monthly price to the second, over a 720-hour month, up to the full price. */
+const MONTH_HOURS = 720;
+
+/**
+ * About how much this month has used so far (the owner's ask of 7 Nov 2026): the Eco plan in full,
+ * and each paid add-on for the hours it has been on the account this month. Dynos other than Eco
+ * are counted for the whole month to date, since Heroku doesn't say when they were scaled up.
+ */
+export function usedThisMonth({ cost, ecoPlan, now }) {
+  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const hoursSince = (from) => Math.max(0, (now.getTime() - Math.max(monthStart, from)) / HOUR);
+  let cents = ecoPlan ? ECO_PLAN_CENTS : 0;
+  for (const a of cost.paidAddons) {
+    const created = a.createdAt ? Date.parse(a.createdAt) : monthStart;
+    cents += Math.min(a.cents, (a.cents * hoursSince(created)) / MONTH_HOURS);
+  }
+  const addonCents = cost.paidAddons.reduce((sum, a) => sum + a.cents, 0);
+  const dynoCents = cost.totalCents - addonCents - (ecoPlan ? ECO_PLAN_CENTS : 0);
+  cents += Math.min(dynoCents, (dynoCents * hoursSince(monthStart)) / MONTH_HOURS);
+  return Math.round(cents);
+}
+
+/** Heroku's own figures: credits (what is left of each) and the last invoice. */
+function billing({ credits, invoices }) {
+  const lines = [];
+  for (const c of Array.isArray(credits) ? credits : []) {
+    const when = c.expires_at ? `, until ${c.expires_at.slice(0, 10)}` : '';
+    lines.push(
+      `- Credit "${c.title ?? 'credit'}": ${dollars(c.balance ?? 0)} left of ${dollars(c.amount ?? 0)}${when}.`,
+    );
+  }
+  const last = [...(Array.isArray(invoices) ? invoices : [])].sort((a, b) =>
+    String(b.period_start).localeCompare(String(a.period_start)),
+  )[0];
+  if (last) {
+    lines.push(
+      `- Last invoice: ${String(last.period_start).slice(0, 10)} to ${String(last.period_end).slice(0, 10)}, ${dollars(Math.round(Number(last.total ?? last.charges_total ?? 0)))} (${last.state === 1 ? 'paid' : `state ${last.state}`}).`,
+    );
+  }
+  return lines;
+}
+
+function report({ cost, budgetCents, eco, actions, used, account }) {
   const rows = cost.lines.map((l) => `| ${l.what} | ${dollars(l.cents)} |`);
   return [
+    ...(used !== undefined
+      ? [
+          `**Used so far this month: about ${dollars(used)} of ${dollars(budgetCents)}** (worked out from the account).`,
+          '',
+        ]
+      : []),
+    ...(account?.length ? ['From Heroku:', ...account, ''] : []),
     `| On the account | Per month |`,
     `|---|---|`,
     ...rows,
@@ -356,7 +406,12 @@ export async function main(env = process.env, now = new Date()) {
           : { kind: 'still-over', text: `COST_GUARD_STOP is false, so the guard only warns. ${raise}` },
       );
     }
-    body = report({ cost, budgetCents, eco, actions });
+    const used = usedThisMonth({ cost, ecoPlan, now });
+    const [credits, invoices] = await Promise.all([
+      api('/account/credits').catch(() => null),
+      api('/account/invoices').catch(() => null),
+    ]);
+    body = report({ cost, budgetCents, eco, actions, used, account: billing({ credits, invoices }) });
   } catch (error) {
     alerts = [
       {
