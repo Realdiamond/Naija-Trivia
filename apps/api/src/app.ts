@@ -25,6 +25,8 @@ import { economyRoutes } from './economy/routes';
 import { practiceRoutes } from './practice/routes';
 import { supportRoutes } from './support/routes';
 import { robotRoutes } from './robot/routes';
+import { watDate } from '@sheyyousabi/game-rules';
+import { raiseStaffAlert } from './admin/alerts';
 import { makeLinkChecker, type LinkChecker } from './content/links';
 import type { Pool } from './db';
 import { registerErrorHandlers } from './errors';
@@ -95,7 +97,20 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     ...options,
     events: new ServerEvents(options.redis, options.config.analyticsKey, options.clock, app.log),
     log: app.log,
-    auth: { ...createAuthProviders(options.config, app.log, options.clock.now), ...options.auth },
+    auth: {
+      ...createAuthProviders(options.config, app.log, options.clock.now, (problem) => {
+        const now = options.clock.now();
+        // Once a day at most: every player who tries meets the same problem.
+        void raiseStaffAlert(options.pool, {
+          kind: 'problem',
+          title: 'Sign-in codes are failing: a setting is wrong',
+          body: problem,
+          dedupeKey: `auth-setup-${watDate(now)}`,
+          now,
+        }).catch((err: unknown) => app.log.error({ err }, 'could not raise the sign-in setup alert'));
+      }),
+      ...options.auth,
+    },
     liveops: new LiveOpsStore(options.pool, options.clock.now),
     locateIp: options.locateIp ?? loadIpLocator(options.config.geoipDir, app.log),
     linkChecker: options.linkChecker ?? makeLinkChecker(),
