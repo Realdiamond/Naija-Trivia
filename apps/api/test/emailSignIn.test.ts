@@ -71,6 +71,10 @@ describe('email sign-in', () => {
     expect(message).toMatchObject({ to: email, subject: `${code} is your Shey You Sabi? code` });
     expect(message.text).toContain('It expires in 10 minutes.');
     expect(message.html).toContain(`>${code}</td>`);
+    // The game's icon at the top, from the website.
+    expect(message.html).toContain(
+      `<img src="${t.config.publicWebUrl.replace(/\/+$/, '')}/icons/icon-192.png"`,
+    );
 
     const res = await verifyCode(sent.json().request_id, code);
     expect(res.statusCode).toBe(201);

@@ -290,7 +290,7 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
       })
     : null;
   const emailOtp = deps.auth.email
-    ? new OtpService({ ...codeOptions, channel: emailChannel(deps.auth.email) })
+    ? new OtpService({ ...codeOptions, channel: emailChannel(deps.auth.email, config.publicWebUrl) })
     : null;
 
   /** Phone sign-in is off until an SMS provider is set up (production without Termii or Africa's Talking). */

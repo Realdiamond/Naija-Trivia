@@ -14,7 +14,7 @@ import type { Redis } from 'ioredis';
 import { watDate } from '@sheyyousabi/game-rules';
 import { ErrorCode, type Platform } from '@sheyyousabi/shared-types';
 import { ApiError } from '../errors';
-import type { EmailSender, OutgoingEmail } from './email';
+import { emailHeader, type EmailSender, type OutgoingEmail } from './email';
 import type { CaptchaVerifier } from './providers';
 import type { SmsSender } from './sms';
 
@@ -226,16 +226,16 @@ export function phoneCodeText(code: string, platform: Platform, options: PhoneTe
   return base;
 }
 
-export function emailChannel(email: EmailSender): CodeChannel {
+export function emailChannel(email: EmailSender, webUrl: string): CodeChannel {
   return {
     prefix: 'eotp',
     ttlSeconds: EMAIL_CODE_TTL_SECONDS,
-    deliver: (to, code) => email.send(codeEmail(to, code)),
+    deliver: (to, code) => email.send(codeEmail(to, code, webUrl)),
   };
 }
 
 /** The code is in the subject too, so it shows in the phone's notification. */
-export function codeEmail(to: string, code: string): OutgoingEmail {
+export function codeEmail(to: string, code: string, webUrl: string): OutgoingEmail {
   const minutes = EMAIL_CODE_TTL_SECONDS / 60;
   return {
     to,
@@ -250,7 +250,7 @@ export function codeEmail(to: string, code: string): OutgoingEmail {
     html: `<!doctype html>
 <html><body style="margin:0;padding:24px;background:#FFFDF7;font-family:Arial,Helvetica,sans-serif;color:#14231B">
 <table role="presentation" width="100%" style="max-width:480px;margin:0 auto">
-<tr><td style="font-size:22px;font-weight:bold;color:#008751;padding-bottom:16px">Shey You Sabi?</td></tr>
+${emailHeader(webUrl)}
 <tr><td style="font-size:16px;padding-bottom:12px">Your sign-in code is</td></tr>
 <tr><td style="font-size:36px;font-weight:bold;letter-spacing:8px;padding:16px;background:#E3F3EA;border-radius:12px;text-align:center">${code}</td></tr>
 <tr><td style="font-size:14px;padding-top:16px">Type it in the game to sign in. It expires in ${minutes} minutes. Don't share it with anyone.</td></tr>

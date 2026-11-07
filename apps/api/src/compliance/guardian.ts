@@ -21,7 +21,7 @@ import {
 } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
-import { maskEmail, type EmailSender, type OutgoingEmail } from '../auth/email';
+import { emailHeader, maskEmail, type EmailSender, type OutgoingEmail } from '../auth/email';
 import { OtpService, RESEND_AFTER_SECONDS, type CodeChannel } from '../auth/otp';
 import type { SmsSender } from '../auth/sms';
 import { withTransaction } from '../db';
@@ -42,7 +42,7 @@ export function guardianText(code: string): string {
   return `A child wants to play Shey You Sabi? (Naija trivia, 13+) and asked you to agree. If you do, give them this code: ${code}. It expires in 10 minutes. Not yours? Ignore this.`;
 }
 
-export function guardianEmail(to: string, code: string): OutgoingEmail {
+export function guardianEmail(to: string, code: string, webUrl: string): OutgoingEmail {
   const lines = [
     'A child in your care wants to play Shey You Sabi?, a Naija trivia game for ages 13 and up, and asked you to agree.',
     '',
@@ -60,7 +60,7 @@ export function guardianEmail(to: string, code: string): OutgoingEmail {
     html: `<!doctype html>
 <html><body style="margin:0;padding:24px;background:#FFFDF7;font-family:Arial,Helvetica,sans-serif;color:#14231B">
 <table role="presentation" width="100%" style="max-width:520px;margin:0 auto">
-<tr><td style="font-size:22px;font-weight:bold;color:#008751;padding-bottom:16px">Shey You Sabi?</td></tr>
+${emailHeader(webUrl)}
 <tr><td style="font-size:16px;padding-bottom:12px">${lines[0]}</td></tr>
 <tr><td style="font-size:14px;padding-bottom:12px">${lines[2]}</td></tr>
 <tr><td style="font-size:16px;padding-bottom:8px">If you agree, give them this code:</td></tr>
@@ -80,11 +80,11 @@ function phoneChannel(sms: SmsSender): CodeChannel {
   };
 }
 
-function emailChannel(email: EmailSender): CodeChannel {
+function emailChannel(email: EmailSender, webUrl: string): CodeChannel {
   return {
     prefix: EMAIL_PREFIX,
     ttlSeconds: CODE_TTL_SECONDS,
-    deliver: (to, code) => email.send(guardianEmail(to, code)),
+    deliver: (to, code) => email.send(guardianEmail(to, code, webUrl)),
   };
 }
 
@@ -96,7 +96,7 @@ export function guardianRoutes(app: FastifyInstance, deps: AppDeps): void {
   const options = { redis, captcha: deps.auth.captcha, secret: config.otpSecret, now: clock.now };
   const byPhone = deps.auth.sms ? new OtpService({ ...options, channel: phoneChannel(deps.auth.sms) }) : null;
   const byEmail = deps.auth.email
-    ? new OtpService({ ...options, channel: emailChannel(deps.auth.email) })
+    ? new OtpService({ ...options, channel: emailChannel(deps.auth.email, config.publicWebUrl) })
     : null;
 
   const unavailable = (how: string) =>
