@@ -14,7 +14,7 @@ import { DailyService } from '../daily/service';
 import { getAnswers, getDuel, getPlayers, getRounds, playerFor, sideOf, type PlayerRow } from '../duels/repo';
 import { resultFor } from '../duels/view';
 import { conflict, notFound } from '../errors';
-import { dailyCard, duelCard, previewCard, type CardPlayer, type DuelCardData } from './cards';
+import { dailyCard, duelCard, previewCard, squareLabel, type CardPlayer, type DuelCardData } from './cards';
 import { renderPng, type Node } from './render';
 
 export type ShareDeps = Pick<AppDeps, 'config' | 'pool' | 'redis' | 'clock' | 'events' | 'log'>;
@@ -235,7 +235,7 @@ export class ShareService {
       total: result.total,
       seconds: Math.round(result.total_ms / 1000),
       grid: result.grid,
-      labels: result.categories.map((c) => names.get(c) ?? ''),
+      labels: result.categories.map((c) => squareLabel(c, names.get(c))),
       streak: result.streak.current,
       percentile: result.percentile,
     };

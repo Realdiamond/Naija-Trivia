@@ -306,22 +306,62 @@ export interface DailyCardData {
   percentile: number | null;
 }
 
+/** The squares' labels: a full name ("Slang & Pidgin") is wider than its square. */
+const SHORT_NAMES: Record<string, string> = {
+  slang: 'Slang',
+  nollywood: 'Nolly',
+  music: 'Music',
+  food: 'Food',
+  sport: 'Sport',
+  mixed: 'Mixed',
+};
+
+/** A category's label under its square: the short name, or the first word of a newer one. */
+export function squareLabel(id: string, name?: string): string {
+  return SHORT_NAMES[id] ?? (name ?? id).split(/[\s&]+/)[0] ?? '';
+}
+
+/** Room for the squares inside a Status card: the frame's margins and the card's padding off. */
+const CARD_INNER = 1080 - 2 * 64 - 2 * 40;
+const SQUARE_GAP = 16;
+
 /** A Daily result for WhatsApp Status: the squares and the score, never the answers. */
 export async function dailyCard(d: DailyCardData, url: string, host: string): Promise<Node> {
+  const cells = [...d.grid];
+  // Each column is exactly its square's width, so the row fits the card whatever the labels.
+  const size = Math.min(108, Math.floor((CARD_INNER - SQUARE_GAP * (cells.length - 1)) / cells.length));
   const squares = h(
     'div',
-    { display: 'flex', gap: 14, justifyContent: 'center' },
-    ...[...d.grid].map((cell, i) =>
+    { display: 'flex', gap: SQUARE_GAP, justifyContent: 'center' },
+    ...cells.map((cell, i) =>
       h(
         'div',
-        { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 },
+        { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: size },
         h('div', {
-          width: 112,
-          height: 112,
-          borderRadius: 22,
+          width: size,
+          height: size,
+          borderRadius: Math.round(size / 5),
           backgroundColor: cell === 'G' ? C.right : C.wrong,
         }),
-        h('div', { display: 'flex', color: '#5A6660', fontSize: 26, ...body(700) }, d.labels[i] ?? ''),
+        // Centred under its square; a name too long for it ends in "…" rather than spilling.
+        h(
+          'div',
+          { display: 'flex', justifyContent: 'center', width: size },
+          h(
+            'div',
+            {
+              display: 'flex',
+              maxWidth: size,
+              overflow: 'hidden',
+              whiteSpace: 'nowrap',
+              textOverflow: 'ellipsis',
+              color: '#5A6660',
+              fontSize: 26,
+              ...body(700),
+            },
+            d.labels[i] ?? '',
+          ),
+        ),
       ),
     ),
   );
