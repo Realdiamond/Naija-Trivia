@@ -96,8 +96,12 @@ describe('flags and kill switches (step 2.7c)', () => {
     };
     expect((await post(writer, '/admin/app-versions', versions)).statusCode).toBe(403);
     expect(
-      (await post(liveops, '/admin/app-versions', { ...versions, android: { latest: '0.2.0', min: '0.3.0' } }))
-        .statusCode,
+      (
+        await post(liveops, '/admin/app-versions', {
+          ...versions,
+          android: { latest: '0.2.0', min: '0.3.0' },
+        })
+      ).statusCode,
     ).toBe(400);
     const saved = await post(liveops, '/admin/app-versions', versions);
     expect(saved.statusCode, saved.body).toBe(200);
