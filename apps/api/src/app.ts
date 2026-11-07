@@ -38,6 +38,7 @@ import { profileRoutes } from './profile/routes';
 import { pushRoutes } from './push/routes';
 import { roundRoutes } from './rounds/routes';
 import { rttRoutes } from './rtt';
+import { playerReportRoutes } from './moderation/reports';
 import { socialRoutes } from './social/routes';
 import { ShareService } from './share/service';
 import { shareRoutes } from './share/routes';
@@ -152,6 +153,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   guardianRoutes(app, deps);
   pushRoutes(app, deps);
   socialRoutes(app, deps);
+  playerReportRoutes(app, deps);
   rttRoutes(app, deps);
   roundRoutes(app, deps);
   duelRoutes(app, deps);

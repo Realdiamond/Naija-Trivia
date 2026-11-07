@@ -12,7 +12,7 @@ export interface LegalPage {
 
 export const PRIVACY: LegalPage = {
   title: 'Privacy Policy',
-  updated: '6 November 2026',
+  updated: '7 November 2026',
   intro:
     'This is what Shey You Sabi? keeps about you, why, who helps us run the game, and what you can do about it. For anything about your data, write to help@sheyyousabi.app.',
   sections: [
@@ -25,6 +25,7 @@ export const PRIVACY: LegalPage = {
         'Your device: its model, the app’s version and, if you allow notifications, a token to send them.',
         'Usage stats, only if you allow them: which screens get used and for how long, under an ID that isn’t your name. Without your OK we keep only what running the game needs, such as when you play.',
         'Purchases: Google Play takes the payment. We get a record of what you bought, never your card details.',
+        'Reports and blocks: if you report a player, the reason, any note and where you reported them from; if you block someone, who. Our moderators see who sent a report; the player you report never does.',
         'Your internet (IP) address each time you sign in or the app renews your session, with the country and, in Nigeria, the state it points to. It is only a rough guess: phone networks often show Lagos or Abuja wherever you are. We work it out on our own server from DB-IP’s free data (db-ip.com) and never send your address to anyone for this.',
       ],
     },
@@ -57,6 +58,7 @@ export const PRIVACY: LegalPage = {
         'Your account and profile: until you delete your account.',
         'The exact timing of each answer: 180 days.',
         'Each internet address and its place: 180 days after you last used it.',
+        'Reports on players: a year after a moderator has dealt with them.',
         'Usage stats: 13 months, and summaries without your ID for 25 months.',
         'Records of staff looking at player data: 6 years, as the law asks.',
       ],

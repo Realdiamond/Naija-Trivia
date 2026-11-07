@@ -3,6 +3,7 @@
  * devices and consent, and support (notes and actions). Each one is read when it is opened, and
  * each look is in the audit log.
  */
+import Link from 'next/link';
 import {
   routes,
   STATE_NAMES,
@@ -19,6 +20,7 @@ import {
 import { adminApi } from '../../../../lib/api';
 import { BarList, DayBars } from '../../../../lib/charts';
 import { watDateTime, watDay } from '../../../../lib/format';
+import { REPORT_PLACE, REPORT_REASON } from '../../../../lib/playerReports';
 import { StartDsar } from '../../compliance/Forms';
 import { ModerationActions } from './ModerationActions';
 import { NoteForm, SupportActions } from './SupportActions';
@@ -567,6 +569,33 @@ export async function SafetyTab({ user, canModerate }: { user: AdminUserSummary;
                     </td>
                     <td>{m.actor}</td>
                     <td>{m.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+        <section className="card">
+          <h2>Reports from players</h2>
+          {s.reports.length === 0 ? (
+            <Empty>Nobody has reported them.</Empty>
+          ) : (
+            <table data-testid="player-reports">
+              <tbody>
+                {s.reports.map((r) => (
+                  <tr key={r.id}>
+                    <td title={r.created_at}>{watDateTime(r.created_at)}</td>
+                    <td>
+                      {REPORT_REASON[r.reason]} · from {REPORT_PLACE[r.place]}
+                      {r.note ? <div className="small">“{r.note}”</div> : null}
+                      <div className="muted small">
+                        by {r.reporter_id ? (r.reporter ?? 'a guest') : 'a deleted account'}
+                      </div>
+                    </td>
+                    <td>
+                      {r.status === 'open' ? <Link href="/player-reports">open</Link> : r.status}
+                      {r.review_note ? <div className="muted small">{r.review_note}</div> : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>

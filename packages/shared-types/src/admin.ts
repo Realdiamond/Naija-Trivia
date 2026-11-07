@@ -8,6 +8,7 @@ import { UserStatus } from './auth';
 import { Platform } from './common';
 import { CategoryId } from './content';
 import { AgeBand, Tier } from './profile';
+import { PlayerReportPlace, PlayerReportReason } from './social';
 
 /** Doc 18 §3. Roles combine; anything not granted is denied. */
 export const AdminRole = z.enum([
@@ -771,9 +772,52 @@ export const AdminIntegrityFlag = z.object({
 });
 export type AdminIntegrityFlag = z.infer<typeof AdminIntegrityFlag>;
 
+/** One player's report on another (doc 10 §1). `reporter` is their username, or null for a guest. */
+export const AdminPlayerReport = z.object({
+  id: z.number().int(),
+  reason: PlayerReportReason,
+  note: z.string().nullable(),
+  place: PlayerReportPlace,
+  ref: z.string().nullable(),
+  reporter_id: z.string().nullable(),
+  reporter: z.string().nullable(),
+  created_at: z.iso.datetime(),
+  status: z.enum(['open', 'actioned', 'dismissed']),
+  reviewed_by: z.string().nullable(),
+  reviewed_at: z.iso.datetime().nullable(),
+  review_note: z.string().nullable(),
+});
+export type AdminPlayerReport = z.infer<typeof AdminPlayerReport>;
+
+/** A reported player and their reports, as the Player reports page lists them. */
+export const AdminPlayerReportGroup = z.object({
+  user_id: z.string(),
+  username: z.string().nullable(),
+  status: UserStatus,
+  /** Different people who reported them, among the reports listed. */
+  reporters: z.number().int(),
+  reports: z.array(AdminPlayerReport),
+});
+export type AdminPlayerReportGroup = z.infer<typeof AdminPlayerReportGroup>;
+
+export const AdminPlayerReportsQuery = z.object({
+  status: z.enum(['open', 'actioned', 'dismissed']).default('open'),
+});
+export const AdminPlayerReportsResponse = z.object({ players: z.array(AdminPlayerReportGroup) });
+export type AdminPlayerReportsResponse = z.infer<typeof AdminPlayerReportsResponse>;
+
+/** Closes every open report on a player: nothing in it, or acted on (the action itself on User 360). */
+export const AdminPlayerReportReview = z.object({
+  status: z.enum(['dismissed', 'actioned']),
+  note: z.string().trim().min(3).max(500),
+});
+export type AdminPlayerReportReview = z.infer<typeof AdminPlayerReportReview>;
+
 export const AdminSafetyResponse = z.object({
   moderation: z.array(AdminModerationEntry),
   flags: z.array(AdminIntegrityFlag),
+  /** Reports other players made about them, newest first. */
+  reports: z.array(AdminPlayerReport),
 });
 export type AdminSafetyResponse = z.infer<typeof AdminSafetyResponse>;
 

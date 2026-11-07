@@ -38,6 +38,7 @@ afterAll(async () => {
   await t.pool.query('DELETE FROM daily_results WHERE daily_id = ANY($1)', [DAILY_IDS]);
   await t.pool.query('DELETE FROM daily_challenges WHERE id = ANY($1)', [DAILY_IDS]);
   await t.pool.query('DELETE FROM integrity_flags WHERE user_id = ANY($1)', [made.users]);
+  await t.pool.query('DELETE FROM player_reports WHERE reported_id = ANY($1)', [made.users]);
   await t.pool.query('DELETE FROM consent_records WHERE user_id = ANY($1)', [made.users]);
   await t.pool.query('DELETE FROM retention_runs');
   await t.close();
@@ -143,6 +144,14 @@ describe('retention and compliance (step 2.7n)', () => {
         [a, ip, at],
       );
     }
+    // Player reports on player a: one a moderator closed long ago, and one still open from then.
+    for (const status of ['dismissed', 'open'] as const) {
+      await t.pool.query(
+        `INSERT INTO player_reports (reported_id, reporter_id, reason, place, created_at, status, reviewed_at)
+         VALUES ($1, $2, 'username', 'profile', $3, $4, $5)`,
+        [a, b, OLD, status, status === 'open' ? null : OLD],
+      );
+    }
     for (const at of [OLD, RECENT]) {
       await t.pool.query(
         `INSERT INTO practice_sets (user_id, pack_id, week, question_ids, issued_at)
@@ -184,6 +193,7 @@ describe('retention and compliance (step 2.7n)', () => {
       'integrity_flags',
       'question_reports',
       'support_tickets',
+      'player_reports',
       'player_connections',
       'consent_records',
     ]);
@@ -227,6 +237,10 @@ describe('retention and compliance (step 2.7n)', () => {
     expect(
       (await t.pool.query('SELECT host(ip) AS ip FROM user_connections WHERE user_id = $1', [a])).rows,
     ).toEqual([{ ip: '203.0.113.2' }]);
+    // The old closed report went; the open one waits for a moderator, however old.
+    expect(
+      (await t.pool.query('SELECT status FROM player_reports WHERE reported_id = $1', [a])).rows,
+    ).toEqual([{ status: 'open' }]);
     expect(await exists('SELECT 1 FROM consent_records WHERE user_id = $1', [b])).toBe(false);
     expect(await exists('SELECT 1 FROM consent_records WHERE user_id = $1', [a])).toBe(true);
 
@@ -263,6 +277,7 @@ describe('retention and compliance (step 2.7n)', () => {
       'integrity_flags',
       'question_reports',
       'support_tickets',
+      'player_reports',
       'player_connections',
       'consent_records',
       'admin_audit_log',

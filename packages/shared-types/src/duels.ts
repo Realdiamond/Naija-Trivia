@@ -23,6 +23,9 @@ export const DuelState = z.enum([
 export type DuelState = z.infer<typeof DuelState>;
 
 export const DuelSource = z.enum(['friend', 'random', 'rematch', 'link', 'bot']);
+
+/** The Sabi Bot's player id: it takes a random duel's seat when nobody comes (TRD FR-DUEL-6). */
+export const SABI_BOT_ID = 'u_sabi_bot';
 export type DuelSource = z.infer<typeof DuelSource>;
 
 /**

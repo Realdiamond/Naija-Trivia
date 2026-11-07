@@ -1,6 +1,7 @@
 /**
- * A friend code opened (step 2.12): sheyyousabi.app/u/{username}, from a QR code or a shared link. It
- * shows who it is, and an account adds them or challenges them; a guest is asked to sign up first.
+ * A friend code opened (step 2.12): sheyyousabi.app/u/{username}, from a QR code, a shared link or
+ * the friends list. It shows who it is, and an account adds them or challenges them; a guest is
+ * asked to sign up first. Anyone can report them, and an account can block them (doc 10 §1).
  */
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -11,6 +12,7 @@ import { api, errorMessage } from '../../api';
 import { ensureSignedIn, useSession } from '../../auth/session';
 import { SignInOptions } from '../../features/auth/SignInOptions';
 import { duelKeys, duels } from '../../features/duels/api';
+import { PlayerSafety } from '../../features/moderation/PlayerSafety';
 import { useT } from '../../i18n';
 import { randomId } from '../../platform/random';
 import { Avatar } from '../../ui/Avatar';
@@ -21,7 +23,7 @@ import { colors, radius } from '../../ui/theme';
 
 export default function FriendLink() {
   const t = useT();
-  const { username } = useLocalSearchParams<{ username: string }>();
+  const { username, from } = useLocalSearchParams<{ username: string; from?: string }>();
   const { status, user } = useSession();
   const queryClient = useQueryClient();
   const card = useQuery({
@@ -37,6 +39,7 @@ export default function FriendLink() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [key] = useState(() => randomId(16));
+  const [blocked, setBlocked] = useState(false);
 
   const run = async (work: () => Promise<string | void>) => {
     setBusy(true);
@@ -80,7 +83,7 @@ export default function FriendLink() {
           {t('code.yours')}
         </Text>
       ) : null}
-      {them && !mine && status === 'account' ? (
+      {them && !mine && !blocked && status === 'account' ? (
         <View style={styles.actions}>
           <Button
             label={t('code.add', { name })}
@@ -131,6 +134,17 @@ export default function FriendLink() {
         >
           {message.text}
         </Text>
+      ) : null}
+      {them && !mine ? (
+        <PlayerSafety
+          player={them}
+          name={name}
+          place={from === 'friends' ? 'friends' : 'profile'}
+          onBlocked={() => {
+            setBlocked(true);
+            setMessage(null);
+          }}
+        />
       ) : null}
     </Screen>
   );

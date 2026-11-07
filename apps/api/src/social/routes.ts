@@ -116,6 +116,8 @@ export function socialRoutes(app: FastifyInstance, deps: AppDeps): void {
       incoming: entries((p) => p.status === 'pending' && p.requested_by !== me),
       outgoing: entries((p) => p.status === 'pending' && p.requested_by === me),
       suggested: suggestedIds.flatMap((id) => (cards.has(id) ? [cards.get(id)!] : [])),
+      // Only the blocks you made: who blocked you stays hidden.
+      blocked: entries((p) => p.status === 'blocked' && p.requested_by === me),
     };
   });
 

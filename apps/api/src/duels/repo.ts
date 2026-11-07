@@ -4,7 +4,7 @@
  * app's clock, never the database's `now()`, so tests control them exactly.
  */
 import type { DuelSide, DuelSnapshot, DuelState } from '@sheyyousabi/game-rules';
-import type { DuelSource, Platform } from '@sheyyousabi/shared-types';
+import { SABI_BOT_ID, type DuelSource, type Platform } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 
 type Db = Pool | PoolClient;
@@ -22,7 +22,7 @@ export const FINISHED_STATES: readonly DuelState[] = ['complete', 'forfeit', 'de
  * The Sabi Bot (TRD FR-DUEL-6, migration 0018): it takes seat B of a random duel nobody joined
  * within a minute. Its duels are unrated, and it gets no pushes, events or seen questions.
  */
-export const SABI_BOT_ID = 'u_sabi_bot';
+export { SABI_BOT_ID };
 
 export interface DuelRow {
   id: string;

@@ -98,6 +98,13 @@ const POLICY: Array<{
     oldest: 'SELECT min(created_at) AS at FROM support_tickets',
   },
   {
+    rule: 'player_reports',
+    data: 'Players’ reports on other players',
+    keep: '1 year after a moderator closes them',
+    by: 'retention job',
+    oldest: "SELECT min(reviewed_at) AS at FROM player_reports WHERE status <> 'open'",
+  },
+  {
     rule: 'player_connections',
     data: 'Where players connect from (IP address, country, state)',
     keep: '180 days after the address was last used',

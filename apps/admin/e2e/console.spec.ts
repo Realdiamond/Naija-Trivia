@@ -334,6 +334,51 @@ test('a moderator warns a player and bans them for a week, with reasons', async 
   await expect(page.getByTestId('mod-error')).toContainText('needs an admin');
 });
 
+test('a moderator reads players’ reports on a player and closes them as acted on', async ({
+  page,
+  request,
+}) => {
+  const email = `e2e-moderator-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(email, 'moderator');
+  const guest = async () =>
+    (
+      await request.post(`${API}/v1/auth/guest`, {
+        data: { device_id: randomBytes(24).toString('base64url'), platform: 'android' },
+      })
+    ).json();
+  const reported = await guest();
+  for (const [reason, note] of [
+    ['username', 'Their name is an insult'],
+    ['cheating', 'Answers everything in a second'],
+  ]) {
+    const reporter = await guest();
+    const res = await request.post(`${API}/v1/players/${reported.user.id}/reports`, {
+      headers: { authorization: `Bearer ${reporter.access}` },
+      data: { reason, note, place: 'profile' },
+    });
+    expect(res.status()).toBe(202);
+  }
+
+  await page.goto('/login');
+  await page.getByTestId('dev-email').fill(email);
+  await page.getByTestId('dev-sign-in').click();
+  await page.getByRole('link', { name: 'Player reports' }).click();
+  const card = page.getByTestId(`reported-${reported.user.id}`);
+  await expect(card).toContainText('2 players reported them');
+  await expect(card).toContainText('Rude or offensive name');
+  await expect(card).toContainText('“Answers everything in a second”');
+
+  await page.getByTestId(`note-${reported.user.id}`).fill('Warned them on User 360');
+  await page.getByTestId(`actioned-${reported.user.id}`).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole('link', { name: 'Acted on' }).click();
+  await expect(page.getByTestId(`reported-${reported.user.id}`)).toContainText('Warned them on User 360');
+
+  // The player's Safety tab has them too.
+  await page.goto(`/players/${reported.user.id}?tab=safety`);
+  await expect(page.getByTestId('player-reports')).toContainText('Cheating · from their profile');
+});
+
 test('LiveOps plans the Dailies and swaps a question in one, with a reason', async ({ page }) => {
   const email = `e2e-liveops-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'liveops');

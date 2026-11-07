@@ -129,6 +129,18 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
       ),
   },
   {
+    rule: 'player_reports',
+    days: 365,
+    // A year after a moderator closed them; open ones wait for a decision.
+    run: (pool, cutoff) =>
+      rows(
+        pool,
+        `DELETE FROM player_reports WHERE id IN (
+           SELECT id FROM player_reports WHERE status <> 'open' AND reviewed_at < $1 LIMIT $2)`,
+        cutoff,
+      ),
+  },
+  {
     rule: 'player_connections',
     days: 180,
     run: (pool, cutoff) =>

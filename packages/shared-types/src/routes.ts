@@ -41,6 +41,7 @@ export const routes = {
   friendDecline: (userId: string) => `${API_PREFIX}/friends/requests/${encodeURIComponent(userId)}/decline`,
   blocks: () => `${API_PREFIX}/blocks`,
   block: (userId: string) => `${API_PREFIX}/blocks/${encodeURIComponent(userId)}`,
+  playerReports: (userId: string) => `${API_PREFIX}/players/${encodeURIComponent(userId)}/reports`,
   discovery: () => `${API_PREFIX}/discovery/prefixes`,
   ping: () => `${API_PREFIX}/ping`,
   pong: (pingId: string) => `${API_PREFIX}/ping/${encodeURIComponent(pingId)}`,
@@ -148,6 +149,10 @@ export const routes = {
     integrity: (status?: string) =>
       `/admin/integrity${status ? `?status=${encodeURIComponent(status)}` : ''}`,
     integrityReview: (id: number) => `/admin/integrity/${id}`,
+    /** Players' reports on other players, a player at a time (doc 10 §1). */
+    playerReports: (status?: string) =>
+      `/admin/player-reports${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+    playerReportsReview: (userId: string) => `/admin/player-reports/${encodeURIComponent(userId)}`,
     /** LiveOps: flags, kill switches and the status banner (step 2.7c). */
     /** The Daily scheduler (step 2.7f). */
     dailyCalendar: () => '/admin/daily',

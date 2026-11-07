@@ -41,7 +41,8 @@ export const ALERT_KINDS: ReadonlyArray<Omit<StaffAlertSetting, 'enabled'>> = [
   {
     kind: 'problem',
     label: 'Problems',
-    description: 'A question taken out by player reports, no Daily for tomorrow, a background job failing.',
+    description:
+      'A question taken out by player reports, a player reported by several people, no Daily for tomorrow, a background job failing.',
   },
   { kind: 'signup', label: 'New sign-ups', description: 'Each player who makes an account.' },
   {
