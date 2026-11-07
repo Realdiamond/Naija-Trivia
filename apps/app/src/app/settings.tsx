@@ -16,6 +16,8 @@ import { sendQueued, usePractice } from '../features/practice/store';
 import { chooseDataSaver, useDataSaver } from '../features/dataSaver/store';
 import { useLanguage, useT, type MessageKey } from '../i18n';
 import { saveFromApi } from '../platform/saveData';
+import { useInstall } from '../platform/install';
+import { IosInstallSheet } from '../features/install/IosGuide';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
@@ -35,6 +37,9 @@ export default function Settings() {
   const [note, setNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  // An iPhone browser: the steps to add it to the home screen are a tap away here too.
+  const iphoneWeb = useInstall((s) => s.way === 'ios');
+  const [guide, setGuide] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   // A change the server refused: the switch goes back, and this says so beside it.
   const [failed, setFailed] = useState<keyof UpdateMeRequest | null>(null);
@@ -195,6 +200,10 @@ export default function Settings() {
         {t('settings.helpHeading')}
       </Text>
       <Row label="settings.help" onPress={() => router.push('/help')} testID="open-help" />
+      {iphoneWeb ? (
+        <Row label="settings.addToHome" onPress={() => setGuide(true)} testID="open-add-to-home" />
+      ) : null}
+      <IosInstallSheet visible={guide} onClose={() => setGuide(false)} />
 
       <Text variant="heading" accessibilityRole="header" style={styles.section}>
         {t('settings.yourData')}

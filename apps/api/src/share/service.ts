@@ -108,6 +108,14 @@ export class ShareService {
         description: 'Naija trivia with the whole group, live. Play in your browser: no app, no sign-up.',
       };
     }
+    // The link for iPhone players (7 Nov 2026): the steps to put the web app on the home screen.
+    if (/^\/iphone\/?$/.test(pathname)) {
+      return {
+        ...fallback,
+        title: 'Shey You Sabi? on your iPhone',
+        description: 'Naija trivia, free. Put it on your home screen in three taps: no App Store needed.',
+      };
+    }
     // A friend code (step 2.12): sheyyousabi.app/u/{username}.
     const friend = /^\/u\/([A-Za-z0-9_]{3,20})\/?$/.exec(pathname);
     if (friend) {

@@ -35,6 +35,10 @@ export type IconName =
   | 'settings'
   | 'download'
   | 'book'
+  // As iPhones draw them, for the "Add to Home Screen" steps.
+  | 'share-ios'
+  | 'plus-square'
+  | 'more'
   // Brand logos, filled rather than drawn, for the share buttons.
   | 'whatsapp'
   | 'x-logo';
@@ -248,5 +252,27 @@ function paths(name: IconName, s: Stroke) {
       );
     case 'chevron-right':
       return <Path d="M9 5l7 7-7 7" {...s} />;
+    case 'share-ios':
+      return (
+        <>
+          <Path d="M9 9.5H7a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8.5a1 1 0 0 0-1-1h-2" {...s} />
+          <Path d="M12 3.5v10M8.5 7 12 3.5 15.5 7" {...s} />
+        </>
+      );
+    case 'plus-square':
+      return (
+        <>
+          <Rect x={4} y={4} width={16} height={16} rx={3.5} {...s} />
+          <Path d="M12 8.5v7M8.5 12h7" {...s} />
+        </>
+      );
+    case 'more':
+      return (
+        <>
+          <Circle cx={6} cy={12} r={1.6} fill={s.stroke} />
+          <Circle cx={12} cy={12} r={1.6} fill={s.stroke} />
+          <Circle cx={18} cy={12} r={1.6} fill={s.stroke} />
+        </>
+      );
   }
 }
