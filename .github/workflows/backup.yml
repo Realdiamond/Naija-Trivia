@@ -1,0 +1,138 @@
+name: Back up the database
+
+# Every night (the owner's ask of 7 Nov 2026): copies the game's database, encrypts the copy with
+# BACKUP_PASSPHRASE, restores it into a throwaway Postgres to prove it opens, and keeps it in
+# Cloudflare R2 for 30 days (docs/deploy/backups.md). Until the R2 and passphrase secrets are set,
+# runs say what is missing and stop. GitHub emails you when a run fails.
+on:
+  schedule:
+    # 02:47 Lagos time: the quietest hour, and before the question robot at 03:23.
+    - cron: '47 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+      HEROKU_APP: ${{ vars.HEROKU_GAME_APP || 'sheyyousabi-staging' }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      BUCKET: ${{ vars.BACKUP_BUCKET || 'sheyyousabi-backups' }}
+      KEEP_DAYS: 30
+    steps:
+      - name: Check it is set up
+        id: ready
+        run: |
+          missing=""
+          for v in HEROKU_API_KEY R2_ACCOUNT_ID AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY BACKUP_PASSPHRASE; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "Backups aren't set up yet. Missing:$missing (R2_* and BACKUP_PASSPHRASE are repository secrets; see docs/deploy/backups.md)." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Find the database and its Postgres version
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          url=$(curl -fsS -H 'Accept: application/vnd.heroku+json; version=3' \
+            -H "Authorization: Bearer $HEROKU_API_KEY" "https://api.heroku.com/apps/$HEROKU_APP/config-vars" | jq -r '.DATABASE_URL // empty')
+          [ -n "$url" ] || { echo "$HEROKU_APP has no DATABASE_URL."; exit 1; }
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          major=$(psql "$url" -tAc 'SHOW server_version_num' | cut -c1-2)
+          echo "MAJOR=$major" >> "$GITHUB_ENV"
+          echo "The database runs Postgres $major."
+
+      - name: Install the matching Postgres tools
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq "postgresql-client-$MAJOR" > /dev/null
+          echo "PGBIN=/usr/lib/postgresql/$MAJOR/bin" >> "$GITHUB_ENV"
+
+      - name: Copy and encrypt
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          umask 077
+          "$PGBIN/pg_dump" "$DATABASE_URL" --format=custom --no-owner --no-acl --file=backup.dump
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 --output backup.dump.gpg backup.dump 3<<< "$BACKUP_PASSPHRASE"
+          # A complete, readable dump, or stop here.
+          "$PGBIN/pg_restore" --list backup.dump > /dev/null
+          rm -f backup.dump
+          echo "SIZE=$(du -h backup.dump.gpg | cut -f1)" >> "$GITHUB_ENV"
+
+      - name: Prove it opens (decrypt and restore into a throwaway Postgres)
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          umask 077
+          docker run -d --name restore-check -e POSTGRES_PASSWORD=check -p 5433:5432 "postgres:$MAJOR" > /dev/null
+          for i in $(seq 1 30); do pg_isready -h localhost -p 5433 -q && break; sleep 2; done
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --decrypt --output restored.dump backup.dump.gpg 3<<< "$BACKUP_PASSPHRASE"
+          check=postgres://postgres:check@localhost:5433/postgres
+          # Heroku's own roles and schemas don't exist here: those few lines may complain, the data still lands.
+          "$PGBIN/pg_restore" --no-owner --no-acl --dbname="$check" restored.dump 2> restore-errors.txt || true
+          rm -f restored.dump
+          count() { "$PGBIN/psql" "$1" -tAc "SELECT count(*) FROM $2" 2>/dev/null || echo missing; }
+          ok=true
+          for table in schema_migrations users questions bank_questions; do
+            source=$(count "$DATABASE_URL" "$table")
+            restored=$(count "$check" "$table")
+            echo "| $table | $source | $restored |" >> counts.md
+            # Rows can arrive while the copy is made; the copy must hold at least 99% of them.
+            if [ "$restored" = missing ] || [ "$restored" -lt $(( source * 99 / 100 )) ]; then ok=false; fi
+          done
+          {
+            echo "### Restore check"
+            echo "| Table | In the game now | In the restored copy |"
+            echo "|---|---|---|"
+            cat counts.md
+          } >> "$GITHUB_STEP_SUMMARY"
+          docker rm -f restore-check > /dev/null
+          if [ "$ok" != true ]; then
+            echo "The copy didn't restore completely; first restore messages:"; head -20 restore-errors.txt
+            exit 1
+          fi
+
+      - name: Keep it in Cloudflare R2, and delete copies older than 30 days
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          key="daily/sheyyousabi-$(date -u +%F).dump.gpg"
+          aws s3 cp backup.dump.gpg "s3://$BUCKET/$key" --endpoint-url "$endpoint" --only-show-errors
+          rm -f backup.dump.gpg
+          # Each copy is named by its date, so the old ones are found by name.
+          cutoff=$(date -u -d "-$KEEP_DAYS days" +%F)
+          keys=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix daily/ --endpoint-url "$endpoint" \
+            --query 'Contents[].Key' --output text)
+          removed=0
+          kept=0
+          for k in $keys; do
+            [ "$k" = None ] && continue
+            day=${k#daily/sheyyousabi-}
+            day=${day%.dump.gpg}
+            if [[ "$day" < "$cutoff" ]]; then
+              aws s3 rm "s3://$BUCKET/$k" --endpoint-url "$endpoint" --only-show-errors
+              removed=$((removed + 1))
+            else
+              kept=$((kept + 1))
+            fi
+          done
+          echo "Saved $key ($SIZE, encrypted) to R2 bucket $BUCKET. Copies kept: $kept; removed (older than $KEEP_DAYS days): $removed." | tee -a "$GITHUB_STEP_SUMMARY"
