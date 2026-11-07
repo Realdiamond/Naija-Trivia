@@ -8,7 +8,13 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ErrorCode, normalizeNigerianPhone } from '@sheyyousabi/shared-types';
 import { api, ApiError, errorMessage } from '../api';
-import { CaptchaCancelled, captchaAvailable, captchaToken } from '../auth/captcha';
+import {
+  CaptchaCancelled,
+  captchaAvailable,
+  captchaToken,
+  discardCaptcha,
+  prepareCaptcha,
+} from '../auth/captcha';
 import { googleAvailable } from '../auth/GoogleButton';
 import { groupPhone } from '../features/auth/phone';
 import { afterSignIn, SignInOptions, useAuthMethods } from '../features/auth/SignInOptions';
@@ -48,6 +54,11 @@ export default function SignIn() {
   // under it until it's right (not while they are still typing it the first time).
   const [checking, setChecking] = useState<Channel | null>(null);
   const now = useNow(step.kind === 'code');
+  // The human check runs while they type, so "Send code" doesn't wait for it.
+  useEffect(() => {
+    prepareCaptcha();
+    return discardCaptcha;
+  }, []);
 
   const phoneOn = methods.data?.phone === true;
   const emailOn = methods.data?.email === true;
@@ -82,7 +93,10 @@ export default function SignIn() {
         resendAt: Date.now() + sent.resend_after_s * 1000,
       });
       setCode('');
+      // Ready for "Send again".
+      prepareCaptcha();
     } catch (e) {
+      prepareCaptcha();
       // Closed the human check: nothing went wrong, Send code is there again.
       if (e instanceof CaptchaCancelled) return;
       // Phones can't show the human check the API asks for after two codes in a day.
