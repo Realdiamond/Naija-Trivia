@@ -2,13 +2,18 @@
  * Players reporting players (doc 10 §1: report and block). Anyone signed in, guests included,
  * reports a player from their profile, a duel's result or the friends list: a reason, an
  * optional note. One open report per reporter and player; reporting again updates it. The
- * reported player is never told, and never learns who. When three different people have open
- * reports on the same player, staff get a "problem" alert. Moderators close the reports on the
+ * reported player is never told, and never learns who. Staff get a "player report" alert for
+ * each one, and a "problem" alert when three different people have open reports on one player. Moderators close the reports on the
  * console's Player reports page (admin/moderation.ts).
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { ErrorCode, PlayerReportRequest, SABI_BOT_ID } from '@sheyyousabi/shared-types';
+import {
+  ErrorCode,
+  PlayerReportRequest,
+  SABI_BOT_ID,
+  type PlayerReportReason,
+} from '@sheyyousabi/shared-types';
 import { raiseStaffAlert } from '../admin/alerts';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
@@ -16,6 +21,12 @@ import { withTransaction } from '../db';
 import { ApiError, notFound, parse } from '../errors';
 
 const PlayerParams = z.object({ userId: z.string().min(3).max(40) });
+const REASON_WORDS: Record<PlayerReportReason, string> = {
+  username: 'Rude or offensive name',
+  cheating: 'Cheating',
+  harassment: 'Bullying or harassment',
+  other: 'Something else',
+};
 /** Open reports from this many different people raise a staff alert. */
 export const REPORTERS_FOR_ALERT = 3;
 
@@ -70,6 +81,17 @@ export function playerReportRoutes(app: FastifyInstance, deps: AppDeps): void {
           [them],
         );
         const { reporters, first, username } = open.rows[0]!;
+        const reporter = (
+          await client.query<{ username: string | null }>('SELECT username FROM users WHERE id = $1', [me])
+        ).rows[0]?.username;
+        await raiseStaffAlert(client, {
+          kind: 'player_report',
+          title: `🚩 ${reporter ?? 'A guest'} reported ${username ?? 'a guest'}`,
+          body: `${REASON_WORDS[body.reason]}${body.note ? `: “${body.note}”` : ''}`,
+          url: `/staff/player/${them}`,
+          dedupeKey: `player_report:${me}:${them}:${now.getTime()}`,
+          now: now.getTime(),
+        });
         if (reporters >= REPORTERS_FOR_ALERT) {
           await raiseStaffAlert(client, {
             kind: 'problem',

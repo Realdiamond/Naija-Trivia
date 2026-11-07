@@ -28,6 +28,10 @@ export default function StaffAlerts() {
 const KIND_ICON: Record<StaffAlert['kind'], string> = {
   problem: '⚠️',
   signup: '🎉',
+  player_report: '🚩',
+  question_report: '📝',
+  support: '✉️',
+  payment_cancelled: '🚪',
   payment_opened: '👀',
   payment_started: '💳',
   payment_paid: '💰',

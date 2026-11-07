@@ -74,9 +74,22 @@ export const ShopResponse = z.object({ packs: z.array(CoinPackView) });
 export type ShopResponse = z.infer<typeof ShopResponse>;
 
 /** The payment journey, for the staff alerts (step 2.9b): the shop opened, a buy tapped. */
+/** Why someone backed out of paying, if they say (the owner's ask of 7 Nov 2026). */
+export const PaymentBackOutReason = z.enum([
+  'too_expensive',
+  'no_card',
+  'payment_failed',
+  'just_looking',
+  'other',
+]);
+export type PaymentBackOutReason = z.infer<typeof PaymentBackOutReason>;
+
 export const ShopEventRequest = z.object({
-  kind: z.enum(['opened', 'started']),
+  kind: z.enum(['opened', 'started', 'cancelled']),
   sku: z.string().max(40).optional(),
+  /** For `cancelled`: why, and a note if they wrote one. */
+  reason: PaymentBackOutReason.optional(),
+  note: z.string().trim().max(300).optional(),
 });
 export type ShopEventRequest = z.infer<typeof ShopEventRequest>;
 

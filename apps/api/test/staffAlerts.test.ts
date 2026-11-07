@@ -5,7 +5,12 @@
  */
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AdminRole, StaffAlertSettingsResponse, StaffAlertsResponse } from '@sheyyousabi/shared-types';
+import type {
+  AdminCommerceResponse,
+  AdminRole,
+  StaffAlertSettingsResponse,
+  StaffAlertsResponse,
+} from '@sheyyousabi/shared-types';
 import { raiseStaffAlert, sendStaffAlerts } from '../src/admin/alerts';
 import { createPhoneSession } from '../src/admin/phones';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
@@ -218,6 +223,90 @@ describe('what raises a problem', () => {
     }
   });
 
+  it('every report, message to support and payment backed out of, with the reason', async () => {
+    await clear();
+    const owner = await phone(await staff(['owner']));
+    const player = await signInGuest(t.app);
+    const other = await signInGuest(t.app);
+    const auth = { authorization: `Bearer ${player.access}` };
+    const send = (url: string, payload: object) =>
+      t.app.inject({ method: 'POST', url, headers: auth, payload });
+
+    expect(
+      (
+        await send(`/v1/players/${other.user.id}/reports`, {
+          reason: 'cheating',
+          note: 'Too fast',
+          place: 'duel',
+        })
+      ).statusCode,
+    ).toBe(202);
+    const question = (
+      await t.pool.query<{ id: string }>("SELECT id FROM questions WHERE status = 'live' ORDER BY id LIMIT 1")
+    ).rows[0]!;
+    try {
+      expect((await send(`/v1/questions/${question.id}/reports`, { reason: 'typo' })).statusCode).toBe(202);
+    } finally {
+      await t.pool.query('DELETE FROM question_reports WHERE question_id = $1 AND user_id = $2', [
+        question.id,
+        player.user.id,
+      ]);
+    }
+    expect(
+      (await send('/v1/support/tickets', { topic: 'purchase', message: 'My coins never came, please help.' }))
+        .statusCode,
+    ).toBe(201);
+    expect(
+      (
+        await send('/v1/shop/events', {
+          kind: 'cancelled',
+          sku: 'coins_small',
+          reason: 'too_expensive',
+          note: 'Maybe later',
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect((await send('/v1/shop/events', { kind: 'cancelled', reason: 'bored' })).statusCode).toBe(400);
+
+    const alerts = await t.pool.query<{ kind: string; title: string; body: string; url: string | null }>(
+      'SELECT kind, title, body, url FROM staff_alerts WHERE delivered_at IS NULL ORDER BY id',
+    );
+    expect(alerts.rows).toEqual([
+      {
+        kind: 'player_report',
+        title: '🚩 A guest reported a guest',
+        body: 'Cheating: “Too fast”',
+        url: `/staff/player/${other.user.id}`,
+      },
+      { kind: 'question_report', title: '📝 Question reported: typo', body: expect.any(String), url: null },
+      {
+        kind: 'support',
+        title: '✉️ A guest wrote to support: Coins or a purchase',
+        body: 'My coins never came, please help.',
+        url: `/staff/player/${player.user.id}`,
+      },
+      {
+        kind: 'payment_cancelled',
+        title: expect.stringMatching(/^Backed out of paying ₦/),
+        body: 'A guest: too expensive · “Maybe later”',
+        url: `/staff/player/${player.user.id}`,
+      },
+    ]);
+    const transport = new TestTransport();
+    expect(await sendStaffAlerts(deps, transport)).toBe(4);
+    expect(transport.sent.filter((p) => p.device.token === owner.pushToken)).toHaveLength(4);
+
+    // The console's Commerce page has the reason.
+    const finance = (await new AdminSessions(t.redis, t.clock.now).create(await staff(['owner']))).token;
+    const commerce = (await get(finance, '/admin/commerce')).json() as AdminCommerceResponse;
+    expect(commerce.backout_reasons).toContainEqual({ reason: 'too_expensive', count: expect.any(Number) });
+    expect(commerce.backouts[0]).toMatchObject({
+      user_id: player.user.id,
+      sku: 'coins_small',
+      note: 'Maybe later',
+    });
+  });
+
   it('no Daily for tomorrow, once per date', async () => {
     await clear();
     // 23:30 WAT on a day no test plays a Daily, with every category off: nothing can be picked.
@@ -264,8 +353,12 @@ describe('the alerts list and settings', () => {
     expect(settings.settings.map((s) => [s.kind, s.enabled])).toEqual([
       ['problem', true],
       ['signup', true],
+      ['player_report', true],
+      ['question_report', true],
+      ['support', true],
       ['payment_opened', true],
       ['payment_started', true],
+      ['payment_cancelled', true],
       ['payment_paid', true],
     ]);
   });

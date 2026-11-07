@@ -16,6 +16,7 @@ import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { PLATFORM } from '../config';
 import { useWallet, walletKeys } from '../features/economy/api';
+import { BackOutSheet } from '../features/economy/BackOutSheet';
 import { WatchAdCard } from '../features/economy/WatchAdCard';
 import { useFlag } from '../features/liveops/config';
 import { useT } from '../i18n';
@@ -47,6 +48,8 @@ export default function Shop() {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [buying, setBuying] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // A purchase they backed out of (or that failed): ask why, once.
+  const [backedOut, setBackedOut] = useState<{ sku: string; failed: boolean } | null>(null);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -85,6 +88,9 @@ export default function Shop() {
     } else if (outcome === 'failed' || outcome === 'unavailable') {
       trackEvent('purchase_failed', { sku: pack.sku, error: outcome });
       setNote(t('shop.failed'));
+      setBackedOut({ sku: pack.sku, failed: true });
+    } else if (outcome === 'cancelled') {
+      setBackedOut({ sku: pack.sku, failed: false });
     }
   };
 
@@ -193,6 +199,11 @@ export default function Shop() {
         size="medium"
         onPress={() => router.push('/help')}
         testID="shop-help"
+      />
+      <BackOutSheet
+        sku={backedOut?.sku ?? null}
+        failed={backedOut?.failed ?? false}
+        onClose={() => setBackedOut(null)}
       />
     </Screen>
   );

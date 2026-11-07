@@ -105,6 +105,13 @@ const POLICY: Array<{
     oldest: "SELECT min(reviewed_at) AS at FROM player_reports WHERE status <> 'open'",
   },
   {
+    rule: 'payment_backouts',
+    data: 'Why someone stopped paying, when they said',
+    keep: '13 months',
+    by: 'retention job',
+    oldest: 'SELECT min(created_at) AS at FROM payment_backouts',
+  },
+  {
     rule: 'player_connections',
     data: 'Where players connect from (IP address, country, state)',
     keep: '180 days after the address was last used',

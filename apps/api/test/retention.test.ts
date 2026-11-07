@@ -144,6 +144,13 @@ describe('retention and compliance (step 2.7n)', () => {
         [a, ip, at],
       );
     }
+    // Why player a stopped paying: once long ago, once lately.
+    for (const at of [OLD, RECENT]) {
+      await t.pool.query(
+        "INSERT INTO payment_backouts (user_id, reason, created_at) VALUES ($1, 'too_expensive', $2)",
+        [a, at],
+      );
+    }
     // Player reports on player a: one a moderator closed long ago, and one still open from then.
     for (const status of ['dismissed', 'open'] as const) {
       await t.pool.query(
@@ -194,6 +201,7 @@ describe('retention and compliance (step 2.7n)', () => {
       'question_reports',
       'support_tickets',
       'player_reports',
+      'payment_backouts',
       'player_connections',
       'consent_records',
     ]);
@@ -237,6 +245,9 @@ describe('retention and compliance (step 2.7n)', () => {
     expect(
       (await t.pool.query('SELECT host(ip) AS ip FROM user_connections WHERE user_id = $1', [a])).rows,
     ).toEqual([{ ip: '203.0.113.2' }]);
+    expect(
+      (await t.pool.query('SELECT count(*)::int AS n FROM payment_backouts WHERE user_id = $1', [a])).rows,
+    ).toEqual([{ n: 1 }]);
     // The old closed report went; the open one waits for a moderator, however old.
     expect(
       (await t.pool.query('SELECT status FROM player_reports WHERE reported_id = $1', [a])).rows,
@@ -278,6 +289,7 @@ describe('retention and compliance (step 2.7n)', () => {
       'question_reports',
       'support_tickets',
       'player_reports',
+      'payment_backouts',
       'player_connections',
       'consent_records',
       'admin_audit_log',

@@ -16,6 +16,7 @@ import {
   type Currency,
   type Wallet,
   type WalletHistory,
+  type PaymentBackOutReason,
 } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { audienceOf } from '../liveops/store';
@@ -25,6 +26,15 @@ import { raiseStaffAlert } from '../admin/alerts';
 import { rewardAd, rewardedLeft, verifySsv, type AdKeys } from './ads';
 import { handleRevenueCat, type RevenueCatEvent } from './purchases';
 import { balances, userAccount } from './ledger';
+
+/** How a back-out reason reads in a staff alert. */
+const BACKOUT_WORDS: Record<PaymentBackOutReason, string> = {
+  too_expensive: 'too expensive',
+  no_card: "doesn't have a way to pay",
+  payment_failed: 'the payment failed',
+  just_looking: 'just looking',
+  other: 'something else',
+};
 
 const PAGE = 30;
 
@@ -67,6 +77,22 @@ export function economyRoutes(app: FastifyInstance, deps: AppDeps, adKeys: AdKey
           body: `${name} is looking at coin packs.`,
           url: `/staff/player/${userId}`,
           dedupeKey: `payment_opened:${userId}:${Math.floor(now / 3_600_000)}`,
+          now,
+        });
+      } else if (body.kind === 'cancelled') {
+        const reason = body.reason ?? 'other';
+        await deps.pool.query(
+          'INSERT INTO payment_backouts (user_id, sku, reason, note, created_at) VALUES ($1, $2, $3, $4, $5)',
+          [userId, pack?.sku ?? null, reason, body.note || null, new Date(now)],
+        );
+        await raiseStaffAlert(deps.pool, {
+          kind: 'payment_cancelled',
+          title: pack
+            ? `Backed out of paying ₦${pack.price_ngn.toLocaleString('en-NG')}`
+            : 'Backed out of paying',
+          body: `${name}: ${BACKOUT_WORDS[reason]}${body.note ? ` · “${body.note}”` : ''}`,
+          url: `/staff/player/${userId}`,
+          dedupeKey: `payment_cancelled:${userId}:${now}`,
           now,
         });
       } else if (pack) {

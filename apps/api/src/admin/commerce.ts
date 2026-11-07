@@ -96,7 +96,7 @@ export function adminCommerceRoutes(app: FastifyInstance, deps: AppDeps, ctx: Ad
     const today = watMidnight(now);
     const monthAgo = today - 29 * DAY;
 
-    const [day, week, month, days, products, missing, page] = await Promise.all([
+    const [day, week, month, days, products, missing, page, reasons, backouts] = await Promise.all([
       totals(today, now),
       totals(today - 6 * DAY, now),
       totals(monthAgo, now),
@@ -139,6 +139,23 @@ export function adminCommerceRoutes(app: FastifyInstance, deps: AppDeps, ctx: Ad
           query.sandbox === 'true',
         ],
       ),
+      pool.query<{ reason: AdminCommerceResponse['backout_reasons'][number]['reason']; n: number }>(
+        `SELECT reason, count(*)::int AS n FROM payment_backouts WHERE created_at >= $1
+          GROUP BY reason ORDER BY n DESC, reason`,
+        [new Date(monthAgo)],
+      ),
+      pool.query<{
+        user_id: string;
+        username: string | null;
+        sku: string | null;
+        reason: AdminCommerceResponse['backouts'][number]['reason'];
+        note: string | null;
+        created_at: Date;
+      }>(
+        `SELECT b.user_id, u.username, b.sku, b.reason, b.note, b.created_at
+           FROM payment_backouts b JOIN users u ON u.id = b.user_id
+          ORDER BY b.created_at DESC, b.id DESC LIMIT 30`,
+      ),
     ]);
 
     const byProduct = new Map<string, { purchases: number; revenue: MoneyByCurrency }>();
@@ -160,6 +177,8 @@ export function adminCommerceRoutes(app: FastifyInstance, deps: AppDeps, ctx: Ad
       })),
       by_product: [...byProduct].map(([product_id, v]) => ({ product_id, ...v })),
       missing_coins: Number(missing.rows[0]!.n),
+      backout_reasons: reasons.rows.map((r) => ({ reason: r.reason, count: r.n })),
+      backouts: backouts.rows.map((b) => ({ ...b, created_at: b.created_at.toISOString() })),
       purchases: rows.map((p) => ({
         id: p.id,
         user_id: p.user_id,

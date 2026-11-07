@@ -8,6 +8,7 @@ import { UserStatus } from './auth';
 import { Platform } from './common';
 import { CategoryId } from './content';
 import { AgeBand, Tier } from './profile';
+import { PaymentBackOutReason } from './economy';
 import { PlayerReportPlace, PlayerReportReason } from './social';
 
 /** Doc 18 §3. Roles combine; anything not granted is denied. */
@@ -425,8 +426,12 @@ export type AdminOverview = z.infer<typeof AdminOverview>;
 export const StaffAlertKind = z.enum([
   'problem',
   'signup',
+  'player_report',
+  'question_report',
+  'support',
   'payment_opened',
   'payment_started',
+  'payment_cancelled',
   'payment_paid',
 ]);
 export type StaffAlertKind = z.infer<typeof StaffAlertKind>;
@@ -1014,6 +1019,19 @@ export const AdminCommerceResponse = z.object({
   ),
   /** Completed purchases more than 10 minutes old whose coins never arrived. */
   missing_coins: z.number().int(),
+  /** Why people backed out of paying in the last 30 days, most said first. */
+  backout_reasons: z.array(z.object({ reason: PaymentBackOutReason, count: z.number().int() })),
+  /** The latest back-outs, newest first. */
+  backouts: z.array(
+    z.object({
+      user_id: z.string(),
+      username: z.string().nullable(),
+      sku: z.string().nullable(),
+      reason: PaymentBackOutReason,
+      note: z.string().nullable(),
+      created_at: z.iso.datetime(),
+    }),
+  ),
   purchases: z.array(AdminPurchase),
   /** For the next page: `before` this time. */
   next: z.iso.datetime().nullable(),

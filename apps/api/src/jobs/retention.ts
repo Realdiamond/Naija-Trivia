@@ -141,6 +141,16 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
       ),
   },
   {
+    rule: 'payment_backouts',
+    days: 400,
+    run: (pool, cutoff) =>
+      rows(
+        pool,
+        'DELETE FROM payment_backouts WHERE id IN (SELECT id FROM payment_backouts WHERE created_at < $1 LIMIT $2)',
+        cutoff,
+      ),
+  },
+  {
     rule: 'player_connections',
     days: 180,
     run: (pool, cutoff) =>
