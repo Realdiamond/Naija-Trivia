@@ -19,6 +19,7 @@ import { colors, CONTENT_MAX_WIDTH, fonts, radius } from '../../ui/theme';
 import { PlayerAvatar, RoomQr, useKindLabel } from './parts';
 import type { PartyView } from './useParty';
 import { useWaiting } from './useWaiting';
+import { PushPrompt } from '../push/PushPrompt';
 
 interface Props {
   room: PartyRoomState;
@@ -230,6 +231,8 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
         onCancel={() => setRemoving(null)}
         testID="party-kick-dialog"
       />
+      {/* The host, having just opened a room. */}
+      {isHost ? <PushPrompt reason="party" /> : null}
     </SafeAreaView>
   );
 }
