@@ -3,7 +3,7 @@
  * pick a category, play a round, answer the tie-break or wait; after each round the player
  * sees the review. Opening the same link again picks up exactly where they left off.
  */
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,10 +15,13 @@ import { DuelIntro } from '../../features/duels/DuelIntro';
 import { DuelResult } from '../../features/duels/DuelResult';
 import { DuelRound } from '../../features/duels/DuelRound';
 import { DuelWaiting } from '../../features/duels/DuelWaiting';
+import { playerName } from '../../features/duels/format';
+import { JoinedToast, OpponentFound } from '../../features/duels/Matchup';
 import { PickCategory } from '../../features/duels/PickCategory';
 import { RoundReview } from '../../features/duels/RoundReview';
 import { Tiebreak } from '../../features/duels/Tiebreak';
 import { useT } from '../../i18n';
+import { storage } from '../../platform/storage';
 import { Button } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
 import { Skeleton } from '../../ui/Skeleton';
@@ -42,6 +45,8 @@ function Duel({ id }: { id: string }) {
   const [introDone, setIntroDone] = useState(false);
   const query = useDuel(id);
   const duel = query.data;
+  const playing = duel?.next?.action === 'play' && !review;
+  const news = useMatchNews(duel, playing);
 
   const reload = () => void queryClient.invalidateQueries({ queryKey: duelKeys.one(id) });
 
@@ -63,22 +68,56 @@ function Duel({ id }: { id: string }) {
   if (review) {
     const next = review.fromResult ? null : duel.next;
     return (
-      <RoundReview
-        duel={duel}
-        round={review.round}
-        continueLabel={review.fromResult ? t('duel.continue') : continueLabel(next, t)}
-        // What comes next is only known once the duel has loaded again after the round.
-        busy={!review.fromResult && query.isFetching}
-        onContinue={() =>
-          setReview(
-            review.fromResult && review.round < 3 ? { round: review.round + 1, fromResult: true } : null,
-          )
-        }
-        onClose={review.fromResult ? () => setReview(null) : undefined}
-      />
+      <>
+        <RoundReview
+          duel={duel}
+          round={review.round}
+          continueLabel={review.fromResult ? t('duel.continue') : continueLabel(next, t)}
+          // What comes next is only known once the duel has loaded again after the round.
+          busy={!review.fromResult && query.isFetching}
+          onContinue={() =>
+            setReview(
+              review.fromResult && review.round < 3 ? { round: review.round + 1, fromResult: true } : null,
+            )
+          }
+          onClose={review.fromResult ? () => setReview(null) : undefined}
+        />
+        <OpponentFound duel={news.found} onClose={news.closeFound} />
+      </>
     );
   }
 
+  return (
+    <>
+      <DuelStep
+        duel={duel}
+        introDone={introDone}
+        onIntroDone={() => setIntroDone(true)}
+        onReview={setReview}
+        reload={reload}
+      />
+      <OpponentFound duel={news.found} onClose={news.closeFound} />
+      <JoinedToast text={news.toast} />
+    </>
+  );
+}
+
+/** What the duel needs from the player now. */
+function DuelStep({
+  duel,
+  introDone,
+  onIntroDone,
+  onReview,
+  reload,
+}: {
+  duel: DuelView;
+  introDone: boolean;
+  onIntroDone: () => void;
+  onReview: (review: { round: number; fromResult: boolean }) => void;
+  reload: () => void;
+}) {
+  const setReview = onReview;
+  const setIntroDone = () => onIntroDone();
   const next = duel.next;
   if (!next) return <DuelResult duel={duel} onReview={() => setReview({ round: 1, fromResult: true })} />;
   switch (next.action) {
@@ -86,7 +125,7 @@ function Duel({ id }: { id: string }) {
       return <PickCategory duel={duel} round={next.round} offered={next.offered} />;
     case 'play':
       if (isNewChallenge(duel, next) && !introDone) {
-        return <DuelIntro duel={duel} onPlay={() => setIntroDone(true)} />;
+        return <DuelIntro duel={duel} onPlay={() => setIntroDone()} />;
       }
       return (
         <DuelRound
@@ -142,3 +181,58 @@ const styles = StyleSheet.create({
   skeletonCard: { height: 160, borderRadius: radius.card },
   skeletonButton: { height: 56, borderRadius: radius.button + 4 },
 });
+
+/**
+ * News about a random duel's opponent (the owner's ask of 7 Nov 2026): "Opponent found!" with
+ * both of you, once per duel and never mid-question; while a round is on, only a small note at
+ * the top ("Tobi joined your duel!", or the Sabi Bot), and the big screen after the round.
+ */
+function useMatchNews(duel: DuelView | undefined, playing: boolean) {
+  const t = useT();
+  const [seen, setSeen] = useState<boolean | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const wasLooking = useRef<boolean | null>(null);
+  const key = duel ? `duel.found.${duel.id}` : null;
+
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void storage.getItem(key).then((v) => live && setSeen(Boolean(v)));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+
+  // Someone joined, or the Sabi Bot did, while this duel was open.
+  useEffect(() => {
+    if (!duel) return;
+    const looking = duel.source === 'random' && !duel.opponent;
+    const before = wasLooking.current;
+    wasLooking.current = looking;
+    if (!before || looking || !playing) return;
+    setToast(
+      duel.source === 'bot'
+        ? t('matchup.botJoined')
+        : t('matchup.joined', {
+            name: playerName(duel.opponent, t('duel.guestOpponent'), t('duel.someone')),
+          }),
+    );
+  }, [duel, playing, t]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const closeFound = useCallback(() => {
+    if (key) void storage.setItem(key, '1');
+    setSeen(true);
+  }, [key]);
+
+  const found =
+    duel && duel.source === 'random' && duel.opponent && duel.next && seen === false && !playing
+      ? duel
+      : null;
+  return { found, closeFound, toast };
+}

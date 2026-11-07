@@ -45,6 +45,8 @@ export function useDuel(id: string) {
     // for one, or the Sabi Bot is about to play (it takes well under a minute).
     refetchInterval: (query) => {
       const duel = query.state.data;
+      // Still looking for a player: even mid-round, so "X joined" shows at once.
+      if (duel?.source === 'random' && !duel.opponent && duel.next) return 5_000;
       if (duel?.next?.action !== 'wait') return false;
       return duel.source === 'bot' || (duel.source === 'random' && !duel.opponent) ? 5_000 : 15_000;
     },

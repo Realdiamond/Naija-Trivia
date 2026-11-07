@@ -11,11 +11,15 @@ import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { category, colors, radius } from '../../ui/theme';
 import { duelKeys, duels } from './api';
+import { BotCard, SearchCard, searching } from './Matchup';
 import { RoundChips, Scoreline, useOpponentName } from './parts';
+import { useRandomDuel } from './useRandomDuel';
 
 export function PickCategory({ duel, round, offered }: { duel: DuelView; round: number; offered: string[] }) {
   const t = useT();
   const name = useOpponentName(duel);
+  // "Try for a real player again" after the Sabi Bot stepped in.
+  const random = useRandomDuel('replace');
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,15 +46,21 @@ export function PickCategory({ duel, round, offered }: { duel: DuelView; round: 
         </Text>
       }
     >
-      <Text variant="label" align="center">
-        {t('duel.vs', { name })}
-      </Text>
       <Scoreline duel={duel} />
+      {searching(duel) ? (
+        <>
+          <SearchCard duel={duel} />
+          <Text variant="caption">{t('matchup.startNow')}</Text>
+        </>
+      ) : null}
+      {duel.source === 'bot' ? <BotCard onAgain={() => void random.start()} busy={random.busy} /> : null}
       <RoundChips duel={duel} current={round} />
       <Text variant="display" accessibilityRole="header" style={styles.title}>
         {t('duel.pickTitle', { round })}
       </Text>
-      <Text variant="bodySoft">{t('duel.pickBody', { name })}</Text>
+      <Text variant="bodySoft">
+        {searching(duel) ? t('duel.pickBodySearching') : t('duel.pickBody', { name })}
+      </Text>
       {/* A challenge reaches the friend once round 1 is played (the owner's ask of 7 Nov 2026). */}
       {duel.you === 'a' && duel.state === 'created' && duel.opponent && duel.source !== 'random' ? (
         <View style={styles.note} testID="challenge-note">

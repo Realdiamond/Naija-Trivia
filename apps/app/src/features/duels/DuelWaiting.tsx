@@ -18,11 +18,14 @@ import { duelKeys, duels } from './api';
 import { timeLeft } from './format';
 import { PushPrompt } from '../push/PushPrompt';
 import { LinkShare } from './LinkShare';
+import { BotCard, SearchCard } from './Matchup';
 import { RoundChips, Scoreline, useOpponentName } from './parts';
+import { useRandomDuel } from './useRandomDuel';
 
 export function DuelWaiting({ duel }: { duel: DuelView }) {
   const t = useT();
   const name = useOpponentName(duel);
+  const random = useRandomDuel('replace');
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   // Cancelling ends the duel for both, so it asks first.
@@ -59,9 +62,6 @@ export function DuelWaiting({ duel }: { duel: DuelView }) {
       backTo="/home"
       footer={<Button label={t('duel.home')} variant="outline" onPress={() => router.replace('/home')} />}
     >
-      <Text variant="label" align="center">
-        {t('duel.vs', { name })}
-      </Text>
       <Scoreline duel={duel} />
       <RoundChips duel={duel} />
       <Text variant="title" accessibilityRole="header" style={styles.title} testID="waiting-title">
@@ -72,17 +72,13 @@ export function DuelWaiting({ duel }: { duel: DuelView }) {
             : t('duel.waitingTitle')}
       </Text>
       {finding ? (
-        <Text variant="bodySoft">{t('duel.findingBody')}</Text>
+        <SearchCard duel={duel} />
       ) : theirFirst ? (
         <Text variant="bodySoft">{t('duel.firstTurnBody')}</Text>
       ) : time && duel.opponent ? (
         <Text variant="bodySoft">{t('duel.waitingBody', { name, time })}</Text>
       ) : null}
-      {duel.source === 'bot' ? (
-        <Text variant="bodySoft" style={styles.note} testID="bot-note">
-          {t('duel.botNote')}
-        </Text>
-      ) : null}
+      {duel.source === 'bot' ? <BotCard onAgain={() => void random.start()} busy={random.busy} /> : null}
       {duel.invite_url ? <LinkShare url={duel.invite_url} /> : null}
       {canCancel ? (
         <View style={styles.cancel}>
