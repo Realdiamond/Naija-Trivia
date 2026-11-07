@@ -72,8 +72,33 @@ export const CoinPackView = z.object({
 });
 export type CoinPackView = z.infer<typeof CoinPackView>;
 
-export const ShopResponse = z.object({ packs: z.array(CoinPackView) });
+export const ShopResponse = z.object({
+  packs: z.array(CoinPackView),
+  /** The website can pay through Paystack (7 Nov 2026); phones pay through their store. */
+  paystack: z.boolean(),
+});
 export type ShopResponse = z.infer<typeof ShopResponse>;
+
+/** Starts paying for a pack on the website. `email` is for the receipt, when the account has none. */
+export const PaystackCheckoutRequest = z
+  .object({ sku: z.string().min(1).max(40), email: z.string().trim().max(254).optional() })
+  .strict();
+export type PaystackCheckoutRequest = z.infer<typeof PaystackCheckoutRequest>;
+
+export const PaystackCheckoutResponse = z.object({
+  reference: z.string(),
+  /** Paystack's checkout page: the website goes there to pay. */
+  authorization_url: z.string(),
+});
+export type PaystackCheckoutResponse = z.infer<typeof PaystackCheckoutResponse>;
+
+/** After paying: paid (coins added), pending (Paystack hasn't confirmed yet) or failed. */
+export const PaystackVerifyResponse = z.object({
+  outcome: z.enum(['paid', 'pending', 'failed']),
+  coins: z.number().int(),
+  sku: z.string().nullable(),
+});
+export type PaystackVerifyResponse = z.infer<typeof PaystackVerifyResponse>;
 
 /** The payment journey, for the staff alerts (step 2.9b): the shop opened, a buy tapped. */
 /** Why someone backed out of paying, if they say (the owner's ask of 7 Nov 2026). */

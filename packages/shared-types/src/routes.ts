@@ -92,6 +92,9 @@ export const routes = {
   /** Flags, kill switches and the status banner for this player (step 2.7c). */
   config: () => `${API_PREFIX}/config`,
   shopEvents: () => `${API_PREFIX}/shop/events`,
+  /** Website payments through Paystack (7 Nov 2026). */
+  paystackCheckout: () => `${API_PREFIX}/shop/paystack/checkout`,
+  paystackVerify: (reference: string) => `${API_PREFIX}/shop/paystack/${encodeURIComponent(reference)}`,
   /** Packs and Practice (step 2.8f). */
   packs: () => `${API_PREFIX}/packs`,
   packUnlock: (id: string) => `${API_PREFIX}/packs/${encodeURIComponent(id)}/unlock`,

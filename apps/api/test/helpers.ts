@@ -15,6 +15,7 @@ import { createPool } from '../src/db';
 import type { LocateIp } from '../src/geo/ipLocation';
 import type { AdKeys } from '../src/economy/ads';
 import type { LinkChecker } from '../src/content/links';
+import type { Paystack } from '../src/economy/paystack';
 
 /** Never online in tests: a link with "dead" in it is gone, one with "blocked" turns checks away. */
 export const testLinkChecker: LinkChecker = async (url) =>
@@ -112,6 +113,7 @@ export async function createTestApp(
     adKeys?: AdKeys;
     locateIp?: LocateIp;
     linkChecker?: LinkChecker;
+    paystack?: Paystack | null;
   } = {},
 ) {
   const clock = new TestClock();
@@ -151,6 +153,7 @@ export async function createTestApp(
     adKeys: overrides.adKeys,
     locateIp: overrides.locateIp,
     linkChecker: overrides.linkChecker ?? testLinkChecker,
+    paystack: overrides.paystack ?? null,
   });
   await app.ready();
   return {

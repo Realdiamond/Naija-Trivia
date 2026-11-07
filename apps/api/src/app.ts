@@ -28,6 +28,7 @@ import { robotRoutes } from './robot/routes';
 import { watDate } from '@sheyyousabi/game-rules';
 import { raiseStaffAlert } from './admin/alerts';
 import { makeLinkChecker, type LinkChecker } from './content/links';
+import { fakePaystack, httpPaystack, type Paystack } from './economy/paystack';
 import type { Pool } from './db';
 import { registerErrorHandlers } from './errors';
 import { ingestRoutes } from '@sheyyousabi/ingest';
@@ -63,6 +64,8 @@ export interface AppDeps {
   locateIp: LocateIp;
   /** Whether a source link opens (content/links.ts); tests give their own. */
   linkChecker: LinkChecker;
+  /** Website payments (economy/paystack.ts); null without a key. */
+  paystack: Paystack | null;
 }
 
 export interface BuildOptions {
@@ -81,6 +84,8 @@ export interface BuildOptions {
   locateIp?: LocateIp;
   /** Opens source links; tests give their own so they never go online. */
   linkChecker?: LinkChecker;
+  /** Paystack; tests give a stand-in, otherwise from config.paystackSecretKey. */
+  paystack?: Paystack | null;
 }
 
 export async function buildApp(options: BuildOptions): Promise<FastifyInstance> {
@@ -114,6 +119,14 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     liveops: new LiveOpsStore(options.pool, options.clock.now),
     locateIp: options.locateIp ?? loadIpLocator(options.config.geoipDir, app.log),
     linkChecker: options.linkChecker ?? makeLinkChecker(),
+    paystack:
+      options.paystack !== undefined
+        ? options.paystack
+        : options.config.paystackSecretKey
+          ? options.config.paystackSecretKey.startsWith('sk_fake_')
+            ? fakePaystack(options.config.paystackSecretKey)
+            : httpPaystack(options.config.paystackSecretKey)
+          : null,
   };
 
   const { webAppDir, webGuestDir } = options.config;

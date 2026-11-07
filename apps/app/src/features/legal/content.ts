@@ -24,7 +24,7 @@ export const PRIVACY: LegalPage = {
         'Your games: answers, scores, times and ratings, so the game works and stays fair.',
         'Your device: its model, the app’s version and, if you allow notifications, a token to send them.',
         'Usage stats, only if you allow them: which screens get used and for how long, under an ID that isn’t your name. Without your OK we keep only what running the game needs, such as when you play.',
-        'Purchases: Google Play takes the payment. We get a record of what you bought, never your card details. If you stop before paying and tell us why, we keep that too.',
+        'Purchases: Google Play takes the payment in the Android app, and Paystack on the website (card, bank transfer or USSD). We get a record of what you bought, and on the website the email Paystack sends your receipt to, never your card or bank details. If you stop before paying and tell us why, we keep that too.',
         'Reports and blocks: if you report a player, the reason, any note and where you reported them from; if you block someone, who. Our moderators see who sent a report; the player you report never does.',
         'Your internet (IP) address each time you sign in or the app renews your session, with the country and, in Nigeria, the state it points to. It is only a rough guess: phone networks often show Lagos or Abuja wherever you are. We work it out on our own server from DB-IP’s free data (db-ip.com) and never send your address to anyone for this.',
       ],
@@ -41,7 +41,7 @@ export const PRIVACY: LegalPage = {
     {
       heading: 'Who helps us',
       points: [
-        'Companies that run parts of the game for us: Heroku (our servers), Google (sign-in, ads and Play payments), RevenueCat (purchase records), Sentry (crash reports) and the service that sends email codes. Some of them are outside Nigeria; we use agreements that protect your data when it leaves.',
+        'Companies that run parts of the game for us: Heroku (our servers), Google (sign-in, ads and Play payments), RevenueCat (purchase records), Paystack (website payments), Sentry (crash reports) and the service that sends email codes. Some of them are outside Nigeria; we use agreements that protect your data when it leaves.',
         'We never sell your data.',
       ],
     },
@@ -82,7 +82,7 @@ export const PRIVACY: LegalPage = {
 
 export const TERMS: LegalPage = {
   title: 'Terms',
-  updated: '5 November 2026',
+  updated: '7 November 2026',
   intro:
     'The rules for playing Shey You Sabi?. By playing, you agree to them. Questions? Write to help@sheyyousabi.app.',
   sections: [
@@ -105,7 +105,7 @@ export const TERMS: LegalPage = {
       heading: 'Coins',
       points: [
         'Coins are only for the game. They have no cash value and can’t be withdrawn, sold or traded.',
-        'Purchases are final, except where the law or Google Play’s refund rules say otherwise.',
+        'Purchases are final, except where the law or Google Play’s refund rules say otherwise. If a website payment went wrong, write to help@sheyyousabi.app and we’ll sort it.',
       ],
     },
     {

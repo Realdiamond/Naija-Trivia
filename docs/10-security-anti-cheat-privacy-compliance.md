@@ -69,7 +69,7 @@ HQ Trivia showed that cheating destroys trivia economies, with bots answering 90
 | Web storage and cookies | Session, consent choice, offline queue; analytics only with consent | Strictly necessary / consent | Cookie and consent banner on the first visit |
 | Database backups | Recovering the service after loss or damage | Legitimate interest | A nightly encrypted copy of the whole database (AES-256, passphrase held by the owner only) in Cloudflare R2, Western Europe; each kept 30 days, so an erased account leaves the backups within 30 days (docs/deploy/backups.md) |
 | Staff access records | Accountability for staff access to player data | Legal obligation | `admin_audit_log`, kept 6 years |
-| Purchase records | Billing, refunds | Contract / legal obligation | Via store/RevenueCat, and Paystack on the web (v1.1); no card data touches us |
+| Purchase records | Billing, refunds | Contract / legal obligation | Via store/RevenueCat in the Android app, and Paystack on the website (with the email for its receipt); no card or bank data touches us |
 
 ### 3.2 Obligations checklist
 - [ ] Appoint a **Data Protection Officer** (outsourced DPO or DPCO is fine at seed stage).
