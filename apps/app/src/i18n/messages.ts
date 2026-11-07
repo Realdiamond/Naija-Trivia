@@ -141,7 +141,7 @@ export const en = {
   'shop.coinsWord': 'coins',
   'shop.packSoon': 'Coming soon',
   'shop.help': 'Problem with a purchase? Get help',
-  'shop.paystack': 'You pay on Paystack’s secure page: card, bank transfer or USSD.',
+  'shop.paystack': 'You pay in Paystack’s secure checkout: card, bank transfer or USSD.',
   'shop.checking': 'Checking your payment with Paystack…',
   'shop.paid': 'Payment received! {coins} coins are in your wallet.',
   'shop.stillChecking':
@@ -945,7 +945,7 @@ export const pcm: Record<MessageKey, string> = {
   'shop.coinsWord': 'coins',
   'shop.packSoon': 'E dey come soon',
   'shop.help': 'Wahala with wetin you buy? Get help',
-  'shop.paystack': 'You go pay for Paystack secure page: card, bank transfer or USSD.',
+  'shop.paystack': 'You go pay for Paystack secure checkout: card, bank transfer or USSD.',
   'shop.checking': 'We dey check your payment with Paystack…',
   'shop.paid': 'Payment don land! {coins} coins don enter your wallet.',
   'shop.stillChecking':

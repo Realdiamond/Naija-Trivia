@@ -1,12 +1,32 @@
 /**
  * Buying coins on the website through Paystack (the owner's ask of 7 Nov 2026). The e2e API uses
- * a stand-in Paystack whose checkout comes straight back to the shop, paid, so this checks the
- * game's side: guests sign in first, an email for the receipt, and the coins on the way back.
+ * a stand-in Paystack that says paid for anything started, so this checks the game's side: guests
+ * sign in first, an email for the receipt, Paystack's pop-up over the shop (a stand-in for its
+ * script here), Paystack's page when the pop-up can't load, and the coins afterwards.
  */
-import { expect, test } from '@playwright/test';
-import { enterPhoneCode, playTasteTest, randomPhone, uniqueName } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { enterEmailCode, enterPhoneCode, playTasteTest, randomPhone, uniqueName } from './helpers';
+
+const INLINE_JS = 'https://js.paystack.co/v2/inline.js';
+
+/** Paystack's pop-up script, standing in: shows "checkout", then says paid or closed. */
+async function popupSays(page: Page, says: 'onSuccess' | 'onCancel') {
+  await page.route(INLINE_JS, (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.PaystackPop = function () {};
+        window.PaystackPop.prototype.resumeTransaction = function (code, cb) {
+          window.__paystackCode = code;
+          setTimeout(function () { cb.onLoad && cb.onLoad({}); }, 10);
+          setTimeout(function () { cb.${says}({ reference: 'from-popup' }); }, 300);
+        };`,
+    }),
+  );
+}
 
 test('a guest signs in to buy, gives an email for the receipt, pays and gets the coins', async ({ page }) => {
+  // No pop-up (Paystack's script blocked): Paystack's own page, which comes back to the shop.
+  await page.route(INLINE_JS, (route) => route.abort());
   await page.goto('/');
   await page.getByTestId('start').click();
   await playTasteTest(page);
@@ -52,4 +72,32 @@ test('a guest signs in to buy, gives an email for the receipt, pays and gets the
     `${(before + 2200).toLocaleString('en-NG')} coins`,
   );
   await expect(page.getByTestId('shop-note')).toHaveCount(0);
+});
+
+test('Paystack opens over the shop: paying there adds the coins without leaving the game', async ({
+  page,
+}) => {
+  await popupSays(page, 'onSuccess');
+  await page.goto('/sign-in?with=email');
+  await enterEmailCode(page, `popup-${Date.now()}@example.com`);
+  await expect(page).toHaveURL(/\/profile-setup$/);
+  await page.getByTestId('username').fill(uniqueName('popup'));
+  await page.getByTestId('age-18_plus').click();
+  await page.getByTestId('profile-continue').click();
+  await expect(page.getByTestId('greeting')).toBeVisible();
+
+  await page.getByTestId('tab-shop').click();
+  await expect(page.getByTestId('shop-balance')).toBeVisible();
+  const before = Number((await page.getByTestId('shop-balance').innerText()).replace(/\D/g, ''));
+  // An email account isn't asked for one: straight to Paystack.
+  await page.getByTestId('pack-coins_small').click();
+  await expect(page.getByTestId('shop-note')).toHaveText('Payment received! 500 coins are in your wallet.');
+  expect(
+    await page.evaluate(() => (window as unknown as { __paystackCode?: string }).__paystackCode),
+  ).toMatch(/^fake_sys_[0-9a-f]{24}$/);
+  // Never left the shop.
+  await expect(page).toHaveURL(/\/shop$/);
+  await expect(page.getByTestId('shop-balance')).toHaveText(
+    `${(before + 500).toLocaleString('en-NG')} coins`,
+  );
 });

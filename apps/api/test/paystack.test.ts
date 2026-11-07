@@ -25,7 +25,10 @@ function standIn() {
     signedBy: (raw, signature) => signature === paystackSignature(raw, SECRET),
     async initialize(input) {
       started.push(input);
-      return { authorizationUrl: `https://checkout.paystack.com/${input.reference}` };
+      return {
+        authorizationUrl: `https://checkout.paystack.com/${input.reference}`,
+        accessCode: `ac_${input.reference}`,
+      };
     },
     async verify(reference) {
       return (
@@ -106,6 +109,7 @@ describe('paying on the website with Paystack', () => {
     expect(res.statusCode, res.body).toBe(200);
     const body = res.json() as PaystackCheckoutResponse;
     expect(body.authorization_url).toBe(`https://checkout.paystack.com/${body.reference}`);
+    expect(body.access_code).toBe(`ac_${body.reference}`);
     expect(fake.started.at(-1)).toMatchObject({
       email: 'ada@example.com',
       amountKobo: 100_000,

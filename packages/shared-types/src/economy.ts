@@ -87,7 +87,9 @@ export type PaystackCheckoutRequest = z.infer<typeof PaystackCheckoutRequest>;
 
 export const PaystackCheckoutResponse = z.object({
   reference: z.string(),
-  /** Paystack's checkout page: the website goes there to pay. */
+  /** Opens Paystack's pop-up over the shop (InlineJS resumeTransaction). */
+  access_code: z.string(),
+  /** Paystack's checkout page: where the website goes when the pop-up can't load. */
   authorization_url: z.string(),
 });
 export type PaystackCheckoutResponse = z.infer<typeof PaystackCheckoutResponse>;

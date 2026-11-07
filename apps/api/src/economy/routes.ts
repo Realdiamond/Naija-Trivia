@@ -77,7 +77,11 @@ export function economyRoutes(app: FastifyInstance, deps: AppDeps, adKeys: AdKey
         sku: body.sku,
         email: body.email,
       });
-      return { reference: started.reference, authorization_url: started.authorizationUrl };
+      return {
+        reference: started.reference,
+        access_code: started.accessCode,
+        authorization_url: started.authorizationUrl,
+      };
     },
   );
 

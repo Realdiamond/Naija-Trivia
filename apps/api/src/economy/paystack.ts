@@ -31,14 +31,17 @@ export interface PaystackTransaction {
 }
 
 export interface Paystack {
-  /** Starts a transaction; the player pays on the page at `authorizationUrl`. */
+  /**
+   * Starts a transaction. The player pays in Paystack's pop-up over the shop (`accessCode`), or
+   * on Paystack's page at `authorizationUrl` when the pop-up can't load.
+   */
   initialize(input: {
     email: string;
     amountKobo: number;
     reference: string;
     callbackUrl: string;
     metadata: Record<string, string>;
-  }): Promise<{ authorizationUrl: string }>;
+  }): Promise<{ authorizationUrl: string; accessCode: string }>;
   /** Paystack's own word on a transaction. */
   verify(reference: string): Promise<PaystackTransaction>;
   /** Whether a webhook body was signed with our secret key. */
@@ -83,7 +86,7 @@ export function httpPaystack(secret: string, fetchImpl: typeof fetch = fetch): P
     test: secret.startsWith('sk_test_'),
     signedBy: (raw, signature) => signedBy(secret, raw, signature),
     async initialize(input) {
-      const data = await call<{ authorization_url: string }>('/transaction/initialize', {
+      const data = await call<{ authorization_url: string; access_code: string }>('/transaction/initialize', {
         method: 'POST',
         body: JSON.stringify({
           email: input.email,
@@ -94,7 +97,7 @@ export function httpPaystack(secret: string, fetchImpl: typeof fetch = fetch): P
           metadata: input.metadata,
         }),
       });
-      return { authorizationUrl: data.authorization_url };
+      return { authorizationUrl: data.authorization_url, accessCode: data.access_code };
     },
     async verify(reference) {
       const data = await call<{
@@ -128,7 +131,7 @@ export function fakePaystack(secret: string): Paystack {
       started.set(input.reference, input.amountKobo);
       const back = new URL(input.callbackUrl);
       back.searchParams.set('reference', input.reference);
-      return { authorizationUrl: back.toString() };
+      return { authorizationUrl: back.toString(), accessCode: `fake_${input.reference}` };
     },
     async verify(reference) {
       const amount = started.get(reference);
@@ -182,7 +185,7 @@ export async function startPaystackCheckout(
   deps: Pick<AppDeps, 'pool' | 'clock' | 'config'>,
   paystack: Paystack,
   input: { userId: string; sku: string; email?: string },
-): Promise<{ reference: string; authorizationUrl: string }> {
+): Promise<{ reference: string; authorizationUrl: string; accessCode: string }> {
   const pack = coinPack(input.sku);
   if (!pack) throw new ApiError(404, ErrorCode.notFound, 'No such pack', `There is no pack "${input.sku}".`);
   const user = await deps.pool.query<{ status: string }>('SELECT status FROM users WHERE id = $1', [
@@ -216,7 +219,7 @@ export async function startPaystackCheckout(
     ],
   );
   const shop = `${deps.config.publicWebUrl.replace(/\/$/, '')}/shop`;
-  const { authorizationUrl } = await paystack.initialize({
+  const { authorizationUrl, accessCode } = await paystack.initialize({
     email,
     amountKobo: pack.price_ngn * 100,
     reference,
@@ -228,7 +231,7 @@ export async function startPaystackCheckout(
       cancel_action: `${shop}?reference=${reference}&cancelled=1`,
     },
   });
-  return { reference, authorizationUrl };
+  return { reference, authorizationUrl, accessCode };
 }
 
 export type PaystackOutcome = 'paid' | 'pending' | 'failed';

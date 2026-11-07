@@ -3,12 +3,13 @@
  * the Android app they come from Google Play through RevenueCat: the store shows the price the
  * player pays, and the coins arrive when RevenueCat tells our server, so the wallet is looked at
  * again for a few seconds after. On the website and the iPhone web app they come through Paystack
- * (the owner's ask of 7 Nov 2026): an account (not a guest) goes to Paystack's own page, and on
- * the way back the server asks Paystack whether it was paid before any coins are added.
+ * (the owner's ask of 7 Nov 2026): for an account (not a guest), Paystack's checkout opens as a
+ * pop-up over the shop (its own page when the pop-up can't load), and afterwards the server asks
+ * Paystack whether it was paid before any coins are added.
  * The starter pack, gems and the Sabi Pass come with v1.1. Opening the shop and tapping buy tell
  * the staff (step 2.9b). Staff can close the shop for a while (a kill switch, step 2.7c).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -27,6 +28,7 @@ import { PLATFORM } from '../config';
 import { useWallet, walletKeys } from '../features/economy/api';
 import { BackOutSheet } from '../features/economy/BackOutSheet';
 import { WatchAdCard } from '../features/economy/WatchAdCard';
+import { payInPopup } from '../features/economy/paystackPopup';
 import { WebCheckoutSheet, type WebCheckoutAsk } from '../features/economy/WebCheckoutSheet';
 import { useFlag } from '../features/liveops/config';
 import { useT } from '../i18n';
@@ -71,9 +73,6 @@ export default function Shop() {
   const [askError, setAskError] = useState<string | null>(null);
   const paystackOn = PLATFORM === 'web' && shop.data?.paystack === true;
 
-  // Back from Paystack's page (/shop?reference=…): did it pay? The server asks Paystack itself.
-  const { reference, cancelled } = useLocalSearchParams<{ reference?: string; cancelled?: string }>();
-  const checked = useRef<string | null>(null);
   const live = useRef(true);
   useEffect(
     () => () => {
@@ -81,13 +80,12 @@ export default function Shop() {
     },
     [],
   );
-  useEffect(() => {
-    if (PLATFORM !== 'web' || status !== 'account' || !reference || !REFERENCE.test(reference)) return;
-    if (checked.current === reference) return;
-    checked.current = reference;
-    // A reload shouldn't ask again.
-    window.history.replaceState(null, '', '/shop');
-    void (async () => {
+  /**
+   * After Paystack's pop-up or page: did it pay? The server asks Paystack itself, a few times for
+   * a bank transfer still on its way. `closed`: they shut Paystack, so a no needs no apology.
+   */
+  const checkPayment = useCallback(
+    async (reference: string, closed: boolean) => {
       setNote(t('shop.checking'));
       for (let i = 0; i <= RECHECK_MS.length && live.current; i++) {
         try {
@@ -99,9 +97,9 @@ export default function Shop() {
             return;
           }
           if (res.outcome === 'failed') {
-            setNote(cancelled === '1' ? null : t('shop.failed'));
-            if (res.sku) setBackedOut({ sku: res.sku, failed: cancelled !== '1' });
-            if (cancelled !== '1') trackEvent('purchase_failed', { sku: res.sku ?? '', error: 'failed' });
+            setNote(closed ? null : t('shop.failed'));
+            if (res.sku) setBackedOut({ sku: res.sku, failed: !closed });
+            if (!closed) trackEvent('purchase_failed', { sku: res.sku ?? '', error: 'failed' });
             return;
           }
         } catch (e) {
@@ -114,8 +112,21 @@ export default function Shop() {
         if (i < RECHECK_MS.length) await wait(RECHECK_MS[i]!);
       }
       if (live.current) setNote(t('shop.stillChecking'));
-    })();
-  }, [reference, cancelled, status, queryClient, t]);
+    },
+    [queryClient, t],
+  );
+
+  // Back from Paystack's page (/shop?reference=…), when the pop-up couldn't load.
+  const { reference, cancelled } = useLocalSearchParams<{ reference?: string; cancelled?: string }>();
+  const checked = useRef<string | null>(null);
+  useEffect(() => {
+    if (PLATFORM !== 'web' || status !== 'account' || !reference || !REFERENCE.test(reference)) return;
+    if (checked.current === reference) return;
+    checked.current = reference;
+    // A reload shouldn't ask again.
+    window.history.replaceState(null, '', '/shop');
+    void checkPayment(reference, cancelled === '1');
+  }, [reference, cancelled, status, checkPayment]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -139,15 +150,22 @@ export default function Shop() {
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
 
-  /** The website: to Paystack's page, or a question first (sign in, or an email). */
+  /** The website: Paystack's pop-up over the shop, or a question first (sign in, or an email). */
   const payOnWeb = async (sku: string, email?: string) => {
     setBuying(sku);
     setAskError(null);
     const body: PaystackCheckoutRequest = { sku, ...(email ? { email } : {}) };
     try {
       const res = await api.post<PaystackCheckoutResponse>(routes.paystackCheckout(), body);
-      // Leaving for Paystack: the button keeps waiting until the page goes.
-      window.location.assign(res.authorization_url);
+      setAsk(null);
+      const outcome = await payInPopup(res.access_code);
+      if (outcome === 'unavailable') {
+        // No pop-up (blocked or offline): Paystack's own page, which comes back to the shop.
+        window.location.assign(res.authorization_url);
+        return;
+      }
+      setBuying(null);
+      await checkPayment(res.reference, outcome === 'closed');
     } catch (e) {
       setBuying(null);
       if (e instanceof ApiError && e.status === 403) {
