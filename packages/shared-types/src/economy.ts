@@ -67,6 +67,8 @@ export const CoinPackView = z.object({
   bonus_pct: z.number().int().min(0),
   /** The Naira list price, for when the store's own price isn't known. */
   price_ngn: z.number().int().positive(),
+  /** Marked in the shop: "Most popular" or "Best value". */
+  tag: z.enum(['popular', 'best']).nullable(),
 });
 export type CoinPackView = z.infer<typeof CoinPackView>;
 

@@ -95,11 +95,6 @@ export default function Shop() {
   };
 
   const canBuy = storeAvailable && Object.keys(prices).length > 0;
-  // The pack with the most extra coins for the money, marked so people needn't work it out.
-  const best = shop.data?.packs.reduce<CoinPackView | null>(
-    (top, p) => (p.bonus_pct > 0 && (!top || p.bonus_pct > top.bonus_pct) ? p : top),
-    null,
-  )?.sku;
 
   return (
     <Screen back backTo="/coins" contentStyle={styles.content}>
@@ -143,39 +138,54 @@ export default function Shop() {
       ) : null}
       <View style={styles.grid}>
         {shopOn && shop.isPending
-          ? [0, 1, 2, 3].map((i) => (
+          ? [0, 1, 2, 3, 4, 5].map((i) => (
               <Skeleton key={i} style={styles.packSkeleton} label={i === 0 ? t('shop.loading') : undefined} />
             ))
           : null}
-        {shop.data?.packs.map((pack) => (
+        {shop.data?.packs.map((pack, index) => (
           <Pressable
             key={pack.sku}
             accessibilityRole="button"
+            accessibilityLabel={`${pack.coins.toLocaleString('en-NG')} ${t('shop.coinsWord')}, ${prices[pack.sku] ?? `₦${pack.price_ngn.toLocaleString('en-NG')}`}`}
             accessibilityState={{ disabled: !canBuy, busy: buying === pack.sku }}
             disabled={!canBuy || buying !== null}
             onPress={() => void purchase(pack)}
             style={({ pressed }) => [
               styles.pack,
-              pack.sku === best && styles.packBest,
+              pack.tag === 'popular' && styles.packPopular,
+              pack.tag === 'best' && styles.packBest,
               !canBuy && styles.unavailable,
               pressed && styles.pressed,
               buying === pack.sku && styles.busy,
             ]}
             testID={`pack-${pack.sku}`}
           >
-            {pack.sku === best ? (
-              <Text variant="label" color={colors.primaryInk} testID="best-value">
-                {t('shop.bestValue')}
-              </Text>
-            ) : null}
-            <View style={styles.amountRow}>
-              <Icon name="coin" size={22} color={colors.accentInk} />
-              <Text style={styles.amount}>{pack.coins.toLocaleString('en-NG')}</Text>
+            {/* The same space on every card, so the coins line up across the grid. */}
+            <View style={styles.badgeRow}>
+              {pack.tag ? (
+                <View style={[styles.badge, pack.tag === 'best' ? styles.badgeBest : styles.badgePopular]}>
+                  <Text
+                    variant="caption"
+                    color={pack.tag === 'best' ? colors.white : colors.primaryInk}
+                    style={styles.badgeText}
+                    testID={pack.tag === 'best' ? 'best-value' : 'most-popular'}
+                  >
+                    {pack.tag === 'best' ? t('shop.bestValue') : t('shop.popular')}
+                  </Text>
+                </View>
+              ) : null}
             </View>
+            <CoinStack count={Math.min(3, Math.floor(index / 2) + 1)} />
+            <Text style={styles.amount}>{pack.coins.toLocaleString('en-NG')}</Text>
+            <Text variant="caption">{t('shop.coinsWord')}</Text>
             <Text variant="label" color={colors.correctInk} style={styles.extra}>
               {pack.bonus_pct > 0 ? t('shop.extra', { pct: pack.bonus_pct }) : ' '}
             </Text>
-            <Text variant="heading">{prices[pack.sku] ?? `₦${pack.price_ngn.toLocaleString('en-NG')}`}</Text>
+            <View style={[styles.price, !canBuy && styles.priceOff]}>
+              <Text variant="label" color={canBuy ? colors.white : colors.inkSoft}>
+                {prices[pack.sku] ?? `₦${pack.price_ngn.toLocaleString('en-NG')}`}
+              </Text>
+            </View>
             {/* Can't be bought yet (the web, or before the store answers): it says so on the pack. */}
             {!canBuy ? <Text variant="caption">{t('shop.packSoon')}</Text> : null}
           </Pressable>
@@ -209,6 +219,19 @@ export default function Shop() {
   );
 }
 
+/** One to three coins, more for the bigger packs, so the value shows at a glance. */
+function CoinStack({ count }: { count: number }) {
+  return (
+    <View style={styles.stack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={[styles.coin, i > 0 && styles.coinOverlap]}>
+          <Icon name="coin" size={22} color={colors.accentInk} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { gap: 14, paddingBottom: 24 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -227,21 +250,49 @@ const styles = StyleSheet.create({
   pack: {
     flexBasis: '45%',
     flexGrow: 1,
-    gap: 4,
-    padding: 16,
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 14,
     borderRadius: radius.card,
     borderWidth: 2,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   balanceSkeleton: { width: 96, height: 36, borderRadius: radius.pill },
-  packBest: { borderColor: colors.primary },
-  unavailable: { opacity: 0.6 },
-  packSkeleton: { flexBasis: '45%', flexGrow: 1, height: 118, borderRadius: radius.card },
+  packPopular: { borderColor: colors.primary },
+  packBest: { borderColor: colors.accentInk, backgroundColor: colors.accentTint },
+  unavailable: { opacity: 0.7 },
+  packSkeleton: { flexBasis: '45%', flexGrow: 1, height: 196, borderRadius: radius.card },
   failed: { gap: 12 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  amount: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: colors.ink },
-  extra: { minHeight: 20 },
+  badgeRow: { minHeight: 24, alignItems: 'center', justifyContent: 'center' },
+  badge: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: radius.pill },
+  badgePopular: { backgroundColor: colors.primaryTint },
+  badgeBest: { backgroundColor: colors.accentInk },
+  badgeText: { fontFamily: fonts.heavy },
+  stack: { flexDirection: 'row', justifyContent: 'center', marginVertical: 4 },
+  coin: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentTint,
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
+  coinOverlap: { marginLeft: -12 },
+  amount: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: colors.ink },
+  extra: { minHeight: 20, marginBottom: 6 },
+  price: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: radius.button,
+    backgroundColor: colors.primary,
+  },
+  priceOff: { backgroundColor: colors.border },
   pressed: { opacity: 0.85 },
   busy: { opacity: 0.6 },
 });

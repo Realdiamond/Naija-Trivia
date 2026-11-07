@@ -74,8 +74,8 @@ test('a guest plays the Daily, shares the grid and finds themselves on the board
   // The shop lists the coin packs; buying on the web comes with Paystack later (step 2.4d).
   await page.getByTestId('open-shop').click();
   await expect(page.getByTestId('shop-balance')).toHaveText('20 coins');
-  await expect(page.getByTestId('pack-coins_medium')).toContainText('1,500');
-  await expect(page.getByTestId('pack-coins_medium')).toContainText('₦800');
+  await expect(page.getByTestId('pack-coins_medium')).toContainText('1,000');
+  await expect(page.getByTestId('pack-coins_medium')).toContainText('₦500');
   await expect(page.getByTestId('pack-coins_medium')).toBeDisabled();
   await expect(page.getByTestId('shop-soon')).toContainText('coming soon');
 

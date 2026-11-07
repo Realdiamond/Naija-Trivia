@@ -175,7 +175,7 @@ describe('Commerce (step 2.7i)', () => {
     expect(ours).toHaveLength(4);
     expect(csv.body).not.toContain(player.user.id);
     expect(ours.find((l) => l.includes('coins_large'))).toContain(
-      ',1500,NGN,3500,refunded,2028-04-12 14:01,',
+      ',1500,NGN,2200,refunded,2028-04-12 14:01,',
     );
     expect(ours.find((l) => l.includes('coins_small'))).toContain(",'=1+");
     expect(

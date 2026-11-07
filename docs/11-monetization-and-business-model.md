@@ -28,12 +28,16 @@
 
 ## 3. Price points (Google Play Naira tiers; final tiers depend on Play's local price templates)
 
+The six coin packs are the owner's choice of 7 Nov 2026 (500 coins for ₦300, more extra coins the more someone buys).
+
 | SKU | Contents | Price |
 |---|---|---|
 | `coins_small` | 500 coins | ₦300 |
-| `coins_medium` | 1,500 coins (+20%) | ₦800 |
-| `coins_large` | 3,500 coins (+40%) | ₦1,500 |
-| `coins_mega` | 9,000 coins (+60%) | ₦3,500 |
+| `coins_medium` | 1,000 coins (+20%) | ₦500 |
+| `coins_large` | 2,200 coins (+32%), marked **Most popular** | ₦1,000 |
+| `coins_mega` | 3,500 coins (+40%) | ₦1,500 |
+| `coins_xl` | 6,500 coins (+56%) | ₦2,500 |
+| `coins_xxl` | 14,000 coins (+68%), marked **Best value** | ₦5,000 |
 | `starter_pack` (once only, first 72 h) | 1,000 coins + "JJC No More" outfit | ₦500 |
 | `sabi_pass_monthly` | Pass benefits | ₦1,200 / month |
 | `sabi_pass_yearly` | Pass benefits + exclusive "Founding Sabi" frame | ₦9,900 / year (−31%) |
