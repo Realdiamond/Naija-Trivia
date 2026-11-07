@@ -5,6 +5,9 @@ import { afterEach, describe, it } from 'node:test';
 import {
   addonsToCreate,
   adminPlan,
+  dnsTable,
+  domainHosts,
+  gameDomainChanges,
   googleChanges,
   main,
   newSecrets,
@@ -413,5 +416,41 @@ describe('main, admin console', () => {
       main({ HEROKU_API_KEY: 'k', GOOGLE_CLIENT_ID: 'my-secret-123' }),
       /not a Google client ID/,
     );
+  });
+});
+
+describe('the domain', () => {
+  it('gives the game the domain and www., and the console admin.', () => {
+    assert.deepEqual(domainHosts('game', 'SheyYouSabi.app'), ['sheyyousabi.app', 'www.sheyyousabi.app']);
+    assert.deepEqual(domainHosts('admin', 'https://sheyyousabi.app/'), ['admin.sheyyousabi.app']);
+    assert.throws(() => domainHosts('game', 'not a domain'), /is not a domain name/);
+  });
+
+  it('moves the game to the domain and lets its pages call the game, keeping the old address', () => {
+    const existing = { PUBLIC_WEB_URL: 'https://x.herokuapp.com', CORS_ORIGINS: 'https://x.herokuapp.com' };
+    assert.deepEqual(gameDomainChanges({ existing, domain: 'sheyyousabi.app' }), {
+      PUBLIC_WEB_URL: 'https://sheyyousabi.app',
+      CORS_ORIGINS: 'https://x.herokuapp.com,https://sheyyousabi.app,https://www.sheyyousabi.app',
+    });
+    // Run again: nothing more to change.
+    assert.deepEqual(
+      gameDomainChanges({
+        existing: {
+          PUBLIC_WEB_URL: 'https://sheyyousabi.app',
+          CORS_ORIGINS: 'https://x.herokuapp.com,https://sheyyousabi.app,https://www.sheyyousabi.app',
+        },
+        domain: 'sheyyousabi.app',
+      }),
+      {},
+    );
+  });
+
+  it('lists the records to add: an ANAME for the bare domain, a CNAME for the others', () => {
+    const table = dnsTable([
+      { hostname: 'sheyyousabi.app', cname: 'a.herokudns.com', ready: false },
+      { hostname: 'www.sheyyousabi.app', cname: 'b.herokudns.com', ready: true },
+    ]);
+    assert.match(table, /\| ANAME \(or ALIAS\) \| @ \(leave empty\) \| `a\.herokudns\.com` \| not yet \|/);
+    assert.match(table, /\| CNAME \| www \| `b\.herokudns\.com` \| working ✅ \|/);
   });
 });

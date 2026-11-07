@@ -39,6 +39,9 @@ on:
         description: Load the repository's questions as live (staging only, never production)
         type: boolean
         default: false
+      domain:
+        description: Your domain, e.g. sheyyousabi.app (the game gets it and www., the console admin.); empty to leave it
+        default: ''
       replace_keys:
         description: Make new secret keys even if the app has them (signs every player out)
         type: boolean
@@ -78,3 +81,4 @@ jobs:
           DEPLOY: ${{ inputs.deploy }}
           SEED: ${{ inputs.seed_questions }}
           REPLACE_KEYS: ${{ inputs.replace_keys }}
+          DOMAIN: ${{ inputs.domain }}
