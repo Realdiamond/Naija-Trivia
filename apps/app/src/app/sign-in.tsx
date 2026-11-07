@@ -8,7 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ErrorCode, normalizeNigerianPhone } from '@sheyyousabi/shared-types';
 import { api, ApiError, errorMessage } from '../api';
-import { captchaAvailable, captchaToken } from '../auth/captcha';
+import { CaptchaCancelled, captchaAvailable, captchaToken } from '../auth/captcha';
 import { googleAvailable } from '../auth/GoogleButton';
 import { groupPhone } from '../features/auth/phone';
 import { afterSignIn, SignInOptions, useAuthMethods } from '../features/auth/SignInOptions';
@@ -77,6 +77,8 @@ export default function SignIn() {
       });
       setCode('');
     } catch (e) {
+      // Closed the human check: nothing went wrong, Send code is there again.
+      if (e instanceof CaptchaCancelled) return;
       // Phones can't show the human check the API asks for after two codes in a day.
       const needsCheck = e instanceof ApiError && e.code === ErrorCode.captchaRequired && !captchaAvailable;
       setError(needsCheck ? t('signin.captchaNative') : errorMessage(e, t('error.network')));

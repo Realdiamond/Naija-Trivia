@@ -69,6 +69,9 @@ export const en = {
   'signin.codeSentEmail': "We sent a 6-digit code to {email}. Can't see it? Check your spam folder.",
   'signin.changeEmail': 'Change email',
   'signin.deviceTaken': 'This device belongs to an account. Sign in to continue.',
+  'captcha.title': 'Quick check',
+  'captcha.body': "Tap the box so we know you're a person. Then we send your code.",
+  'captcha.cancel': 'Cancel',
   'signin.captchaNative':
     'That is enough codes on this phone for today. Sign in with Google, or try again tomorrow.',
 
@@ -857,6 +860,9 @@ export const pcm: Record<MessageKey, string> = {
   'signin.codeSentEmail': 'We don send 6-digit code to {email}. You no see am? Check your spam.',
   'signin.changeEmail': 'Change email',
   'signin.deviceTaken': 'This device get account already. Sign in to continue.',
+  'captcha.title': 'Small check',
+  'captcha.body': 'Tap the box make we know say na person you be. Then we go send your code.',
+  'captcha.cancel': 'Cancel',
   'signin.captchaNative': 'Codes don reach for this phone today. Use Google sign in, or try again tomorrow.',
 
   'profile.title': 'Make am your own',

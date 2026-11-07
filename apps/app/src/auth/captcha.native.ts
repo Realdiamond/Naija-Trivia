@@ -4,6 +4,9 @@
  */
 export const captchaAvailable = false;
 
+/** Only the web shows the check, so a phone never cancels it. */
+export class CaptchaCancelled extends Error {}
+
 export async function captchaToken(): Promise<string | undefined> {
   return undefined;
 }

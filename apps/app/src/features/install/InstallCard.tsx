@@ -90,7 +90,14 @@ export function InstallCard() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10, padding: 16, borderRadius: radius.card, backgroundColor: colors.primaryTint },
+  // Space from the Daily card above it (the owner, 7 Nov 2026: they touched and looked as one).
+  card: {
+    gap: 10,
+    padding: 16,
+    marginTop: 16,
+    borderRadius: radius.card,
+    backgroundColor: colors.primaryTint,
+  },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
