@@ -40,6 +40,8 @@ const env = {
   OTP_SENDS_PER_IP_PER_HOUR: '10000',
   // Lets the tests play RevenueCat telling us about a purchase (step 2.7i).
   REVENUECAT_WEBHOOK_AUTH: 'Bearer e2e-revenuecat',
+  // Source links aren't opened: the tests run without the internet.
+  LINK_CHECK: 'off',
 };
 
 mkdirSync(output, { recursive: true });

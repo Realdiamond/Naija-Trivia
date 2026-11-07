@@ -31,6 +31,7 @@ import { raiseStaffAlert } from '../admin/alerts';
 import { writeAudit } from '../admin/audit';
 import { CATEGORY_MIN_LIVE } from '../content/categories';
 import { rowHash } from '../content/bankSync';
+import { checkSources } from '../content/links';
 import { withTransaction } from '../db';
 import { ApiError, notFound, parse } from '../errors';
 import { addedToday, requireRobot, ROBOT_DAILY_LIMIT } from './keys';
@@ -172,6 +173,11 @@ export function robotRoutes(app: FastifyInstance, deps: AppDeps): void {
       };
       const today = watDate(now);
       const rows: Array<{ ref: string; category: string; row: Record<string, string> }> = [];
+      // Every source link must open (the owner's ask), checked all at once: 50 questions one
+      // after another could outlast the router's 30 seconds.
+      const links = await Promise.all(
+        body.questions.map((q) => checkSources(deps.linkChecker, q.source_url)),
+      );
       for (const [index, q] of body.questions.entries()) {
         const reasons: string[] = [];
         if (!categories.has(q.category)) reasons.push(`There is no category "${q.category}".`);
@@ -183,6 +189,14 @@ export function robotRoutes(app: FastifyInstance, deps: AppDeps): void {
           reasons.push(`answer must be the right option's place, 0 to ${wanted - 1}.`);
         }
         reasons.push(...checkQuestion(draftOf(q), { forReview: true }).errors);
+        const link = links[index]!;
+        if (link.status !== 'ok') {
+          reasons.push(
+            link.status === 'broken'
+              ? `The source link doesn't work: ${link.detail}. Use a page that opens.`
+              : `The source link couldn't be opened by our check: ${link.detail}. Use a page that opens for everyone.`,
+          );
+        }
         const text = normaliseQuestionText(q.question);
         if (known.has(text)) reasons.push('The same question is already in the game or the bank.');
         if (reasons.length === 0) {
@@ -206,8 +220,8 @@ export function robotRoutes(app: FastifyInstance, deps: AppDeps): void {
           for (const r of rows) {
             await client.query(
               `INSERT INTO bank_questions (ref, category_id, source_file, row, row_hash, first_seen_at, changed_at, seen_at,
-                                           robot_key_id)
-               VALUES ($1, $2, 'robot', $3::jsonb, $4, $5, $5, $5, $6)`,
+                                           robot_key_id, link_status, link_detail, link_checked_at)
+               VALUES ($1, $2, 'robot', $3::jsonb, $4, $5, $5, $5, $6, 'ok', 'it opens', $5)`,
               [r.ref, r.category, JSON.stringify(r.row), rowHash(r.row), new Date(now), key.id],
             );
           }

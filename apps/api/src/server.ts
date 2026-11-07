@@ -17,7 +17,16 @@ const tokens = await createTokenService(
 );
 
 if (config.env !== 'production') await migrate(pool);
-const app = await buildApp({ config, pool, redis, tokens, clock: systemClock });
+// End-to-end tests run offline: LINK_CHECK=off lets every source link through, never in production.
+const offline = config.env !== 'production' && process.env.LINK_CHECK === 'off';
+const app = await buildApp({
+  config,
+  pool,
+  redis,
+  tokens,
+  clock: systemClock,
+  ...(offline ? { linkChecker: async () => ({ status: 'ok' as const, detail: 'it opens' }) } : {}),
+});
 if (!config.jwtPrivateKeyPem)
   app.log.warn('Using a throwaway signing key: sessions end when the API restarts.');
 

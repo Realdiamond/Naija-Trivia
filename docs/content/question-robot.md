@@ -73,9 +73,12 @@ for a key. Use only the three paths below; never try any other path on that host
       WebFetch. Only these sites open from here: Wikipedia, Britannica, BBC, Premium Times, Punch,
       The Guardian Nigeria, Vanguard, TheCable, Channels TV, Daily Trust, ThisDay, Nairametrics,
       Pulse, IMDb, CAF, FIFA, AllAfrica, OkayAfrica and NotJustOk. Put the page you opened in
-      source_url and its name in source_title. Drop any fact you could not confirm on a page you
-      opened. Write every question in your own words; never copy from quiz sites; never use social
-      media.
+      source_url (the exact address that opened, never one you typed from memory) and its name in
+      source_title. Then check it opens: curl -sSL -o /dev/null -w '%{http_code}' '<the url>' must
+      print 200; if not, find another page that confirms the fact or drop the question. The server
+      opens every source link too and refuses any that doesn't work. Drop any fact you could not
+      confirm on a page you opened. Write every question in your own words; never copy from quiz
+      sites; never use social media.
    d. The rules: the question ends with "?" and keeps within limits.question; options keep within
       limits.option and are all different, four for mcq4 (one right, three wrong but believable),
       two for true_false (["True", "False"]), none for closest_number; the fact is one line

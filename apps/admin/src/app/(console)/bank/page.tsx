@@ -38,6 +38,7 @@ interface Search {
   cat?: string;
   show?: string;
   set?: string;
+  links?: string;
   q?: string;
   limit?: string;
 }
@@ -49,8 +50,9 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
   const show = SHOW.some((s) => s.value === search.show) ? (search.show as BankShow) : 'todo';
   const set = SETS.some((s) => s.value === search.set) ? (search.set as BankSet) : 'all';
   const q = (search.q ?? '').trim().slice(0, 100);
+  const links = search.links === 'broken' ? 'broken' : 'all';
   const limit = Math.min(1000, Math.max(PAGE, Number(search.limit) || PAGE));
-  const query = new URLSearchParams({ category: cat, show, set, limit: String(limit) });
+  const query = new URLSearchParams({ category: cat, show, set, links, limit: String(limit) });
   if (q) query.set('q', q);
   const [page, categories, me] = await Promise.all([
     adminApi<AdminBankListResponse>(`/admin/bank?${query}`),
@@ -66,7 +68,14 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
 
   const link = (over: Partial<Search>) => {
     const params = new URLSearchParams();
-    const next: Search = { cat: shown, show, set, q, ...over };
+    const next: Search = {
+      cat: shown,
+      show,
+      set,
+      q,
+      links: links === 'broken' ? 'broken' : undefined,
+      ...over,
+    };
     for (const [k, v] of Object.entries(next)) {
       if (
         !v ||
@@ -160,8 +169,22 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
             </Link>
           ))}
         </nav>
+        {here && (here.broken_links > 0 || links === 'broken') ? (
+          <Link
+            className={links === 'broken' ? 'chip warn' : 'chip'}
+            href={link({ links: links === 'broken' ? undefined : 'broken', limit: undefined })}
+            aria-current={links === 'broken' ? 'page' : undefined}
+            data-testid="bank-broken-links"
+          >
+            🔗{' '}
+            {links === 'broken'
+              ? 'Showing broken links only: show all'
+              : `${here.broken_links} with a broken link`}
+          </Link>
+        ) : null}
         <form action="/bank" className="bank-search" role="search">
           <input type="hidden" name="cat" value={shown} />
+          {links === 'broken' ? <input type="hidden" name="links" value="broken" /> : null}
           {show !== 'todo' ? <input type="hidden" name="show" value={show} /> : null}
           {set !== 'all' ? <input type="hidden" name="set" value={set} /> : null}
           <input

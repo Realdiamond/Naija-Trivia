@@ -18,8 +18,9 @@ import type {
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
 import { newId } from '../src/ids';
+import { checkBankLinks } from '../src/jobs/bankLinks';
 import { ROBOT_DAILY_LIMIT } from '../src/robot/keys';
-import { bearer, createTestApp, signInGuest } from './helpers';
+import { bearer, createTestApp, signInGuest, testLinkChecker } from './helpers';
 
 let t: Awaited<ReturnType<typeof createTestApp>>;
 let sessions: AdminSessions;
@@ -141,13 +142,17 @@ describe('the question robot', () => {
         question({ category: 'nothere' }),
         question({ source_url: 'not a link' }),
         question({ type: 'true_false', options: ['True', 'False'], answer: 1 }),
+        question({ source_url: 'https://en.wikipedia.org/wiki/dead_page' }),
       ],
     });
     expect(res.statusCode, res.body).toBe(201);
     const out = res.json() as RobotAddResponse;
     expect(out.added).toHaveLength(2);
     expect(out.added[0]!.question).toBe(good.question);
-    expect(out.refused.map((r) => r.index)).toEqual([1, 2, 3, 4]);
+    expect(out.refused.map((r) => r.index)).toEqual([1, 2, 3, 4, 6]);
+    expect(out.refused[4]!.reasons[0]).toBe(
+      "The source link doesn't work: the page answers 404 (not found). Use a page that opens.",
+    );
     expect(out.refused[0]!.reasons).toContain('The same question is already in the game or the bank.');
     expect(out.refused[1]!.reasons[0]).toContain("answer must be the right option's place");
     expect(out.refused[2]!.reasons).toContain('There is no category "nothere".');
@@ -194,6 +199,44 @@ describe('the question robot', () => {
         body: 'Food 2. They wait in the Question bank for a check.',
       },
     ]);
+  });
+
+  it("checks the bank's source links in the background, and the page can show only the broken ones", async () => {
+    const owner = await staff(['owner']);
+    const n = randomInt(1e6);
+    const row = (ref: string, url: string) => ({ id: ref, question: `Link test ${ref}?`, source_url: url });
+    for (const [ref, url] of [
+      [`LNK-${n}-1`, 'https://en.wikipedia.org/wiki/Egusi'],
+      [`LNK-${n}-2`, 'https://example.com/dead'],
+      [`LNK-${n}-3`, 'https://example.com/blocked'],
+    ] as const) {
+      await t.pool.query(
+        `INSERT INTO bank_questions (ref, category_id, source_file, row, row_hash, first_seen_at, changed_at, seen_at)
+         VALUES ($1, 'mixed', 'mixed.csv', $2::jsonb, 'x', now() - interval '1 year', now(), now())`,
+        [ref, JSON.stringify(row(ref, url))],
+      );
+    }
+    // Checked oldest first, a batch at a time, until none are left.
+    while ((await checkBankLinks({ pool: t.pool, clock: t.clock }, testLinkChecker, 500)) > 0);
+    const marked = await t.pool.query(
+      'SELECT ref, link_status, link_detail FROM bank_questions WHERE ref LIKE $1 ORDER BY ref',
+      [`LNK-${n}-%`],
+    );
+    expect(marked.rows).toEqual([
+      { ref: `LNK-${n}-1`, link_status: 'ok', link_detail: 'it opens' },
+      { ref: `LNK-${n}-2`, link_status: 'broken', link_detail: 'the page answers 404 (not found)' },
+      { ref: `LNK-${n}-3`, link_status: 'unsure', link_detail: 'the site turned the check away (403)' },
+    ]);
+    const page = (
+      await send(owner, 'GET', '/admin/bank?category=mixed&show=all&links=broken&limit=1000')
+    ).json() as AdminBankListResponse;
+    expect(page.items.map((i) => i.ref)).toEqual([`LNK-${n}-2`]);
+    expect(page.items[0]!.link).toMatchObject({
+      status: 'broken',
+      detail: 'the page answers 404 (not found)',
+    });
+    expect(page.categories.find((c) => c.id === 'mixed')!.broken_links).toBeGreaterThanOrEqual(1);
+    await t.pool.query('DELETE FROM bank_questions WHERE ref LIKE $1', [`LNK-${n}-%`]);
   });
 
   it('stops at the daily limit, and at once when revoked', async () => {

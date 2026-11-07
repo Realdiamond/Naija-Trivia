@@ -25,6 +25,7 @@ import { economyRoutes } from './economy/routes';
 import { practiceRoutes } from './practice/routes';
 import { supportRoutes } from './support/routes';
 import { robotRoutes } from './robot/routes';
+import { makeLinkChecker, type LinkChecker } from './content/links';
 import type { Pool } from './db';
 import { registerErrorHandlers } from './errors';
 import { ingestRoutes } from '@sheyyousabi/ingest';
@@ -58,6 +59,8 @@ export interface AppDeps {
   liveops: LiveOpsStore;
   /** Where an IP address is, roughly (DB-IP Lite, on this server). */
   locateIp: LocateIp;
+  /** Whether a source link opens (content/links.ts); tests give their own. */
+  linkChecker: LinkChecker;
 }
 
 export interface BuildOptions {
@@ -74,6 +77,8 @@ export interface BuildOptions {
   adKeys?: AdKeys;
   /** IP locations; tests give their own, otherwise from config.geoipDir's files. */
   locateIp?: LocateIp;
+  /** Opens source links; tests give their own so they never go online. */
+  linkChecker?: LinkChecker;
 }
 
 export async function buildApp(options: BuildOptions): Promise<FastifyInstance> {
@@ -93,6 +98,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     auth: { ...createAuthProviders(options.config, app.log, options.clock.now), ...options.auth },
     liveops: new LiveOpsStore(options.pool, options.clock.now),
     locateIp: options.locateIp ?? loadIpLocator(options.config.geoipDir, app.log),
+    linkChecker: options.linkChecker ?? makeLinkChecker(),
   };
 
   const { webAppDir, webGuestDir } = options.config;

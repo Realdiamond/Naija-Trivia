@@ -113,6 +113,17 @@ export function BankCard({
             🤖 Robot
           </span>
         ) : null}
+        {item.link && item.link.status !== 'ok' ? (
+          <span
+            className="chip warn"
+            title={`Checked ${item.link.checked_at.slice(0, 10)}`}
+            data-testid={`bank-link-${ref}`}
+          >
+            {item.link.status === 'broken'
+              ? `🔗 Link broken: ${item.link.detail}`
+              : `🔗 Link not checked: ${item.link.detail}`}
+          </span>
+        ) : null}
         {item.region_tag ? <span className="chip">{item.region_tag}</span> : null}
         {item.valid_until ? <span className="chip">until {watDay(item.valid_until)}</span> : null}
         {decision ? (

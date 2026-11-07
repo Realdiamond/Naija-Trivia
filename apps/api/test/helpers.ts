@@ -14,6 +14,15 @@ import { loadConfig } from '../src/config';
 import { createPool } from '../src/db';
 import type { LocateIp } from '../src/geo/ipLocation';
 import type { AdKeys } from '../src/economy/ads';
+import type { LinkChecker } from '../src/content/links';
+
+/** Never online in tests: a link with "dead" in it is gone, one with "blocked" turns checks away. */
+export const testLinkChecker: LinkChecker = async (url) =>
+  url.includes('dead')
+    ? { status: 'broken', detail: 'the page answers 404 (not found)' }
+    : url.includes('blocked')
+      ? { status: 'unsure', detail: 'the site turned the check away (403)' }
+      : { status: 'ok', detail: 'it opens' };
 
 export const TEST_GOOGLE_CLIENT = 'test-client.apps.googleusercontent.com';
 export const TEST_APPLE_AUDIENCE = 'ng.sheyyousabi.app';
@@ -102,6 +111,7 @@ export async function createTestApp(
     partyTimings?: Partial<PartyTimings>;
     adKeys?: AdKeys;
     locateIp?: LocateIp;
+    linkChecker?: LinkChecker;
   } = {},
 ) {
   const clock = new TestClock();
@@ -140,6 +150,7 @@ export async function createTestApp(
     partyTimings: overrides.partyTimings,
     adKeys: overrides.adKeys,
     locateIp: overrides.locateIp,
+    linkChecker: overrides.linkChecker ?? testLinkChecker,
   });
   await app.ready();
   return {

@@ -27,6 +27,8 @@ import { checkIntegrity } from './jobs/integrity';
 import { LiveOpsStore } from './liveops/store';
 import { processCorrections } from './content/rescore';
 import { retireExpiredQuestions } from './jobs/contentExpiry';
+import { checkBankLinks } from './jobs/bankLinks';
+import { makeLinkChecker } from './content/links';
 import { expireDueDuels } from './jobs/expiry';
 import { checkLedger } from './jobs/ledgerCheck';
 import { applyRetention } from './jobs/retention';
@@ -131,6 +133,7 @@ async function loadEvents(): Promise<void> {
   }
 }
 
+const linkChecker = makeLinkChecker();
 const jobs = [
   every('expire-duels', 30 * SECOND, () => expireDueDuels(duels)),
   every('sabi-bot-seats', 5 * SECOND, () => duels.seatBots()),
@@ -143,6 +146,7 @@ const jobs = [
   every('daily-schedule', 5 * MINUTE, () => daily.schedule()),
   every('leaderboard-snapshot', 10 * MINUTE, () => daily.snapshot()),
   every('question-expiry', 60 * MINUTE, () => retireExpiredQuestions(deps)),
+  every('bank-links', 10 * MINUTE, () => checkBankLinks(deps, linkChecker)),
   every('question-stats', MINUTE, () => flushQuestionStats(deps)),
   every('question-calibration', 10 * MINUTE, () => calibrateQuestions(deps)),
   every('integrity-checks', 10 * MINUTE, () => checkIntegrity(deps)),
