@@ -7,7 +7,8 @@ the owner if a night fails.
 
 | | |
 |---|---|
-| What | The whole game database (`pg_dump`, custom format): accounts, questions, the bank, duels, coins, everything |
+| What | The whole game database (`pg_dump`, custom format): accounts, questions, the bank, duels, coins, everything. And the settings of the game and the console on Heroku (their secret keys), as `sheyyousabi-settings-YYYY-MM-DD.json.gpg` |
+| Not in it | The code: GitHub is its home, and Heroku only runs a copy. Redis: live party rooms, rate limits and staff logins, all temporary |
 | Where | Cloudflare R2, bucket `sheyyousabi-backups`, Western Europe, `daily/sheyyousabi-YYYY-MM-DD.dump.gpg` |
 | Encrypted | AES-256 with `BACKUP_PASSPHRASE` (gpg). Without the passphrase nobody can open a copy |
 | Checked | Each copy is decrypted and restored into a throwaway Postgres; it counts only if the main tables come back whole |
@@ -45,3 +46,22 @@ is there.
 
 Anything that happened after the copy was made (that night, 02:47) is lost; say so to players if it
 matters.
+
+## Rebuilding everything (Heroku gone, or the apps deleted)
+
+The code is on GitHub, the data and the settings are in R2: nothing else is needed.
+
+1. Download the newest `sheyyousabi-YYYY-MM-DD.dump.gpg` and `sheyyousabi-settings-YYYY-MM-DD.json.gpg`
+   from R2 and decrypt both with the passphrase (`gpg --decrypt --output …`).
+2. Create the game app (`heroku create <name> --region eu`) and put back its settings from the
+   settings file, **except** `DATABASE_URL` and `REDIS_URL` (and other add-on addresses), which the
+   new add-ons bring. Keeping the old `JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY` keeps every player signed
+   in; `VAPID_PRIVATE_KEY` keeps web notifications working.
+3. Run **Set up and deploy Heroku app** (kind game, the new app's name). It adds the database and
+   Redis, keeps the keys you put back, and deploys from GitHub.
+4. Restore the database copy into the new database (step 3 of Restoring above), then do the same
+   for the console (kind admin) with its settings.
+5. Point the domain's DNS at the new app (the setup prints the records) and check `/health`.
+
+On another host the steps are the same in spirit: a Postgres 16+ database, a Redis, the settings
+file as environment variables, and the code from GitHub.

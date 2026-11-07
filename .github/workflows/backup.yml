@@ -24,6 +24,7 @@ jobs:
     env:
       HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
       HEROKU_APP: ${{ vars.HEROKU_GAME_APP || 'sheyyousabi-staging' }}
+      ADMIN_APP: ${{ vars.HEROKU_ADMIN_APP || 'sheyyousabi-admin-staging' }}
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -78,6 +79,19 @@ jobs:
           rm -f backup.dump
           echo "SIZE=$(du -h backup.dump.gpg | cut -f1)" >> "$GITHUB_ENV"
 
+      - name: Copy and encrypt the settings (secret keys) of the game and the console
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          umask 077
+          # Without these, a rebuilt server signs every player out and web notifications stop.
+          for app in "$HEROKU_APP" "$ADMIN_APP"; do
+            curl -fsS -H 'Accept: application/vnd.heroku+json; version=3' -H "Authorization: Bearer $HEROKU_API_KEY" \
+              "https://api.heroku.com/apps/$app/config-vars" | jq --arg app "$app" '{($app): .}'
+          done | jq -s 'add' > settings.json
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 --output settings.json.gpg settings.json 3<<< "$BACKUP_PASSPHRASE"
+          rm -f settings.json
+
       - name: Prove it opens (decrypt and restore into a throwaway Postgres)
         if: steps.ready.outputs.ok == 'true'
         run: |
@@ -117,7 +131,9 @@ jobs:
           endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
           key="daily/sheyyousabi-$(date -u +%F).dump.gpg"
           aws s3 cp backup.dump.gpg "s3://$BUCKET/$key" --endpoint-url "$endpoint" --only-show-errors
-          rm -f backup.dump.gpg
+          aws s3 cp settings.json.gpg "s3://$BUCKET/daily/sheyyousabi-settings-$(date -u +%F).json.gpg" \
+            --endpoint-url "$endpoint" --only-show-errors
+          rm -f backup.dump.gpg settings.json.gpg
           # Each copy is named by its date, so the old ones are found by name.
           cutoff=$(date -u -d "-$KEEP_DAYS days" +%F)
           keys=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix daily/ --endpoint-url "$endpoint" \
@@ -126,8 +142,8 @@ jobs:
           kept=0
           for k in $keys; do
             [ "$k" = None ] && continue
-            day=${k#daily/sheyyousabi-}
-            day=${day%.dump.gpg}
+            [[ $k =~ ([0-9]{4}-[0-9]{2}-[0-9]{2}) ]] || continue
+            day=${BASH_REMATCH[1]}
             if [[ "$day" < "$cutoff" ]]; then
               aws s3 rm "s3://$BUCKET/$k" --endpoint-url "$endpoint" --only-show-errors
               removed=$((removed + 1))
@@ -135,4 +151,4 @@ jobs:
               kept=$((kept + 1))
             fi
           done
-          echo "Saved $key ($SIZE, encrypted) to R2 bucket $BUCKET. Copies kept: $kept; removed (older than $KEEP_DAYS days): $removed." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Saved $key ($SIZE, encrypted) and the settings to R2 bucket $BUCKET. Copies kept: $kept; removed (older than $KEEP_DAYS days): $removed." | tee -a "$GITHUB_STEP_SUMMARY"
