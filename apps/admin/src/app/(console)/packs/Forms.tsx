@@ -2,7 +2,7 @@
 /** A pack's details (new or changed), and adding its questions (step 2.8f). */
 import { useActionState, useState } from 'react';
 import type { AdminPack, PackAccess } from '@sheyyousabi/shared-types';
-import { CATEGORY_NAME } from '../../../lib/content';
+import type { CategoryChoice } from '../../../lib/categoryNames';
 import { addQuestions, savePack, type FormState } from './actions';
 
 const IDLE: FormState = { done: null, error: null };
@@ -26,7 +26,15 @@ const slugOf = (title: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
 
-export function PackForm({ pack, canEdit }: { pack?: AdminPack; canEdit: boolean }) {
+export function PackForm({
+  pack,
+  canEdit,
+  categories,
+}: {
+  pack?: AdminPack;
+  canEdit: boolean;
+  categories: CategoryChoice[];
+}) {
   const [state, action, pending] = useActionState(savePack.bind(null, pack?.id ?? null), IDLE);
   const [access, setAccess] = useState<PackAccess>(pack?.access ?? 'free');
   const [slug, setSlug] = useState(pack?.slug ?? '');
@@ -95,9 +103,10 @@ export function PackForm({ pack, canEdit }: { pack?: AdminPack; canEdit: boolean
             Also every live question in
             <select name="category_id" defaultValue={pack?.category_id ?? ''}>
               <option value="">No category (only the questions chosen)</option>
-              {Object.entries(CATEGORY_NAME).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.active ? '' : ' (switched off)'}
                 </option>
               ))}
             </select>

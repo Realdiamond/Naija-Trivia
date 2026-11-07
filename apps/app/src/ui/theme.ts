@@ -27,11 +27,20 @@ export const colors = {
   white: '#FFFFFF',
 } as const;
 
-/** Category colours (doc 05 §7); a dot or band, never behind text. */
-export const categoryColors: Record<
-  string,
-  { color: string; tint: string; name: string; short: string; emoji: string; blurb: string }
-> = {
+export interface CategoryLook {
+  color: string;
+  tint: string;
+  name: string;
+  short: string;
+  emoji: string;
+  blurb: string;
+}
+
+/**
+ * Category colours (doc 05 §7); a dot or band, never behind text. These six are tuned by hand; a
+ * category staff add later on the console takes its look from the server (rememberCategories).
+ */
+export const categoryColors: Record<string, CategoryLook> = {
   slang: {
     color: '#8E44AD',
     tint: '#F2E8F7',
@@ -82,8 +91,41 @@ export const categoryColors: Record<
   },
 };
 
-export const category = (id: string | null | undefined) =>
-  categoryColors[id ?? ''] ?? {
+/** Categories the server lists that the app has no tuned look for: added on the console. */
+const fromServer = new Map<string, CategoryLook>();
+
+/** A light wash of a colour for behind its dot: 88% of the way to white. */
+export function tintOf(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const channel = (shift: number) => Math.round(((n >> shift) & 255) + (255 - ((n >> shift) & 255)) * 0.88);
+  return `#${[16, 8, 0].map((s) => channel(s).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+}
+
+/**
+ * Takes the server's categories (`/v1/categories`, read at start-up and by the party screen), so
+ * one added on the console shows with its own name, emoji and colour wherever categories show.
+ */
+export function rememberCategories(
+  list: ReadonlyArray<{ id: string; name_en: string; emoji: string | null; color_hex: string | null }>,
+): void {
+  for (const c of list) {
+    if (categoryColors[c.id]) continue;
+    const color =
+      c.color_hex && /^#[0-9A-Fa-f]{6}$/.test(c.color_hex) ? c.color_hex.toUpperCase() : colors.muted;
+    fromServer.set(c.id, {
+      color,
+      tint: tintOf(color),
+      name: c.name_en,
+      short: c.name_en.split(/[\s&]+/)[0] || c.name_en,
+      emoji: c.emoji || '⭐',
+      blurb: '',
+    });
+  }
+}
+
+export const category = (id: string | null | undefined): CategoryLook =>
+  categoryColors[id ?? ''] ??
+  fromServer.get(id ?? '') ?? {
     color: colors.muted,
     tint: colors.sand,
     name: id ?? '',

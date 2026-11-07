@@ -6,7 +6,7 @@
  */
 import { useActionState, useState } from 'react';
 import type { AdminConfigValue, AdminFlag, StatusBanner } from '@sheyyousabi/shared-types';
-import { CATEGORY_NAME } from '../../../lib/content';
+import type { CategoryChoice } from '../../../lib/categoryNames';
 import {
   endEvent,
   moveExperiment,
@@ -258,7 +258,7 @@ const ACTIONS: Record<string, string> = {
   friends: 'Friends',
 };
 
-export function EventForm() {
+export function EventForm({ categories }: { categories: CategoryChoice[] }) {
   const [state, action, pending] = useActionState(scheduleEvent, IDLE);
   const [kind, setKind] = useState<'banner' | 'double_xp'>('banner');
   return (
@@ -281,11 +281,13 @@ export function EventForm() {
             Category
             <select name="category_id" defaultValue="" data-testid="event-category">
               <option value="">Every category</option>
-              {Object.entries(CATEGORY_NAME).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
+              {categories
+                .filter((c) => c.active)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
             </select>
           </label>
         ) : null}

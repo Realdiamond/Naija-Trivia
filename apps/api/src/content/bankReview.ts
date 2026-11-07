@@ -31,6 +31,7 @@ import { QuestionBank, inputOf, loadQuestionRowsByRef, type QuestionRow } from '
 import { importQuestions } from './import';
 import { editedInput, reviewedRow, toCsv, type Review } from './reviewEdits';
 import { inCategories, type Actor } from './workflow';
+import { categoryIds } from './categories';
 
 export interface BankActor extends Actor {
   name: string;
@@ -52,7 +53,6 @@ interface Stored {
 
 type Step = 'add' | 'edit' | 'retire' | 'suspend' | 'restore' | QuestionAction;
 
-const CATEGORY_ORDER: CategoryId[] = ['slang', 'nollywood', 'music', 'food', 'mixed', 'sport'];
 const LETTERS = ['a', 'b', 'c', 'd'] as const;
 
 const forbidden = (detail: string) => new ApiError(403, ErrorCode.forbidden, 'Not allowed', detail);
@@ -257,7 +257,7 @@ export class BankReviews {
   async list(query: z.output<typeof AdminBankListQuery>, actor: Actor): Promise<AdminBankListResponse> {
     const { stored, games } = await this.load(actor);
     const items = stored.map((s) => toItem(s, games.get(s.ref)));
-    const allowed = CATEGORY_ORDER.filter((c) => inCategories(actor, c));
+    const allowed = (await categoryIds(this.deps.pool)).filter((c) => inCategories(actor, c));
     // Someone who works on Sport only lands on Sport, whatever the link asked for.
     const category = allowed.includes(query.category) ? query.category : (allowed[0] ?? query.category);
     const matching = items.filter((i) => matches(i, { ...query, category }));

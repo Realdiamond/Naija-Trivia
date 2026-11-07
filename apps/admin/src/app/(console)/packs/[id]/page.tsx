@@ -6,6 +6,7 @@ import { CATEGORY_NAME, STATUS_LABEL, STATUS_TONE } from '../../../../lib/conten
 import { removeQuestion } from '../actions';
 import { AddQuestions, PackForm } from '../Forms';
 import { accessLine, packState } from '../format';
+import { categoryChoices } from '../../../../lib/categories';
 
 export default async function Pack({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -38,7 +39,7 @@ export default async function Pack({ params }: { params: Promise<{ id: string }>
       </div>
       <section className="card">
         <h2>Details</h2>
-        <PackForm pack={pack} canEdit={canEdit} />
+        <PackForm pack={pack} canEdit={canEdit} categories={await categoryChoices()} />
       </section>
       <section className="card">
         <h2>Questions chosen for it</h2>

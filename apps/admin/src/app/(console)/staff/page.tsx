@@ -5,6 +5,7 @@
 import type { AdminProfile, AdminStaffResponse } from '@sheyyousabi/shared-types';
 import { PRIVILEGED_ROLES } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
+import { categoryChoices } from '../../../lib/categories';
 import { watDateTime } from '../../../lib/format';
 import { ROLE_INFO } from '../../../lib/roles';
 import { AddStaffForm, CategoriesForm, GrantActions, GrantRoleForm } from './StaffForms';
@@ -22,6 +23,7 @@ export default async function Staff() {
       <p className="error">{e instanceof AdminApiError ? e.message : 'Could not load the staff list.'}</p>
     );
   }
+  const categories = await categoryChoices();
   return (
     <>
       <h1>Staff and roles</h1>
@@ -30,7 +32,7 @@ export default async function Staff() {
         <p className="muted small">
           They sign in with this Google account. Leavers lose access by removing their roles.
         </p>
-        <AddStaffForm />
+        <AddStaffForm categories={categories} />
       </section>
       {data.staff.map((member) => (
         <section key={member.id} className="card" data-testid={`staff-${member.email}`}>
@@ -83,7 +85,7 @@ export default async function Staff() {
             ))}
           </div>
           <GrantRoleForm id={member.id} has={member.grants.map((g) => g.role)} />
-          <CategoriesForm id={member.id} current={member.categories} />
+          <CategoriesForm id={member.id} current={member.categories} categories={categories} />
         </section>
       ))}
     </>

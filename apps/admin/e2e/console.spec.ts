@@ -379,6 +379,37 @@ test('a moderator reads players’ reports on a player and closes them as acted 
   await expect(page.getByTestId('player-reports')).toContainText('Cheating · from their profile');
 });
 
+test('an editor adds a category, which starts off until it has enough questions', async ({ page }) => {
+  const email = `e2e-editor-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(email, 'editor');
+  const id = `cat${randomInt(1e6)}`;
+  await page.goto('/login');
+  await page.getByTestId('dev-email').fill(email);
+  await page.getByTestId('dev-sign-in').click();
+  await page.getByRole('link', { name: 'Categories' }).click();
+  // The six there are, Sport among them.
+  await expect(page.getByTestId('category-sport')).toContainText('Sport');
+
+  await page.getByTestId('category-id').fill(id);
+  await page.getByTestId('category-name').fill('Campus Life');
+  await page.getByTestId('category-emoji').fill('🎓');
+  await page.getByTestId('category-reason').fill('E2E: a new pack');
+  await page.getByTestId('category-add').click();
+  await expect(page.getByText('Added Campus Life. It is off until you switch it on.')).toBeVisible();
+  const row = page.getByTestId(`category-${id}`);
+  await expect(row).toContainText('Campus Life');
+  await expect(page.getByTestId(`active-${id}`)).toHaveText('Off');
+  // No questions yet: it can't be switched on.
+  await expect(page.getByTestId(`toggle-${id}`)).toBeDisabled();
+  await expect(row).toContainText('Needs 30 live questions first.');
+
+  // The new category is offered wherever one is chosen, e.g. a pack's.
+  await page.goto('/packs');
+  await expect(
+    page.locator('select[name="category_id"] option', { hasText: 'Campus Life (switched off)' }),
+  ).toHaveCount(1);
+});
+
 test('LiveOps plans the Dailies and swaps a question in one, with a reason', async ({ page }) => {
   const email = `e2e-liveops-${randomInt(1e9)}@sheyyousabi.app`;
   addStaff(email, 'liveops');

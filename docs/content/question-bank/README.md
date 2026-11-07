@@ -14,6 +14,10 @@ Nothing here is live in the game. A question goes in only after a person marks i
 
 The 114 older drafts are still in [`../seed-questions.csv`](../seed-questions.csv).
 
+## A new category
+
+Add it on the admin console's **Categories** page first: an id (short, lowercase, e.g. `campus`), its names, an emoji and a colour. It starts switched off, with its free practice pack made. Add its questions here with that id in the `category` column (and a new id prefix for their `id`), approve them, and switch it on from the Categories page once it has enough live questions (the page says how many). From then on it is in every list the game shows: duel picks, party rooms, practice, the Daily and the boards. Sport is already there and switches on the same way.
+
 ## How to review (content team)
 
 Review on the admin console's **Question bank** page (under Questions in the menu). Every question in this folder shows there by itself: the "Sync question bank" workflow copies the folder in whenever new questions are pushed, and once a day.
@@ -32,6 +36,7 @@ The same columns as `seed-questions.csv`, plus the source and the review:
 | Column | Rule |
 |---|---|
 | `id` | Category prefix and a number: `SLG`, `NOL`, `MUS`, `FOD`, `MIX`, `SPT`, e.g. `SPT-0007`. Never reused |
+| `category` | A category's id from the console's **Categories** page (`slang`, `nollywood`, `music`, `food`, `mixed`, `sport`, or one added there) |
 | `type` | `mcq4` (four options, the right one in `option_a`, `correct_option` = `a`) or `closest_number` (no options, the number in `correct_option`, used for duel tie-breaks) |
 | `difficulty` | 1 (easy) to 5 (expert); aim for 15% / 20% / 30% / 20% / 15% |
 | `question` | ≤ 120 characters, ends with `?` (or `…` for finish-the-line) |

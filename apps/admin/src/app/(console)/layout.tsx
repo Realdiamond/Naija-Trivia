@@ -83,6 +83,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
           { href: '/questions', label: 'Questions', group: 'Questions' },
           { href: '/bank', label: 'Question bank', group: 'Questions' },
           { href: '/packs', label: 'Packs', group: 'Questions' },
+          { href: '/categories', label: 'Categories', group: 'Questions' },
           { href: '/reports', label: 'Reports', group: 'Questions' },
         ]
       : []),

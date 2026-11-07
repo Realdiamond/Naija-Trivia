@@ -17,6 +17,7 @@ import {
   type AdminPacksResponse,
 } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
+import { requireCategories } from '../content/categories';
 import { conflict, notFound, parse } from '../errors';
 import { newId } from '../ids';
 import { writeAudit } from './audit';
@@ -113,6 +114,7 @@ export function adminPackRoutes(app: FastifyInstance, deps: AppDeps, ctx: AdminD
   app.post('/admin/packs', async (request, reply): Promise<AdminPack> => {
     const admin = await requireAdmin(request, ctx, 'content.publish');
     const input = parse(AdminPackInput, request.body);
+    if (input.category_id) await requireCategories(pool, [input.category_id]);
     const now = clock.now();
     const id = newId('pk', now);
     const inserted = await pool.query(
@@ -150,6 +152,7 @@ export function adminPackRoutes(app: FastifyInstance, deps: AppDeps, ctx: AdminD
     const admin = await requireAdmin(request, ctx, 'content.publish');
     const { id } = parse(Params, request.params);
     const input = parse(AdminPackInput, request.body);
+    if (input.category_id) await requireCategories(pool, [input.category_id]);
     const before = await loadPack(id);
     const taken = await pool.query('SELECT 1 FROM packs WHERE slug = $1 AND id <> $2', [input.slug, id]);
     if ((taken.rowCount ?? 0) > 0) throw slugTaken();

@@ -159,13 +159,14 @@ describe('the Question bank page', () => {
       locked: false,
     });
     expect(page).toMatchObject({ can_write: true, can_review: true, can_send: true });
+    // In the game's own order (categories.sort_order), whatever categories there are.
     expect(page.categories.map((c) => c.id)).toEqual([
       'slang',
       'nollywood',
       'music',
       'food',
-      'mixed',
       'sport',
+      'mixed',
     ]);
 
     await review(editor, ref(2), { decision: 'approved' });

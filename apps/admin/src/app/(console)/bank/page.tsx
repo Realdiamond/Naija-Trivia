@@ -5,9 +5,9 @@
  * an editor presses "Add to the game". New questions arrive by themselves from the bank.
  */
 import Link from 'next/link';
-import type { AdminBankListResponse, BankSet, BankShow, CategoryId } from '@sheyyousabi/shared-types';
+import type { AdminBankListResponse, BankSet, BankShow } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
-import { CATEGORY_NAME } from '../../../lib/content';
+import { categoryChoices, nameOf } from '../../../lib/categories';
 import { watDateTime } from '../../../lib/format';
 import { AddToGame } from './AddToGame';
 import { BankCard } from './BankCard';
@@ -25,7 +25,6 @@ const SETS: { value: BankSet; label: string }[] = [
   { value: 'live', label: 'Live now' },
   { value: 'draft', label: 'New drafts' },
 ];
-const CATEGORIES: CategoryId[] = ['slang', 'nollywood', 'music', 'food', 'mixed', 'sport'];
 
 interface Search {
   cat?: string;
@@ -37,14 +36,18 @@ interface Search {
 
 export default async function QuestionBank({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
-  const cat = CATEGORIES.includes(search.cat as CategoryId) ? (search.cat as CategoryId) : 'slang';
+  // The API keeps the category to one there is (and one this person works on).
+  const cat = search.cat && /^[a-z][a-z0-9_]{1,23}$/.test(search.cat) ? search.cat : 'slang';
   const show = SHOW.some((s) => s.value === search.show) ? (search.show as BankShow) : 'todo';
   const set = SETS.some((s) => s.value === search.set) ? (search.set as BankSet) : 'all';
   const q = (search.q ?? '').trim().slice(0, 100);
   const limit = Math.min(1000, Math.max(PAGE, Number(search.limit) || PAGE));
   const query = new URLSearchParams({ category: cat, show, set, limit: String(limit) });
   if (q) query.set('q', q);
-  const page = await adminApi<AdminBankListResponse>(`/admin/bank?${query}`);
+  const [page, categories] = await Promise.all([
+    adminApi<AdminBankListResponse>(`/admin/bank?${query}`),
+    categoryChoices(),
+  ]);
   // Someone who works on some categories only gets one of theirs, whatever the link said.
   const shown = page.category;
 
@@ -110,7 +113,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
             aria-current={c.id === shown ? 'page' : undefined}
             data-testid={`bank-tab-${c.id}`}
           >
-            {CATEGORY_NAME[c.id] ?? c.id}{' '}
+            {nameOf(categories, c.id)}{' '}
             <small>
               {c.reviewed}/{c.total}
             </small>

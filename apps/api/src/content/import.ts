@@ -27,6 +27,7 @@ import { writeAudit } from '../admin/audit';
 import { withTransaction, type Pool } from '../db';
 import { ApiError } from '../errors';
 import { addHistory, draftOf } from './bank';
+import { categoryIds } from './categories';
 
 const REQUIRED = [
   'id',
@@ -143,6 +144,7 @@ export async function importQuestions(
   const inactive = new Set(
     (await pool.query<{ id: string }>('SELECT id FROM categories WHERE NOT active')).rows.map((r) => r.id),
   );
+  const categories = new Set(await categoryIds(pool));
 
   const result: AdminImportResponse = {
     dry_run: options.dryRun,
@@ -175,6 +177,12 @@ export async function importQuestions(
     const input = toInput(row);
     if (typeof input === 'string') {
       result.errors.push(problem(input));
+      continue;
+    }
+    if (!categories.has(input.category_id)) {
+      result.errors.push(
+        problem(`"${input.category_id}" is not a category. Add it on the Categories page first.`),
+      );
       continue;
     }
     if (options.categories && !options.categories.includes(input.category_id)) {

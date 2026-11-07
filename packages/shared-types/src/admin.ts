@@ -304,7 +304,58 @@ export const AdminStaffResponse = z.object({ staff: z.array(AdminStaffMember) })
 export type AdminStaffResponse = z.infer<typeof AdminStaffResponse>;
 
 /** Null or left out: every category. */
-const StaffCategories = z.array(CategoryId).min(1).max(6).nullable();
+const StaffCategories = z.array(CategoryId).min(1).max(50).nullable();
+
+/** A category as the console's Categories page shows it. */
+export const AdminCategory = z.object({
+  id: z.string(),
+  name_en: z.string(),
+  name_pcm: z.string().nullable(),
+  emoji: z.string().nullable(),
+  color_hex: z.string().nullable(),
+  sort_order: z.number().int(),
+  active: z.boolean(),
+  /** Live questions: it can be switched on from CATEGORY_MIN_LIVE. */
+  live_questions: z.number().int(),
+});
+export type AdminCategory = z.infer<typeof AdminCategory>;
+
+export const AdminCategoriesResponse = z.object({
+  categories: z.array(AdminCategory),
+  /** Live questions a category needs before it can be switched on. */
+  min_live: z.number().int(),
+});
+export type AdminCategoriesResponse = z.infer<typeof AdminCategoriesResponse>;
+
+const CategoryName = z.string().trim().min(2).max(30);
+const CategoryEmoji = z.string().trim().min(1).max(8);
+const CategoryColour = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'A colour like #2E86C1.');
+
+/** A new category: it starts switched off, with its free practice pack made. */
+export const AdminCategoryCreate = z
+  .object({
+    id: CategoryId,
+    name_en: CategoryName,
+    name_pcm: CategoryName.optional(),
+    emoji: CategoryEmoji,
+    color_hex: CategoryColour,
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+export type AdminCategoryCreate = z.infer<typeof AdminCategoryCreate>;
+
+/** Renames, recolours, switches on or off. */
+export const AdminCategoryUpdate = z
+  .object({
+    name_en: CategoryName.optional(),
+    name_pcm: CategoryName.nullable().optional(),
+    emoji: CategoryEmoji.optional(),
+    color_hex: CategoryColour.optional(),
+    active: z.boolean().optional(),
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+export type AdminCategoryUpdate = z.infer<typeof AdminCategoryUpdate>;
 
 export const AdminAddStaff = z
   .object({

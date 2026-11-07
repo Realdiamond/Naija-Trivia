@@ -38,6 +38,7 @@ import {
   TRANSITIONS,
   type Actor,
 } from './workflow';
+import { requireCategories } from './categories';
 
 type Db = Pool | PoolClient;
 
@@ -382,6 +383,7 @@ export class QuestionBank {
       throw notAllowed("Your roles don't include content.write.");
     assertCategory(actor, input.category_id);
     assertStorable(input);
+    await requireCategories(this.deps.pool, [input.category_id]);
     const now = this.deps.now();
     const id = newId('q', now);
     await withTransaction(this.deps.pool, async (client) => {
@@ -428,6 +430,7 @@ export class QuestionBank {
   async update(id: string, input: AdminQuestionInput, actor: Actor, ip: string | null): Promise<void> {
     assertCategory(actor, input.category_id);
     assertStorable(input);
+    await requireCategories(this.deps.pool, [input.category_id]);
     const now = this.deps.now();
     await withTransaction(this.deps.pool, async (client) => {
       const row = await loadQuestionRow(client, id, true);

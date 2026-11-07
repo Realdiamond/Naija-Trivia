@@ -153,6 +153,9 @@ export const routes = {
     playerReports: (status?: string) =>
       `/admin/player-reports${status ? `?status=${encodeURIComponent(status)}` : ''}`,
     playerReportsReview: (userId: string) => `/admin/player-reports/${encodeURIComponent(userId)}`,
+    /** Every category, to add, rename and switch on or off. */
+    categories: () => '/admin/categories',
+    category: (id: string) => `/admin/categories/${encodeURIComponent(id)}`,
     /** LiveOps: flags, kill switches and the status banner (step 2.7c). */
     /** The Daily scheduler (step 2.7f). */
     dailyCalendar: () => '/admin/daily',

@@ -29,6 +29,7 @@ import {
   FlagForm,
   PlatformConfigForm,
 } from './Forms';
+import { categoryChoices, type CategoryChoice } from '../../../lib/categories';
 
 function who(flag: AdminFlag): string {
   if (!flag.enabled) return 'Off for everyone';
@@ -164,7 +165,7 @@ function Values({ config }: { config: AdminConfigResponse }) {
   );
 }
 
-function Events({ events }: { events: AdminLiveEventsResponse }) {
+function Events({ events, categories }: { events: AdminLiveEventsResponse; categories: CategoryChoice[] }) {
   return (
     <section className="card">
       <h2>Home banners and events</h2>
@@ -211,7 +212,7 @@ function Events({ events }: { events: AdminLiveEventsResponse }) {
       </table>
       <details>
         <summary data-testid="event-new">Schedule one</summary>
-        <EventForm />
+        <EventForm categories={categories} />
       </details>
     </section>
   );
@@ -326,7 +327,7 @@ export default async function LiveOps() {
         </p>
       </div>
       {flags && banner ? <Flags flags={flags} banner={banner} /> : null}
-      {events ? <Events events={events} /> : null}
+      {events ? <Events events={events} categories={await categoryChoices()} /> : null}
       {config ? <Values config={config} /> : null}
       {experiments ? <Experiments experiments={experiments} /> : null}
     </>
