@@ -239,8 +239,15 @@ function tiebreakView(
   };
 }
 
-function player(row: PlayerRow | undefined, id: string): DuelPlayer {
-  return { id, username: row?.username ?? null, level: row?.level ?? 1 };
+export function player(row: PlayerRow | undefined, id: string): DuelPlayer {
+  return {
+    id,
+    username: row?.username ?? null,
+    level: row?.level ?? 1,
+    avatar_id: row?.avatar_id ?? null,
+    // Where someone lives isn't shown for younger players or with family mode on.
+    home_state: row && row.status === 'active' && !row.family_mode ? row.home_state : null,
+  };
 }
 
 const iso = (d: Date | null) => (d === null ? null : d.toISOString());

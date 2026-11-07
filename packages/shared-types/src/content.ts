@@ -1,6 +1,16 @@
 import { z } from 'zod';
 
-export const CategoryId = z.enum(['slang', 'nollywood', 'music', 'food', 'sport', 'mixed']);
+/**
+ * A category's id: a short name like 'slang' or 'sport'. Which categories exist, and which are
+ * switched on, is the categories table's to say (staff add them on the console's Categories
+ * page), so a new one needs no new code.
+ */
+export const CategoryId = z
+  .string()
+  .regex(
+    /^[a-z][a-z0-9_]{1,23}$/,
+    'A category id is 2 to 24 lowercase letters, digits or _, starting with a letter.',
+  );
 export type CategoryId = z.infer<typeof CategoryId>;
 
 export const Category = z.object({

@@ -4,6 +4,14 @@
  */
 export const captchaAvailable = false;
 
+/** Only the web shows the check, so a phone never cancels it. */
+export class CaptchaCancelled extends Error {}
+
 export async function captchaToken(): Promise<string | undefined> {
   return undefined;
 }
+
+/** Nothing to start ahead of time on a phone. */
+export function prepareCaptcha(): void {}
+
+export function discardCaptcha(): void {}

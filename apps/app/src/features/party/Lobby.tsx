@@ -19,6 +19,7 @@ import { colors, CONTENT_MAX_WIDTH, fonts, radius } from '../../ui/theme';
 import { PlayerAvatar, RoomQr, useKindLabel } from './parts';
 import type { PartyView } from './useParty';
 import { useWaiting } from './useWaiting';
+import { PushPrompt } from '../push/PushPrompt';
 
 interface Props {
   room: PartyRoomState;
@@ -126,38 +127,50 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
             </View>
           ) : null}
         </View>
-        <View style={styles.grid}>
-          {room.players.map((p) => (
-            <View
-              key={p.id}
-              style={[styles.player, !p.connected && styles.away]}
-              testID={`party-player-${p.name}`}
-            >
-              <PlayerAvatar player={p} size={44} />
-              <View style={styles.grow}>
-                <Text variant="label" numberOfLines={1}>
-                  {p.name}
-                  {p.id === view.you?.id ? ` (${t('party.you')})` : ''}
-                </Text>
-                <Text variant="caption" numberOfLines={1}>
-                  {/* Faded and said in words: they dropped out and may come back (UX audit L22).
-                      First, so a narrow card that cuts the line short still shows it. */}
-                  {p.connected ? '' : `${t('party.away')} · `}
-                  {p.id === room.host_id ? `${t('party.host')} · ${kindLabel(p.kind)}` : kindLabel(p.kind)}
-                </Text>
+        {/* One player per line, the host first (the owner's ask of 7 Nov 2026): in two columns
+            the names were cut short. */}
+        <View style={styles.list} testID="party-players">
+          {[...room.players]
+            .sort((a, b) => Number(b.id === room.host_id) - Number(a.id === room.host_id))
+            .map((p) => (
+              <View
+                key={p.id}
+                style={[styles.player, !p.connected && styles.away]}
+                testID={`party-player-${p.name}`}
+              >
+                <PlayerAvatar player={p} size={44} />
+                <View style={styles.grow}>
+                  <View style={styles.nameRow}>
+                    <Text variant="label" numberOfLines={1} style={styles.shrink}>
+                      {p.name}
+                      {p.id === view.you?.id ? ` (${t('party.you')})` : ''}
+                    </Text>
+                    {p.id === room.host_id ? (
+                      <View style={styles.hostTag}>
+                        <Text variant="caption" color={colors.primaryInk} style={styles.hostText}>
+                          {t('party.hostTag')}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text variant="caption" numberOfLines={1}>
+                    {/* Faded and said in words: they dropped out and may come back (UX audit L22). */}
+                    {p.connected ? '' : `${t('party.away')} · `}
+                    {kindLabel(p.kind)}
+                  </Text>
+                </View>
+                {isHost && p.id !== view.you?.id ? (
+                  <IconButton
+                    icon="cross"
+                    label={t('party.kick', { name: p.name })}
+                    size={20}
+                    color={colors.muted}
+                    onPress={() => setRemoving({ id: p.id, name: p.name })}
+                    testID={`party-kick-${p.name}`}
+                  />
+                ) : null}
               </View>
-              {isHost && p.id !== view.you?.id ? (
-                <IconButton
-                  icon="cross"
-                  label={t('party.kick', { name: p.name })}
-                  size={20}
-                  color={colors.muted}
-                  onPress={() => setRemoving({ id: p.id, name: p.name })}
-                  testID={`party-kick-${p.name}`}
-                />
-              ) : null}
-            </View>
-          ))}
+            ))}
         </View>
         <View style={styles.waiting}>
           <View style={styles.dot} />
@@ -218,6 +231,8 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
         onCancel={() => setRemoving(null)}
         testID="party-kick-dialog"
       />
+      {/* The host, having just opened a room. */}
+      {isHost ? <PushPrompt reason="party" /> : null}
     </SafeAreaView>
   );
 }
@@ -236,10 +251,17 @@ const styles = StyleSheet.create({
   body: { flex: 1, paddingTop: 20, gap: 12 },
   playersHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   lock: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  list: { gap: 8 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  shrink: { flexShrink: 1 },
+  hostTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryTint,
+  },
+  hostText: { fontFamily: fonts.heavy, letterSpacing: 0.5 },
   player: {
-    flexBasis: '47%',
-    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

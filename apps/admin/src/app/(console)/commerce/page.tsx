@@ -15,6 +15,14 @@ import { AdminApiError, adminApi } from '../../../lib/api';
 import { BarList, DayBars } from '../../../lib/charts';
 import { watDateTime } from '../../../lib/format';
 
+const BACKOUT_REASON: Record<AdminCommerceResponse['backouts'][number]['reason'], string> = {
+  too_expensive: 'Too expensive',
+  no_card: "Doesn't have a way to pay",
+  payment_failed: 'The payment failed',
+  just_looking: 'Just looking',
+  other: 'Something else',
+};
+
 const n = (value: number) => value.toLocaleString('en-NG');
 
 function amount(money: MoneyByCurrency): string {
@@ -119,6 +127,46 @@ export default async function Commerce({
           />
         </section>
       </div>
+
+      <section className="card" data-testid="backouts">
+        <h2>Why people didn&apos;t pay</h2>
+        <p className="muted small">
+          When someone backs out of paying (or the store says it failed), the app asks why. Last 30 days, most
+          said first, then the latest answers.
+        </p>
+        <BarList
+          rows={page.backout_reasons.map((r) => ({ label: BACKOUT_REASON[r.reason], value: r.count }))}
+          testId="backout-reasons"
+          empty="Nobody has backed out in the last 30 days."
+        />
+        {page.backouts.length > 0 ? (
+          <table>
+            <thead>
+              <tr>
+                <th>When (WAT)</th>
+                <th>Who</th>
+                <th>Pack</th>
+                <th>Why</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.backouts.map((b, i) => (
+                <tr key={`${b.user_id}-${b.created_at}-${i}`}>
+                  <td>{watDateTime(b.created_at)}</td>
+                  <td>
+                    <Link href={`/players/${b.user_id}`}>{b.username ?? 'Guest'}</Link>
+                  </td>
+                  <td className="mono small">{b.sku ?? '—'}</td>
+                  <td>
+                    {BACKOUT_REASON[b.reason]}
+                    {b.note ? <div className="small">“{b.note}”</div> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+      </section>
 
       <section className="card">
         <div className="row spread">

@@ -1,6 +1,7 @@
 /** Bring questions in from the question bank (FR-CON-6). */
 import type { AdminProfile } from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
+import { categoryChoices } from '../../../lib/categories';
 import { ImportForm } from './ImportForm';
 
 export default async function Import() {
@@ -15,8 +16,8 @@ export default async function Import() {
         <p>
           Use a category file from the question bank (
           <span className="mono">docs/content/question-bank/</span>, for example{' '}
-          <span className="mono">sport.csv</span>) or a file in the seed format. Every row needs a source
-          link.
+          <span className="mono">sport.csv</span>), or start from the blank template below. The first line
+          must have our column names exactly as they are in the template. Every row needs a source link.
         </p>
         <ul className="problems">
           <li>
@@ -26,9 +27,15 @@ export default async function Import() {
             Rows still to check, or needing a fix, arrive <b>in review</b> for a fact-checker here.
           </li>
           <li>Rejected rows, rows already in the game and copies of another question are skipped.</li>
+          <li>
+            <b>Check the file</b> shows every question as it will arrive. Nothing is saved until you approve.
+          </li>
         </ul>
       </div>
-      <ImportForm canPublish={me.permissions.includes('content.publish')} />
+      <ImportForm
+        canPublish={me.permissions.includes('content.publish')}
+        categories={await categoryChoices()}
+      />
     </>
   );
 }

@@ -1,12 +1,15 @@
 /**
  * "Put Shey You Sabi? on your home screen" (UX §3, TRD FR-WEB-3), on Home in the web app from the
  * second visit on this device, never during a game. "Not now" waits a week before asking again.
+ * On iPhones it's from the first visit, since the web app is their app (no App Store app yet),
+ * and "Show me how" opens the three steps.
  */
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { sessionsHere } from '../../ads/pacing';
 import { useT } from '../../i18n';
 import { promptInstall, useInstall } from '../../platform/install';
+import { IosInstallSheet } from './IosGuide';
 import { storage } from '../../platform/storage';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/icons';
@@ -20,13 +23,15 @@ export function InstallCard() {
   const t = useT();
   const way = useInstall((s) => s.way);
   const [due, setDue] = useState(false);
+  const [guide, setGuide] = useState(false);
 
   useEffect(() => {
     if (!way) return;
     let live = true;
     void (async () => {
       const dismissed = Number((await storage.getItem(DISMISSED_KEY)) ?? 0);
-      if (Date.now() - dismissed < ASK_AGAIN_MS || (await sessionsHere()) < 2) return;
+      if (Date.now() - dismissed < ASK_AGAIN_MS) return;
+      if (way !== 'ios' && (await sessionsHere()) < 2) return;
       if (live) setDue(true);
     })();
     return () => {
@@ -49,7 +54,7 @@ export function InstallCard() {
           {t('install.title')}
         </Text>
       </View>
-      <Text variant="bodySoft">{way === 'ios' ? t('install.iosSteps') : t('install.body')}</Text>
+      <Text variant="bodySoft">{way === 'ios' ? t('install.iosShort') : t('install.body')}</Text>
       <View style={styles.row}>
         {way === 'prompt' ? (
           <Button
@@ -61,7 +66,16 @@ export function InstallCard() {
             style={styles.grow}
             testID="install-app"
           />
-        ) : null}
+        ) : (
+          <Button
+            label={t('install.howTo')}
+            size="medium"
+            variant="outline"
+            onPress={() => setGuide(true)}
+            style={styles.grow}
+            testID="install-how"
+          />
+        )}
         <Button
           label={t('install.later')}
           variant="link"
@@ -70,12 +84,20 @@ export function InstallCard() {
           testID="install-later"
         />
       </View>
+      <IosInstallSheet visible={guide} onClose={() => setGuide(false)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10, padding: 16, borderRadius: radius.card, backgroundColor: colors.primaryTint },
+  // Space from the Daily card above it (the owner, 7 Nov 2026: they touched and looked as one).
+  card: {
+    gap: 10,
+    padding: 16,
+    marginTop: 16,
+    borderRadius: radius.card,
+    backgroundColor: colors.primaryTint,
+  },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },

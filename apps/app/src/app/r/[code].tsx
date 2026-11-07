@@ -1,18 +1,20 @@
 /**
  * A party link (sheyyousabi.app/r/{CODE}, mockup 29): whose party it is and who is in, then a seat.
- * Signed in, you join as yourself; otherwise a nickname is all it takes: no app, no sign-up
- * (TRD FR-PARTY-7).
+ * Signed in, you join as yourself, shown on a card with your avatar (the owner's ask of 7 Nov
+ * 2026), or "Not you?" joins with a nickname; otherwise a nickname is all it takes: no app, no
+ * sign-up (TRD FR-PARTY-7). The light party page sends signed-in players here.
  */
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { normaliseRoomCode } from '@sheyyousabi/game-rules';
-import { ApiError, errorMessage } from '../../api';
+import { routes, type Me } from '@sheyyousabi/shared-types';
+import { api, ApiError, errorMessage } from '../../api';
 import { useSession } from '../../auth/session';
 import { party, saveSeat, seatFor } from '../../features/party/api';
 import { useT } from '../../i18n';
-import { InitialAvatar } from '../../ui/Avatar';
+import { Avatar, InitialAvatar } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { Screen } from '../../ui/Screen';
@@ -31,18 +33,29 @@ export default function PartyLink() {
     retry: false,
     refetchInterval: 5000,
   });
+  const me = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api.get<Me>(routes.me()),
+    enabled: status === 'account',
+  });
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "Not you?": someone else on this phone joins with a nickname, not as this account.
+  const [asGuest, setAsGuest] = useState(false);
 
-  const needsNickname = !signedIn || !user?.username;
+  const needsNickname = asGuest || !signedIn || !user?.username;
   const join = async () => {
     // Already in this room (a reload, or back from another screen): straight back to the seat.
     if (seatFor(code)) return router.replace(`/party/${code}`);
     setBusy(true);
     setError(null);
     try {
-      const seat = await party.join(code, needsNickname ? { nickname: nickname.trim() } : {}, signedIn);
+      const seat = await party.join(
+        code,
+        needsNickname ? { nickname: nickname.trim() } : {},
+        signedIn && !asGuest,
+      );
       saveSeat(seat);
       router.replace(`/party/${seat.code}`);
     } catch (e) {
@@ -111,6 +124,26 @@ export default function PartyLink() {
               {t('party.playingNow')}
             </Text>
           ) : null}
+          {!needsNickname ? (
+            <View style={styles.me} testID="party-me">
+              <Avatar id={me.data?.avatar_id} size={72} />
+              <Text variant="heading" color={colors.white}>
+                {user!.username}
+              </Text>
+              <Text variant="caption" color={colors.borderStrong}>
+                {t('party.yourAccount', { level: user!.level })}
+              </Text>
+            </View>
+          ) : null}
+          {!needsNickname ? (
+            <Button
+              label={t('party.notYou')}
+              variant="link-light"
+              size="medium"
+              onPress={() => setAsGuest(true)}
+              testID="party-not-you"
+            />
+          ) : null}
           {needsNickname ? (
             <View style={styles.nickname}>
               <Field
@@ -154,4 +187,13 @@ const styles = StyleSheet.create({
   face: { borderRadius: 22, borderWidth: 2, borderColor: colors.night },
   overlap: { marginLeft: -12 },
   nickname: { gap: 8, marginTop: 8, padding: 16, borderRadius: 16, backgroundColor: colors.bg },
+  me: {
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    paddingVertical: 20,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
 });

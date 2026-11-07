@@ -4,19 +4,27 @@
  * game), take a username away (they pick a new one), hide a player from the boards others see,
  * and ban: up to 30 days, or longer and for good with an admin. A ban signs the player out
  * everywhere. Every action needs a reason and is in the audit log and `moderation_actions`.
- * The integrity queue lists the nightly job's flags; nothing bans anyone automatically.
+ * The integrity queue lists the nightly job's flags; nothing bans anyone automatically. Player
+ * reports (moderation/reports.ts) are worked a player at a time: a moderator looks at the
+ * reports and the player, acts on User 360 if needed, and closes them all as acted on or as
+ * nothing in it.
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   AdminIntegrityQuery,
   AdminIntegrityReview,
+  AdminPlayerReportReview,
+  AdminPlayerReportsQuery,
   ErrorCode,
   MODERATOR_BAN_DAYS,
   type AdminIntegrityFlag,
   type AdminIntegrityResponse,
   type AdminPlayerAction,
   type AdminPlayerActionResponse,
+  type AdminPlayerReport,
+  type AdminPlayerReportGroup,
+  type AdminPlayerReportsResponse,
   type AdminSafetyResponse,
 } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
@@ -194,6 +202,44 @@ const flagView = (r: FlagRow): AdminIntegrityFlag => ({
   reviewed_at: r.reviewed_at?.toISOString() ?? null,
 });
 
+interface ReportRow {
+  id: string;
+  reported_id: string;
+  reason: AdminPlayerReport['reason'];
+  note: string | null;
+  place: AdminPlayerReport['place'];
+  ref: string | null;
+  reporter_id: string | null;
+  reporter: string | null;
+  created_at: Date;
+  status: AdminPlayerReport['status'];
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  review_note: string | null;
+}
+
+const REPORT_SELECT = `
+  SELECT r.id, r.reported_id, r.reason, r.note, r.place, r.ref, r.reporter_id, ru.username::text AS reporter,
+         r.created_at, r.status, a.name AS reviewed_by, r.reviewed_at, r.review_note
+    FROM player_reports r
+    LEFT JOIN users ru ON ru.id = r.reporter_id
+    LEFT JOIN admin_users a ON a.id = r.reviewed_by`;
+
+const reportView = (r: ReportRow): AdminPlayerReport => ({
+  id: Number(r.id),
+  reason: r.reason,
+  note: r.note,
+  place: r.place,
+  ref: r.ref,
+  reporter_id: r.reporter_id,
+  reporter: r.reporter,
+  created_at: r.created_at.toISOString(),
+  status: r.status,
+  reviewed_by: r.reviewed_by,
+  reviewed_at: r.reviewed_at?.toISOString() ?? null,
+  review_note: r.review_note,
+});
+
 async function flagsFor(db: Pool | PoolClient, ids: string[]): Promise<AdminIntegrityFlag[]> {
   const rows = await db.query<FlagRow>(
     `${FLAG_SELECT} WHERE f.user_id = ANY($1) ORDER BY f.created_at DESC LIMIT 50`,
@@ -215,7 +261,7 @@ export function adminModerationRoutes(app: FastifyInstance, deps: AppDeps, ctx: 
       [id],
     );
     if (!ids.rows.some((r) => r.id === id)) throw notFound('No such player.');
-    const [moderation, flags] = await Promise.all([
+    const [moderation, flags, reports] = await Promise.all([
       pool.query<{
         id: string;
         action: string;
@@ -238,6 +284,10 @@ export function adminModerationRoutes(app: FastifyInstance, deps: AppDeps, ctx: 
         pool,
         ids.rows.map((r) => r.id),
       ),
+      pool.query<ReportRow>(
+        `${REPORT_SELECT} WHERE r.reported_id = ANY($1) ORDER BY r.created_at DESC, r.id DESC LIMIT 50`,
+        [ids.rows.map((r) => r.id)],
+      ),
     ]);
     await writeAudit(pool, {
       actor: admin.id,
@@ -256,7 +306,73 @@ export function adminModerationRoutes(app: FastifyInstance, deps: AppDeps, ctx: 
         seen_at: m.seen_at?.toISOString() ?? null,
       })),
       flags,
+      reports: reports.rows.map(reportView),
     };
+  });
+
+  /**
+   * Player reports, a player at a time: open ones with the most reporters first; closed ones
+   * newest first.
+   */
+  app.get('/admin/player-reports', async (request): Promise<AdminPlayerReportsResponse> => {
+    await requireAdmin(request, ctx, 'players.moderate');
+    const { status } = parse(AdminPlayerReportsQuery, request.query);
+    const rows = await pool.query<ReportRow>(
+      `${REPORT_SELECT}
+        WHERE r.status = $1 AND r.reported_id IN (
+          SELECT reported_id FROM player_reports WHERE status = $1
+           GROUP BY reported_id
+           ORDER BY ${status === 'open' ? 'count(DISTINCT reporter_id) DESC, min(created_at)' : 'max(reviewed_at) DESC'}
+           LIMIT 100)
+        ORDER BY r.created_at DESC, r.id DESC`,
+      [status],
+    );
+    const players = await pool.query<{
+      id: string;
+      username: string | null;
+      status: AdminPlayerReportGroup['status'];
+    }>('SELECT id, username::text AS username, status FROM users WHERE id = ANY($1)', [
+      [...new Set(rows.rows.map((r) => r.reported_id))],
+    ]);
+    const groups = players.rows.map((p) => {
+      const reports = rows.rows.filter((r) => r.reported_id === p.id);
+      return {
+        user_id: p.id,
+        username: p.username,
+        status: p.status,
+        reporters: new Set(reports.map((r) => r.reporter_id ?? `gone:${r.id}`)).size,
+        reports: reports.map(reportView),
+        first: Math.min(...reports.map((r) => r.created_at.getTime())),
+        last: Math.max(...reports.map((r) => (r.reviewed_at ?? r.created_at).getTime())),
+      };
+    });
+    groups.sort((a, b) =>
+      status === 'open' ? b.reporters - a.reporters || a.first - b.first : b.last - a.last,
+    );
+    return { players: groups.map(({ first: _first, last: _last, ...group }) => group) };
+  });
+
+  /** Closes every open report on the player (the action itself is taken on User 360). */
+  app.post('/admin/player-reports/:id', async (request): Promise<{ closed: number }> => {
+    const admin = await requireAdmin(request, ctx, 'players.moderate');
+    const { id } = parse(UserParams, request.params);
+    const body = parse(AdminPlayerReportReview, request.body);
+    const closed = await pool.query(
+      `UPDATE player_reports SET status = $2, review_note = $3, reviewed_by = $4, reviewed_at = $5
+        WHERE reported_id = $1 AND status = 'open'`,
+      [id, body.status, body.note, admin.id, new Date(clock.now())],
+    );
+    if (!closed.rowCount) throw notFound('This player has no open reports.');
+    await writeAudit(pool, {
+      actor: admin.id,
+      action: 'review_player_reports',
+      entity: 'user',
+      entityId: id,
+      reason: body.note,
+      after: { reports: closed.rowCount, status: body.status },
+      ip: request.ip,
+    });
+    return { closed: closed.rowCount };
   });
 
   /** The integrity queue, riskiest first. */

@@ -24,6 +24,11 @@ import { GoogleAdKeys, type AdKeys } from './economy/ads';
 import { economyRoutes } from './economy/routes';
 import { practiceRoutes } from './practice/routes';
 import { supportRoutes } from './support/routes';
+import { robotRoutes } from './robot/routes';
+import { watDate } from '@sheyyousabi/game-rules';
+import { raiseStaffAlert } from './admin/alerts';
+import { makeLinkChecker, type LinkChecker } from './content/links';
+import { fakePaystack, httpPaystack, type Paystack } from './economy/paystack';
 import type { Pool } from './db';
 import { registerErrorHandlers } from './errors';
 import { ingestRoutes } from '@sheyyousabi/ingest';
@@ -38,6 +43,7 @@ import { profileRoutes } from './profile/routes';
 import { pushRoutes } from './push/routes';
 import { roundRoutes } from './rounds/routes';
 import { rttRoutes } from './rtt';
+import { playerReportRoutes } from './moderation/reports';
 import { socialRoutes } from './social/routes';
 import { ShareService } from './share/service';
 import { shareRoutes } from './share/routes';
@@ -56,6 +62,10 @@ export interface AppDeps {
   liveops: LiveOpsStore;
   /** Where an IP address is, roughly (DB-IP Lite, on this server). */
   locateIp: LocateIp;
+  /** Whether a source link opens (content/links.ts); tests give their own. */
+  linkChecker: LinkChecker;
+  /** Website payments (economy/paystack.ts); null without a key. */
+  paystack: Paystack | null;
 }
 
 export interface BuildOptions {
@@ -72,6 +82,10 @@ export interface BuildOptions {
   adKeys?: AdKeys;
   /** IP locations; tests give their own, otherwise from config.geoipDir's files. */
   locateIp?: LocateIp;
+  /** Opens source links; tests give their own so they never go online. */
+  linkChecker?: LinkChecker;
+  /** Paystack; tests give a stand-in, otherwise from config.paystackSecretKey. */
+  paystack?: Paystack | null;
 }
 
 export async function buildApp(options: BuildOptions): Promise<FastifyInstance> {
@@ -88,9 +102,31 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     ...options,
     events: new ServerEvents(options.redis, options.config.analyticsKey, options.clock, app.log),
     log: app.log,
-    auth: { ...createAuthProviders(options.config, app.log, options.clock.now), ...options.auth },
+    auth: {
+      ...createAuthProviders(options.config, app.log, options.clock.now, (problem) => {
+        const now = options.clock.now();
+        // Once a day at most: every player who tries meets the same problem.
+        void raiseStaffAlert(options.pool, {
+          kind: 'problem',
+          title: 'Sign-in codes are failing: a setting is wrong',
+          body: problem,
+          dedupeKey: `auth-setup-${watDate(now)}`,
+          now,
+        }).catch((err: unknown) => app.log.error({ err }, 'could not raise the sign-in setup alert'));
+      }),
+      ...options.auth,
+    },
     liveops: new LiveOpsStore(options.pool, options.clock.now),
     locateIp: options.locateIp ?? loadIpLocator(options.config.geoipDir, app.log),
+    linkChecker: options.linkChecker ?? makeLinkChecker(),
+    paystack:
+      options.paystack !== undefined
+        ? options.paystack
+        : options.config.paystackSecretKey
+          ? options.config.paystackSecretKey.startsWith('sk_fake_')
+            ? fakePaystack(options.config.paystackSecretKey)
+            : httpPaystack(options.config.paystackSecretKey)
+          : null,
   };
 
   const { webAppDir, webGuestDir } = options.config;
@@ -152,6 +188,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   guardianRoutes(app, deps);
   pushRoutes(app, deps);
   socialRoutes(app, deps);
+  playerReportRoutes(app, deps);
   rttRoutes(app, deps);
   roundRoutes(app, deps);
   duelRoutes(app, deps);
@@ -159,6 +196,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   economyRoutes(app, deps, options.adKeys ?? new GoogleAdKeys());
   practiceRoutes(app, deps);
   supportRoutes(app, deps);
+  robotRoutes(app, deps);
   shareRoutes(app, deps);
   liveOpsRoutes(app, deps);
   adminRoutes(app, deps);

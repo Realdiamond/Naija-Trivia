@@ -1,6 +1,7 @@
 /**
  * Friends (mockup 23): the player's friend code (step 2.12), add by username, answer requests,
- * add recent opponents, challenge friends.
+ * add recent opponents, challenge friends. A friend's row opens their profile (where they can be
+ * reported or blocked), and the players you blocked are listed last, to unblock (doc 10 §1).
  */
 import { useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
@@ -208,6 +209,12 @@ export default function Friends() {
               name={nameOf(user)}
               avatarId={user.avatar_id}
               subtitle={`${user.tier.name} · ${t('home.level', { level: user.level })}`}
+              onPress={
+                user.username
+                  ? () => router.push(`/u/${encodeURIComponent(user.username!)}?from=friends`)
+                  : undefined
+              }
+              testID={`friend-${user.username}`}
               right={
                 <Button
                   label={t('challenge.challengeButton')}
@@ -225,6 +232,33 @@ export default function Friends() {
               <SectionTitle title={t('friends.outgoing')} />
               {data.outgoing.map(({ user }) => (
                 <PlayerRow key={user.id} name={nameOf(user)} avatarId={user.avatar_id} />
+              ))}
+            </>
+          ) : null}
+          {data.blocked.length > 0 ? (
+            <>
+              <SectionTitle title={t('friends.blocked')} />
+              {data.blocked.map(({ user }) => (
+                <PlayerRow
+                  key={user.id}
+                  name={nameOf(user)}
+                  avatarId={user.avatar_id}
+                  right={
+                    <Button
+                      label={t('friends.unblock')}
+                      variant="outline"
+                      size="medium"
+                      loading={busy === user.id}
+                      disabled={busy !== null}
+                      onPress={() =>
+                        void act(user.id, async () => {
+                          await api.request('DELETE', routes.block(user.id));
+                        })
+                      }
+                      testID={`unblock-${user.username}`}
+                    />
+                  }
+                />
               ))}
             </>
           ) : null}

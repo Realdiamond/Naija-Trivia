@@ -30,14 +30,20 @@ test('friends by username, a direct challenge, and a decline', async ({ browser 
   await tolu.reload();
   await tolu.getByTestId(`friend-challenge-${chidiName}`).click();
   await expect(tolu).toHaveURL(/\/duel\//);
+  // The challenger is told the friend hears of it once round 1 is played.
+  await expect(tolu.getByTestId('challenge-note')).toContainText(`${chidiName} gets your challenge`);
   await pickCategory(tolu);
   await playRound(tolu);
   await expect(tolu.getByTestId('waiting-title')).toBeVisible();
 
-  // Chidi sees the new challenge and may still decline it.
-  await chidi.goto('/home');
-  await expect(chidi.getByText('Your turn')).toBeVisible();
-  await chidi.locator('[data-testid^="turn-"]').first().click();
+  // Chidi, still in the game without notifications, gets a banner: the game looks every 30 s.
+  await expect(chidi.getByTestId('turn-banner')).toContainText(`${toluName} challenged you!`, {
+    timeout: 40_000,
+  });
+  await chidi.getByTestId('turn-banner-play').click();
+  await expect(chidi).toHaveURL(/\/duel\//);
+  await expect(chidi.getByTestId('turn-banner')).toHaveCount(0);
+  // And may still decline it.
   await expect(chidi.getByTestId('intro-play')).toBeVisible();
   // Declining asks first, since it can't be undone.
   await chidi.getByTestId('intro-decline').click();

@@ -108,7 +108,15 @@ import {
   type DuelRow,
   type RoundRow,
 } from './repo';
-import { buildSummary, buildView, nextAction, resultFor, visibleQuestionIds, type DuelData } from './view';
+import {
+  buildSummary,
+  buildView,
+  nextAction,
+  player,
+  resultFor,
+  visibleQuestionIds,
+  type DuelData,
+} from './view';
 
 /** PRD US-3 AC4: up to 20 duels going at once (the Sabi Pass lifts this in v1.1). */
 export const MAX_ACTIVE_DUELS = 20;
@@ -218,11 +226,7 @@ export class DuelService {
     const closed = isFinished(duel.state) || isDue(duel, clock.now());
     const status = closed ? 'closed' : duel.player_b ? 'taken' : 'open';
     return {
-      challenger: {
-        id: duel.player_a,
-        username: challenger?.username ?? null,
-        level: challenger?.level ?? 1,
-      },
+      challenger: player(challenger, duel.player_a),
       status,
       expires_at: status === 'open' && duel.turn_deadline ? duel.turn_deadline.toISOString() : null,
     };

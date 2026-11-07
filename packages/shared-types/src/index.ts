@@ -4,6 +4,7 @@ export * from './adminAnalytics';
 export * from './adminBank';
 export * from './adminCompliance';
 export * from './adminContent';
+export * from './robot';
 export * from './adminPacks';
 export * from './adminSegments';
 export * from './auth';

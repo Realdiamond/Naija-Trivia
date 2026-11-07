@@ -10,6 +10,7 @@ import { CATEGORY_NAME } from '../../../lib/content';
 import { watDateTime } from '../../../lib/format';
 import { PackForm } from './Forms';
 import { MIN_QUESTIONS, accessLine, packState } from './format';
+import { categoryChoices } from '../../../lib/categories';
 
 export default async function Packs() {
   let page: AdminPacksResponse;
@@ -83,7 +84,7 @@ export default async function Packs() {
       {canEdit ? (
         <section className="card">
           <h2>New pack</h2>
-          <PackForm canEdit />
+          <PackForm canEdit categories={await categoryChoices()} />
         </section>
       ) : null}
     </>

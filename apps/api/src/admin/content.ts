@@ -93,6 +93,7 @@ export function adminContentRoutes(app: FastifyInstance, deps: AppDeps, ctx: Adm
         ip: request.ip,
         now: clock.now(),
         categories: admin.categories,
+        strictColumns: true,
       });
     },
   );

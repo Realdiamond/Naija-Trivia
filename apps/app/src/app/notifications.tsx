@@ -4,13 +4,15 @@
  * switches are the game's own; they count wherever the player is signed in.
  */
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Switch, View } from 'react-native';
+import { AppState, StyleSheet, Switch, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { routes, type Me, type PushKind } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { useT, type MessageKey } from '../i18n';
-import { enablePush, needsHomeScreen, pushPermission, type PushPermission } from '../platform/push';
+import { BlockedSteps, QUIET_KEY } from '../features/push/BlockedSteps';
+import { enablePush, needsHomeScreen, pushPermission, syncPush, type PushPermission } from '../platform/push';
+import { storage } from '../platform/storage';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
@@ -23,8 +25,6 @@ const KINDS: Array<{ kind: PushKind; label: MessageKey; hint: MessageKey }> = [
   { kind: 'daily', label: 'notify.daily', hint: 'notify.dailyHint' },
 ];
 
-const web = Platform.OS === 'web';
-
 export default function Notifications() {
   const t = useT();
   const queryClient = useQueryClient();
@@ -32,9 +32,28 @@ export default function Notifications() {
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<Me>(routes.me()), enabled: signedIn });
   const [permission, setPermission] = useState<PushPermission | null>(null);
   const [busy, setBusy] = useState(false);
+  // Chrome hid its "Allow" box (the bell with a line): asking again would hide it again.
+  const [quiet, setQuiet] = useState(false);
+  const [stillBlocked, setStillBlocked] = useState(false);
 
+  const check = async () => {
+    const now = await pushPermission();
+    if (now === 'granted') {
+      await syncPush();
+      void storage.removeItem(QUIET_KEY);
+      setQuiet(false);
+    }
+    setPermission(now);
+    return now;
+  };
   useEffect(() => {
-    void pushPermission().then(setPermission);
+    void check();
+    void storage.getItem(QUIET_KEY).then((v) => setQuiet(Boolean(v)));
+    // Back from the browser's or phone's settings: the card follows by itself.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void check();
+    });
+    return () => sub.remove();
   }, []);
 
   const save = useMutation({
@@ -49,25 +68,21 @@ export default function Notifications() {
 
   const turnOn = async () => {
     setBusy(true);
-    setPermission(await enablePush().catch(() => 'denied' as const));
+    const result = await enablePush().catch(() => 'denied' as const);
     setBusy(false);
+    // No box appeared: Chrome hid it. Show how to allow them instead of asking again.
+    if (result === 'undetermined') {
+      void storage.setItem(QUIET_KEY, '1');
+      setQuiet(true);
+    }
+    setPermission(result);
   };
 
+  const blocked = permission === 'denied' || (permission === 'undetermined' && quiet);
+
   const off = me.data?.push_off ?? [];
-  const status: MessageKey | null =
-    permission === 'granted'
-      ? 'notify.on'
-      : permission === 'undetermined'
-        ? 'notify.offHere'
-        : permission === 'denied'
-          ? web
-            ? 'notify.blockedWeb'
-            : 'notify.blocked'
-          : permission === 'unsupported'
-            ? needsHomeScreen
-              ? 'notify.iphone'
-              : 'notify.unsupported'
-            : null;
+  const unsupported: MessageKey | null =
+    permission === 'unsupported' ? (needsHomeScreen ? 'notify.iphone' : 'notify.unsupported') : null;
 
   return (
     <Screen back>
@@ -76,15 +91,43 @@ export default function Notifications() {
           {t('notify.title')}
         </Text>
 
-        {status ? (
-          <View style={[styles.card, permission === 'granted' && styles.cardOn]} testID="notify-status">
+        {/* What this phone or browser really does, not only the switches below (the owner's
+            report of 7 Nov 2026: switches on, nothing arriving). */}
+        {permission === 'granted' ? (
+          <View style={[styles.card, styles.cardOn]} testID="notify-status">
             <View style={styles.head}>
-              <Icon name="bell" color={colors.primaryInk} />
-              <Text variant="body" style={styles.grow}>
-                {t(status)}
-              </Text>
+              <Icon name="bell" color={colors.correctInk} />
+              <View style={styles.grow}>
+                <Text variant="label">{t('notify.onTitle')}</Text>
+                <Text variant="bodySoft">{t('notify.on')}</Text>
+              </View>
             </View>
-            {permission === 'undetermined' ? (
+          </View>
+        ) : permission === 'undetermined' || permission === 'denied' ? (
+          <View style={[styles.card, styles.cardOff]} testID="notify-status">
+            <View style={styles.head}>
+              <Icon name="bell" color={colors.wrongInk} />
+              <View style={styles.grow}>
+                <Text variant="label">{t('notify.offTitle')}</Text>
+                <Text variant="bodySoft">{t('notify.offBody')}</Text>
+              </View>
+            </View>
+            {blocked ? (
+              <>
+                <BlockedSteps />
+                {stillBlocked ? (
+                  <Text variant="body" color={colors.wrongInk} accessibilityLiveRegion="polite">
+                    {t('push.stillBlocked')}
+                  </Text>
+                ) : null}
+                <Button
+                  label={t('push.allowedIt')}
+                  size="medium"
+                  onPress={() => void check().then((now) => setStillBlocked(now !== 'granted'))}
+                  testID="notify-allowed"
+                />
+              </>
+            ) : (
               <Button
                 label={t('push.turnOn')}
                 size="medium"
@@ -92,7 +135,16 @@ export default function Notifications() {
                 onPress={() => void turnOn()}
                 testID="notify-turn-on"
               />
-            ) : null}
+            )}
+          </View>
+        ) : unsupported ? (
+          <View style={styles.card} testID="notify-status">
+            <View style={styles.head}>
+              <Icon name="bell" color={colors.primaryInk} />
+              <Text variant="body" style={styles.grow}>
+                {t(unsupported)}
+              </Text>
+            </View>
           </View>
         ) : null}
 
@@ -131,7 +183,8 @@ export default function Notifications() {
 const styles = StyleSheet.create({
   body: { gap: 18 },
   card: { gap: 12, padding: 16, borderRadius: radius.card, backgroundColor: colors.accentTint },
-  cardOn: { backgroundColor: colors.primaryTint },
+  cardOn: { backgroundColor: colors.correctTint, borderWidth: 2, borderColor: colors.correct },
+  cardOff: { backgroundColor: colors.wrongTint, borderWidth: 2, borderColor: colors.wrong },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   grow: { flex: 1, gap: 2 },
   row: {

@@ -13,6 +13,7 @@ import {
   type MySupportTickets,
   type SupportTopic,
 } from '@sheyyousabi/shared-types';
+import { raiseStaffAlert } from '../admin/alerts';
 import type { AppDeps } from '../app';
 import { requireAuth } from '../auth/context';
 import { ApiError, parse } from '../errors';
@@ -99,6 +100,18 @@ export function supportRoutes(app: FastifyInstance, deps: AppDeps): void {
         ],
       )
     ).rows[0]!;
+
+    const who = (
+      await pool.query<{ username: string | null }>('SELECT username FROM users WHERE id = $1', [auth.userId])
+    ).rows[0]?.username;
+    await raiseStaffAlert(pool, {
+      kind: 'support',
+      title: `✉️ ${who ?? 'A guest'} wrote to support: ${TOPIC_LABEL[body.topic]}`,
+      body: body.message.slice(0, 200),
+      url: `/staff/player/${auth.userId}`,
+      dedupeKey: `support:${id}`,
+      now,
+    });
 
     const sender = deps.auth.email;
     if (config.supportInbox && sender) {

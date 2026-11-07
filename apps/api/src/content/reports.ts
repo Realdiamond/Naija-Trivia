@@ -20,6 +20,14 @@ import { withTransaction, type Pool } from '../db';
 import { ApiError, notFound } from '../errors';
 import { addHistory, draftOf, inputOf, loadQuestionRow } from './bank';
 
+const REPORT_WORDS: Record<ReportReason, string> = {
+  wrong_answer: 'wrong answer',
+  outdated: 'outdated',
+  offensive: 'offensive',
+  typo: 'typo',
+  unfair: 'too hard or unfair',
+};
+
 /** The statuses a player can have seen a question in. */
 const PLAYED_STATUSES: readonly QuestionStatus[] = ['live', 'suspended', 'retired'];
 
@@ -42,6 +50,13 @@ export async function reportQuestion(
       [row.id, report.userId, report.reason, report.note, new Date(report.now)],
     );
     if (inserted.rowCount === 0) return { recorded: false, suspended: false };
+    await raiseStaffAlert(client, {
+      kind: 'question_report',
+      title: `📝 Question reported: ${REPORT_WORDS[report.reason]}`,
+      body: `“${row.text.slice(0, 120)}”${report.note ? ` · ${report.note}` : ''}`,
+      dedupeKey: `question_report:${row.id}:${report.userId}`,
+      now: report.now,
+    });
     await client.query(
       `INSERT INTO question_stats (question_id, reports, updated_at) VALUES ($1, 1, $2)
        ON CONFLICT (question_id) DO UPDATE SET reports = question_stats.reports + 1, updated_at = $2`,

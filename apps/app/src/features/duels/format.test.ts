@@ -27,8 +27,16 @@ describe('timeLeft', () => {
 
 describe('duel helpers', () => {
   it('names guests and missing opponents', () => {
-    expect(playerName({ id: 'u', username: 'Tolu', level: 3 }, 'Guest', 'nobody')).toBe('Tolu');
-    expect(playerName({ id: 'u', username: null, level: 1 }, 'Guest', 'nobody')).toBe('Guest');
+    expect(
+      playerName(
+        { id: 'u', username: 'Tolu', level: 3, avatar_id: null, home_state: null },
+        'Guest',
+        'nobody',
+      ),
+    ).toBe('Tolu');
+    expect(
+      playerName({ id: 'u', username: null, level: 1, avatar_id: null, home_state: null }, 'Guest', 'nobody'),
+    ).toBe('Guest');
     expect(playerName(null, 'Guest', 'nobody')).toBe('nobody');
   });
 

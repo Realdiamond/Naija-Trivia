@@ -19,7 +19,7 @@
 | **Native banner** | Results screen only (not during gameplay) | MVP | Small revenue, hidden in Data Saver mode |
 | **Coin packs (IAP)** | Coins for lifelines and cosmetics | MVP | Google Play billing in Naira |
 | **Gems & cosmetics** | Premium outfits, emotes, button skins | v1.1 | Cosmetic only |
-| **Web purchases** | Coins, gems and the Sabi Pass bought on sheyyousabi.app through Paystack (card, bank transfer, USSD) | v1.1 | Paystack charges 1.5% (+ ₦100 from ₦2,500), capped at ₦2,000, against 15% in the stores; same Naira prices everywhere |
+| **Web purchases** | Coin packs bought on sheyyousabi.app and the iPhone web app through Paystack (card, bank transfer, USSD), accounts only; gems and the Sabi Pass with v1.1 | Coins: MVP (7 Nov 2026) | Paystack charges 1.5% (+ ₦100 from ₦2,500), capped at ₦2,000, against 15% in the stores; same Naira prices everywhere |
 | **Web ads** | Rewarded and interstitial ads in the web app (Google H5 Games Ads / Ad Manager) | v1.1 | Same caps and rules as the app; usually a lower eCPM than in-app |
 | **Sabi Pass (subscription)** | No interstitials, 2× Daily coins, exclusive monthly cosmetic, 50-player rooms, unlimited duels, stats deep-dive | v1.1 | Monthly or yearly |
 | **Sponsored packs & events** | Branded question pack + home takeover + share-card branding + free-to-enter airtime drop | v2 (pilot in v1.1) | B2B sales |
@@ -28,12 +28,16 @@
 
 ## 3. Price points (Google Play Naira tiers; final tiers depend on Play's local price templates)
 
+The six coin packs are the owner's choice of 7 Nov 2026 (500 coins for ₦300, more extra coins the more someone buys).
+
 | SKU | Contents | Price |
 |---|---|---|
 | `coins_small` | 500 coins | ₦300 |
-| `coins_medium` | 1,500 coins (+20%) | ₦800 |
-| `coins_large` | 3,500 coins (+40%) | ₦1,500 |
-| `coins_mega` | 9,000 coins (+60%) | ₦3,500 |
+| `coins_medium` | 1,000 coins (+20%) | ₦500 |
+| `coins_large` | 2,200 coins (+32%), marked **Most popular** | ₦1,000 |
+| `coins_mega` | 3,500 coins (+40%) | ₦1,500 |
+| `coins_xl` | 6,500 coins (+56%) | ₦2,500 |
+| `coins_xxl` | 14,000 coins (+68%), marked **Best value** | ₦5,000 |
 | `starter_pack` (once only, first 72 h) | 1,000 coins + "JJC No More" outfit | ₦500 |
 | `sabi_pass_monthly` | Pass benefits | ₦1,200 / month |
 | `sabi_pass_yearly` | Pass benefits + exclusive "Founding Sabi" frame | ₦9,900 / year (−31%) |

@@ -319,6 +319,7 @@ function TurnCard({ duel, main }: { duel: DuelSummary; main: boolean }) {
     <PlayerRow
       card
       name={name}
+      avatarId={duel.opponent?.avatar_id}
       onPress={() => router.push(`/duel/${duel.id}`)}
       testID={`turn-${duel.id}`}
       subtitle={
@@ -358,6 +359,7 @@ function WaitingRow({ duel }: { duel: DuelSummary }) {
   return (
     <PlayerRow
       name={duel.opponent || finding ? name : t('challenge.link')}
+      avatarId={duel.opponent?.avatar_id}
       subtitle={
         duel.opponent
           ? t('home.theirTurn', { round: currentRound(duel.state) })
@@ -391,6 +393,7 @@ function ResultRow({ duel }: { duel: DuelSummary }) {
   return (
     <PlayerRow
       name={title}
+      avatarId={duel.opponent?.avatar_id}
       subtitle={
         <Text variant="caption" color={duel.result === 'win' ? colors.correctInk : colors.inkSoft}>
           {score}

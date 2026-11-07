@@ -1,7 +1,7 @@
 /** "You're joining Tolu's party" (mockup 29): who is in, and a nickname is all it takes. */
 import { useEffect, useState } from 'preact/hooks';
 import type { PartyRoomPreview, PartySeat } from '@sheyyousabi/shared-types';
-import { join, preview, RequestError, saveSeat } from './api';
+import { join, preview, RequestError, saveSeat, signedInAccount } from './api';
 import { fullApp } from './links';
 
 export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat) => void }) {
@@ -15,6 +15,19 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
   // Set once they leave the box: from then on, a name that's too short says why Join is grey.
   const [left, setLeft] = useState(false);
   const tooShort = nickname.trim().length < 2;
+  // Signed in on this browser: the full web app joins them as themselves, with their avatar.
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    let live = true;
+    void signedInAccount().then((yes) => {
+      if (!live) return;
+      if (yes) location.replace(fullApp(code));
+      else setChecking(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [code]);
 
   useEffect(() => {
     let live = true;
@@ -119,8 +132,13 @@ export function Join({ code, onSeat }: { code: string; onSeat: (seat: PartySeat)
               {error}
             </p>
           ) : null}
-          <button class="button accent" type="submit" disabled={busy || tooShort} data-testid="party-join">
-            {busy ? 'Joining…' : 'Join the game →'}
+          <button
+            class="button accent"
+            type="submit"
+            disabled={busy || checking || tooShort}
+            data-testid="party-join"
+          >
+            {busy ? 'Joining…' : checking ? 'One moment…' : 'Join the game →'}
           </button>
           <a class="link" href={fullApp(code)}>
             Have an account? Sign in to keep your score

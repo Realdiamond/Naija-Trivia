@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { DuelView } from '@sheyyousabi/shared-types';
 import { errorMessage } from '../../api';
 import { useT } from '../../i18n';
-import { InitialAvatar } from '../../ui/Avatar';
+import { Avatar, InitialAvatar } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Screen } from '../../ui/Screen';
@@ -59,7 +59,11 @@ export function DuelIntro({ duel, onPlay }: { duel: DuelView; onPlay: () => void
       }
     >
       <View style={styles.top}>
-        <InitialAvatar name={name} size={80} />
+        {duel.opponent?.avatar_id ? (
+          <Avatar id={duel.opponent.avatar_id} size={80} />
+        ) : (
+          <InitialAvatar name={name} size={80} />
+        )}
         <Text variant="display" align="center" accessibilityRole="header">
           {t('invite.title', { name })}
         </Text>

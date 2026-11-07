@@ -33,8 +33,8 @@ function event(fields: Record<string, unknown>) {
       transaction_id: `GPA.${randomUUID()}`,
       store: 'PLAY_STORE',
       environment: 'PRODUCTION',
-      price: 0.6,
-      price_in_purchased_currency: 800,
+      price: 0.37,
+      price_in_purchased_currency: 500,
       currency: 'NGN',
       takehome_percentage: 0.85,
       purchased_at_ms: t.clock.now(),
@@ -74,9 +74,15 @@ describe('coin packs through RevenueCat (step 2.4d)', () => {
     const shop = await get<ShopResponse>(p, '/v1/shop');
     expect(shop.packs.map((pack) => [pack.sku, pack.coins, pack.price_ngn])).toEqual([
       ['coins_small', 500, 300],
-      ['coins_medium', 1500, 800],
-      ['coins_large', 3500, 1500],
-      ['coins_mega', 9000, 3500],
+      ['coins_medium', 1000, 500],
+      ['coins_large', 2200, 1000],
+      ['coins_mega', 3500, 1500],
+      ['coins_xl', 6500, 2500],
+      ['coins_xxl', 14000, 5000],
+    ]);
+    expect(shop.packs.filter((pack) => pack.tag).map((pack) => [pack.sku, pack.tag])).toEqual([
+      ['coins_large', 'popular'],
+      ['coins_xxl', 'best'],
     ]);
   });
 
@@ -96,9 +102,9 @@ describe('coin packs through RevenueCat (step 2.4d)', () => {
     // RevenueCat retries until it hears a 200; a retry credits nothing more.
     expect((await webhook(body)).json()).toEqual({ outcome: 'duplicate' });
 
-    expect(await get<Wallet>(p, '/v1/wallet')).toEqual({ coins: 1500, gems: 0 });
+    expect(await get<Wallet>(p, '/v1/wallet')).toEqual({ coins: 1000, gems: 0 });
     expect((await get<WalletHistory>(p, '/v1/wallet/history')).items).toEqual([
-      expect.objectContaining({ amount: 1500, reason: 'iap', ref_type: 'purchase' }),
+      expect.objectContaining({ amount: 1000, reason: 'iap', ref_type: 'purchase' }),
     ]);
     const bought = await t.pool.query(
       `SELECT store, product_id, status, environment, coins, price_micros, currency, ledger_tx_id IS NOT NULL AS paid
@@ -111,21 +117,21 @@ describe('coin packs through RevenueCat (step 2.4d)', () => {
         product_id: 'coins_medium',
         status: 'completed',
         environment: 'production',
-        coins: 1500,
-        price_micros: '800000000',
+        coins: 1000,
+        price_micros: '500000000',
         currency: 'NGN',
         paid: true,
       },
     ]);
     expect(await alertsFor('payment_paid', p.id)).toEqual([
       {
-        title: 'Paid ₦800 💰',
-        body: 'A guest bought 1,500 coins on Google Play.',
+        title: 'Paid ₦500 💰',
+        body: 'A guest bought 1,000 coins on Google Play.',
         url: `/staff/player/${p.id}`,
       },
     ]);
     expect(await eventsOf(p.id, 'purchase_completed')).toEqual([
-      { sku: 'coins_medium', store: 'play', net_kobo: 68000 },
+      { sku: 'coins_medium', store: 'play', net_kobo: 42500 },
     ]);
   });
 
@@ -150,7 +156,7 @@ describe('coin packs through RevenueCat (step 2.4d)', () => {
     const bought = event({ app_user_id: p.id });
     await webhook(bought);
     await withTransaction(t.pool, (c) =>
-      spendCoins(c, p.id, 1000, { key: `test:${p.id}`, reason: 'lifeline', now: t.clock.now() }),
+      spendCoins(c, p.id, 500, { key: `test:${p.id}`, reason: 'lifeline', now: t.clock.now() }),
     );
     const refund = (reason: string) =>
       event({
@@ -164,7 +170,7 @@ describe('coin packs through RevenueCat (step 2.4d)', () => {
     expect((await webhook(refund('UNSUBSCRIBE'))).json()).toEqual({ outcome: 'ignored' });
     expect((await webhook(refund('CUSTOMER_SUPPORT'))).json()).toEqual({ outcome: 'refunded' });
     expect((await webhook(refund('CUSTOMER_SUPPORT'))).json()).toEqual({ outcome: 'duplicate' });
-    // 500 were left of the 1,500: the balance never goes below zero.
+    // 500 were left of the 1,000: the balance never goes below zero.
     expect(await get<Wallet>(p, '/v1/wallet')).toEqual({ coins: 0, gems: 0 });
     expect((await get<WalletHistory>(p, '/v1/wallet/history')).items[0]).toMatchObject({
       reason: 'refund',
@@ -176,7 +182,7 @@ describe('coin packs through RevenueCat (step 2.4d)', () => {
     );
     expect(row.rows).toEqual([{ status: 'refunded', done: true }]);
     expect(await eventsOf(p.id, 'purchase_refunded')).toEqual([
-      { sku: 'coins_medium', store: 'play', net_kobo: -68000 },
+      { sku: 'coins_medium', store: 'play', net_kobo: -42500 },
     ]);
   });
 
@@ -189,7 +195,7 @@ describe('coin packs through RevenueCat (step 2.4d)', () => {
     expect(problem.rows).toEqual([
       {
         title: 'A payment for a player we don’t know',
-        body: expect.stringContaining('₦800 for coins_medium'),
+        body: expect.stringContaining('₦500 for coins_medium'),
       },
     ]);
 
@@ -229,8 +235,8 @@ describe('coin packs through RevenueCat (step 2.4d)', () => {
     ]);
     expect(await alertsFor('payment_started', p.id)).toEqual([
       {
-        title: 'Started paying: ₦1,500',
-        body: 'A guest tapped buy on 3,500 coins.',
+        title: 'Started paying: ₦1,000',
+        body: 'A guest tapped buy on 2,200 coins.',
         url: `/staff/player/${p.id}`,
       },
     ]);

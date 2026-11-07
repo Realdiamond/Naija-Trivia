@@ -26,9 +26,16 @@ const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ??
   (existsSync('./google-services.json') ? './google-services.json' : undefined);
 
-/** The web app's domain; set LINK_HOST for a build that points somewhere else. */
-const host = process.env.LINK_HOST ?? 'sheyyousabi.app';
-const paths = ['/d/', '/duel/', '/daily/', '/u/'];
+/**
+ * The web app's domains the app opens links for; set LINK_HOST (comma-separated) for a build that
+ * points somewhere else. The first is the main one; others keep older links opening in the app.
+ */
+const hosts = (process.env.LINK_HOST ?? 'sheyyousabi.app')
+  .split(',')
+  .map((h) => h.trim())
+  .filter(Boolean);
+// Party links too (the owner's ask of 7 Nov 2026): a player with the app joins as themselves.
+const paths = ['/d/', '/duel/', '/daily/', '/u/', '/r/'];
 
 /** Google's published sample app ids: test ads only. App ids are not secret. */
 const ADMOB_SAMPLE = {
@@ -45,14 +52,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         action: 'VIEW',
         autoVerify: true,
-        data: paths.map((pathPrefix) => ({ scheme: 'https', host, pathPrefix })),
+        data: hosts.flatMap((host) => paths.map((pathPrefix) => ({ scheme: 'https', host, pathPrefix }))),
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],
   },
   ios: {
     ...config.ios,
-    associatedDomains: [`applinks:${host}`],
+    associatedDomains: hosts.map((host) => `applinks:${host}`),
   },
   plugins: [
     ...(config.plugins ?? []),

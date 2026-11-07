@@ -375,7 +375,73 @@ describe('importing from the question bank', () => {
       dry_run: true,
     });
     expect(bad.statusCode).toBe(400);
-    expect(bad.json().detail).toMatch(/^It needs these columns: category, type/);
+    expect(bad.json().detail).toContain('Missing: "category", "type"');
+  });
+
+  it('takes our column names exactly, and says which one a typo meant', async () => {
+    const editor = await staff(['editor']);
+    const good = bankCsv([bankRow('TST-0321')]);
+    const [header, ...rest] = good.split('\n');
+    const send = (head: string) =>
+      call(editor, 'POST', '/admin/questions/import', { csv: [head, ...rest].join('\n'), dry_run: true });
+
+    const typo = await send(header!.replace('question', 'qustion').replace(',fact,', ',Fact ,'));
+    expect(typo.statusCode).toBe(400);
+    const detail = typo.json().detail as string;
+    expect(detail).toContain('"qustion" is not a column we take: did you mean "question"?');
+    expect(detail).toContain('"Fact " is not a column we take: did you mean "fact"?');
+    expect(detail).toContain('Missing: "question", "fact".');
+
+    const extra = await send(`${header},notes`);
+    expect(extra.json().detail).toContain('"notes" is not a column we take.');
+    const twice = await send(`${header},fact`);
+    expect(twice.json().detail).toContain('"fact" is there twice.');
+    const empty = await send(`${header},`);
+    expect(empty.json().detail).toContain('Column 23 has no name');
+
+    expect((await send(header!)).statusCode).toBe(200);
+    // Right names, but a row with a cell too many.
+    const long = await call(editor, 'POST', '/admin/questions/import', {
+      csv: `${good},extra`,
+      dry_run: true,
+    });
+    expect(long.json().detail).toBe('Line 2 has 23 cells, but the first line has 22 column names.');
+  });
+
+  it('shows every row as it would be imported before anything is saved', async () => {
+    const editor = await staff(['editor']);
+    const checked = await importCsv(
+      editor,
+      bankCsv([
+        bankRow('TST-0311', { review_status: 'approved', correct_option: 'b' }),
+        bankRow('TST-0312', { review_status: 'rejected' }),
+        bankRow('TST-0313', { category: 'nothere' }),
+      ]),
+      { dry_run: true },
+    );
+    const [added, rejected, wrong] = checked.preview;
+    expect(added).toMatchObject({
+      line: 2,
+      ref: 'TST-0311',
+      outcome: 'add',
+      status: 'approved',
+      answer: bankRow('TST-0311').option_b,
+    });
+    expect(added!.options).toHaveLength(4);
+    expect(rejected).toMatchObject({
+      ref: 'TST-0312',
+      outcome: 'skip',
+      notes: ['Rejected in the question bank.'],
+    });
+    expect(wrong).toMatchObject({ ref: 'TST-0313', outcome: 'error', status: null });
+    expect(wrong!.notes[0]).toContain('"nothere" is not a category');
+    expect(await statusOf('q_tst-0311')).toBeUndefined();
+
+    // Once imported, the preview is not sent again.
+    const imported = await importCsv(editor, bankCsv([bankRow('TST-0311', { review_status: 'approved' })]), {
+      dry_run: false,
+    });
+    expect(imported.preview).toEqual([]);
   });
 
   it('publishes approved questions together and skips the rest', async () => {

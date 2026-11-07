@@ -13,6 +13,7 @@ import {
   type AdminFlagUpdate,
   type AdminLiveEventCreate,
   type StatusBanner,
+  type AdminAppVersionsUpdate,
 } from '@sheyyousabi/shared-types';
 import { AdminApiError, adminApi } from '../../../lib/api';
 
@@ -68,6 +69,23 @@ export async function saveBanner(_state: FormState, form: FormData): Promise<For
   }
   revalidatePath('/liveops');
   return { done: takeDown ? 'The banner is down.' : 'The banner is up.', error: null };
+}
+
+/** The store versions the apps compare themselves with: empty means not set. */
+export async function saveAppVersions(_state: FormState, form: FormData): Promise<FormState> {
+  const v = (name: string) => text(form, name) || null;
+  const body: AdminAppVersionsUpdate = {
+    android: { latest: v('android_latest'), min: v('android_min') },
+    ios: { latest: v('ios_latest'), min: v('ios_min') },
+    reason: text(form, 'reason'),
+  };
+  try {
+    await adminApi(routes.admin.appVersions(), { method: 'POST', body });
+  } catch (e) {
+    return failed(e);
+  }
+  revalidatePath('/liveops');
+  return { done: 'Saved. Apps see it within a minute.', error: null };
 }
 
 /** A game or economy value (step 2.7g): a new value, or back to the one before. */

@@ -163,3 +163,65 @@ test('an owner gives a fact-checker Sport only, and they see Sport only', async 
   await page.goto('/questions?status=live');
   await expect(page.locator('.cat-chips a')).toHaveText(['All my categories', 'Sport']);
 });
+
+test('an owner makes the question robot a key; what it adds waits marked 🤖, and a revoked key stops', async ({
+  page,
+  request,
+}) => {
+  const owner = `e2e-robot-owner-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(owner, 'owner');
+  await signIn(page, owner);
+  await page.goto('/bank?cat=food');
+  await page.getByTestId('robot-key-make').click();
+  await page.getByTestId('robot-key-reason').fill('E2E: start the robot');
+  await page.getByTestId('robot-key-create').click();
+  const value = page.getByTestId('robot-key-value');
+  await expect(value).toHaveText(/^syr_/);
+  const key = (await value.textContent())!.trim();
+
+  // The robot adds one question with the key; staff see it waiting, marked as the robot's.
+  const n = randomInt(1e9);
+  const text = `Which soup did robot day ${n} research?`;
+  const added = await request.post('http://localhost:3100/robot/bank/questions', {
+    headers: { authorization: `Bearer ${key}` },
+    data: {
+      questions: [
+        {
+          category: 'food',
+          type: 'mcq4',
+          difficulty: 2,
+          question: text,
+          options: ['Egusi', 'Ogbono', 'Afang', 'Banga'],
+          answer: 0,
+          fact: 'Egusi soup is thickened with ground melon seeds.',
+          region_tag: 'ALL',
+          source_url: 'https://en.wikipedia.org/wiki/Egusi',
+        },
+      ],
+    },
+  });
+  expect(added.status()).toBe(201);
+  const ref = (await added.json()).added[0].ref as string;
+  // The key opens nothing on the staff side.
+  expect(
+    (
+      await request.get('http://localhost:3100/admin/me', { headers: { authorization: `Bearer ${key}` } })
+    ).status(),
+  ).toBe(401);
+
+  await page.goto(`/bank?cat=food&q=${encodeURIComponent(text)}`);
+  await expect(page.getByTestId(`bank-${ref}`)).toContainText(text);
+  await expect(page.getByTestId(`bank-robot-${ref}`)).toHaveText('🤖 Robot');
+
+  // Revoked: the robot can't add any more.
+  const card = page.locator('[data-testid^="robot-key-rk_"]').first();
+  const id = ((await card.getAttribute('data-testid')) ?? '').replace('robot-key-', '');
+  await page.getByTestId(`robot-key-revoke-${id}`).click();
+  await page.getByTestId(`robot-key-revoke-reason-${id}`).fill('E2E: done');
+  await page.getByTestId(`robot-key-revoke-go-${id}`).click();
+  await expect(page.getByTestId(`robot-key-${id}`)).toContainText('Revoked');
+  const after = await request.get('http://localhost:3100/robot/bank/categories', {
+    headers: { authorization: `Bearer ${key}` },
+  });
+  expect(after.status()).toBe(401);
+});

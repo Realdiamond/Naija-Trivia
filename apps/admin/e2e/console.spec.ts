@@ -282,6 +282,20 @@ test('an on-call engineer switches party rooms off and back on, and puts up a ba
   await page.getByTestId('flag-party-enabled-reason').fill('E2E: fixed');
   await page.getByTestId('flag-party-enabled-save').click();
   await expect(page.getByTestId('flag-state-party-enabled')).toHaveText('On for everyone');
+
+  // A new version is on Play: older Android apps offer the update.
+  await page.getByTestId('versions-android_latest').fill('9.9.0');
+  await page.getByTestId('versions-reason').fill('E2E: new release');
+  await page.getByTestId('versions-save').click();
+  await expect(page.getByTestId('versions-done')).toBeVisible();
+  const android = await request.get(`${API}/v1/config`, {
+    headers: { 'x-platform': 'android', 'x-app-version': '0.2.0' },
+  });
+  expect((await android.json()).app_version).toEqual({ latest: '9.9.0', min: null });
+  await page.getByTestId('versions-android_latest').fill('');
+  await page.getByTestId('versions-reason').fill('E2E: back to none');
+  await page.getByTestId('versions-save').click();
+  await expect(page.getByTestId('versions-done')).toBeVisible();
 });
 
 test('a moderator warns a player and bans them for a week, with reasons', async ({ page, request }) => {
@@ -332,6 +346,82 @@ test('a moderator warns a player and bans them for a week, with reasons', async 
   await page.getByTestId('mod-confirm').click();
   await page.getByTestId('mod-confirm-yes').click();
   await expect(page.getByTestId('mod-error')).toContainText('needs an admin');
+});
+
+test('a moderator reads players’ reports on a player and closes them as acted on', async ({
+  page,
+  request,
+}) => {
+  const email = `e2e-moderator-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(email, 'moderator');
+  const guest = async () =>
+    (
+      await request.post(`${API}/v1/auth/guest`, {
+        data: { device_id: randomBytes(24).toString('base64url'), platform: 'android' },
+      })
+    ).json();
+  const reported = await guest();
+  for (const [reason, note] of [
+    ['username', 'Their name is an insult'],
+    ['cheating', 'Answers everything in a second'],
+  ]) {
+    const reporter = await guest();
+    const res = await request.post(`${API}/v1/players/${reported.user.id}/reports`, {
+      headers: { authorization: `Bearer ${reporter.access}` },
+      data: { reason, note, place: 'profile' },
+    });
+    expect(res.status()).toBe(202);
+  }
+
+  await page.goto('/login');
+  await page.getByTestId('dev-email').fill(email);
+  await page.getByTestId('dev-sign-in').click();
+  await page.getByRole('link', { name: 'Player reports' }).click();
+  const card = page.getByTestId(`reported-${reported.user.id}`);
+  await expect(card).toContainText('2 players reported them');
+  await expect(card).toContainText('Rude or offensive name');
+  await expect(card).toContainText('“Answers everything in a second”');
+
+  await page.getByTestId(`note-${reported.user.id}`).fill('Warned them on User 360');
+  await page.getByTestId(`actioned-${reported.user.id}`).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole('link', { name: 'Acted on' }).click();
+  await expect(page.getByTestId(`reported-${reported.user.id}`)).toContainText('Warned them on User 360');
+
+  // The player's Safety tab has them too.
+  await page.goto(`/players/${reported.user.id}?tab=safety`);
+  await expect(page.getByTestId('player-reports')).toContainText('Cheating · from their profile');
+});
+
+test('an editor adds a category, which starts off until it has enough questions', async ({ page }) => {
+  const email = `e2e-editor-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(email, 'editor');
+  const id = `cat${randomInt(1e6)}`;
+  await page.goto('/login');
+  await page.getByTestId('dev-email').fill(email);
+  await page.getByTestId('dev-sign-in').click();
+  await page.getByRole('link', { name: 'Categories' }).click();
+  // The six there are, Sport among them.
+  await expect(page.getByTestId('category-sport')).toContainText('Sport');
+
+  await page.getByTestId('category-id').fill(id);
+  await page.getByTestId('category-name').fill('Campus Life');
+  await page.getByTestId('category-emoji').fill('🎓');
+  await page.getByTestId('category-reason').fill('E2E: a new pack');
+  await page.getByTestId('category-add').click();
+  await expect(page.getByText('Added Campus Life. It is off until you switch it on.')).toBeVisible();
+  const row = page.getByTestId(`category-${id}`);
+  await expect(row).toContainText('Campus Life');
+  await expect(page.getByTestId(`active-${id}`)).toHaveText('Off');
+  // No questions yet: it can't be switched on.
+  await expect(page.getByTestId(`toggle-${id}`)).toBeDisabled();
+  await expect(row).toContainText('Needs 30 live questions first.');
+
+  // The new category is offered wherever one is chosen, e.g. a pack's.
+  await page.goto('/packs');
+  await expect(
+    page.locator('select[name="category_id"] option', { hasText: 'Campus Life (switched off)' }),
+  ).toHaveCount(1);
 });
 
 test('LiveOps plans the Dailies and swaps a question in one, with a reason', async ({ page }) => {

@@ -67,6 +67,11 @@ const Env = z.object({
   OTP_SECRET: z.string().min(32).optional(),
   /** What RevenueCat sends as its webhook's Authorization header (step 2.4d). A secret. */
   REVENUECAT_WEBHOOK_AUTH: z.string().min(16).optional(),
+  /** Paystack's secret key (sk_test_… or sk_live_…) for website payments (7 Nov 2026). A secret. */
+  PAYSTACK_SECRET_KEY: z
+    .string()
+    .regex(/^sk_(test|live|fake)_\S+$/)
+    .optional(),
   OTP_SENDS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(20),
   /** SMS (TRD §3): Termii first, Africa's Talking as the fallback. In production, phone sign-in is on only when one is set. */
   TERMII_API_KEY: z.string().min(1).optional(),
@@ -164,6 +169,8 @@ export interface Config {
   otpSecret: string;
   /** Unset: the RevenueCat webhook refuses everything. */
   revenueCatWebhookAuth?: string;
+  /** Website payments through Paystack; off without a key. */
+  paystackSecretKey?: string;
   otpSendsPerIpPerHour: number;
   sms: {
     termii?: { apiKey: string; senderId: string };
@@ -206,6 +213,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const required = ['JWT_PRIVATE_KEY', 'JWT_PUBLIC_KEY', 'ANALYTICS_KEY'];
     // Phone and email sign-in stay off until a provider is set; then their secrets are needed too.
     if (smsProvider || e.RESEND_API_KEY) required.push('OTP_SECRET', 'TURNSTILE_SECRET');
+    if (e.PAYSTACK_SECRET_KEY?.startsWith('sk_fake_')) {
+      throw new Error('PAYSTACK_SECRET_KEY: the sk_fake_ key is for development and tests only.');
+    }
     const missing = required.filter((k) => !env[k]);
     if (missing.length) throw new Error(`Missing required production settings: ${missing.join(', ')}`);
   }
@@ -242,6 +252,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     phoneSignIn: e.NODE_ENV !== 'production' || smsProvider,
     otpSecret: e.OTP_SECRET ?? DEV_OTP_SECRET,
     revenueCatWebhookAuth: e.REVENUECAT_WEBHOOK_AUTH,
+    paystackSecretKey: e.PAYSTACK_SECRET_KEY,
     otpSendsPerIpPerHour: e.OTP_SENDS_PER_IP_PER_HOUR,
     sms: {
       termii: e.TERMII_API_KEY ? { apiKey: e.TERMII_API_KEY, senderId: e.TERMII_SENDER_ID } : undefined,

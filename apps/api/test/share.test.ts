@@ -147,6 +147,10 @@ describe('link previews', () => {
     expect(party.body).toContain(
       '<meta property="og:title" content="Join the party on Shey You Sabi? Room K7QXM">',
     );
+    // The link for iPhone players says what it is for.
+    const iphone = await get(null, '/iphone');
+    expect(iphone.body).toContain('<meta property="og:title" content="Shey You Sabi? on your iPhone">');
+    expect(iphone.body).toContain('<meta property="og:url" content="https://sheyyousabi.app/iphone">');
 
     for (const url of ['/', '/home', `/d/${'x'.repeat(22)}`]) {
       const other = await get(null, url);

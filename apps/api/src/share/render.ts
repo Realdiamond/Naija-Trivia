@@ -58,6 +58,11 @@ function loadFonts(dir = path.resolve(process.cwd(), 'assets/fonts')): Promise<F
   return fonts;
 }
 
+/** Lays `node` out as SVG with the game's fonts (renderPng draws it; tests read its pixels). */
+export async function renderSvg(node: Node, width: number, height: number): Promise<string> {
+  return satori(node as unknown as Parameters<typeof satori>[0], { width, height, fonts: await loadFonts() });
+}
+
 const cache = new Map<string, Buffer>();
 const CACHE_SIZE = 200;
 
@@ -70,12 +75,9 @@ export async function renderPng(key: string, node: Node, width: number, height: 
     cache.set(key, hit);
     return hit;
   }
-  const svg = await satori(node as unknown as Parameters<typeof satori>[0], {
-    width,
-    height,
-    fonts: await loadFonts(),
-  });
-  const png = new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng();
+  const png = new Resvg(await renderSvg(node, width, height), { fitTo: { mode: 'width', value: width } })
+    .render()
+    .asPng();
   cache.set(key, png);
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
   return png;

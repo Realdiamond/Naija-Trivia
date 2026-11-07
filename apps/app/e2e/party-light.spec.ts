@@ -4,7 +4,7 @@
  * nickname, against a host in the app.
  */
 import { expect, test } from '@playwright/test';
-import { newPlayer } from './helpers';
+import { newPlayer, randomPhone, signUp, uniqueName } from './helpers';
 
 test('a party link opens the light client, and its player plays to the podium', async ({ browser }) => {
   test.setTimeout(150_000);
@@ -102,4 +102,42 @@ test('the light client says when it cannot reach the room, instead of loading fo
   await page.goto('/r/ABCDE');
   await expect(page.getByTestId('party-load-error')).toContainText('No connection');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('signed in, a party link joins as yourself, with "Not you?" for someone else', async ({ browser }) => {
+  const host = await newPlayer(browser);
+  await host.goto('/');
+  await host.getByTestId('start').click();
+  await expect(host).toHaveURL(/\/taste$/);
+  await host.goto('/party');
+  await host.getByTestId('party-nickname').fill('Host');
+  await host.getByTestId('party-create').click();
+  await expect(host).toHaveURL(/\/party\/[A-Z0-9]{5}$/);
+  const code = (await host.getByTestId('party-code').textContent())!.trim();
+
+  // An account on this browser: the light page sees it and hands over to the full app.
+  const ada = await newPlayer(browser);
+  const name = uniqueName('ada');
+  await signUp(ada, randomPhone(), name);
+  await ada.goto(`/r/${code}`);
+  await expect(ada).toHaveURL(new RegExp(`/r/${code}\\?app=1$`));
+  await expect(ada.getByTestId('party-me')).toContainText(name);
+  await expect(ada.getByTestId('party-me')).toContainText('your account');
+  await expect(ada.getByTestId('party-join')).toHaveText(`Join as ${name}`);
+  await ada.getByTestId('party-join').click();
+  await expect(ada).toHaveURL(new RegExp(`/party/${code}$`));
+  // The lobby: one player per line, the host first with its tag.
+  const players = host.getByTestId('party-players');
+  await expect(players.getByTestId(`party-player-${name}`)).toBeVisible();
+  await expect(players.locator('[data-testid^="party-player-"]').first()).toContainText('HOST');
+
+  // "Not you?": a nickname instead.
+  const other = await newPlayer(browser);
+  await signUp(other, randomPhone(), uniqueName('bola'));
+  await other.goto(`/r/${code}?app=1`);
+  await other.getByTestId('party-not-you').click();
+  await other.getByTestId('party-nickname').fill('Cousin');
+  await expect(other.getByTestId('party-join')).toHaveText('Join the game');
+  await other.getByTestId('party-join').click();
+  await expect(players.getByTestId('party-player-Cousin')).toBeVisible();
 });

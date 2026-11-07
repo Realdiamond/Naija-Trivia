@@ -17,6 +17,7 @@ import { Icon } from '../../ui/icons';
 import { Text } from '../../ui/Text';
 import { category, colors, CONTENT_MAX_WIDTH, fonts, radius } from '../../ui/theme';
 import { useLevelMoment } from '../levelUp/store';
+import { PlayerSafety } from '../moderation/PlayerSafety';
 import { SharePicture } from '../share/SharePicture';
 import { duelKeys, duels } from './api';
 import { useOpponentName } from './parts';
@@ -263,6 +264,9 @@ export function DuelResult({ duel, onReview }: { duel: DuelView; onReview: () =>
               onPress={() => void leave(() => router.replace('/home'))}
               testID="result-home"
             />
+            {duel.opponent ? (
+              <PlayerSafety player={duel.opponent} name={name} place="duel" refId={duel.id} />
+            ) : null}
           </View>
           {played ? <ResultsBanner /> : null}
         </View>

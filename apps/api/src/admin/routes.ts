@@ -41,6 +41,8 @@ import { adminCommerceRoutes } from './commerce';
 import { adminDailyRoutes } from './dailyScheduler';
 import { adminEventRoutes } from './events';
 import { adminLiveOpsRoutes } from './liveops';
+import { adminCategoryRoutes } from './categories';
+import { adminRobotKeyRoutes } from './robotKeys';
 import { adminModerationRoutes } from './moderation';
 import { adminPlayer360Routes } from './player360';
 import { adminSegmentRoutes } from './segments';
@@ -49,6 +51,7 @@ import { adminSupportRoutes } from './support';
 import { adminExperimentRoutes } from './experiments';
 import { adminPlayerRoutes } from './players';
 import { AdminSessions } from './sessions';
+import { requireCategories } from '../content/categories';
 
 const StaffParams = z.object({ id: z.string().min(3).max(40) });
 const RoleParams = StaffParams.extend({ role: AdminRole });
@@ -189,6 +192,7 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
     const admin = await requireAdmin(request, ctx, 'staff.manage');
     const body = parse(AdminAddStaff, request.body);
     const categories = body.categories ? [...new Set(body.categories)].sort() : null;
+    if (categories) await requireCategories(pool, categories);
     const inserted = await pool.query<{ id: string }>(
       `INSERT INTO admin_users (id, email, name, content_categories) VALUES ($1, $2, $3, $4)
        ON CONFLICT (email) DO NOTHING RETURNING id`,
@@ -214,6 +218,7 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
     await requireStaff(pool, id);
     const body = parse(AdminSetStaffCategories, request.body);
     const categories = body.categories ? [...new Set(body.categories)].sort() : null;
+    if (categories) await requireCategories(pool, categories);
     const before = await pool.query<{ content_categories: string[] | null }>(
       'UPDATE admin_users u SET content_categories = $2 FROM admin_users old WHERE u.id = $1 AND old.id = u.id RETURNING old.content_categories',
       [id, categories],
@@ -329,6 +334,8 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
   adminSupportRoutes(app, deps, ctx);
   adminExperimentRoutes(app, deps, ctx);
   adminModerationRoutes(app, deps, ctx);
+  adminCategoryRoutes(app, deps, ctx);
+  adminRobotKeyRoutes(app, deps, ctx);
   adminDailyRoutes(app, deps, ctx);
   adminComplianceRoutes(app, deps, ctx);
 }

@@ -1,7 +1,8 @@
 /**
- * Staff alerts (build plan step 2.9b, the owner's decisions of 28 Oct 2026): problems, every
- * sign-up and the payment journey, pushed to the phones of owners and admins at once, day or
- * night, and listed in the Staff tab. Every kind is on until someone switches it off. When many of
+ * Staff alerts (build plan step 2.9b, the owner's decisions of 28 Oct and 7 Nov 2026): problems,
+ * every sign-up, every report on a player or a question, every message to support and the payment
+ * journey (with why someone backed out), pushed to the phones of owners and admins at once, day
+ * or night, and listed in the Staff tab. Every kind is on until someone switches it off. When many of
  * one kind arrive together (a burst of sign-ups, say), they go out as one push.
  */
 import type { StaffAlertKind, StaffAlertSetting } from '@sheyyousabi/shared-types';
@@ -41,9 +42,21 @@ export const ALERT_KINDS: ReadonlyArray<Omit<StaffAlertSetting, 'enabled'>> = [
   {
     kind: 'problem',
     label: 'Problems',
-    description: 'A question taken out by player reports, no Daily for tomorrow, a background job failing.',
+    description:
+      'A question taken out by player reports, a player reported by several people, no Daily for tomorrow, a background job failing.',
   },
   { kind: 'signup', label: 'New sign-ups', description: 'Each player who makes an account.' },
+  {
+    kind: 'player_report',
+    label: 'Player reports',
+    description: 'Each time a player reports another: who, why and their note.',
+  },
+  {
+    kind: 'question_report',
+    label: 'Question reports',
+    description: 'Each time a player reports a question: what they said is wrong.',
+  },
+  { kind: 'support', label: 'Messages to support', description: 'Each message a player sends from Help.' },
   {
     kind: 'payment_opened',
     label: 'Opened the payment screen',
@@ -54,7 +67,17 @@ export const ALERT_KINDS: ReadonlyArray<Omit<StaffAlertSetting, 'enabled'>> = [
     label: 'Started paying',
     description: 'Someone begins a payment. Starts when the shop opens.',
   },
+  {
+    kind: 'payment_cancelled',
+    label: 'Backed out of paying',
+    description: 'Someone stopped before paying, with the reason they gave. Starts when the shop opens.',
+  },
   { kind: 'payment_paid', label: 'Paid', description: 'A payment went through. Starts when the shop opens.' },
+  {
+    kind: 'bank_robot',
+    label: 'Question robot',
+    description: 'Each time the question robot adds researched questions to the Question bank.',
+  },
 ];
 
 /** Many of one kind at once go out as one push. */
@@ -65,9 +88,14 @@ const LOCK_MS = 60_000;
 const GROUPED: Record<StaffAlertKind, (n: number) => string> = {
   problem: (n) => `${n} problems need you`,
   signup: (n) => `${n} new sign-ups 🎉`,
+  player_report: (n) => `${n} new player reports 🚩`,
+  question_report: (n) => `${n} questions reported 📝`,
+  support: (n) => `${n} new messages to support ✉️`,
+  payment_cancelled: (n) => `${n} people backed out of paying`,
   payment_opened: (n) => `${n} people opened the payment screen`,
   payment_started: (n) => `${n} people started paying`,
   payment_paid: (n) => `${n} payments went through 💰`,
+  bank_robot: (n) => `The question robot added ${n} batches 🤖`,
 };
 
 interface Claimed {

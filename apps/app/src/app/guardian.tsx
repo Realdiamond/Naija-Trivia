@@ -4,13 +4,13 @@
  * agree they give it to the player. Then the profile the player filled in is saved. Until then
  * the player can sign out and keep playing as a guest.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorCode, routes, type Me, type OtpSendResponse } from '@sheyyousabi/shared-types';
 import { api, ApiError, errorMessage } from '../api';
-import { captchaAvailable, captchaToken } from '../auth/captcha';
+import { captchaAvailable, captchaToken, discardCaptcha, prepareCaptcha } from '../auth/captcha';
 import { signOut, updateUser, useSession } from '../auth/session';
 import { PLATFORM } from '../config';
 import { useAuthMethods } from '../features/auth/SignInOptions';
@@ -42,6 +42,11 @@ export default function Guardian() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The human check runs while they type, so "Send code" doesn't wait for it.
+  useEffect(() => {
+    prepareCaptcha();
+    return discardCaptcha;
+  }, []);
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
   if (status === 'guest') return <Redirect href="/sign-in" />;
@@ -66,8 +71,11 @@ export default function Guardian() {
         ...(token ? { turnstile_token: token } : {}),
       });
       setStep({ kind: 'code', requestId: sent.request_id, to: contact.trim() });
+      // Ready for "Send again".
+      prepareCaptcha();
       setCode('');
     } catch (e) {
+      prepareCaptcha();
       const needsCheck = e instanceof ApiError && e.code === ErrorCode.captchaRequired && !captchaAvailable;
       setError(needsCheck ? t('signin.captchaNative') : errorMessage(e, t('error.network')));
     } finally {

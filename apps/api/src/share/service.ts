@@ -14,7 +14,7 @@ import { DailyService } from '../daily/service';
 import { getAnswers, getDuel, getPlayers, getRounds, playerFor, sideOf, type PlayerRow } from '../duels/repo';
 import { resultFor } from '../duels/view';
 import { conflict, notFound } from '../errors';
-import { dailyCard, duelCard, previewCard, type CardPlayer, type DuelCardData } from './cards';
+import { dailyCard, duelCard, previewCard, squareLabel, type CardPlayer, type DuelCardData } from './cards';
 import { renderPng, type Node } from './render';
 
 export type ShareDeps = Pick<AppDeps, 'config' | 'pool' | 'redis' | 'clock' | 'events' | 'log'>;
@@ -106,6 +106,14 @@ export class ShareService {
         ...fallback,
         title: `Join the party on Shey You Sabi? Room ${party[1]!.toUpperCase()}`,
         description: 'Naija trivia with the whole group, live. Play in your browser: no app, no sign-up.',
+      };
+    }
+    // The link for iPhone players (7 Nov 2026): the steps to put the web app on the home screen.
+    if (/^\/iphone\/?$/.test(pathname)) {
+      return {
+        ...fallback,
+        title: 'Shey You Sabi? on your iPhone',
+        description: 'Naija trivia, free. Put it on your home screen in three taps: no App Store needed.',
       };
     }
     // A friend code (step 2.12): sheyyousabi.app/u/{username}.
@@ -235,7 +243,7 @@ export class ShareService {
       total: result.total,
       seconds: Math.round(result.total_ms / 1000),
       grid: result.grid,
-      labels: result.categories.map((c) => names.get(c) ?? ''),
+      labels: result.categories.map((c) => squareLabel(c, names.get(c))),
       streak: result.streak.current,
       percentile: result.percentile,
     };

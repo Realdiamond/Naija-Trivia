@@ -8,7 +8,13 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ErrorCode, normalizeNigerianPhone } from '@sheyyousabi/shared-types';
 import { api, ApiError, errorMessage } from '../api';
-import { captchaAvailable, captchaToken } from '../auth/captcha';
+import {
+  CaptchaCancelled,
+  captchaAvailable,
+  captchaToken,
+  discardCaptcha,
+  prepareCaptcha,
+} from '../auth/captcha';
 import { googleAvailable } from '../auth/GoogleButton';
 import { groupPhone } from '../features/auth/phone';
 import { afterSignIn, SignInOptions, useAuthMethods } from '../features/auth/SignInOptions';
@@ -27,7 +33,13 @@ const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valu
 
 export default function SignIn() {
   const t = useT();
-  const { reason, with: wanted } = useLocalSearchParams<{ reason?: string; with?: string }>();
+  const {
+    reason,
+    with: wanted,
+    then: thenParam,
+  } = useLocalSearchParams<{ reason?: string; with?: string; then?: string }>();
+  // "Sign in to buy" in the shop: back to the shop afterwards.
+  const then = thenParam === 'shop' ? 'shop' : undefined;
   const methods = useAuthMethods();
   const [step, setStep] = useState<Step>({ kind: 'enter' });
   const [picked, setPicked] = useState<Channel | null>(
@@ -42,6 +54,11 @@ export default function SignIn() {
   // under it until it's right (not while they are still typing it the first time).
   const [checking, setChecking] = useState<Channel | null>(null);
   const now = useNow(step.kind === 'code');
+  // The human check runs while they type, so "Send code" doesn't wait for it.
+  useEffect(() => {
+    prepareCaptcha();
+    return discardCaptcha;
+  }, []);
 
   const phoneOn = methods.data?.phone === true;
   const emailOn = methods.data?.email === true;
@@ -76,7 +93,12 @@ export default function SignIn() {
         resendAt: Date.now() + sent.resend_after_s * 1000,
       });
       setCode('');
+      // Ready for "Send again".
+      prepareCaptcha();
     } catch (e) {
+      prepareCaptcha();
+      // Closed the human check: nothing went wrong, Send code is there again.
+      if (e instanceof CaptchaCancelled) return;
       // Phones can't show the human check the API asks for after two codes in a day.
       const needsCheck = e instanceof ApiError && e.code === ErrorCode.captchaRequired && !captchaAvailable;
       setError(needsCheck ? t('signin.captchaNative') : errorMessage(e, t('error.network')));
@@ -94,7 +116,7 @@ export default function SignIn() {
         step.channel === 'phone'
           ? await api.verifyPhoneCode(step.requestId, value)
           : await api.verifyEmailCode(step.requestId, value);
-      afterSignIn(signedIn.user);
+      afterSignIn(signedIn.user, then);
     } catch (e) {
       setError(errorMessage(e, t('error.network')));
       setBusy(false);
@@ -276,7 +298,7 @@ export default function SignIn() {
         ) : null}
 
         {/* With a code form above, its "Send code" is the main button; Google is the other way in. */}
-        <SignInOptions showCodes={false} lead={!channel} />
+        <SignInOptions showCodes={false} lead={!channel} then={then} />
         {!channel ? (
           <Button label={t('taste.result.later')} variant="link" onPress={() => router.replace('/')} />
         ) : null}

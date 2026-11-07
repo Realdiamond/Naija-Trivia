@@ -30,16 +30,27 @@ export function prefetchAuthMethods(queryClient: QueryClient): void {
   void queryClient.prefetchQuery(methodsQuery);
 }
 
+/** Where sign-in can send a player back to, e.g. the shop after "Sign in to buy". */
+export type SignInThen = 'shop';
+
 /** Where a player goes once signed in: pick a username first if they have none. */
-export function afterSignIn(user: PublicUser): void {
-  router.replace(user.username ? '/home' : '/profile-setup');
+export function afterSignIn(user: PublicUser, then?: SignInThen): void {
+  router.replace(!user.username ? '/profile-setup' : then === 'shop' ? '/shop' : '/home');
 }
 
 /**
  * `lead`: the first way in is the one filled button, the others outlines. The sign-in page turns
  * it off while its own "Send code" is the main button.
  */
-export function SignInOptions({ showCodes = true, lead = true }: { showCodes?: boolean; lead?: boolean }) {
+export function SignInOptions({
+  showCodes = true,
+  lead = true,
+  then,
+}: {
+  showCodes?: boolean;
+  lead?: boolean;
+  then?: SignInThen;
+}) {
   const t = useT();
   const methods = useAuthMethods();
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +58,7 @@ export function SignInOptions({ showCodes = true, lead = true }: { showCodes?: b
   const google = async (idToken: string) => {
     setError(null);
     try {
-      afterSignIn((await api.signInWithGoogle(idToken)).user);
+      afterSignIn((await api.signInWithGoogle(idToken)).user, then);
     } catch (e) {
       setError(errorMessage(e, t('error.network')));
     }

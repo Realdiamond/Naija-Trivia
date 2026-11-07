@@ -22,6 +22,8 @@ export const AdminBankListQuery = z.object({
   category: CategoryId.default('slang'),
   show: BankShow.default('todo'),
   set: BankSet.default('all'),
+  /** "broken": only questions whose source link doesn't open. */
+  links: z.enum(['all', 'broken']).default('all'),
   q: z.string().trim().max(100).optional(),
   /** "Show more" asks for 25 more each time. */
   limit: z.coerce.number().int().min(1).max(1000).default(25),
@@ -75,6 +77,12 @@ export const AdminBankItem = z.object({
   changed_since_review: z.boolean(),
   /** Retired in the game: change it on the Questions page instead. */
   locked: z.boolean(),
+  /** Written by the question robot, not on the question-bank branch. */
+  by_robot: z.boolean(),
+  /** The source link's last check: null until checked (the worker checks each about weekly). */
+  link: z
+    .object({ status: z.enum(['ok', 'broken', 'unsure']), detail: z.string(), checked_at: z.string() })
+    .nullable(),
 });
 export type AdminBankItem = z.infer<typeof AdminBankItem>;
 
@@ -93,6 +101,8 @@ export const AdminBankListResponse = z.object({
       approved: z.number().int(),
       fix: z.number().int(),
       rejected: z.number().int(),
+      /** Questions whose source link doesn't open. */
+      broken_links: z.number().int(),
     }),
   ),
   totals: z.object({

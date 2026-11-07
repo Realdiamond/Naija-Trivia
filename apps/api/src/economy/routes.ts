@@ -8,7 +8,10 @@ import { timingSafeEqual } from 'node:crypto';
 import { COIN_PACKS, coinPack } from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
+  PaystackCheckoutRequest,
   ShopEventRequest,
+  type PaystackCheckoutResponse,
+  type PaystackVerifyResponse,
   WalletHistoryQuery,
   type ShopResponse,
   type RewardedAdStatus,
@@ -16,6 +19,7 @@ import {
   type Currency,
   type Wallet,
   type WalletHistory,
+  type PaymentBackOutReason,
 } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { audienceOf } from '../liveops/store';
@@ -24,7 +28,17 @@ import { ApiError, parse } from '../errors';
 import { raiseStaffAlert } from '../admin/alerts';
 import { rewardAd, rewardedLeft, verifySsv, type AdKeys } from './ads';
 import { handleRevenueCat, type RevenueCatEvent } from './purchases';
+import { refundPaystack, settlePaystack, startPaystackCheckout } from './paystack';
 import { balances, userAccount } from './ledger';
+
+/** How a back-out reason reads in a staff alert. */
+const BACKOUT_WORDS: Record<PaymentBackOutReason, string> = {
+  too_expensive: 'too expensive',
+  no_card: "doesn't have a way to pay",
+  payment_failed: 'the payment failed',
+  just_looking: 'just looking',
+  other: 'something else',
+};
 
 const PAGE = 30;
 
@@ -41,9 +55,81 @@ export function economyRoutes(app: FastifyInstance, deps: AppDeps, adKeys: AdKey
   });
 
   // Switched off (step 2.7c), the shop has nothing to sell; store purchases already made still pay.
-  app.get('/v1/shop', async (request): Promise<ShopResponse> => ({
-    packs: (await deps.liveops.isOn('shop.enabled', audienceOf(request))) ? [...COIN_PACKS] : [],
-  }));
+  app.get('/v1/shop', async (request): Promise<ShopResponse> => {
+    const open = await deps.liveops.isOn('shop.enabled', audienceOf(request));
+    return { packs: open ? [...COIN_PACKS] : [], paystack: open && deps.paystack !== null };
+  });
+
+  // Website payments through Paystack (7 Nov 2026). The coins come only from settlePaystack, once
+  // Paystack itself says paid: never from anything the browser says.
+  const paystackOff = () =>
+    new ApiError(404, ErrorCode.notFound, 'Not available', 'Paying on the website isn’t switched on yet.');
+  app.post(
+    '/v1/shop/paystack/checkout',
+    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request): Promise<PaystackCheckoutResponse> => {
+      const auth = requireAuth(request);
+      const body = parse(PaystackCheckoutRequest, request.body);
+      if (!deps.paystack || !(await deps.liveops.isOn('shop.enabled', audienceOf(request))))
+        throw paystackOff();
+      const started = await startPaystackCheckout(deps, deps.paystack, {
+        userId: auth.userId,
+        sku: body.sku,
+        email: body.email,
+      });
+      return {
+        reference: started.reference,
+        access_code: started.accessCode,
+        authorization_url: started.authorizationUrl,
+      };
+    },
+  );
+
+  app.get('/v1/shop/paystack/:reference', async (request): Promise<PaystackVerifyResponse> => {
+    const auth = requireAuth(request);
+    const { reference } = request.params as { reference: string };
+    if (!deps.paystack) throw paystackOff();
+    if (!/^sys_[0-9a-f]{24}$/.test(reference)) throw new ApiError(404, ErrorCode.notFound, 'No such payment');
+    return settlePaystack(deps, deps.paystack, reference, auth.userId);
+  });
+
+  // Paystack's webhook, signed with our secret key over the exact body: so this one route keeps
+  // the body as text until the signature is checked. Anything signed gets a 200 so Paystack stops.
+  void app.register(async (scoped) => {
+    scoped.addContentTypeParser('application/json', { parseAs: 'string' }, (_request, body, done) => {
+      done(null, body);
+    });
+    scoped.post(
+      '/v1/webhooks/paystack',
+      { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } },
+      async (request) => {
+        const raw = typeof request.body === 'string' ? request.body : '';
+        const signature = request.headers['x-paystack-signature'];
+        if (
+          !deps.paystack ||
+          !deps.paystack.signedBy(raw, typeof signature === 'string' ? signature : undefined)
+        ) {
+          throw new ApiError(401, ErrorCode.unauthorized, 'Not signed by Paystack');
+        }
+        const event = JSON.parse(raw) as {
+          event?: string;
+          data?: { reference?: string; transaction_reference?: string; transaction?: { reference?: string } };
+        };
+        const reference = event.data?.reference;
+        let outcome = 'ignored';
+        if (event.event === 'charge.success' && reference?.startsWith('sys_')) {
+          outcome = await settlePaystack(deps, deps.paystack, reference)
+            .then((r) => r.outcome)
+            .catch(() => 'unknown');
+        } else if (event.event === 'refund.processed') {
+          const refunded = event.data?.transaction_reference ?? event.data?.transaction?.reference;
+          if (refunded?.startsWith('sys_')) outcome = await refundPaystack(deps, refunded);
+        }
+        request.log.info({ event: event.event, outcome }, 'paystack webhook');
+        return { outcome };
+      },
+    );
+  });
 
   // The payment journey for staff alerts: once an hour per player for opening the shop, once in
   // ten minutes per pack for tapping buy, so a curious player doesn't flood anyone's phone.
@@ -67,6 +153,22 @@ export function economyRoutes(app: FastifyInstance, deps: AppDeps, adKeys: AdKey
           body: `${name} is looking at coin packs.`,
           url: `/staff/player/${userId}`,
           dedupeKey: `payment_opened:${userId}:${Math.floor(now / 3_600_000)}`,
+          now,
+        });
+      } else if (body.kind === 'cancelled') {
+        const reason = body.reason ?? 'other';
+        await deps.pool.query(
+          'INSERT INTO payment_backouts (user_id, sku, reason, note, created_at) VALUES ($1, $2, $3, $4, $5)',
+          [userId, pack?.sku ?? null, reason, body.note || null, new Date(now)],
+        );
+        await raiseStaffAlert(deps.pool, {
+          kind: 'payment_cancelled',
+          title: pack
+            ? `Backed out of paying ₦${pack.price_ngn.toLocaleString('en-NG')}`
+            : 'Backed out of paying',
+          body: `${name}: ${BACKOUT_WORDS[reason]}${body.note ? ` · “${body.note}”` : ''}`,
+          url: `/staff/player/${userId}`,
+          dedupeKey: `payment_cancelled:${userId}:${now}`,
           now,
         });
       } else if (pack) {

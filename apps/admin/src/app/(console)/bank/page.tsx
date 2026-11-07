@@ -5,12 +5,20 @@
  * an editor presses "Add to the game". New questions arrive by themselves from the bank.
  */
 import Link from 'next/link';
-import type { AdminBankListResponse, BankSet, BankShow, CategoryId } from '@sheyyousabi/shared-types';
+import {
+  routes,
+  type AdminBankListResponse,
+  type AdminProfile,
+  type AdminRobotKeysResponse,
+  type BankSet,
+  type BankShow,
+} from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
-import { CATEGORY_NAME } from '../../../lib/content';
+import { categoryChoices, nameOf } from '../../../lib/categories';
 import { watDateTime } from '../../../lib/format';
 import { AddToGame } from './AddToGame';
 import { BankCard } from './BankCard';
+import { RobotKeys } from './RobotKeys';
 
 const PAGE = 25;
 const SHOW: { value: BankShow; label: string }[] = [
@@ -25,32 +33,49 @@ const SETS: { value: BankSet; label: string }[] = [
   { value: 'live', label: 'Live now' },
   { value: 'draft', label: 'New drafts' },
 ];
-const CATEGORIES: CategoryId[] = ['slang', 'nollywood', 'music', 'food', 'mixed', 'sport'];
 
 interface Search {
   cat?: string;
   show?: string;
   set?: string;
+  links?: string;
   q?: string;
   limit?: string;
 }
 
 export default async function QuestionBank({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
-  const cat = CATEGORIES.includes(search.cat as CategoryId) ? (search.cat as CategoryId) : 'slang';
+  // The API keeps the category to one there is (and one this person works on).
+  const cat = search.cat && /^[a-z][a-z0-9_]{1,23}$/.test(search.cat) ? search.cat : 'slang';
   const show = SHOW.some((s) => s.value === search.show) ? (search.show as BankShow) : 'todo';
   const set = SETS.some((s) => s.value === search.set) ? (search.set as BankSet) : 'all';
   const q = (search.q ?? '').trim().slice(0, 100);
+  const links = search.links === 'broken' ? 'broken' : 'all';
   const limit = Math.min(1000, Math.max(PAGE, Number(search.limit) || PAGE));
-  const query = new URLSearchParams({ category: cat, show, set, limit: String(limit) });
+  const query = new URLSearchParams({ category: cat, show, set, links, limit: String(limit) });
   if (q) query.set('q', q);
-  const page = await adminApi<AdminBankListResponse>(`/admin/bank?${query}`);
+  const [page, categories, me] = await Promise.all([
+    adminApi<AdminBankListResponse>(`/admin/bank?${query}`),
+    categoryChoices(),
+    adminApi<AdminProfile>('/admin/me'),
+  ]);
+  // Owners manage the question robot's key here.
+  const robot = me.permissions.includes('staff.manage')
+    ? await adminApi<AdminRobotKeysResponse>(routes.admin.robotKeys())
+    : null;
   // Someone who works on some categories only gets one of theirs, whatever the link said.
   const shown = page.category;
 
   const link = (over: Partial<Search>) => {
     const params = new URLSearchParams();
-    const next: Search = { cat: shown, show, set, q, ...over };
+    const next: Search = {
+      cat: shown,
+      show,
+      set,
+      q,
+      links: links === 'broken' ? 'broken' : undefined,
+      ...over,
+    };
     for (const [k, v] of Object.entries(next)) {
       if (
         !v ||
@@ -110,7 +135,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
             aria-current={c.id === shown ? 'page' : undefined}
             data-testid={`bank-tab-${c.id}`}
           >
-            {CATEGORY_NAME[c.id] ?? c.id}{' '}
+            {nameOf(categories, c.id)}{' '}
             <small>
               {c.reviewed}/{c.total}
             </small>
@@ -144,8 +169,22 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
             </Link>
           ))}
         </nav>
+        {here && (here.broken_links > 0 || links === 'broken') ? (
+          <Link
+            className={links === 'broken' ? 'chip warn' : 'chip'}
+            href={link({ links: links === 'broken' ? undefined : 'broken', limit: undefined })}
+            aria-current={links === 'broken' ? 'page' : undefined}
+            data-testid="bank-broken-links"
+          >
+            🔗{' '}
+            {links === 'broken'
+              ? 'Showing broken links only: show all'
+              : `${here.broken_links} with a broken link`}
+          </Link>
+        ) : null}
         <form action="/bank" className="bank-search" role="search">
           <input type="hidden" name="cat" value={shown} />
+          {links === 'broken' ? <input type="hidden" name="links" value="broken" /> : null}
           {show !== 'todo' ? <input type="hidden" name="show" value={show} /> : null}
           {set !== 'all' ? <input type="hidden" name="set" value={set} /> : null}
           <input
@@ -187,6 +226,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
           Show {Math.min(PAGE, left)} more ({left} left)
         </Link>
       ) : null}
+      {robot ? <RobotKeys keys={robot.keys} dailyLimit={robot.daily_limit} /> : null}
     </>
   );
 }

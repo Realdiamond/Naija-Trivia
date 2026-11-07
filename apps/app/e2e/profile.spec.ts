@@ -57,7 +57,7 @@ test('the shop says when the coin packs could not load, and Try again brings the
   await expect(page.getByTestId('shop-load-failed')).toBeVisible();
   fail = false;
   await page.getByTestId('shop-retry').click();
-  await expect(page.getByTestId('pack-coins_medium')).toContainText('1,500');
+  await expect(page.getByTestId('pack-coins_medium')).toContainText('1,000');
   await expect(page.getByTestId('shop-load-failed')).toHaveCount(0);
 });
 

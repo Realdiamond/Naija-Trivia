@@ -33,7 +33,7 @@ beforeAll(async () => {
 afterAll(async () => {
   // Flags and the banner are shared by every test file: leave them as the migration made them.
   await t.pool.query(
-    "UPDATE feature_flags SET enabled = true, rules = '[]' WHERE key IN ('ads.enabled', 'shop.enabled', 'party.enabled')",
+    "UPDATE feature_flags SET enabled = true, rules = '[]' WHERE key IN ('ads.enabled', 'shop.enabled', 'party.enabled', 'shop.web_checkout')",
   );
   await t.pool.query("DELETE FROM app_config WHERE key = 'status_banner'");
   await t.pool.query("DELETE FROM staff_alerts WHERE url = '/liveops'");
@@ -69,7 +69,7 @@ describe('flags and kill switches (step 2.7c)', () => {
   it('tells every app the kill switches, signed in or not', async () => {
     const anyone = await config();
     expect(anyone).toEqual({
-      flags: { 'ads.enabled': true, 'party.enabled': true, 'shop.enabled': true },
+      flags: { 'ads.enabled': true, 'party.enabled': true, 'shop.enabled': true, 'shop.web_checkout': true },
       banner: null,
       home: [],
       values: {
@@ -81,8 +81,47 @@ describe('flags and kill switches (step 2.7c)', () => {
         'econ.lifeline_time': 40,
       },
       experiments: {},
+      app_version: null,
       refresh_s: 45,
     });
+  });
+
+  it('tells the apps their store versions, so an old one offers the update or asks for it', async () => {
+    const liveops = await staff(['liveops']);
+    const writer = await staff(['writer']);
+    const versions = {
+      android: { latest: '0.3.0', min: '0.2.0' },
+      ios: { latest: null, min: null },
+      reason: 'Version 0.3.0 is live on Play',
+    };
+    expect((await post(writer, '/admin/app-versions', versions)).statusCode).toBe(403);
+    expect(
+      (
+        await post(liveops, '/admin/app-versions', {
+          ...versions,
+          android: { latest: '0.2.0', min: '0.3.0' },
+        })
+      ).statusCode,
+    ).toBe(400);
+    const saved = await post(liveops, '/admin/app-versions', versions);
+    expect(saved.statusCode, saved.body).toBe(200);
+    try {
+      expect((await get(liveops, '/admin/app-versions')).json()).toEqual({
+        android: versions.android,
+        ios: versions.ios,
+      });
+      expect((await config({ 'x-platform': 'android', 'x-app-version': '0.1.0' })).app_version).toEqual(
+        versions.android,
+      );
+      // The web is always the newest: nothing to update.
+      expect((await config({ 'x-platform': 'web' })).app_version).toBeNull();
+      const history = await t.pool.query(
+        "SELECT reason FROM config_history WHERE key = 'app_versions' ORDER BY id DESC LIMIT 1",
+      );
+      expect(history.rows).toEqual([{ reason: 'Version 0.3.0 is live on Play' }]);
+    } finally {
+      await t.pool.query("DELETE FROM app_config WHERE key = 'app_versions'");
+    }
   });
 
   it('switches party rooms off: no new rooms or seats, the change logged and announced', async () => {
@@ -173,7 +212,7 @@ describe('flags and kill switches (step 2.7c)', () => {
     await setFlag(liveops, 'shop.enabled', true);
     expect(
       ((await t.app.inject({ method: 'GET', url: '/v1/shop' })).json() as ShopResponse).packs.length,
-    ).toBe(4);
+    ).toBe(6);
   });
 
   it('rolls a flag out by platform, app version and share of players', async () => {
@@ -215,6 +254,7 @@ describe('flags and kill switches (step 2.7c)', () => {
       ['ads.enabled', true],
       ['party.enabled', true],
       ['shop.enabled', true],
+      ['shop.web_checkout', true],
     ]);
     expect((await setFlag(liveops, 'no.such.flag', true)).statusCode).toBe(404);
   });

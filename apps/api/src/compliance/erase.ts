@@ -68,6 +68,10 @@ export async function eraseAccount(
     // What they wrote to support, and the address they gave for the answer.
     await client.query('DELETE FROM support_tickets WHERE user_id = ANY($1)', [ids]);
     await client.query('DELETE FROM friendships WHERE user_a = $1 OR user_b = $1', [userId]);
+    // Reports about them go; reports they made stay for the players reported, without them.
+    await client.query('DELETE FROM player_reports WHERE reported_id = ANY($1)', [ids]);
+    await client.query('UPDATE player_reports SET reporter_id = NULL WHERE reporter_id = ANY($1)', [ids]);
+    await client.query('DELETE FROM payment_backouts WHERE user_id = ANY($1)', [ids]);
     await client.query('DELETE FROM analytics_events WHERE user_pid = ANY($1)', [
       ids.map((id) => pseudonymousId(id, analyticsKey)),
     ]);

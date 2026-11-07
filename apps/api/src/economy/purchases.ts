@@ -176,7 +176,7 @@ async function refund(
   return 'refunded';
 }
 
-async function emitCoins(
+export async function emitCoins(
   deps: Pick<AppDeps, 'events'>,
   change: CoinChange | null,
   ctx: EventContext,

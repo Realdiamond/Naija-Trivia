@@ -12,6 +12,10 @@
  *  4. With DEPLOY=true: builds this commit of the repository, waits for the release (migrations),
  *     and runs web and worker on one Eco dyno each.
  *  5. With SEED=true: loads the repository's questions as live (staging only) in a one-off dyno.
+ *  6. With DOMAIN=sheyyousabi.app: connects the domain (the game: it and www.; the console:
+ *     admin.) with Heroku's free certificates, and says which DNS records to add. Once the DNS
+ *     points at Heroku and the certificate is issued, it switches the app's addresses to the
+ *     domain; until then nothing changes, so running it again later finishes the job.
  *
  * It only adds what is missing, so running it again is safe. REPLACE_KEYS=true makes new secret
  * keys even when the app has them, which signs everyone out.
@@ -19,6 +23,7 @@
  *   HEROKU_API_KEY=… HEROKU_APP=sheyyousabi-staging DEPLOY=true node scripts/heroku-setup.mjs
  */
 import { createECDH, generateKeyPairSync, randomBytes } from 'node:crypto';
+import { promises as dns } from 'node:dns';
 import { appendFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -119,6 +124,99 @@ export function googleChanges({ existing, clientId, players, adminUrl }) {
   const url = adminUrl?.replace(/\/+$/, '');
   if (url && existing.ADMIN_WEB_URL !== url) changes.ADMIN_WEB_URL = url;
   return changes;
+}
+
+/** The hostnames for an app on `domain`: the game gets it and www., the console admin. */
+export function domainHosts(kind, domain) {
+  const root = domain
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/+$/, '');
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(root)) throw new Error(`"${domain}" is not a domain name.`);
+  return kind === 'admin' ? [`admin.${root}`] : [root, `www.${root}`];
+}
+
+/** The game's settings once its domain works: its address, and the domain allowed to call it. */
+export function gameDomainChanges({ existing, domain }) {
+  const url = `https://${domain}`;
+  const origins = (existing.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const changes = {};
+  if (existing.PUBLIC_WEB_URL !== url) changes.PUBLIC_WEB_URL = url;
+  const wanted = [...new Set([...origins, url, `https://www.${domain}`])];
+  if (wanted.length !== origins.length) changes.CORS_ORIGINS = wanted.join(',');
+  return changes;
+}
+
+/** The DNS records to add, as a table for the run's summary. */
+export function dnsTable(domains) {
+  const rows = domains.map((d) => {
+    const apex = d.hostname.split('.').length === 2;
+    const now = d.ready ? 'working ✅' : d.dns ? 'DNS working ✅, HTTPS on its way' : 'not yet';
+    return `| ${apex ? 'ANAME (or ALIAS)' : 'CNAME'} | ${apex ? '@ (leave empty)' : d.hostname.split('.')[0]} | \`${d.cname}\` | ${now} |`;
+  });
+  return ['| Type | Host | Points to | Now |', '|---|---|---|---|', ...rows].join('\n');
+}
+
+/** Whether `hostname` already reaches Heroku's `target`: a CNAME to it, or the same addresses. */
+async function pointsAt(hostname, target) {
+  const cname = await dns.resolveCname(hostname).catch(() => []);
+  if (cname.some((c) => c.replace(/\.$/, '') === target)) return true;
+  const [mine, theirs] = await Promise.all([
+    dns.resolve4(hostname).catch(() => []),
+    dns.resolve4(target).catch(() => []),
+  ]);
+  return mine.length > 0 && mine.some((ip) => theirs.includes(ip));
+}
+
+/**
+ * Adds the hostnames to the app (once), turns on Automated Certificate Management, and checks
+ * each one's DNS and certificate. Returns whether all of them work over HTTPS.
+ */
+async function connectDomain(request, info, hostnames, summary) {
+  const have = await request(`/apps/${info.id}/domains`);
+  for (const hostname of hostnames) {
+    if (have.some((d) => d.hostname === hostname)) continue;
+    await request(`/apps/${info.id}/domains`, { method: 'POST', body: { hostname, sni_endpoint: null } });
+    summary(`Added ${hostname} to ${info.name}.`);
+  }
+  await request(`/apps/${info.id}/acm`, { method: 'POST' }).catch((error) =>
+    // Already on: nothing to do.
+    error.status === 422 || error.status === 409 ? null : Promise.reject(error),
+  );
+  const domains = (await request(`/apps/${info.id}/domains`)).filter((d) => hostnames.includes(d.hostname));
+  const checked = await Promise.all(
+    domains.map(async (d) => {
+      const dnsOk = await pointsAt(d.hostname, d.cname);
+      return {
+        hostname: d.hostname,
+        cname: d.cname,
+        dns: dnsOk,
+        acm: d.acm_status ?? 'waiting',
+        ready: dnsOk && d.acm_status === 'cert issued',
+      };
+    }),
+  );
+  summary(
+    `DNS records to add at your domain's registrar (name.com: Domains → DNS records):\n\n${dnsTable(checked)}`,
+  );
+  // A certificate asked for before the DNS pointed here fails, and Heroku doesn't try again by
+  // itself (what `heroku certs:auto:refresh` does).
+  if (checked.some((d) => d.dns && /^fail/.test(d.acm))) {
+    await request(`/apps/${info.id}/acm`, {
+      method: 'PATCH',
+      body: { acm_refresh: true },
+      variant: 'cedar-acm',
+    });
+    summary('The DNS works now, so Heroku was asked to issue the certificates again.');
+  }
+  for (const d of checked.filter((c) => c.dns && !c.ready)) {
+    summary(`${d.hostname}: the DNS works; the certificate is ${d.acm}. Heroku issues it within an hour.`);
+  }
+  return checked.length === hostnames.length && checked.every((d) => d.ready);
 }
 
 function heroku(env) {
@@ -374,6 +472,19 @@ export async function main(env = process.env) {
   }
   await addOwner(request, info, env, summary);
   if (deploy) await waitUntilUp(`${info.web_url.replace(/\/+$/, '')}/health`, 'The game', summary);
+  if (env.DOMAIN?.trim()) {
+    const [domain] = domainHosts('game', env.DOMAIN);
+    if (await connectDomain(request, info, domainHosts('game', env.DOMAIN), summary)) {
+      const switched = gameDomainChanges({ existing: await request(`/apps/${info.id}/config-vars`), domain });
+      if (Object.keys(switched).length)
+        await request(`/apps/${info.id}/config-vars`, { method: 'PATCH', body: switched });
+      summary(`The game now lives at https://${domain} (the Heroku address keeps working).`);
+    } else {
+      summary(
+        'Once the records above say "working", run this again with the same domain to switch the game to it.',
+      );
+    }
+  }
 }
 
 /** The admin console: created if missing, pointed at the game, started on Eco (web only). */
@@ -412,6 +523,33 @@ async function admin(request, env, clientId, summary) {
   summary(
     `Next: in Google Cloud, add ${info.web_url.replace(/\/+$/, '')} to the client's Authorized JavaScript origins.`,
   );
+  if (env.DOMAIN?.trim()) {
+    const [host] = domainHosts('admin', env.DOMAIN);
+    const [gameDomain] = domainHosts('game', env.DOMAIN);
+    if (await connectDomain(request, info, [host], summary)) {
+      const url = `https://${host}`;
+      const gameVars = await request(`/apps/${game.id}/config-vars`);
+      if (gameVars.ADMIN_WEB_URL !== url)
+        await request(`/apps/${game.id}/config-vars`, { method: 'PATCH', body: { ADMIN_WEB_URL: url } });
+      // The console calls the game at its domain once the game has moved there.
+      if (
+        gameVars.PUBLIC_WEB_URL === `https://${gameDomain}` &&
+        existing.API_URL !== `https://${gameDomain}`
+      ) {
+        await request(`/apps/${info.id}/config-vars`, {
+          method: 'PATCH',
+          body: { API_URL: `https://${gameDomain}` },
+        });
+      }
+      summary(
+        `The console now lives at ${url}. In Google Cloud, add ${url} to the staff client's Authorized JavaScript origins.`,
+      );
+    } else {
+      summary(
+        'Once the record above says "working", run this again with the same domain to switch the console to it.',
+      );
+    }
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -4,7 +4,7 @@
  * app's clock, never the database's `now()`, so tests control them exactly.
  */
 import type { DuelSide, DuelSnapshot, DuelState } from '@sheyyousabi/game-rules';
-import type { DuelSource, Platform } from '@sheyyousabi/shared-types';
+import { SABI_BOT_ID, type DuelSource, type Platform } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 
 type Db = Pool | PoolClient;
@@ -22,7 +22,7 @@ export const FINISHED_STATES: readonly DuelState[] = ['complete', 'forfeit', 'de
  * The Sabi Bot (TRD FR-DUEL-6, migration 0018): it takes seat B of a random duel nobody joined
  * within a minute. Its duels are unrated, and it gets no pushes, events or seen questions.
  */
-export const SABI_BOT_ID = 'u_sabi_bot';
+export { SABI_BOT_ID };
 
 export interface DuelRow {
   id: string;
@@ -89,6 +89,8 @@ export interface PlayerRow {
   status: string;
   family_mode: boolean;
   last_platform: Platform | null;
+  avatar_id: string | null;
+  home_state: string | null;
 }
 
 export function sideOf(duel: DuelRow, userId: string): DuelSide | null {
@@ -154,7 +156,8 @@ export async function getAnswers(db: Db, duelIds: readonly string[]): Promise<An
 export async function getPlayers(db: Db, ids: readonly string[]): Promise<Map<string, PlayerRow>> {
   if (ids.length === 0) return new Map();
   const result = await db.query<PlayerRow>(
-    'SELECT id, username, level, status, family_mode, last_platform FROM users WHERE id = ANY($1)',
+    `SELECT id, username, level, status, family_mode, last_platform, avatar_id, home_state
+       FROM users WHERE id = ANY($1)`,
     [ids],
   );
   return new Map(result.rows.map((row) => [row.id, row]));

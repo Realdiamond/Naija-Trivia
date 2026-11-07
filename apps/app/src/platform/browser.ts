@@ -8,6 +8,16 @@ export function isIos(): boolean {
   );
 }
 
+/**
+ * A browser inside another app (Instagram, Facebook, TikTok, the Google app…): it can't add to
+ * the Home Screen, so the page has to be opened in Safari first.
+ */
+export function inAppBrowser(): boolean {
+  return /FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|TikTok|musical_ly|BytedanceWebview|Twitter|GSA\/|WhatsApp/i.test(
+    navigator.userAgent,
+  );
+}
+
 /** Opened from the Home Screen as an installed app, not in a browser tab. */
 export function isStandalone(): boolean {
   return (

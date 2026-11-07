@@ -2,7 +2,7 @@
 import { useTransition, useState } from 'react';
 import { useForm } from '../../../lib/useForm';
 import { AdminRole, PRIVILEGED_ROLES } from '@sheyyousabi/shared-types';
-import { CATEGORY_NAME } from '../../../lib/content';
+import { nameOf, type CategoryChoice } from '../../../lib/categoryNames';
 import { ROLE_INFO } from '../../../lib/roles';
 import { useToast } from '../../../lib/toast';
 import { addStaff, approveRole, grantRole, revokeRole, setCategories, type StaffState } from './actions';
@@ -14,13 +14,19 @@ function Message({ state }: { state: StaffState }) {
   return <p className={state.error ? 'error' : 'ok'}>{state.message}</p>;
 }
 
-const CATEGORIES = ['slang', 'nollywood', 'music', 'food', 'mixed', 'sport'] as const;
-
 /**
  * Which question categories someone works on: all of them, or only the ones ticked. It limits the
  * Questions and Question bank pages, the import and the reports; their other work doesn't change.
  */
-function CategoryPicker({ current, testid }: { current: string[] | null; testid: string }) {
+function CategoryPicker({
+  current,
+  testid,
+  categories,
+}: {
+  current: string[] | null;
+  testid: string;
+  categories: CategoryChoice[];
+}) {
   const [some, setSome] = useState(current !== null);
   return (
     <fieldset className="cat-picker" data-testid={testid}>
@@ -50,16 +56,16 @@ function CategoryPicker({ current, testid }: { current: string[] | null; testid:
       </div>
       {some ? (
         <div className="cat-picker-list">
-          {CATEGORIES.map((c) => (
-            <label key={c} className="pick">
+          {categories.map((c) => (
+            <label key={c.id} className="pick">
               <input
                 type="checkbox"
                 name="category"
-                value={c}
-                defaultChecked={current?.includes(c) ?? false}
-                data-testid={`${testid}-${c}`}
+                value={c.id}
+                defaultChecked={current?.includes(c.id) ?? false}
+                data-testid={`${testid}-${c.id}`}
               />
-              {CATEGORY_NAME[c]}
+              {c.name}
             </label>
           ))}
         </div>
@@ -69,19 +75,27 @@ function CategoryPicker({ current, testid }: { current: string[] | null; testid:
 }
 
 /** "Works on: Sport, Music", with the picker folded under "Change". */
-export function CategoriesForm({ id, current }: { id: string; current: string[] | null }) {
+export function CategoriesForm({
+  id,
+  current,
+  categories,
+}: {
+  id: string;
+  current: string[] | null;
+  categories: CategoryChoice[];
+}) {
   const { state, pending, form } = useForm(setCategories, initial);
   return (
     <div className="stack">
       <h3 className="small-heading">Question categories</h3>
       <p className="small" data-testid={`categories-${id}`}>
-        {current ? current.map((c) => CATEGORY_NAME[c] ?? c).join(', ') : 'All categories'}
+        {current ? current.map((c) => nameOf(categories, c)).join(', ') : 'All categories'}
       </p>
       <details className="grant">
         <summary data-testid={`categories-change-${id}`}>Change categories</summary>
         <form {...form} className="stack grant-form">
           <input type="hidden" name="id" value={id} />
-          <CategoryPicker current={current} testid={`cat-${id}`} />
+          <CategoryPicker current={current} testid={`cat-${id}`} categories={categories} />
           <div className="row">
             <button
               className="primary"
@@ -99,7 +113,7 @@ export function CategoriesForm({ id, current }: { id: string; current: string[] 
   );
 }
 
-export function AddStaffForm() {
+export function AddStaffForm({ categories }: { categories: CategoryChoice[] }) {
   const { state, pending, form } = useForm(addStaff, initial);
   return (
     <form {...form} className="inline">
@@ -111,7 +125,7 @@ export function AddStaffForm() {
         Name
         <input name="name" required maxLength={100} />
       </label>
-      <CategoryPicker current={null} testid="add-categories" />
+      <CategoryPicker current={null} testid="add-categories" categories={categories} />
       <button className="primary" type="submit" disabled={pending}>
         Add to staff
       </button>

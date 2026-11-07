@@ -16,6 +16,17 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:8082',
     ...devices['Pixel 7'],
+    // Headless Chromium blocks notifications, so the "turn them on" sheet would cover result
+    // screens: it counts as just shown. notifications.spec.ts tests the sheet itself.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:8082',
+          localStorage: [{ name: 'push.remindedAt', value: String(Date.now() + 365 * 86_400_000) }],
+        },
+      ],
+    },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

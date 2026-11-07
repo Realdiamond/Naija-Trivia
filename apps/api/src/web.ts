@@ -14,7 +14,7 @@ import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { NotFoundFallback } from './errors';
 import { PREVIEW, type PageMeta } from './share/service';
 
-const API_PATHS = ['/v1/', '/admin/', '/og/', '/.well-known/', '/health', '/party-client/'];
+const API_PATHS = ['/v1/', '/admin/', '/robot/', '/og/', '/.well-known/', '/health', '/party-client/'];
 const HASHED = ['_expo', 'assets'];
 /** A party link opened fresh: the light party client, unless it asks for the full app (?app=1). */
 const PARTY_LINK = /^\/r\/[A-Za-z0-9]{5}\/?$/;

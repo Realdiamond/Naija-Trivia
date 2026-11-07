@@ -31,6 +31,7 @@ import { QuestionBank, inputOf, loadQuestionRowsByRef, type QuestionRow } from '
 import { importQuestions } from './import';
 import { editedInput, reviewedRow, toCsv, type Review } from './reviewEdits';
 import { inCategories, type Actor } from './workflow';
+import { categoryIds } from './categories';
 
 export interface BankActor extends Actor {
   name: string;
@@ -48,11 +49,14 @@ interface Stored {
   updated_at: Date | null;
   sent_at: Date | null;
   send_error: string | null;
+  by_robot: boolean;
+  link_status: 'ok' | 'broken' | 'unsure' | null;
+  link_detail: string | null;
+  link_checked_at: Date | null;
 }
 
 type Step = 'add' | 'edit' | 'retire' | 'suspend' | 'restore' | QuestionAction;
 
-const CATEGORY_ORDER: CategoryId[] = ['slang', 'nollywood', 'music', 'food', 'mixed', 'sport'];
 const LETTERS = ['a', 'b', 'c', 'd'] as const;
 
 const forbidden = (detail: string) => new ApiError(403, ErrorCode.forbidden, 'Not allowed', detail);
@@ -192,6 +196,11 @@ function toItem(s: Stored, game: QuestionRow | undefined): AdminBankItem {
     waiting: stepsFor(s, game).length > 0,
     changed_since_review: Boolean(s.decision && s.updated_at && s.changed_at > s.updated_at),
     locked: game?.status === 'retired',
+    by_robot: s.by_robot,
+    link:
+      s.link_status && s.link_checked_at
+        ? { status: s.link_status, detail: s.link_detail ?? '', checked_at: s.link_checked_at.toISOString() }
+        : null,
   };
 }
 
@@ -199,6 +208,7 @@ function matches(item: AdminBankItem, query: z.output<typeof AdminBankListQuery>
   if (item.category_id !== query.category) return false;
   if (query.set === 'live' && !item.in_game) return false;
   if (query.set === 'draft' && item.in_game) return false;
+  if (query.links === 'broken' && item.link?.status !== 'broken') return false;
   const decision = item.review?.decision ?? null;
   if (query.show === 'todo' && decision) return false;
   if (query.show !== 'todo' && query.show !== 'all' && decision !== query.show) return false;
@@ -223,7 +233,8 @@ function matches(item: AdminBankItem, query: z.output<typeof AdminBankListQuery>
 }
 
 const SELECT = `SELECT b.ref, b.category_id, b.row, b.changed_at, r.decision, r.edits, r.note, r.decided_by_name,
-       r.updated_at, r.sent_at, r.send_error
+       r.updated_at, r.sent_at, r.send_error, b.robot_key_id IS NOT NULL AS by_robot,
+       b.link_status, b.link_detail, b.link_checked_at
   FROM bank_questions b LEFT JOIN bank_reviews r ON r.ref = b.ref`;
 
 export class BankReviews {
@@ -257,7 +268,7 @@ export class BankReviews {
   async list(query: z.output<typeof AdminBankListQuery>, actor: Actor): Promise<AdminBankListResponse> {
     const { stored, games } = await this.load(actor);
     const items = stored.map((s) => toItem(s, games.get(s.ref)));
-    const allowed = CATEGORY_ORDER.filter((c) => inCategories(actor, c));
+    const allowed = (await categoryIds(this.deps.pool)).filter((c) => inCategories(actor, c));
     // Someone who works on Sport only lands on Sport, whatever the link asked for.
     const category = allowed.includes(query.category) ? query.category : (allowed[0] ?? query.category);
     const matching = items.filter((i) => matches(i, { ...query, category }));
@@ -283,6 +294,7 @@ export class BankReviews {
           total: inCategory.length,
           reviewed: inCategory.filter((i) => i.review?.decision).length,
           approved: with_('approved'),
+          broken_links: inCategory.filter((i) => i.link?.status === 'broken').length,
           fix: with_('fix'),
           rejected: with_('rejected'),
         };

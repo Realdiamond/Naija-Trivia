@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { Text } from '../../ui/Text';
 import { category, colors, fonts, radius } from '../../ui/theme';
 import { playerName } from './format';
+import { Matchup } from './Matchup';
 
 export function useOpponentName(duel: DuelSummary): string {
   const t = useT();
@@ -13,29 +14,9 @@ export function useOpponentName(duel: DuelSummary): string {
   return playerName(duel.opponent, t('duel.guestOpponent'), t('duel.someone'));
 }
 
-/** "You 833 to 830 Chidi". */
+/** You and them face to face, with the scores (Matchup.tsx). */
 export function Scoreline({ duel }: { duel: DuelSummary }) {
-  const t = useT();
-  const name = useOpponentName(duel);
-  return (
-    <View style={styles.scoreline} testID="scoreline">
-      <View style={styles.side}>
-        <Text variant="caption">{t('duel.you')}</Text>
-        <Text style={styles.score} color={colors.primaryInk}>
-          {duel.score.you.toLocaleString('en-NG')}
-        </Text>
-      </View>
-      <Text variant="bodySoft" style={styles.to}>
-        {t('duel.to')}
-      </Text>
-      <View style={styles.side}>
-        <Text variant="caption" numberOfLines={1}>
-          {name}
-        </Text>
-        <Text style={styles.score}>{duel.score.opponent.toLocaleString('en-NG')}</Text>
-      </View>
-    </View>
-  );
+  return <Matchup duel={duel} />;
 }
 
 /** The three rounds with their category and who picked it; `current` is outlined. */

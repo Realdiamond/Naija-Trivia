@@ -3,7 +3,7 @@
  * codes, Google and Apple. Apps get the refresh token in the body; the web gets it as an HttpOnly
  * cookie that JavaScript can never read.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   AppleAuthRequest,
@@ -18,10 +18,12 @@ import {
   OtpVerifyRequest,
   PublicUser,
   RefreshRequest,
+  WebHandoffRedeemRequest,
   type AuthMethodsResponse,
   type OtpSendResponse,
   type Platform,
   type SignInResponse,
+  type WebHandoffResponse,
 } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { raiseStaffAlert } from '../admin/alerts';
@@ -45,6 +47,8 @@ import {
 } from './tokens';
 
 export const REFRESH_COOKIE = 'ws_rt';
+/** How long the Android shop's link to the website works. */
+const HANDOFF_TTL_SECONDS = 120;
 export const REFRESH_COOKIE_PATH = '/v1/auth';
 
 interface UserRow {
@@ -260,6 +264,62 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
     return sendSession(reply, result.platform, result.session, result.user);
   });
 
+  // The Android app's shop pays on the website (the owner's ask of 7 Nov 2026). The app asks for
+  // a one-time link; the website trades it for a session of the same account, so the coins land
+  // on the account playing in the app, whoever was signed in on that browser before. A link
+  // works once, for two minutes, and only for an account (bought coins must stay with one).
+  const handoffKey = (token: string) => `handoff:${createHash('sha256').update(token).digest('hex')}`;
+  app.post(
+    '/v1/auth/handoff',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (request): Promise<WebHandoffResponse> => {
+      const current = await sessionFromHeader(request, tokens);
+      if (!current) throw unauthorized();
+      if (current.guest) {
+        throw new ApiError(
+          403,
+          ErrorCode.forbidden,
+          'Sign in to buy',
+          'Coins you buy stay with your account.',
+        );
+      }
+      const token = randomBytes(32).toString('base64url');
+      await deps.redis.set(handoffKey(token), current.userId, 'EX', HANDOFF_TTL_SECONDS);
+      const web = config.publicWebUrl.replace(/\/+$/, '');
+      return { url: `${web}/shop?handoff=${token}`, expires_in: HANDOFF_TTL_SECONDS };
+    },
+  );
+
+  app.post(
+    '/v1/auth/handoff/redeem',
+    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      // Sets the website's sign-in cookie: only from the website itself.
+      assertSameSiteRequest(request, config.corsOrigins);
+      const body = parse(WebHandoffRedeemRequest, request.body);
+      const userId = await deps.redis.getdel(handoffKey(body.token));
+      if (!userId) {
+        throw new ApiError(
+          401,
+          ErrorCode.unauthorized,
+          'This link has expired',
+          'Open the shop from the app again.',
+        );
+      }
+      const result = await withTransaction(pool, async (client) => {
+        const user = (
+          await client.query<UserRow>(
+            'SELECT id, username, status, level, xp, banned_until FROM users WHERE id = $1',
+            [userId],
+          )
+        ).rows[0];
+        if (!user || user.status !== 'active') throw unauthorized('Account unavailable.');
+        return { user, session: await startSession(client, user, 'web', null) };
+      });
+      return sendSession(reply, 'web', result.session, result.user);
+    },
+  );
+
   app.post('/v1/auth/logout', async (request, reply) => {
     const body = parse(RefreshRequest, request.body ?? {});
     const presented = body.refresh ?? request.cookies[REFRESH_COOKIE];
@@ -290,7 +350,7 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
       })
     : null;
   const emailOtp = deps.auth.email
-    ? new OtpService({ ...codeOptions, channel: emailChannel(deps.auth.email) })
+    ? new OtpService({ ...codeOptions, channel: emailChannel(deps.auth.email, config.publicWebUrl) })
     : null;
 
   /** Phone sign-in is off until an SMS provider is set up (production without Termii or Africa's Talking). */

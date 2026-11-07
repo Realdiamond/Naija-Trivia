@@ -70,11 +70,20 @@ export function idTokenVerifier(options: {
   };
 }
 
-/** Cloudflare Turnstile server-side check. A network failure counts as a failed check. */
+/** Cloudflare's reasons that mean our own setup is wrong, not the player. */
+const SETUP_ERRORS = ['missing-input-secret', 'invalid-input-secret'];
+
+/**
+ * Cloudflare Turnstile server-side check. A network failure counts as a failed check. Cloudflare's
+ * reason for a refusal is logged; one that says our secret is wrong goes to `onSetupProblem` (a
+ * staff alert), since then every code request fails, not just a bot's.
+ */
 export class TurnstileVerifier implements CaptchaVerifier {
   constructor(
     private readonly secret: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly log?: Pick<FastifyBaseLogger, 'warn'>,
+    private readonly onSetupProblem?: (codes: string[]) => void,
   ) {}
 
   async verify(token: string, ip: string): Promise<boolean> {
@@ -84,8 +93,14 @@ export class TurnstileVerifier implements CaptchaVerifier {
         body: new URLSearchParams({ secret: this.secret, response: token, remoteip: ip }),
         signal: AbortSignal.timeout(5000),
       });
-      return res.ok && ((await res.json()) as { success?: boolean }).success === true;
+      const body = (await res.json().catch(() => ({}))) as { success?: boolean; 'error-codes'?: string[] };
+      if (res.ok && body.success === true) return true;
+      const codes = body['error-codes'] ?? [`http-${res.status}`];
+      this.log?.warn({ codes }, 'Turnstile refused a check');
+      if (codes.some((c) => SETUP_ERRORS.includes(c))) this.onSetupProblem?.(codes);
+      return false;
     } catch {
+      this.log?.warn({ codes: ['unreachable'] }, 'Turnstile could not be reached');
       return false;
     }
   }
@@ -95,6 +110,8 @@ export function createAuthProviders(
   config: Config,
   log: FastifyBaseLogger,
   now: () => number,
+  /** Told when a provider says our own settings are wrong (e.g. the Turnstile secret). */
+  onSetupProblem?: (problem: string) => void,
 ): AuthProviders {
   const senders: SmsSender[] = [];
   if (config.sms.termii) senders.push(new TermiiSms(config.sms.termii));
@@ -110,7 +127,11 @@ export function createAuthProviders(
       : null;
 
   const captcha: CaptchaVerifier = config.turnstileSecret
-    ? new TurnstileVerifier(config.turnstileSecret)
+    ? new TurnstileVerifier(config.turnstileSecret, fetch, log, (codes) =>
+        onSetupProblem?.(
+          `Cloudflare says TURNSTILE_SECRET is wrong (${codes.join(', ')}), so nobody can get a sign-in code on the website. In Heroku's Config Vars, set it to the widget's Secret key (not the Site key), with no spaces.`,
+        ),
+      )
     : { verify: async (token) => token.length > 0 };
 
   const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));

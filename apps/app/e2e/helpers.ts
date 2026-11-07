@@ -51,6 +51,19 @@ export async function enterPhoneCode(page: Page, phone: string) {
   await page.getByTestId('code').fill((await sentCodes()).at(-1)!);
 }
 
+/** An account signed in from "the Android app": a phone code straight through the API. */
+export async function appAccount(request: APIRequestContext, phone: string): Promise<{ access: string }> {
+  const before = (await sentCodes()).length;
+  const sent = await (
+    await request.post(`${API}/v1/auth/otp/send`, { data: { phone, platform: 'android' } })
+  ).json();
+  await expect.poll(async () => (await sentCodes()).length).toBeGreaterThan(before);
+  const res = await request.post(`${API}/v1/auth/otp/verify`, {
+    data: { request_id: sent.request_id, code: (await sentCodes()).at(-1)!, merge_guest: false },
+  });
+  return { access: (await res.json()).access as string };
+}
+
 /** Like a phone code, by email (step 2.10): codes go to the API's log in development too. */
 export async function enterEmailCode(page: Page, email: string) {
   const before = (await sentCodes()).length;

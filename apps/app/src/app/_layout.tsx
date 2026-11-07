@@ -19,12 +19,16 @@ import {
 import { Baloo2_800ExtraBold } from '@expo-google-fonts/baloo-2';
 import { countSession } from '../ads/pacing';
 import { appVisible, screenName, startAnalytics, trackEvent, trackScreen } from '../analytics';
+import { routes, type CategoriesResponse } from '@sheyyousabi/shared-types';
+import { api } from '../api';
 import { queryClient } from '../api/queryClient';
 import { restoreSession, useSession } from '../auth/session';
 import { ConsentBanner, hidesConsent } from '../features/consent/ConsentBanner';
 import { loadConsent } from '../features/consent/store';
 import { startDataSaver } from '../features/dataSaver/store';
 import { LevelUpCelebration } from '../features/levelUp/LevelUpCelebration';
+import { UpdatePrompt } from '../features/liveops/UpdatePrompt';
+import { TurnBanner } from '../features/duels/TurnBanner';
 import { startLevelWatch } from '../features/levelUp/store';
 import { showsSideNav, SideNav } from '../features/nav/SideNav';
 import { showsTabBar, TabBar } from '../features/nav/TabBar';
@@ -35,7 +39,7 @@ import { syncPush, usePushHandlers } from '../platform/push';
 import { startServiceWorker } from '../platform/serviceWorker';
 import { useIsDesktop } from '../ui/layout';
 import { useReducedMotion } from '../ui/motion';
-import { colors } from '../ui/theme';
+import { colors, rememberCategories } from '../ui/theme';
 
 // As early as possible, so a crash while starting up is reported too (step 2.8e).
 startCrashReports();
@@ -95,6 +99,14 @@ function RootLayout() {
     const stopLevelWatch = startLevelWatch();
     void countSession();
     void restoreSession();
+    // Categories added on the console, so their names, emoji and colours show everywhere.
+    void queryClient
+      .fetchQuery({
+        queryKey: ['categories'],
+        queryFn: () => api.get<CategoriesResponse>(routes.categories(), { auth: 'none' }),
+      })
+      .then((r) => rememberCategories(r.categories))
+      .catch(() => undefined);
     void startAnalytics().then(() => setAnalyticsReady(true));
     const sub = AppState.addEventListener('change', (state) => appVisible(state === 'active'));
     return () => {
@@ -144,6 +156,8 @@ function RootLayout() {
           </View>
           <ConsentBanner hidden={hidesConsent(pathname)} />
           <LevelUpCelebration />
+          <UpdatePrompt />
+          <TurnBanner />
         </View>
       </QueryClientProvider>
     </SafeAreaProvider>

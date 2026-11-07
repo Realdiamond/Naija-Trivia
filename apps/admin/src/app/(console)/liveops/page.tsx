@@ -15,6 +15,7 @@ import {
   type AdminFlagsResponse,
   type AdminLiveEventsResponse,
   type AdminProfile,
+  type AppVersionsByStore,
 } from '@sheyyousabi/shared-types';
 import { CATEGORY_NAME } from '../../../lib/content';
 import { AdminApiError, adminApi } from '../../../lib/api';
@@ -28,7 +29,9 @@ import {
   ExperimentMoveForm,
   FlagForm,
   PlatformConfigForm,
+  AppVersionsForm,
 } from './Forms';
+import { categoryChoices, type CategoryChoice } from '../../../lib/categories';
 
 function who(flag: AdminFlag): string {
   if (!flag.enabled) return 'Off for everyone';
@@ -45,7 +48,15 @@ function who(flag: AdminFlag): string {
 const dashed = (key: string) => key.replaceAll('.', '-');
 const PLATFORM_NAME = { android: 'Android', ios: 'iPhone', web: 'Web' } as const;
 
-function Flags({ flags, banner }: { flags: AdminFlagsResponse; banner: AdminBannerResponse }) {
+function Flags({
+  flags,
+  banner,
+  versions,
+}: {
+  flags: AdminFlagsResponse;
+  banner: AdminBannerResponse;
+  versions: AppVersionsByStore;
+}) {
   return (
     <div className="grid2">
       <section className="card">
@@ -101,6 +112,15 @@ function Flags({ flags, banner }: { flags: AdminFlagsResponse; banner: AdminBann
           </p>
         ) : null}
         <BannerForm banner={banner.banner} />
+      </section>
+      <section className="card">
+        <h2>App versions</h2>
+        <p className="muted small">
+          After a store approves a release, set its version as the newest: older apps then offer the update
+          once. Set the oldest that still works only when older apps must stop (they ask to update before
+          playing). The version is the one on the store page, e.g. 0.2.0.
+        </p>
+        <AppVersionsForm versions={versions} />
       </section>
     </div>
   );
@@ -164,7 +184,7 @@ function Values({ config }: { config: AdminConfigResponse }) {
   );
 }
 
-function Events({ events }: { events: AdminLiveEventsResponse }) {
+function Events({ events, categories }: { events: AdminLiveEventsResponse; categories: CategoryChoice[] }) {
   return (
     <section className="card">
       <h2>Home banners and events</h2>
@@ -211,7 +231,7 @@ function Events({ events }: { events: AdminLiveEventsResponse }) {
       </table>
       <details>
         <summary data-testid="event-new">Schedule one</summary>
-        <EventForm />
+        <EventForm categories={categories} />
       </details>
     </section>
   );
@@ -306,13 +326,15 @@ export default async function LiveOps() {
   let config: AdminConfigResponse | null;
   let events: AdminLiveEventsResponse | null;
   let experiments: AdminExperimentsResponse | null;
+  let versions: AppVersionsByStore | null;
   try {
-    [flags, banner, config, events, experiments] = await Promise.all([
+    [flags, banner, config, events, experiments, versions] = await Promise.all([
       canFlags ? adminApi<AdminFlagsResponse>(routes.admin.flags()) : null,
       canFlags ? adminApi<AdminBannerResponse>(routes.admin.banner()) : null,
       canConfig ? adminApi<AdminConfigResponse>(routes.admin.config()) : null,
       canConfig ? adminApi<AdminLiveEventsResponse>(routes.admin.events()) : null,
       canConfig ? adminApi<AdminExperimentsResponse>(routes.admin.experiments()) : null,
+      canFlags ? adminApi<AppVersionsByStore>(routes.admin.appVersions()) : null,
     ]);
   } catch (e) {
     return <p className="error">{e instanceof AdminApiError ? e.message : 'Could not load LiveOps.'}</p>;
@@ -325,8 +347,8 @@ export default async function LiveOps() {
           Changes reach every player within a minute. Each one needs a reason and is logged.
         </p>
       </div>
-      {flags && banner ? <Flags flags={flags} banner={banner} /> : null}
-      {events ? <Events events={events} /> : null}
+      {flags && banner && versions ? <Flags flags={flags} banner={banner} versions={versions} /> : null}
+      {events ? <Events events={events} categories={await categoryChoices()} /> : null}
       {config ? <Values config={config} /> : null}
       {experiments ? <Experiments experiments={experiments} /> : null}
     </>

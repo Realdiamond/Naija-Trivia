@@ -24,6 +24,7 @@ import { Button } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { colors, fonts } from '../../ui/theme';
+import { PushPrompt } from '../../features/push/PushPrompt';
 
 /** Back to the packs screen the player came from, or to a fresh one (a link opened directly). */
 const toPacks = () => (router.canGoBack() ? router.back() : router.replace('/practice'));
@@ -181,6 +182,7 @@ function PracticeGame({
             testID="practice-back"
           />
         </View>
+        <PushPrompt reason="practice" />
       </Screen>
     );
   }

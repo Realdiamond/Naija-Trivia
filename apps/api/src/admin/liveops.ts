@@ -9,6 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { DEFAULT_CONFIG, KILL_SWITCHES, TUNABLE, tunable, type ConfigKey } from '@sheyyousabi/game-rules';
 import {
+  AdminAppVersionsUpdate,
   AdminBannerUpdate,
   AdminConfigChange,
   AdminConfigPlatformChange,
@@ -22,11 +23,12 @@ import {
   type AdminBannerResponse,
   type AdminFlag,
   type AdminFlagsResponse,
+  type AppVersionsByStore,
 } from '@sheyyousabi/shared-types';
 import type { AppDeps } from '../app';
 import { withTransaction, type PoolClient } from '../db';
 import { ApiError, conflict, notFound, parse } from '../errors';
-import { BANNER_KEY, platformKey, platformValue, tunedValue } from '../liveops/store';
+import { APP_VERSIONS_KEY, BANNER_KEY, platformKey, platformValue, tunedValue } from '../liveops/store';
 import { raiseStaffAlert } from './alerts';
 import { writeAudit } from './audit';
 import { requireAdmin, type AdminDeps } from './context';
@@ -164,6 +166,51 @@ export function adminLiveOpsRoutes(app: FastifyInstance, deps: AppDeps, ctx: Adm
     });
     liveops.forget();
     return banner();
+  });
+
+  // ----- App versions (the owner's ask of 7 Nov 2026) -----
+
+  /** The newest version on each store, and the oldest that still works. */
+  app.get('/admin/app-versions', async (request): Promise<AppVersionsByStore> => {
+    await requireAdmin(request, ctx, 'liveops.flags');
+    return liveops.appVersions();
+  });
+
+  /** Set after a store has approved a release: older apps offer the update, or ask for it first. */
+  app.post('/admin/app-versions', async (request): Promise<AppVersionsByStore> => {
+    const admin = await requireAdmin(request, ctx, 'liveops.flags');
+    const body = parse(AdminAppVersionsUpdate, request.body);
+    const value: AppVersionsByStore = { android: body.android, ios: body.ios };
+    const at = new Date(clock.now());
+    await withTransaction(pool, async (client) => {
+      const before = await client.query<{ value: unknown }>(
+        'SELECT value FROM app_config WHERE key = $1 FOR UPDATE',
+        [APP_VERSIONS_KEY],
+      );
+      const old = before.rows[0]?.value ?? null;
+      await client.query(
+        `INSERT INTO app_config (key, value, updated_by, updated_at) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (key) DO UPDATE SET value = $2, updated_by = $3, updated_at = $4`,
+        [APP_VERSIONS_KEY, JSON.stringify(value), admin.id, at],
+      );
+      await client.query(
+        `INSERT INTO config_history (key, old_value, new_value, changed_by, reason, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [APP_VERSIONS_KEY, JSON.stringify(old), JSON.stringify(value), admin.id, body.reason, at],
+      );
+      await writeAudit(client, {
+        actor: admin.id,
+        action: 'set_app_versions',
+        entity: 'config',
+        entityId: APP_VERSIONS_KEY,
+        reason: body.reason,
+        before: old,
+        after: value,
+        ip: request.ip,
+      });
+    });
+    liveops.forget();
+    return liveops.appVersions();
   });
 
   // ----- Game and economy values (step 2.7g) -----

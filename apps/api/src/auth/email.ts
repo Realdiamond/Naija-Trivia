@@ -21,6 +21,18 @@ export interface EmailSender {
 
 type Fetch = typeof fetch;
 
+/**
+ * The top of our emails: the game's icon and name (the owner's ask of 7 Nov 2026). The icon is
+ * the website's own, so it is always there; mail apps that hide pictures still show the name.
+ */
+export function emailHeader(webUrl: string): string {
+  const icon = `${webUrl.replace(/\/+$/, '')}/icons/icon-192.png`;
+  return `<tr><td style="padding-bottom:16px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="padding-right:12px;vertical-align:middle"><img src="${icon}" width="44" height="44" alt="" style="display:block;border:0;border-radius:10px"></td>
+<td style="font-size:22px;font-weight:bold;color:#008751;vertical-align:middle">Shey You Sabi?</td>
+</tr></table></td></tr>`;
+}
+
 export class ResendEmail implements EmailSender {
   constructor(private readonly options: { apiKey: string; from: string; fetch?: Fetch }) {}
 

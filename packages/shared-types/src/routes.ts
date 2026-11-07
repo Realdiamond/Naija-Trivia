@@ -12,6 +12,9 @@ export const routes = {
   authOtpVerify: () => `${API_PREFIX}/auth/otp/verify`,
   authEmailSend: () => `${API_PREFIX}/auth/email/send`,
   authEmailVerify: () => `${API_PREFIX}/auth/email/verify`,
+  /** The Android shop's one-time link to the website, and the website using it. */
+  authHandoff: () => `${API_PREFIX}/auth/handoff`,
+  authHandoffRedeem: () => `${API_PREFIX}/auth/handoff/redeem`,
   authGoogle: () => `${API_PREFIX}/auth/google`,
   authApple: () => `${API_PREFIX}/auth/apple`,
   me: () => `${API_PREFIX}/me`,
@@ -41,6 +44,7 @@ export const routes = {
   friendDecline: (userId: string) => `${API_PREFIX}/friends/requests/${encodeURIComponent(userId)}/decline`,
   blocks: () => `${API_PREFIX}/blocks`,
   block: (userId: string) => `${API_PREFIX}/blocks/${encodeURIComponent(userId)}`,
+  playerReports: (userId: string) => `${API_PREFIX}/players/${encodeURIComponent(userId)}/reports`,
   discovery: () => `${API_PREFIX}/discovery/prefixes`,
   ping: () => `${API_PREFIX}/ping`,
   pong: (pingId: string) => `${API_PREFIX}/ping/${encodeURIComponent(pingId)}`,
@@ -91,6 +95,9 @@ export const routes = {
   /** Flags, kill switches and the status banner for this player (step 2.7c). */
   config: () => `${API_PREFIX}/config`,
   shopEvents: () => `${API_PREFIX}/shop/events`,
+  /** Website payments through Paystack (7 Nov 2026). */
+  paystackCheckout: () => `${API_PREFIX}/shop/paystack/checkout`,
+  paystackVerify: (reference: string) => `${API_PREFIX}/shop/paystack/${encodeURIComponent(reference)}`,
   /** Packs and Practice (step 2.8f). */
   packs: () => `${API_PREFIX}/packs`,
   packUnlock: (id: string) => `${API_PREFIX}/packs/${encodeURIComponent(id)}/unlock`,
@@ -107,6 +114,12 @@ export const routes = {
   /** Share pictures for WhatsApp Status (PNG, 1080×1920), for the players in it only. */
   shareDuelCard: (duelId: string) => `${API_PREFIX}/share/duels/${encodeURIComponent(duelId)}/card.png`,
   shareDailyCard: (dailyId: number) => `${API_PREFIX}/share/daily/${dailyId}/card.png`,
+  /** The question robot's only routes: it reads the bank and adds drafts, nothing else. */
+  robot: {
+    categories: () => '/robot/bank/categories',
+    texts: (category: string) => `/robot/bank/categories/${encodeURIComponent(category)}/questions`,
+    questions: () => '/robot/bank/questions',
+  },
   admin: {
     authGoogle: () => '/admin/auth/google',
     authDev: () => '/admin/auth/dev',
@@ -148,6 +161,18 @@ export const routes = {
     integrity: (status?: string) =>
       `/admin/integrity${status ? `?status=${encodeURIComponent(status)}` : ''}`,
     integrityReview: (id: number) => `/admin/integrity/${id}`,
+    /** Players' reports on other players, a player at a time (doc 10 §1). */
+    playerReports: (status?: string) =>
+      `/admin/player-reports${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+    playerReportsReview: (userId: string) => `/admin/player-reports/${encodeURIComponent(userId)}`,
+    /** Every category, to add, rename and switch on or off. */
+    categories: () => '/admin/categories',
+    /** The store versions the apps compare themselves with. */
+    appVersions: () => '/admin/app-versions',
+    /** The question robot's keys (owners). */
+    robotKeys: () => '/admin/robot-keys',
+    robotKeyRevoke: (id: string) => `/admin/robot-keys/${encodeURIComponent(id)}/revoke`,
+    category: (id: string) => `/admin/categories/${encodeURIComponent(id)}`,
     /** LiveOps: flags, kill switches and the status banner (step 2.7c). */
     /** The Daily scheduler (step 2.7f). */
     dailyCalendar: () => '/admin/daily',

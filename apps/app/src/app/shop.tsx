@@ -1,22 +1,37 @@
 /**
- * The shop (mockup 25, build plan step 2.4d): a short ad for 25 coins, and the coin packs from
- * Google Play through RevenueCat. The store shows the price the player pays; the coins arrive
- * when RevenueCat tells our server, so the wallet is looked at again for a few seconds after.
- * The starter pack, gems and the Sabi Pass come with v1.1; on the web, buying comes with Paystack.
- * Opening the shop and tapping buy tell the staff (step 2.9b). Staff can close the shop for a
- * while (a kill switch, step 2.7c).
+ * The shop (mockup 25, build plan step 2.4d): a short ad for 25 coins, and the coin packs. In
+ * the Android app they come from Google Play through RevenueCat: the store shows the price the
+ * player pays, and the coins arrive when RevenueCat tells our server, so the wallet is looked at
+ * again for a few seconds after. On the website and the iPhone web app they come through Paystack
+ * (the owner's ask of 7 Nov 2026): for an account (not a guest), Paystack's checkout opens as a
+ * pop-up over the shop (its own page when the pop-up can't load), and afterwards the server asks
+ * Paystack whether it was paid before any coins are added.
+ * The starter pack, gems and the Sabi Pass come with v1.1. Opening the shop and tapping buy tell
+ * the staff (step 2.9b). Staff can close the shop for a while (a kill switch, step 2.7c).
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { routes, type CoinPackView, type ShopResponse } from '@sheyyousabi/shared-types';
+import {
+  routes,
+  type CoinPackView,
+  type PaystackCheckoutRequest,
+  type PaystackCheckoutResponse,
+  type PaystackVerifyResponse,
+  type ShopResponse,
+  type WebHandoffResponse,
+} from '@sheyyousabi/shared-types';
+import * as WebBrowser from 'expo-web-browser';
 import { trackEvent } from '../analytics';
-import { api, errorMessage } from '../api';
+import { api, ApiError, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { PLATFORM } from '../config';
 import { useWallet, walletKeys } from '../features/economy/api';
+import { BackOutSheet } from '../features/economy/BackOutSheet';
 import { WatchAdCard } from '../features/economy/WatchAdCard';
+import { payInPopup } from '../features/economy/paystackPopup';
+import { WebCheckoutSheet, type WebCheckoutAsk } from '../features/economy/WebCheckoutSheet';
 import { useFlag } from '../features/liveops/config';
 import { useT } from '../i18n';
 import { buy, startStore, storeAvailable, storePrices } from '../purchases';
@@ -30,6 +45,12 @@ import { colors, fonts, radius } from '../ui/theme';
 /** The payment journey for staff alerts; never in the way of buying. */
 const tellStaff = (kind: 'opened' | 'started', sku?: string) =>
   void api.post(routes.shopEvents(), { kind, ...(sku ? { sku } : {}) }).catch(() => undefined);
+
+/** Our Paystack references, as the server makes them. */
+const REFERENCE = /^sys_[0-9a-f]{24}$/;
+/** After Paystack's page: ask again for a bank transfer still on its way. */
+const RECHECK_MS = [3000, 6000, 12000, 20000];
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function Shop() {
   const t = useT();
@@ -47,6 +68,106 @@ export default function Shop() {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [buying, setBuying] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // A purchase they backed out of (or that failed): ask why, once.
+  const [backedOut, setBackedOut] = useState<{ sku: string; failed: boolean } | null>(null);
+  // The website: sign in first, or an email for Paystack's receipt.
+  const [ask, setAsk] = useState<WebCheckoutAsk>(null);
+  const [askError, setAskError] = useState<string | null>(null);
+  const paystackOn = PLATFORM === 'web' && shop.data?.paystack === true;
+  // The Android app pays on the website (the owner's ask of 7 Nov 2026), unless Google Play's
+  // own products are set up, or staff switch it off in LiveOps (shop.web_checkout).
+  const webCheckoutOn = useFlag('shop.web_checkout');
+  const webCheckout =
+    PLATFORM === 'android' &&
+    webCheckoutOn &&
+    shop.data?.paystack === true &&
+    Object.keys(prices).length === 0;
+
+  const live = useRef(true);
+  useEffect(
+    () => () => {
+      live.current = false;
+    },
+    [],
+  );
+  /**
+   * After Paystack's pop-up or page: did it pay? The server asks Paystack itself, a few times for
+   * a bank transfer still on its way. `closed`: they shut Paystack, so a no needs no apology.
+   */
+  const checkPayment = useCallback(
+    async (reference: string, closed: boolean) => {
+      setNote(t('shop.checking'));
+      for (let i = 0; i <= RECHECK_MS.length && live.current; i++) {
+        try {
+          const res = await api.get<PaystackVerifyResponse>(routes.paystackVerify(reference));
+          if (!live.current) return;
+          if (res.outcome === 'paid') {
+            setNote(t('shop.paid', { coins: res.coins.toLocaleString('en-NG') }));
+            void queryClient.invalidateQueries({ queryKey: walletKeys.all });
+            return;
+          }
+          if (res.outcome === 'failed') {
+            setNote(closed ? null : t('shop.failed'));
+            if (res.sku) setBackedOut({ sku: res.sku, failed: !closed });
+            if (!closed) trackEvent('purchase_failed', { sku: res.sku ?? '', error: 'failed' });
+            return;
+          }
+        } catch (e) {
+          // Not theirs, or not ours: nothing to say. A blip: ask again below.
+          if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) {
+            if (live.current) setNote(null);
+            return;
+          }
+        }
+        if (i < RECHECK_MS.length) await wait(RECHECK_MS[i]!);
+      }
+      if (live.current) setNote(t('shop.stillChecking'));
+    },
+    [queryClient, t],
+  );
+
+  // Back from Paystack's page (/shop?reference=…), when the pop-up couldn't load. Or opened from
+  // the Android shop (/shop?handoff=…&sku=…): signed in as the app's account, then that pack.
+  const {
+    reference,
+    cancelled,
+    handoff,
+    sku: wantedSku,
+  } = useLocalSearchParams<{
+    reference?: string;
+    cancelled?: string;
+    handoff?: string;
+    sku?: string;
+  }>();
+  const handedOff = useRef(false);
+  const packToBuy = useRef<string | null>(null);
+  useEffect(() => {
+    // After the browser's own session check, so it can't sign out the account handed over.
+    if (PLATFORM !== 'web' || !handoff || handedOff.current || status === 'loading') return;
+    handedOff.current = true;
+    window.history.replaceState(null, '', '/shop');
+    void (async () => {
+      try {
+        const session = await api.redeemHandoff(handoff);
+        if (!live.current) return;
+        // Whose coins these will be, in case this browser had someone else signed in.
+        setNote(t('shop.buyingFor', { name: session.user.username ?? t('shop.yourAccount') }));
+        packToBuy.current = wantedSku ?? null;
+      } catch {
+        // Expired or used: sign in by hand, then back to the shop.
+        router.replace('/sign-in?then=shop');
+      }
+    })();
+  }, [handoff, wantedSku, status, t]);
+  const checked = useRef<string | null>(null);
+  useEffect(() => {
+    if (PLATFORM !== 'web' || status !== 'account' || !reference || !REFERENCE.test(reference)) return;
+    if (checked.current === reference) return;
+    checked.current = reference;
+    // A reload shouldn't ask again.
+    window.history.replaceState(null, '', '/shop');
+    void checkPayment(reference, cancelled === '1');
+  }, [reference, cancelled, status, checkPayment]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -68,9 +189,81 @@ export default function Shop() {
     };
   }, [userId, skus]);
 
-  if (status === 'signed_out') return <Redirect href="/welcome" />;
+  // Opened from the Android shop: signing in from the link, not off to Welcome.
+  if (status === 'signed_out' && !handoff) return <Redirect href="/welcome" />;
+
+  /** The website: Paystack's pop-up over the shop, or a question first (sign in, or an email). */
+  const payOnWeb = async (sku: string, email?: string) => {
+    setBuying(sku);
+    setAskError(null);
+    const body: PaystackCheckoutRequest = { sku, ...(email ? { email } : {}) };
+    try {
+      const res = await api.post<PaystackCheckoutResponse>(routes.paystackCheckout(), body);
+      setAsk(null);
+      const outcome = await payInPopup(res.access_code);
+      if (outcome === 'unavailable') {
+        // No pop-up (blocked or offline): Paystack's own page, which comes back to the shop.
+        window.location.assign(res.authorization_url);
+        return;
+      }
+      setBuying(null);
+      await checkPayment(res.reference, outcome === 'closed');
+    } catch (e) {
+      setBuying(null);
+      if (e instanceof ApiError && e.status === 403) {
+        setAsk({ kind: 'sign-in' });
+      } else if (e instanceof ApiError && e.status === 400 && !email) {
+        setAsk({ kind: 'email', sku });
+      } else if (email) {
+        setAskError(errorMessage(e, t('error.network')));
+      } else {
+        trackEvent('purchase_failed', { sku, error: 'checkout' });
+        setNote(`${t('shop.failed')} ${errorMessage(e, t('error.network'))}`);
+      }
+    }
+  };
+
+  /** Android: the website's shop in a browser tab over the app, signed in as this account. */
+  const payOnWebsite = async (pack: CoinPackView) => {
+    setBuying(pack.sku);
+    try {
+      const { url } = await api.post<WebHandoffResponse>(routes.authHandoff());
+      await WebBrowser.openBrowserAsync(`${url}&sku=${encodeURIComponent(pack.sku)}`);
+      // Back in the app: the coins come once Paystack tells the server it's paid.
+      setNote(t('shop.backFromWebsite'));
+      for (const ms of [0, 2000, 6000, 15000]) {
+        setTimeout(() => void queryClient.invalidateQueries({ queryKey: walletKeys.all }), ms);
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) setAsk({ kind: 'sign-in' });
+      else setNote(`${t('shop.failed')} ${errorMessage(e, t('error.network'))}`);
+    } finally {
+      setBuying(null);
+    }
+  };
 
   const purchase = async (pack: CoinPackView) => {
+    setNote(null);
+    if (webCheckout) {
+      trackEvent('purchase_started', { sku: pack.sku, price_ngn: pack.price_ngn });
+      tellStaff('started', pack.sku);
+      if (status === 'guest') {
+        setAsk({ kind: 'sign-in' });
+        return;
+      }
+      await payOnWebsite(pack);
+      return;
+    }
+    if (paystackOn) {
+      trackEvent('purchase_started', { sku: pack.sku, price_ngn: pack.price_ngn });
+      tellStaff('started', pack.sku);
+      if (status === 'guest') {
+        setAsk({ kind: 'sign-in' });
+        return;
+      }
+      await payOnWeb(pack.sku);
+      return;
+    }
     setBuying(pack.sku);
     setNote(null);
     trackEvent('purchase_started', { sku: pack.sku, price_ngn: pack.price_ngn });
@@ -85,15 +278,20 @@ export default function Shop() {
     } else if (outcome === 'failed' || outcome === 'unavailable') {
       trackEvent('purchase_failed', { sku: pack.sku, error: outcome });
       setNote(t('shop.failed'));
+      setBackedOut({ sku: pack.sku, failed: true });
+    } else if (outcome === 'cancelled') {
+      setBackedOut({ sku: pack.sku, failed: false });
     }
   };
 
-  const canBuy = storeAvailable && Object.keys(prices).length > 0;
-  // The pack with the most extra coins for the money, marked so people needn't work it out.
-  const best = shop.data?.packs.reduce<CoinPackView | null>(
-    (top, p) => (p.bonus_pct > 0 && (!top || p.bonus_pct > top.bonus_pct) ? p : top),
-    null,
-  )?.sku;
+  // Opened from the Android shop with a pack: open Paystack for it once the shop is ready.
+  if (packToBuy.current && paystackOn && status === 'account' && buying === null) {
+    const pack = shop.data?.packs.find((p) => p.sku === packToBuy.current);
+    packToBuy.current = null;
+    if (pack) setTimeout(() => void purchase(pack), 0);
+  }
+
+  const canBuy = paystackOn || webCheckout || (storeAvailable && Object.keys(prices).length > 0);
 
   return (
     <Screen back backTo="/coins" contentStyle={styles.content}>
@@ -137,39 +335,54 @@ export default function Shop() {
       ) : null}
       <View style={styles.grid}>
         {shopOn && shop.isPending
-          ? [0, 1, 2, 3].map((i) => (
+          ? [0, 1, 2, 3, 4, 5].map((i) => (
               <Skeleton key={i} style={styles.packSkeleton} label={i === 0 ? t('shop.loading') : undefined} />
             ))
           : null}
-        {shop.data?.packs.map((pack) => (
+        {shop.data?.packs.map((pack, index) => (
           <Pressable
             key={pack.sku}
             accessibilityRole="button"
+            accessibilityLabel={`${pack.coins.toLocaleString('en-NG')} ${t('shop.coinsWord')}, ${prices[pack.sku] ?? `₦${pack.price_ngn.toLocaleString('en-NG')}`}`}
             accessibilityState={{ disabled: !canBuy, busy: buying === pack.sku }}
             disabled={!canBuy || buying !== null}
             onPress={() => void purchase(pack)}
             style={({ pressed }) => [
               styles.pack,
-              pack.sku === best && styles.packBest,
+              pack.tag === 'popular' && styles.packPopular,
+              pack.tag === 'best' && styles.packBest,
               !canBuy && styles.unavailable,
               pressed && styles.pressed,
               buying === pack.sku && styles.busy,
             ]}
             testID={`pack-${pack.sku}`}
           >
-            {pack.sku === best ? (
-              <Text variant="label" color={colors.primaryInk} testID="best-value">
-                {t('shop.bestValue')}
-              </Text>
-            ) : null}
-            <View style={styles.amountRow}>
-              <Icon name="coin" size={22} color={colors.accentInk} />
-              <Text style={styles.amount}>{pack.coins.toLocaleString('en-NG')}</Text>
+            {/* The same space on every card, so the coins line up across the grid. */}
+            <View style={styles.badgeRow}>
+              {pack.tag ? (
+                <View style={[styles.badge, pack.tag === 'best' ? styles.badgeBest : styles.badgePopular]}>
+                  <Text
+                    variant="caption"
+                    color={pack.tag === 'best' ? colors.white : colors.primaryInk}
+                    style={styles.badgeText}
+                    testID={pack.tag === 'best' ? 'best-value' : 'most-popular'}
+                  >
+                    {pack.tag === 'best' ? t('shop.bestValue') : t('shop.popular')}
+                  </Text>
+                </View>
+              ) : null}
             </View>
+            <CoinStack count={Math.min(3, Math.floor(index / 2) + 1)} />
+            <Text style={styles.amount}>{pack.coins.toLocaleString('en-NG')}</Text>
+            <Text variant="caption">{t('shop.coinsWord')}</Text>
             <Text variant="label" color={colors.correctInk} style={styles.extra}>
               {pack.bonus_pct > 0 ? t('shop.extra', { pct: pack.bonus_pct }) : ' '}
             </Text>
-            <Text variant="heading">{prices[pack.sku] ?? `₦${pack.price_ngn.toLocaleString('en-NG')}`}</Text>
+            <View style={[styles.price, !canBuy && styles.priceOff]}>
+              <Text variant="label" color={canBuy ? colors.white : colors.inkSoft}>
+                {prices[pack.sku] ?? `₦${pack.price_ngn.toLocaleString('en-NG')}`}
+              </Text>
+            </View>
             {/* Can't be bought yet (the web, or before the store answers): it says so on the pack. */}
             {!canBuy ? <Text variant="caption">{t('shop.packSoon')}</Text> : null}
           </Pressable>
@@ -183,6 +396,13 @@ export default function Shop() {
         <Text variant="bodySoft" testID="shop-soon">
           {PLATFORM === 'web' ? t('shop.soonWeb') : t('shop.soonApp')}
         </Text>
+      ) : shopOn && (paystackOn || webCheckout) ? (
+        <View style={styles.secure} testID="shop-paystack">
+          <Icon name="shield" size={16} color={colors.inkSoft} />
+          <Text variant="caption" style={styles.grow}>
+            {webCheckout ? t('shop.webCheckout') : t('shop.paystack')}
+          </Text>
+        </View>
       ) : null}
       {/* Below the packs, so it never pushes them down as it loads. */}
       <WatchAdCard placement="shop" />
@@ -194,7 +414,40 @@ export default function Shop() {
         onPress={() => router.push('/help')}
         testID="shop-help"
       />
+      <BackOutSheet
+        sku={backedOut?.sku ?? null}
+        failed={backedOut?.failed ?? false}
+        onClose={() => setBackedOut(null)}
+      />
+      <WebCheckoutSheet
+        ask={ask}
+        busy={buying !== null}
+        error={askError}
+        onSignIn={() => {
+          setAsk(null);
+          // In place of the shop, which sign-in brings back afresh.
+          router.replace('/sign-in?then=shop');
+        }}
+        onEmail={(sku, email) => void payOnWeb(sku, email)}
+        onClose={() => {
+          setAsk(null);
+          setAskError(null);
+        }}
+      />
     </Screen>
+  );
+}
+
+/** One to three coins, more for the bigger packs, so the value shows at a glance. */
+function CoinStack({ count }: { count: number }) {
+  return (
+    <View style={styles.stack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={[styles.coin, i > 0 && styles.coinOverlap]}>
+          <Icon name="coin" size={22} color={colors.accentInk} />
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -216,21 +469,50 @@ const styles = StyleSheet.create({
   pack: {
     flexBasis: '45%',
     flexGrow: 1,
-    gap: 4,
-    padding: 16,
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 14,
     borderRadius: radius.card,
     borderWidth: 2,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   balanceSkeleton: { width: 96, height: 36, borderRadius: radius.pill },
-  packBest: { borderColor: colors.primary },
-  unavailable: { opacity: 0.6 },
-  packSkeleton: { flexBasis: '45%', flexGrow: 1, height: 118, borderRadius: radius.card },
+  packPopular: { borderColor: colors.primary },
+  packBest: { borderColor: colors.accentInk, backgroundColor: colors.accentTint },
+  unavailable: { opacity: 0.7 },
+  packSkeleton: { flexBasis: '45%', flexGrow: 1, height: 196, borderRadius: radius.card },
   failed: { gap: 12 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  amount: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: colors.ink },
-  extra: { minHeight: 20 },
+  badgeRow: { minHeight: 24, alignItems: 'center', justifyContent: 'center' },
+  badge: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: radius.pill },
+  badgePopular: { backgroundColor: colors.primaryTint },
+  badgeBest: { backgroundColor: colors.accentInk },
+  badgeText: { fontFamily: fonts.heavy },
+  stack: { flexDirection: 'row', justifyContent: 'center', marginVertical: 4 },
+  coin: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentTint,
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
+  coinOverlap: { marginLeft: -12 },
+  amount: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: colors.ink },
+  extra: { minHeight: 20, marginBottom: 6 },
+  price: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: radius.button,
+    backgroundColor: colors.primary,
+  },
+  priceOff: { backgroundColor: colors.border },
+  secure: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pressed: { opacity: 0.85 },
   busy: { opacity: 0.6 },
 });
