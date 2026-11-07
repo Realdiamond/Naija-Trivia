@@ -364,3 +364,72 @@ test('an editor makes a coins pack and chooses its questions', async ({ page }) 
   await page.goto('/packs');
   await expect(page.getByTestId(`pack-e2e-pack-${n}`)).toContainText('400 coins');
 });
+
+test('the import gives a blank template, refuses a misspelt column, and shows every row before saving', async ({
+  page,
+}) => {
+  const email = `e2e-import-${randomInt(1e9)}@sheyyousabi.app`;
+  addStaff(email, 'editor');
+  await signIn(page, email);
+  await page.goto('/import');
+
+  // The template is our header row and nothing else.
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('import-template').click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('sheyyousabi-questions-template.csv');
+  const template = await (await download.createReadStream()).toArray();
+  const header = Buffer.concat(template).toString('utf8').trim();
+  expect(header).toBe(
+    'id,category,subcategory,type,difficulty,question,option_a,option_b,option_c,option_d,correct_option,fact,family_safe,valid_until,region_tag,status,source_url,source_title,added_on,review_status,reviewer,review_notes',
+  );
+  await page.getByTestId('import-columns').click();
+  await expect(page.getByTestId('import-guide')).toContainText('correct_option');
+
+  // "qustion" for "question": refused at once, with what it meant.
+  const n = randomInt(1e9);
+  const row = (ref: string, question: string, answer = 'b', review = '') =>
+    `${ref},food,,mcq4,2,${question},Egusi,Ogbono,Afang,Banga,${answer},Ogbono draws like okra.,true,,ALL,draft,https://example.com/ogbono,,,${review},,`;
+  await page.getByTestId('import-file').setInputFiles({
+    name: 'typo.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      [header.replace('question', 'qustion'), row(`PRV-${n}-1`, 'Which soup draws?')].join('\n'),
+    ),
+  });
+  await expect(page.getByTestId('import-header-problems')).toContainText(
+    '"qustion" is not a column we take: did you mean "question"?',
+  );
+  await expect(page.getByTestId('import-check')).toBeDisabled();
+
+  // The right names: every row shown as it will arrive, nothing saved yet.
+  await page.getByTestId('import-file').setInputFiles({
+    name: 'food.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      [
+        header,
+        row(`PRV-${n}-1`, `Which soup draws in preview ${n}?`),
+        row(`PRV-${n}-2`, `Which soup is rejected in preview ${n}?`, 'a', 'rejected'),
+        row(`PRV-${n}-3`, `Which soup has no answer in preview ${n}?`, 'z'),
+      ].join('\n'),
+    ),
+  });
+  await expect(page.getByTestId('import-header-problems')).toHaveCount(0);
+  await page.getByTestId('import-check').click();
+  await expect(page.getByTestId('import-result')).toContainText('Would add 1: 1 in review');
+  const first = page.getByTestId(`preview-PRV-${n}-1`);
+  await expect(first).toContainText(`Which soup draws in preview ${n}?`);
+  await expect(first.locator('li.right')).toHaveText('✓ Ogbono');
+  await expect(page.getByTestId(`preview-outcome-PRV-${n}-1`)).toHaveText('In review');
+  await expect(page.getByTestId(`preview-outcome-PRV-${n}-2`)).toHaveText('Skipped');
+  await expect(page.getByTestId(`preview-PRV-${n}-3`)).toContainText('Mark which option is right.');
+  await page.getByTestId('preview-show-error').click();
+  await expect(page.getByTestId('import-preview').locator('article')).toHaveCount(1);
+
+  await page.getByTestId('import-run').click();
+  await expect(page.getByTestId('import-result')).toContainText('Added 1: 1 in review');
+  await page.goto('/questions?status=in_review');
+  await expect(page.getByText(`Which soup draws in preview ${n}?`)).toBeVisible();
+});

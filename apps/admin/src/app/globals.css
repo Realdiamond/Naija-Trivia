@@ -654,6 +654,52 @@ table {
   text-decoration: none;
   white-space: nowrap;
 }
+.cat-chips button {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.cat-chips button[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+/* The import's preview (7 Nov 2026): the right option marked, rows left out in red. */
+.preview-options {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 14px;
+}
+.preview-options li {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.preview-options li.right {
+  border-color: var(--primary);
+  background: #e6f4ec;
+  font-weight: 800;
+}
+.qcard.preview-error {
+  border-color: var(--wrong);
+}
+.qcard.preview-skip {
+  opacity: 0.8;
+}
+.qcard a {
+  overflow-wrap: anywhere;
+}
 .cat-chips a[aria-current='page'] {
   background: var(--primary);
   border-color: var(--primary);
