@@ -5,7 +5,12 @@
  * 2.7s). Every change needs a reason; apps pick it up within a minute.
  */
 import { useActionState, useState } from 'react';
-import type { AdminConfigValue, AdminFlag, StatusBanner } from '@sheyyousabi/shared-types';
+import type {
+  AdminConfigValue,
+  AdminFlag,
+  StatusBanner,
+  AppVersionsByStore,
+} from '@sheyyousabi/shared-types';
 import type { CategoryChoice } from '../../../lib/categoryNames';
 import {
   endEvent,
@@ -17,6 +22,7 @@ import {
   savePlatformConfig,
   scheduleEvent,
   type FormState,
+  saveAppVersions,
 } from './actions';
 
 const IDLE: FormState = { done: null, error: null };
@@ -80,6 +86,41 @@ export function FlagForm({ flag }: { flag: AdminFlag }) {
         Save
       </button>
       <Outcome state={state} testId={`flag-${id}`} />
+    </form>
+  );
+}
+
+/** The newest version on each store, and the oldest that still works (empty: not set). */
+export function AppVersionsForm({ versions }: { versions: AppVersionsByStore }) {
+  const [state, action, pending] = useActionState(saveAppVersions, IDLE);
+  const field = (name: string, label: string, value: string | null) => (
+    <label>
+      {label}
+      <input
+        name={name}
+        defaultValue={value ?? ''}
+        pattern="\d+(\.\d+){0,3}"
+        placeholder="e.g. 0.2.0"
+        data-testid={`versions-${name}`}
+      />
+    </label>
+  );
+  return (
+    <form action={action} className="stack" data-testid="versions-form">
+      <div className="grid2">
+        {field('android_latest', 'Android: newest on Play', versions.android.latest)}
+        {field('android_min', 'Android: oldest that still works', versions.android.min)}
+        {field('ios_latest', 'iPhone: newest on the App Store', versions.ios.latest)}
+        {field('ios_min', 'iPhone: oldest that still works', versions.ios.min)}
+      </div>
+      <label>
+        Reason (goes in the audit log)
+        <input name="reason" required minLength={3} maxLength={300} data-testid="versions-reason" />
+      </label>
+      <button className="primary" type="submit" disabled={pending} data-testid="versions-save">
+        Save versions
+      </button>
+      <Outcome state={state} testId="versions" />
     </form>
   );
 }

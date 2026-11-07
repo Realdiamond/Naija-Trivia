@@ -48,6 +48,41 @@ export const HomeBanner = z.object({
 export type HomeBanner = z.infer<typeof HomeBanner>;
 
 /** `GET /v1/config`: the flags as they apply to this player, and the banner. Looked at again every `refresh_s`. */
+const AppVersion = z.string().regex(/^\d+(\.\d+){0,3}$/, 'a version like 1.2.0');
+
+/**
+ * The app's versions on one store (the owner's ask of 7 Nov 2026): the newest players can get,
+ * and the oldest that still works. An older app offers the update, or asks for it before play.
+ */
+export const AppVersions = z
+  .object({ latest: AppVersion.nullable(), min: AppVersion.nullable() })
+  .refine((v) => !v.latest || !v.min || compareVersionStrings(v.min, v.latest) <= 0, {
+    message: 'The oldest allowed version must not be newer than the latest',
+    path: ['min'],
+  });
+export type AppVersions = z.infer<typeof AppVersions>;
+
+export const AppVersionsByStore = z.object({ android: AppVersions, ios: AppVersions });
+export type AppVersionsByStore = z.infer<typeof AppVersionsByStore>;
+
+export const AdminAppVersionsUpdate = z.object({
+  android: AppVersions,
+  ios: AppVersions,
+  reason: z.string().trim().min(3).max(500),
+});
+export type AdminAppVersionsUpdate = z.infer<typeof AdminAppVersionsUpdate>;
+
+/** 1.10.0 is after 1.9.2; a missing part counts as 0. */
+export function compareVersionStrings(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
 export const ClientConfig = z.object({
   flags: z.record(z.string(), z.boolean()),
   banner: StatusBanner.nullable(),
@@ -57,6 +92,8 @@ export const ClientConfig = z.object({
   values: z.record(z.string(), z.number()),
   /** Running experiments this player is in: experiment key → their variant (step 2.7s). */
   experiments: z.record(z.string(), z.string()),
+  /** The caller's store versions (Android or iPhone apps); null on the web, which is always new. */
+  app_version: AppVersions.nullable(),
   refresh_s: z.number().int(),
 });
 export type ClientConfig = z.infer<typeof ClientConfig>;

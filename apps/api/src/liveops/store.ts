@@ -24,13 +24,25 @@ import {
   type GameConfig,
   type XpBoost,
 } from '@sheyyousabi/game-rules';
-import { ErrorCode, StatusBanner, type ClientConfig, type HomeBanner } from '@sheyyousabi/shared-types';
+import {
+  ErrorCode,
+  StatusBanner,
+  type ClientConfig,
+  type HomeBanner,
+  AppVersionsByStore,
+} from '@sheyyousabi/shared-types';
 import type { Pool } from '../db';
 import { ApiError } from '../errors';
 
 const CACHE_MS = 10_000;
 export const CONFIG_REFRESH_S = 45;
 export const BANNER_KEY = 'status_banner';
+/** The store versions the apps compare themselves with (console: LiveOps → App versions). */
+export const APP_VERSIONS_KEY = 'app_versions';
+export const NO_VERSIONS: AppVersionsByStore = {
+  android: { latest: null, min: null },
+  ios: { latest: null, min: null },
+};
 
 interface EventRow {
   id: string;
@@ -50,6 +62,7 @@ interface Snapshot {
   at: number;
   flags: Map<string, Flag>;
   banner: StatusBanner | null;
+  appVersions: AppVersionsByStore;
   /** The defaults with staff's changes on top (step 2.7g). */
   values: GameConfig;
   /** The same with each platform's own values on top (step 2.7t). */
@@ -130,8 +143,10 @@ export class LiveOpsStore {
     const values: Record<string, number> = { ...DEFAULT_CONFIG };
     const own: Record<FlagPlatform, Record<string, number>> = { android: {}, ios: {}, web: {} };
     let banner: unknown = null;
+    let versions: unknown = null;
     for (const row of config.rows) {
       if (row.key === BANNER_KEY) banner = row.value;
+      if (row.key === APP_VERSIONS_KEY) versions = row.value;
       const tuned = tunedValue(row.key, row.value);
       if (tuned !== null) values[row.key] = tuned;
       const apart = platformValue(row.key);
@@ -139,10 +154,12 @@ export class LiveOpsStore {
       if (apart && value !== null) own[apart.platform][apart.key] = value;
     }
     const shown = StatusBanner.safeParse(banner);
+    const appVersions = AppVersionsByStore.safeParse(versions);
     this.snapshot = {
       at: now,
       flags: new Map(flags.rows.map((f) => [f.key, f])),
       banner: shown.success ? shown.data : null,
+      appVersions: appVersions.success ? appVersions.data : NO_VERSIONS,
       values: values as GameConfig,
       byPlatform: {
         android: { ...values, ...own.android } as GameConfig,
@@ -193,8 +210,15 @@ export class LiveOpsStore {
       home: this.home(snap, who),
       values,
       experiments,
+      app_version:
+        who.platform === 'android' || who.platform === 'ios' ? snap.appVersions[who.platform] : null,
       refresh_s: CONFIG_REFRESH_S,
     };
+  }
+
+  /** The store versions as staff set them, for the console. */
+  async appVersions(): Promise<AppVersionsByStore> {
+    return (await this.current()).appVersions;
   }
 
   /** A player's variant in a running experiment, for the server's own code; null when not in it. */

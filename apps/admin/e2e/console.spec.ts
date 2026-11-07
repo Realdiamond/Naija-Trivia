@@ -282,6 +282,20 @@ test('an on-call engineer switches party rooms off and back on, and puts up a ba
   await page.getByTestId('flag-party-enabled-reason').fill('E2E: fixed');
   await page.getByTestId('flag-party-enabled-save').click();
   await expect(page.getByTestId('flag-state-party-enabled')).toHaveText('On for everyone');
+
+  // A new version is on Play: older Android apps offer the update.
+  await page.getByTestId('versions-android_latest').fill('9.9.0');
+  await page.getByTestId('versions-reason').fill('E2E: new release');
+  await page.getByTestId('versions-save').click();
+  await expect(page.getByTestId('versions-done')).toBeVisible();
+  const android = await request.get(`${API}/v1/config`, {
+    headers: { 'x-platform': 'android', 'x-app-version': '0.2.0' },
+  });
+  expect((await android.json()).app_version).toEqual({ latest: '9.9.0', min: null });
+  await page.getByTestId('versions-android_latest').fill('');
+  await page.getByTestId('versions-reason').fill('E2E: back to none');
+  await page.getByTestId('versions-save').click();
+  await expect(page.getByTestId('versions-done')).toBeVisible();
 });
 
 test('a moderator warns a player and bans them for a week, with reasons', async ({ page, request }) => {
