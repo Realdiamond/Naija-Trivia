@@ -212,7 +212,7 @@ describe('flags and kill switches (step 2.7c)', () => {
     await setFlag(liveops, 'shop.enabled', true);
     expect(
       ((await t.app.inject({ method: 'GET', url: '/v1/shop' })).json() as ShopResponse).packs.length,
-    ).toBe(4);
+    ).toBe(6);
   });
 
   it('rolls a flag out by platform, app version and share of players', async () => {
