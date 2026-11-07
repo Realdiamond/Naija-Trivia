@@ -433,6 +433,7 @@ export const StaffAlertKind = z.enum([
   'payment_started',
   'payment_cancelled',
   'payment_paid',
+  'bank_robot',
 ]);
 export type StaffAlertKind = z.infer<typeof StaffAlertKind>;
 

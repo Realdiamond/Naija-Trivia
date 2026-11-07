@@ -18,11 +18,13 @@ export function registerAuth(app: FastifyInstance, tokens: TokenService): void {
   app.addHook('onRequest', async (request) => {
     const header = request.headers.authorization;
     // Sign-in and refresh happen exactly when the access token has expired, so they ignore it.
-    // The admin API has its own staff sessions (admin/context.ts), and webhooks their own secret.
+    // The admin API has its own staff sessions (admin/context.ts), webhooks their own secret, and
+    // the question robot its key (robot/keys.ts).
     if (
       !header ||
       request.url.startsWith('/v1/auth/') ||
       request.url.startsWith('/admin/') ||
+      request.url.startsWith('/robot/') ||
       request.url.startsWith('/v1/webhooks/')
     )
       return;

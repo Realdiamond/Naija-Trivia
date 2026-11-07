@@ -39,7 +39,8 @@ export type IdPrefix =
   | 'sg'
   | 'sx'
   | 'pk'
-  | 'st';
+  | 'st'
+  | 'rk';
 
 export function newId(prefix: IdPrefix, nowMs?: number): string {
   return `${prefix}_${ulid(nowMs)}`;

@@ -108,6 +108,11 @@ export function BankCard({
         <span className="mono">{ref}</span>
         <span className={`chip${place.live ? ' live' : ''}`}>{place.text}</span>
         <span className="difficulty">Difficulty {item.difficulty}/5</span>
+        {item.by_robot ? (
+          <span className="chip" title="Researched by the question robot" data-testid={`bank-robot-${ref}`}>
+            🤖 Robot
+          </span>
+        ) : null}
         {item.region_tag ? <span className="chip">{item.region_tag}</span> : null}
         {item.valid_until ? <span className="chip">until {watDay(item.valid_until)}</span> : null}
         {decision ? (

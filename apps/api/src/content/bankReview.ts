@@ -49,6 +49,7 @@ interface Stored {
   updated_at: Date | null;
   sent_at: Date | null;
   send_error: string | null;
+  by_robot: boolean;
 }
 
 type Step = 'add' | 'edit' | 'retire' | 'suspend' | 'restore' | QuestionAction;
@@ -192,6 +193,7 @@ function toItem(s: Stored, game: QuestionRow | undefined): AdminBankItem {
     waiting: stepsFor(s, game).length > 0,
     changed_since_review: Boolean(s.decision && s.updated_at && s.changed_at > s.updated_at),
     locked: game?.status === 'retired',
+    by_robot: s.by_robot,
   };
 }
 
@@ -223,7 +225,7 @@ function matches(item: AdminBankItem, query: z.output<typeof AdminBankListQuery>
 }
 
 const SELECT = `SELECT b.ref, b.category_id, b.row, b.changed_at, r.decision, r.edits, r.note, r.decided_by_name,
-       r.updated_at, r.sent_at, r.send_error
+       r.updated_at, r.sent_at, r.send_error, b.robot_key_id IS NOT NULL AS by_robot
   FROM bank_questions b LEFT JOIN bank_reviews r ON r.ref = b.ref`;
 
 export class BankReviews {

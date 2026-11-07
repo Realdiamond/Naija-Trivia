@@ -75,6 +75,8 @@ export const AdminBankItem = z.object({
   changed_since_review: z.boolean(),
   /** Retired in the game: change it on the Questions page instead. */
   locked: z.boolean(),
+  /** Written by the question robot, not on the question-bank branch. */
+  by_robot: z.boolean(),
 });
 export type AdminBankItem = z.infer<typeof AdminBankItem>;
 

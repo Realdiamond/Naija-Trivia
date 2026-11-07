@@ -201,6 +201,21 @@ The Content module (step 2.6a): `GET /admin/questions?status=&category=&q=&repor
 | Commerce & sponsors | `/admin/purchases` · `/admin/refunds` · `/admin/reconciliation` · `/admin/sponsors` · `/admin/prize-events` (v2). Built in step 2.7i with `commerce.view` (owners, admins, finance): `GET /admin/commerce?status=completed|refunded&sandbox=true&before=` (today, 7 and 30 days, each WAT day's naira, packs, purchases missing their coins, and a page of purchases) · `GET /admin/commerce/export?month=YYYY-MM` (CSV for finance, players as pseudonymous ids; audited) |
 | Compliance & settings | `/admin/dsar` · `/admin/consents` · `/admin/retention` · `/admin/audit` · `/admin/staff` (roles, with four-eyes approval). Built in step 2.8a: `GET /admin/dsar?status=open|done` (`compliance.view`) · `POST /admin/users/{id}/dsar {kind: access|erasure, note}` (support or the DPO log a request made by email or the help centre; due in 30 days) · `POST /admin/users/{id}/export {reason}` (`compliance.view`, logged before the data leaves) · `POST /admin/users/{id}/erase {reason}` (`compliance.erase`: the DPO and owners). Built in step 2.7n: `GET /admin/compliance/overview` (`compliance.view`: retention lines with their last run and oldest record, consent rates by purpose and platform, the staff list and the last access review) · `POST /admin/compliance/access-review {note}` (`compliance.review`: the DPO and owners; audited) |
 
+### 2.10a The question robot (7 Nov 2026)
+
+A daily routine researches questions for every category and sends them to the Question bank. It
+signs in with a robot key (`Authorization: Bearer syr_…`) that an owner makes on the console's
+Question bank page (`staff.manage`: `GET /admin/robot-keys` · `POST /admin/robot-keys {name, reason}`,
+the key shown once and only its sha256 kept · `POST /admin/robot-keys/{id}/revoke {reason}`; audited).
+The key opens these routes and nothing else (every player and staff route checks its own token, and
+these refuse anything but a live robot key, with `401`):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/robot/bank/categories` | Every category with its live questions, those waiting in the bank and how many it needs to be switched on; the key's count today and its daily limit (400, Lagos day); the Question Bible's length limits |
+| GET | `/robot/bank/categories/{id}/questions` | Every question already in the game or the bank for that category, so it writes none twice |
+| POST | `/robot/bank/questions` | `{questions: [{category, subcategory?, type, difficulty, question, options, answer, fact, family_safe, valid_until, region_tag, source_url, source_title?, note?}]}`, 1–50. Each is checked like an import (the Question Bible, a real category, no copy of one in the game or the bank); `{added: [{ref, question}], refused: [{index, question, reasons}], added_today, daily_limit}`. Added rows go to `bank_questions` (`source_file` `robot`, refs `RB-…`) "to check", with the robot named in the notes; they reach the game only when staff approve them and an editor adds them. Each batch raises a `bank_robot` staff alert. `429` past the daily limit |
+
 ### 2.11 Analytics ingest
 The load balancer routes `POST /v1/events` to the ingest service, not the core API.
 

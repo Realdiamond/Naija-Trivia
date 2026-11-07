@@ -108,6 +108,12 @@ export const routes = {
   /** Share pictures for WhatsApp Status (PNG, 1080×1920), for the players in it only. */
   shareDuelCard: (duelId: string) => `${API_PREFIX}/share/duels/${encodeURIComponent(duelId)}/card.png`,
   shareDailyCard: (dailyId: number) => `${API_PREFIX}/share/daily/${dailyId}/card.png`,
+  /** The question robot's only routes: it reads the bank and adds drafts, nothing else. */
+  robot: {
+    categories: () => '/robot/bank/categories',
+    texts: (category: string) => `/robot/bank/categories/${encodeURIComponent(category)}/questions`,
+    questions: () => '/robot/bank/questions',
+  },
   admin: {
     authGoogle: () => '/admin/auth/google',
     authDev: () => '/admin/auth/dev',
@@ -157,6 +163,9 @@ export const routes = {
     categories: () => '/admin/categories',
     /** The store versions the apps compare themselves with. */
     appVersions: () => '/admin/app-versions',
+    /** The question robot's keys (owners). */
+    robotKeys: () => '/admin/robot-keys',
+    robotKeyRevoke: (id: string) => `/admin/robot-keys/${encodeURIComponent(id)}/revoke`,
     category: (id: string) => `/admin/categories/${encodeURIComponent(id)}`,
     /** LiveOps: flags, kill switches and the status banner (step 2.7c). */
     /** The Daily scheduler (step 2.7f). */

@@ -5,12 +5,20 @@
  * an editor presses "Add to the game". New questions arrive by themselves from the bank.
  */
 import Link from 'next/link';
-import type { AdminBankListResponse, BankSet, BankShow } from '@sheyyousabi/shared-types';
+import {
+  routes,
+  type AdminBankListResponse,
+  type AdminProfile,
+  type AdminRobotKeysResponse,
+  type BankSet,
+  type BankShow,
+} from '@sheyyousabi/shared-types';
 import { adminApi } from '../../../lib/api';
 import { categoryChoices, nameOf } from '../../../lib/categories';
 import { watDateTime } from '../../../lib/format';
 import { AddToGame } from './AddToGame';
 import { BankCard } from './BankCard';
+import { RobotKeys } from './RobotKeys';
 
 const PAGE = 25;
 const SHOW: { value: BankShow; label: string }[] = [
@@ -44,10 +52,15 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
   const limit = Math.min(1000, Math.max(PAGE, Number(search.limit) || PAGE));
   const query = new URLSearchParams({ category: cat, show, set, limit: String(limit) });
   if (q) query.set('q', q);
-  const [page, categories] = await Promise.all([
+  const [page, categories, me] = await Promise.all([
     adminApi<AdminBankListResponse>(`/admin/bank?${query}`),
     categoryChoices(),
+    adminApi<AdminProfile>('/admin/me'),
   ]);
+  // Owners manage the question robot's key here.
+  const robot = me.permissions.includes('staff.manage')
+    ? await adminApi<AdminRobotKeysResponse>(routes.admin.robotKeys())
+    : null;
   // Someone who works on some categories only gets one of theirs, whatever the link said.
   const shown = page.category;
 
@@ -190,6 +203,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
           Show {Math.min(PAGE, left)} more ({left} left)
         </Link>
       ) : null}
+      {robot ? <RobotKeys keys={robot.keys} dailyLimit={robot.daily_limit} /> : null}
     </>
   );
 }

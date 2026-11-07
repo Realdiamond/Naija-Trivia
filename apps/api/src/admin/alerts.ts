@@ -73,6 +73,11 @@ export const ALERT_KINDS: ReadonlyArray<Omit<StaffAlertSetting, 'enabled'>> = [
     description: 'Someone stopped before paying, with the reason they gave. Starts when the shop opens.',
   },
   { kind: 'payment_paid', label: 'Paid', description: 'A payment went through. Starts when the shop opens.' },
+  {
+    kind: 'bank_robot',
+    label: 'Question robot',
+    description: 'Each time the question robot adds researched questions to the Question bank.',
+  },
 ];
 
 /** Many of one kind at once go out as one push. */
@@ -90,6 +95,7 @@ const GROUPED: Record<StaffAlertKind, (n: number) => string> = {
   payment_opened: (n) => `${n} people opened the payment screen`,
   payment_started: (n) => `${n} people started paying`,
   payment_paid: (n) => `${n} payments went through 💰`,
+  bank_robot: (n) => `The question robot added ${n} batches 🤖`,
 };
 
 interface Claimed {

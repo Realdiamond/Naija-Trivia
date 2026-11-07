@@ -1895,3 +1895,18 @@ details.grant summary {
 .room-reason {
   margin: 8px 0;
 }
+
+/* The question robot's new key, shown once (7 Nov 2026). */
+.robot-new-key {
+  padding: 12px;
+  border: 2px solid var(--primary);
+  border-radius: 10px;
+  background: #e6f4ec;
+}
+.robot-new-key code {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  padding: 8px;
+  background: var(--surface);
+  border-radius: 6px;
+}

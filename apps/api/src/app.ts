@@ -24,6 +24,7 @@ import { GoogleAdKeys, type AdKeys } from './economy/ads';
 import { economyRoutes } from './economy/routes';
 import { practiceRoutes } from './practice/routes';
 import { supportRoutes } from './support/routes';
+import { robotRoutes } from './robot/routes';
 import type { Pool } from './db';
 import { registerErrorHandlers } from './errors';
 import { ingestRoutes } from '@sheyyousabi/ingest';
@@ -161,6 +162,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   economyRoutes(app, deps, options.adKeys ?? new GoogleAdKeys());
   practiceRoutes(app, deps);
   supportRoutes(app, deps);
+  robotRoutes(app, deps);
   shareRoutes(app, deps);
   liveOpsRoutes(app, deps);
   adminRoutes(app, deps);

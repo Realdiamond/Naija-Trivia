@@ -360,6 +360,7 @@ describe('the alerts list and settings', () => {
       ['payment_started', true],
       ['payment_cancelled', true],
       ['payment_paid', true],
+      ['bank_robot', true],
     ]);
   });
 

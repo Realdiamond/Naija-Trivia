@@ -35,6 +35,7 @@ const KIND_ICON: Record<StaffAlert['kind'], string> = {
   payment_opened: '👀',
   payment_started: '💳',
   payment_paid: '💰',
+  bank_robot: '🤖',
 };
 
 const when = (iso: string) =>
