@@ -64,7 +64,7 @@ test('a random opponent near your rating joins your duel', async ({ browser }) =
 
   // Ada's home now has the duel under "Your turn", and it was shown once only.
   await ada.goto('/home');
-  await expect(ada.getByText('Your turn')).toBeVisible();
+  await expect(ada.getByRole('heading', { name: /^Your turn/ })).toBeVisible();
   await ada.goto(duelPath);
   await expect(ada.getByTestId('question-text').or(ada.getByTestId('intro-play'))).toBeVisible();
   await expect(ada.getByTestId('opponent-found')).toHaveCount(0);

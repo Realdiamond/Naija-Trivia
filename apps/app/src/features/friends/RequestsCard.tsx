@@ -79,12 +79,14 @@ export function RequestsCard() {
 }
 
 const styles = StyleSheet.create({
+  // Space from the Daily card above it, like the other Home cards (the owner, 7 Nov 2026: cards
+  // that touched looked like one).
   card: {
     gap: 12,
     padding: 14,
+    marginTop: 16,
     borderRadius: radius.card,
     backgroundColor: colors.primaryTint,
-    marginBottom: 12,
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatars: { flexDirection: 'row' },

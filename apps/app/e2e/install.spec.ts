@@ -50,7 +50,13 @@ test('the web app keeps its files on the phone and opens without a connection', 
   await expect(page.getByText('Naija trivia with your own people.')).toBeVisible();
 });
 
-test('from the second visit, Home offers to install the web app', async ({ page }) => {
+// Android browsers get the Play Store app instead (getApp.spec.ts): this is Chrome on a computer.
+const COMPUTER_CHROME =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+
+test('from the second visit, Home offers to install the web app', async ({ browser }) => {
+  const context = await browser.newContext({ ...test.info().project.use, userAgent: COMPUTER_CHROME });
+  const page = await context.newPage();
   await page.goto('/');
   await page.getByTestId('start').click();
   await playTasteTest(page);
@@ -81,6 +87,8 @@ test('from the second visit, Home offers to install the web app', async ({ page 
   await page.getByTestId('install-app').click();
   await expect(page.getByTestId('install-card')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { prompted?: boolean }).prompted)).toBe(true);
+  await expect(page.getByTestId('play-card')).toHaveCount(0);
+  await context.close();
 });
 
 const IPHONE =

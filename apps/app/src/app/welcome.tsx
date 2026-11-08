@@ -1,11 +1,13 @@
 /** First open (mockup 01): the name, the language and straight into the taste test. */
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { routes } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { ensureSignedIn, useSession } from '../auth/session';
+import { androidWeb, openPlayStore } from '../features/install/getApp';
+import { PlayMark } from '../features/install/PlayMark';
 import { useLanguage, useT, type AppLanguage } from '../i18n';
 import { Button } from '../ui/Button';
 import { Text } from '../ui/Text';
@@ -52,6 +54,19 @@ export default function Welcome() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.column}>
           <View style={styles.top}>
+            {androidWeb ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => openPlayStore('welcome')}
+                style={({ pressed }) => [styles.getApp, pressed && styles.pressed]}
+                testID="welcome-get-app"
+              >
+                <PlayMark size={16} />
+                <Text variant="label" color={colors.ink}>
+                  {t('getApp.short')}
+                </Text>
+              </Pressable>
+            ) : null}
             <Logo />
             <Text variant="hero" accessibilityRole="header" style={styles.title}>
               Shey You{'\n'}Sabi?
@@ -158,6 +173,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   top: { gap: 16, paddingTop: 24 },
+  // In Android browsers, beside the logo: the Play Store app (8 Nov 2026).
+  getApp: {
+    position: 'absolute',
+    top: 20,
+    right: 0,
+    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    paddingLeft: 11,
+    paddingRight: 14,
+    borderRadius: 999,
+    backgroundColor: colors.white,
+  },
+  pressed: { opacity: 0.8 },
   title: { marginTop: 8 },
   tagline: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 27 },
   bottom: { gap: 14, paddingTop: 32 },

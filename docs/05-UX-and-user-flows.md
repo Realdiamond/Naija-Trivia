@@ -157,7 +157,8 @@ flowchart TD
 - **Desktop (≥ 1024 px):** side navigation on the left. Game screens stay in a centred 480 px column with the score panel beside them; leaderboards, profile and shop use two columns.
 - **Keyboard:** 1–4 or A–D to answer, Enter for next, Esc for the leave-match dialog. Desktop shows small key hints on the option buttons.
 - Hover states on desktop, but no action is hover-only.
-- **Install prompts:** "Install app" (PWA) after the second session; on mobile browsers a "Get the app" banner, at most once a week and never during a match.
+- **Install prompts:** "Install app" (PWA) after the second session, on computers and other non-Android browsers; never during a match.
+- **The Android app on Google Play (8 Nov 2026):** in an Android browser, a white **Get the app** button beside the logo on Welcome, and a dark **"Shey You Sabi? is on Google Play"** card on Home from the first visit (**Get it on Google Play** and **Not now**, which waits a week), in place of the PWA card. On a computer, the foot of the side menu has **Get the Android app** with a QR code of the Play page. iPhones keep "Add to Home Screen" (no App Store app yet). Each tap is counted (`get_app_clicked`).
 
 ## 4. Copy & microcopy guide
 | Situation | Copy (EN) | Copy (Pidgin) |
