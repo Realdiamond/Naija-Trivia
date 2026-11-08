@@ -164,7 +164,7 @@ Nigerians love arguing about who knows Naija culture best: which Nollywood line 
 
 ### Monetisation
 **US-10:** As a player, I can watch a rewarded ad to get a lifeline or coins, and I'm never shown an ad mid-question.
-- AC1: Rewarded ads are opt-in only. The interstitial cap is 1 per 3 completed matches and never during the first session.
+- AC1: Rewarded ads are opt-in only. The interstitial cap is 1 per 2 completed matches, from the first session (the owner's choice of 8 Nov 2026; both are LiveOps values), and never during a question.
 - AC2: Data Saver mode shows ads only on Wi-Fi or when the user opts in.
 
 ### Web

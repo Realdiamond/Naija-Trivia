@@ -17,18 +17,22 @@ export interface InterstitialInput {
   /** The Sabi Pass (v1.1) means no interstitials. */
   hasPass: boolean;
   every?: number;
+  /** A new player's first sessions with none (0: ads from the first session). */
+  freeSessions?: number;
 }
 
 /**
- * An interstitial after every 3rd finished match, never in the player's first session and never
- * for Sabi Pass holders (doc 11 §2).
+ * An interstitial after every 2nd finished match (the owner's choice of 8 Nov 2026; LiveOps can
+ * change it), from the first session unless LiveOps keeps a new player's first sessions free, and
+ * never for Sabi Pass holders (doc 11 §2).
  */
 export function interstitialDue({
   completedMatches,
   sessions,
   hasPass,
   every = DEFAULT_CONFIG['ads.interstitial_every_n_matches'],
+  freeSessions = DEFAULT_CONFIG['ads.interstitial_free_sessions'],
 }: InterstitialInput): boolean {
-  if (hasPass || sessions <= 1 || completedMatches <= 0) return false;
+  if (hasPass || sessions <= freeSessions || completedMatches <= 0) return false;
   return completedMatches % every === 0;
 }

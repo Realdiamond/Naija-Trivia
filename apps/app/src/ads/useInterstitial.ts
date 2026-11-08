@@ -1,7 +1,8 @@
 /**
- * Interstitials between games (doc 11 §2): a finished duel is counted once, and when one is due
- * it shows as the player leaves the result, never during a question. In Data Saver they wait
- * for Wi-Fi (step 2.8b), and a duel played without one doesn't count towards the next.
+ * Interstitials between games (doc 11 §2): a finished duel or One phone game is counted once, and
+ * when one is due it shows as the player leaves the result, never during a question. In Data
+ * Saver they wait for Wi-Fi (step 2.8b), and a game played without one doesn't count towards the
+ * next.
  */
 import { useCallback, useEffect, useRef } from 'react';
 import { adsAvailable, prepareInterstitial, showInterstitial } from '.';
@@ -17,15 +18,17 @@ export function useInterstitial(matchKey: string | null): (go: () => void) => Pr
   const flagOn = useFlag('ads.enabled');
   const dataOk = useDataSaver(interstitialsAllowed);
   const adsOn = flagOn && dataOk;
-  const every = useGameConfig()['ads.interstitial_every_n_matches'];
+  const config = useGameConfig();
+  const every = config['ads.interstitial_every_n_matches'];
+  const freeSessions = config['ads.interstitial_free_sessions'];
   useEffect(() => {
     if (!matchKey || !adsAvailable || !adsOn) return;
-    void countMatch(matchKey, every).then((isDue) => {
+    void countMatch(matchKey, every, freeSessions).then((isDue) => {
       if (!isDue) return;
       due.current = true;
       prepareInterstitial();
     });
-  }, [matchKey, adsOn, every]);
+  }, [matchKey, adsOn, every, freeSessions]);
   return useCallback(async (go: () => void) => {
     if (due.current) {
       due.current = false;

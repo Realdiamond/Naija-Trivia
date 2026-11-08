@@ -73,8 +73,9 @@ describe('flags and kill switches (step 2.7c)', () => {
       banner: null,
       home: [],
       values: {
-        'econ.rewarded_ad_coins': 25,
-        'ads.interstitial_every_n_matches': 3,
+        'econ.rewarded_ad_coins': 15,
+        'ads.interstitial_every_n_matches': 2,
+        'ads.interstitial_free_sessions': 0,
         'econ.lifeline_fifty': 60,
         'econ.lifeline_ask_naija': 80,
         'econ.lifeline_skip': 100,

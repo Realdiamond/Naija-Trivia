@@ -57,9 +57,9 @@ async function eventsOf(userId: string, event: string) {
 }
 
 describe('rewarded ads (step 2.4c)', () => {
-  it("pays 25 coins on AdMob's signed callback, once per transaction", async () => {
+  it("pays 15 coins on AdMob's signed callback, once per transaction", async () => {
     const p = await player();
-    expect(await get<RewardedAdStatus>(p, '/v1/ads/rewarded')).toEqual({ coins: 25, left_today: 10 });
+    expect(await get<RewardedAdStatus>(p, '/v1/ads/rewarded')).toEqual({ coins: 15, left_today: 10 });
     const query = callback({ userId: p.id, customData: 'coins' });
 
     const first = await ssv(query);
@@ -67,13 +67,13 @@ describe('rewarded ads (step 2.4c)', () => {
     // Google retries until it gets a 200: the same transaction pays nothing more.
     expect((await ssv(query)).json()).toEqual({ outcome: 'duplicate' });
 
-    expect(await get<Wallet>(p, '/v1/wallet')).toEqual({ coins: 25, gems: 0 });
+    expect(await get<Wallet>(p, '/v1/wallet')).toEqual({ coins: 15, gems: 0 });
     const history = await get<WalletHistory>(p, '/v1/wallet/history');
     expect(history.items).toEqual([
-      expect.objectContaining({ amount: 25, reason: 'rewarded_ad', ref_type: 'ad' }),
+      expect.objectContaining({ amount: 15, reason: 'rewarded_ad', ref_type: 'ad' }),
     ]);
-    expect(await get<RewardedAdStatus>(p, '/v1/ads/rewarded')).toEqual({ coins: 25, left_today: 9 });
-    expect(await eventsOf(p.id, 'ad_reward_granted')).toEqual([{ format: 'rewarded', amount: 25 }]);
+    expect(await get<RewardedAdStatus>(p, '/v1/ads/rewarded')).toEqual({ coins: 15, left_today: 9 });
+    expect(await eventsOf(p.id, 'ad_reward_granted')).toEqual([{ format: 'rewarded', amount: 15 }]);
     const row = await t.pool.query(
       'SELECT user_id, ledger_tx_id IS NOT NULL AS paid FROM ad_rewards WHERE user_id = $1',
       [p.id],
@@ -103,8 +103,8 @@ describe('rewarded ads (step 2.4c)', () => {
     for (let i = 0; i < 11; i++)
       outcomes.push(((await ssv(callback({ userId: p.id }))).json() as { outcome: string }).outcome);
     expect(outcomes).toEqual([...Array(10).fill('granted'), 'capped']);
-    expect(await get<Wallet>(p, '/v1/wallet')).toEqual({ coins: 250, gems: 0 });
-    expect(await get<RewardedAdStatus>(p, '/v1/ads/rewarded')).toEqual({ coins: 25, left_today: 0 });
+    expect(await get<Wallet>(p, '/v1/wallet')).toEqual({ coins: 150, gems: 0 });
+    expect(await get<RewardedAdStatus>(p, '/v1/ads/rewarded')).toEqual({ coins: 15, left_today: 0 });
 
     t.clock.advance(24 * 3_600_000);
     expect((await ssv(callback({ userId: p.id }))).json()).toEqual({ outcome: 'granted' });

@@ -398,6 +398,7 @@ TRD FR-ECO-2, doc 11 §2, API §2.8, PRD US-10.
 - ✅ AdMob in the Android build (`react-native-google-mobile-ads`): `ADMOB_ANDROID_APP_ID` and the two ad unit ids; without them, Google's test ads (which never pay)
 - ✅ Analytics: `ad_requested`, `ad_shown`, `ad_reward_granted`, `coins_changed`
 - Left for later: paying for 50/50 with a video (a video can't play during a question, US-10), the results-screen banner (done with Data Saver in 2.8b), and web ads (v1.1)
+- ✅ **8 Nov 2026 (the owner's ask):** rewarded videos pay **15 coins** and the interstitial comes after every **2nd** finished game (a duel or One phone), **from the first session**. A new LiveOps value, `ads.interstitial_free_sessions` (0), can keep a new player's first sessions ad-free again
 - ✅ Tests: the rules (25 coins, 10 a day, every 3rd match, not in the first session or with the pass); the API (a signed callback paying once, Google's retries, tampered or unsigned or unknown-key callbacks refused, the day's cap and the next day, Google's URL check, fetching Google's keys); the app (interstitial pacing on the device)
 
 ### Step 2.4d · The shop and coin packs ✅

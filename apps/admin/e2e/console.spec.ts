@@ -467,7 +467,7 @@ test('LiveOps changes a coin value with a reason and rolls it back', async ({ pa
   await page.getByTestId('dev-sign-in').click();
   await expect(page).toHaveURL(/\/overview$/);
   await page.getByRole('link', { name: 'LiveOps' }).click();
-  await expect(page.getByTestId('config-now-econ-rewarded_ad_coins')).toHaveText('25');
+  await expect(page.getByTestId('config-now-econ-rewarded_ad_coins')).toHaveText('15');
 
   await page.getByTestId('config-change-econ-rewarded_ad_coins').click();
   await page.getByTestId('config-econ-rewarded_ad_coins-value').fill('40');
@@ -479,7 +479,7 @@ test('LiveOps changes a coin value with a reason and rolls it back', async ({ pa
 
   await page.getByTestId('config-econ-rewarded_ad_coins-reason').fill('E2E: promo over');
   await page.getByTestId('config-econ-rewarded_ad_coins-rollback').click();
-  await expect(page.getByTestId('config-now-econ-rewarded_ad_coins')).toHaveText('25');
+  await expect(page.getByTestId('config-now-econ-rewarded_ad_coins')).toHaveText('15');
 });
 
 test('LiveOps sets a lifeline price for web players only, and puts it back', async ({ page, request }) => {
