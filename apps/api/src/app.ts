@@ -23,6 +23,7 @@ import { duelRoutes } from './duels/routes';
 import { GoogleAdKeys, type AdKeys } from './economy/ads';
 import { economyRoutes } from './economy/routes';
 import { practiceRoutes } from './practice/routes';
+import { onePhoneRoutes } from './onephone/routes';
 import { supportRoutes } from './support/routes';
 import { robotRoutes } from './robot/routes';
 import { watDate } from '@sheyyousabi/game-rules';
@@ -195,6 +196,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   dailyRoutes(app, deps);
   economyRoutes(app, deps, options.adKeys ?? new GoogleAdKeys());
   practiceRoutes(app, deps);
+  onePhoneRoutes(app, deps);
   supportRoutes(app, deps);
   robotRoutes(app, deps);
   shareRoutes(app, deps);

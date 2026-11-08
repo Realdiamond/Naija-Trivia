@@ -26,6 +26,7 @@ export const APP_ADS_TXT = 'google.com, pub-5569224178401864, DIRECT, f08c47fec0
 
 const DuelParams = z.object({ duelId: z.string().min(3).max(40) });
 const DailyParams = z.object({ dailyId: z.coerce.number().int().positive().max(1_000_000) });
+const OnePhoneParams = z.object({ gameId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/) });
 const InviteFile = /^([A-Za-z0-9_-]{16,64})\.png$/;
 const DailyFile = /^(\d{1,7})\.png$/;
 
@@ -80,6 +81,12 @@ export function shareRoutes(app: FastifyInstance, deps: AppDeps): void {
   });
 
   // Android App Links: sheyyousabi.app links open the app once it is installed, with no chooser.
+  app.get('/v1/share/one-phone/:gameId/card.png', perPlayer, async (request, reply) => {
+    const auth = requireAuth(request);
+    const { gameId } = parse(OnePhoneParams, request.params);
+    return png(reply, await share.onePhoneCard(gameId, auth.userId), 'private, max-age=3600');
+  });
+
   app.get('/.well-known/assetlinks.json', async (_request, reply) => {
     void reply.header('cache-control', 'public, max-age=3600');
     const fingerprints = deps.config.androidCertSha256;

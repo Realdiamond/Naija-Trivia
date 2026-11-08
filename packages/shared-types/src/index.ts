@@ -14,6 +14,7 @@ export * from './daily';
 export * from './duels';
 export * from './economy';
 export * from './liveops';
+export * from './onephone';
 export * from './packs';
 export * from './party';
 export * from './phone';
