@@ -12,6 +12,7 @@ import { routes, type HomeState, type Me, type MyStats } from '@sheyyousabi/shar
 import { api, errorMessage } from '../api';
 import { useSession } from '../auth/session';
 import { SignInOptions } from '../features/auth/SignInOptions';
+import { useIncomingRequests } from '../features/friends/api';
 import { StateList } from '../features/profile/StateList';
 import { STATE_NAMES } from '../features/profile/states';
 import { useT, type MessageKey } from '../i18n';
@@ -23,11 +24,12 @@ import { Icon, type IconName } from '../ui/icons';
 import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
-import { category, colors, radius } from '../ui/theme';
+import { category, colors, fonts, radius } from '../ui/theme';
 
 export default function Profile() {
   const t = useT();
   const { status, user } = useSession();
+  const requests = useIncomingRequests().length;
   const signedIn = status === 'guest' || status === 'account';
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<Me>(routes.me()), enabled: signedIn });
   const stats = useQuery({
@@ -179,7 +181,9 @@ export default function Profile() {
 
       <View style={styles.links}>
         <LinkRow icon="trophy" label="nav.leaderboards" path="/leaderboards" />
-        {status === 'account' ? <LinkRow icon="users" label="me.friends" path="/friends" /> : null}
+        {status === 'account' ? (
+          <LinkRow icon="users" label="me.friends" path="/friends" count={requests} />
+        ) : null}
         <LinkRow icon="coin" label="me.coins" path="/coins" />
         <LinkRow icon="settings" label="me.settings" path="/settings" />
         <LinkRow icon="help" label="me.help" path="/help" />
@@ -209,7 +213,17 @@ function Stat({ label, value, line }: { label: MessageKey; value: number; line?:
   );
 }
 
-function LinkRow({ icon, label, path }: { icon: IconName; label: MessageKey; path: string }) {
+function LinkRow({
+  icon,
+  label,
+  path,
+  count = 0,
+}: {
+  icon: IconName;
+  label: MessageKey;
+  path: string;
+  count?: number;
+}) {
   const t = useT();
   return (
     <Pressable
@@ -222,6 +236,18 @@ function LinkRow({ icon, label, path }: { icon: IconName; label: MessageKey; pat
       <Text variant="body" style={styles.grow}>
         {t(label)}
       </Text>
+      {/* Friend requests waiting (the owner's ask of 8 Nov 2026). */}
+      {count > 0 ? (
+        <View
+          style={styles.count}
+          accessibilityLabel={t('nav.requestsWaiting', { count })}
+          testID={`me-link-${path.slice(1)}-count`}
+        >
+          <Text variant="caption" color={colors.white} style={styles.countText}>
+            {count}
+          </Text>
+        </View>
+      ) : null}
       <Icon name="chevron-right" size={18} color={colors.inkSoft} />
     </Pressable>
   );
@@ -292,6 +318,16 @@ function EditProfile({ me, onClose }: { me: Me; onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  count: {
+    minWidth: 24,
+    height: 24,
+    paddingHorizontal: 7,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
+  },
+  countText: { fontFamily: fonts.heavy },
   center: { marginTop: 80, gap: 16 },
   hero: { alignItems: 'center', gap: 6 },
   level: { alignSelf: 'stretch', gap: 6, marginTop: 10 },

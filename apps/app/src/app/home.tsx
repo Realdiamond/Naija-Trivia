@@ -11,6 +11,7 @@ import { api } from '../api';
 import { updateUser, useSession } from '../auth/session';
 import { useDailyToday } from '../features/daily/api';
 import { DailyBanner } from '../features/daily/DailyBanner';
+import { RequestsCard } from '../features/friends/RequestsCard';
 import { InstallCard } from '../features/install/InstallCard';
 import { HomeBanners } from '../features/liveops/HomeBanners';
 import { useDuelList } from '../features/duels/api';
@@ -186,6 +187,7 @@ export default function Home() {
       ) : !settled ? (
         <Skeleton style={styles.bannerSkeleton} label={t('common.loading')} />
       ) : null}
+      <RequestsCard />
       <HomeBanners />
       <InstallCard />
 

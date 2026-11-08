@@ -1,11 +1,13 @@
 /**
  * The tab bar on phones (UX §1, build plan step 2.11): Home, Play, Shop and Profile. Computers
- * get the side navigation instead. Leagues join it in v1.1.
+ * get the side navigation instead. Leagues join it in v1.1. A dot on Profile says a friend
+ * request is waiting (the owner's ask of 8 Nov 2026).
  */
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, usePathname } from 'expo-router';
 import { useT, type MessageKey } from '../../i18n';
+import { useIncomingRequests } from '../friends/api';
 import { Icon, type IconName } from '../../ui/icons';
 import { Text } from '../../ui/Text';
 import { colors, fonts } from '../../ui/theme';
@@ -26,16 +28,21 @@ export function TabBar() {
   const t = useT();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const requests = useIncomingRequests().length;
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
       {TABS.map((tab) => {
         const active = pathname === tab.path;
+        const dot = tab.path === '/profile' && requests > 0;
+        const label = dot
+          ? `${t(tab.label)}, ${t('nav.requestsWaiting', { count: requests })}`
+          : t(tab.label);
         return (
           <Pressable
             key={tab.path}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={t(tab.label)}
+            accessibilityLabel={label}
             onPress={() => (active ? undefined : router.replace(tab.path))}
             style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
             testID={`tab-${tab.path.slice(1)}`}
@@ -43,6 +50,7 @@ export function TabBar() {
             {/* The current tab gets a pill behind its icon and a bolder label, not just a colour. */}
             <View style={[styles.pill, active && styles.pillActive]}>
               <Icon name={tab.icon} size={24} color={active ? colors.primaryInk : colors.inkSoft} />
+              {dot ? <View style={styles.dot} testID="tab-profile-dot" /> : null}
             </View>
             <Text
               variant="caption"
@@ -70,5 +78,16 @@ const styles = StyleSheet.create({
   pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   pillActive: { backgroundColor: colors.primaryTint },
   labelActive: { fontFamily: fonts.heavy },
+  dot: {
+    position: 'absolute',
+    top: 2,
+    right: 13,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: colors.accent,
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
   pressed: { opacity: 0.7 },
 });

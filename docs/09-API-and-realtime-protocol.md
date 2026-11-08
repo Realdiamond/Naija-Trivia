@@ -326,7 +326,7 @@ A player who drops and comes back within a question gets it again, timed from wh
 | `your_turn` | A round opens: round 1 of a direct challenge ("Tolu don challenge you! 🔥"), a round the other picked, or one the game picked; or the duel goes to a tie-break | Whoever can now play it, never the picker (both but the last player, for a tie-break) | `duels`, `/duel/{id}` |
 | `duel_expiring` | 6 h and 1 h before a player's round runs out | That player | `duels`, `/duel/{id}` |
 | `duel_result` | A duel ends, by points or by time | Each player who didn't end it | `duels`, `/duel/{id}` |
-| `friend_joined` | A friend request arrives, or yours is accepted | The other player | `friends`, `/friends` |
+| `friend_joined` | A friend request arrives, or yours is accepted | The other player | `friends`, `/friends` (requests first on that page). In the app, `GET /v1/friends` once a minute also shows a new request as a banner, a Home card and a dot on Profile, with notifications off |
 | `daily_live` | 09:00 WAT | Players who played a Daily in the last week and not yet today (with their streak) | `daily`, `/daily/play` |
 | `content_correction` | A played question's answer was corrected and the player's games from the last 14 days were re-scored (step 2.6b-2): "+173 points in your duel vs Tolu", "You won your duel vs Tolu! 🎉", "Your duel vs Tolu changed", or "+340 points from a corrected question" over several games. One push per player and correction | Each player who gained points, and both players of a duel whose result changed | `duels` (or `daily` for one Daily); the duel, else Home |
 
