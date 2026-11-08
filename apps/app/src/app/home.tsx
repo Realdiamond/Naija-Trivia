@@ -3,7 +3,7 @@
  * the other player and recent results. The tab bar arrives with its features (M2).
  */
 import { useCallback, useEffect } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { routes, type DuelSummary, type Me } from '@sheyyousabi/shared-types';
@@ -36,8 +36,11 @@ import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/theme';
+import { embedded, useLagosLife } from '../features/vatar/embed';
+import { LagosLifeBoard } from '../features/vatar/LagosLifeBoard';
 
 export default function Home() {
+  const lagosLifeAvatar = useLagosLife((s) => (embedded ? s.player?.avatar : null));
   const t = useT();
   // The tiles need room for their longest word, "Challenge": about 75 px at the label size as
   // Android draws it (wider than a browser does), more with bigger text. Four across when that
@@ -138,12 +141,15 @@ export default function Home() {
               testID="open-staff"
             />
           ) : null}
-          <IconButton
-            icon="bell"
-            label={t('nav.notifications')}
-            onPress={() => router.push('/notifications')}
-            testID="open-notifications"
-          />
+          {/* Inside Lagos Life a game may not ask for notifications. */}
+          {embedded ? null : (
+            <IconButton
+              icon="bell"
+              label={t('nav.notifications')}
+              onPress={() => router.push('/notifications')}
+              testID="open-notifications"
+            />
+          )}
         </View>
       </View>
       <View style={styles.header}>
@@ -155,7 +161,12 @@ export default function Home() {
           style={({ pressed }) => pressed && styles.pressed}
           testID="home-avatar"
         >
-          <Avatar id={me.data?.avatar_id} size={52} />
+          {/* Inside Lagos Life: their Lagos Life picture, as in the OK'd mock-up (8 Nov 2026). */}
+          {lagosLifeAvatar ? (
+            <Image source={{ uri: lagosLifeAvatar }} style={styles.lagosLifeAvatar} />
+          ) : (
+            <Avatar id={me.data?.avatar_id} size={52} />
+          )}
         </Pressable>
         <View style={styles.headerText}>
           <Text variant="heading" numberOfLines={1} testID="greeting">
@@ -282,6 +293,8 @@ export default function Home() {
           ))}
         </>
       ) : null}
+
+      <LagosLifeBoard />
 
       {status === 'guest' ? (
         <View style={styles.save}>
@@ -481,6 +494,7 @@ function Action({
 }
 
 const styles = StyleSheet.create({
+  lagosLifeAvatar: { width: 52, height: 52, borderRadius: 26 },
   welcome: {
     flexDirection: 'row',
     alignItems: 'center',

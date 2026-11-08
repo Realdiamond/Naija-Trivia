@@ -42,6 +42,7 @@ import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, fonts, radius } from '../ui/theme';
+import { buyInLagosLife, embedded } from '../features/vatar/embed';
 
 /** The payment journey for staff alerts; never in the way of buying. */
 const tellStaff = (kind: 'opened' | 'started', sku?: string) =>
@@ -76,7 +77,8 @@ export default function Shop() {
   // The website: sign in first, or an email for Paystack's receipt.
   const [ask, setAsk] = useState<WebCheckoutAsk>(null);
   const [askError, setAskError] = useState<string | null>(null);
-  const paystackOn = PLATFORM === 'web' && shop.data?.paystack === true;
+  // Inside Lagos Life only their pay sheet may be used (8 Nov 2026): never Paystack there.
+  const paystackOn = PLATFORM === 'web' && !embedded && shop.data?.paystack === true;
   // The Android app pays on the website (the owner's ask of 7 Nov 2026), unless Google Play's
   // own products are set up, or staff switch it off in LiveOps (shop.web_checkout).
   const webCheckoutOn = useFlag('shop.web_checkout');
@@ -266,6 +268,28 @@ export default function Shop() {
 
   const purchase = async (pack: CoinPackView) => {
     setNote(null);
+    if (embedded) {
+      // Lagos Life's own pay sheet; our server checks the purchase with Vatar before coins move.
+      setBuying(pack.sku);
+      tellStaff('started', pack.sku);
+      const outcome = await buyInLagosLife(pack.sku);
+      setBuying(null);
+      if (outcome === 'granted' || outcome === 'already') {
+        setNote(t('shop.lagosLifeGot', { coins: pack.coins.toLocaleString('en-NG') }));
+        void queryClient.invalidateQueries({ queryKey: walletKeys.all });
+      } else if (outcome === 'pending') {
+        setNote(t('shop.onTheWay'));
+        for (const ms of [3000, 10000]) {
+          setTimeout(() => void queryClient.invalidateQueries({ queryKey: walletKeys.all }), ms);
+        }
+      } else if (outcome === 'cancelled') {
+        setBackedOut({ sku: pack.sku, failed: false });
+      } else {
+        setNote(t('shop.failed'));
+        setBackedOut({ sku: pack.sku, failed: true });
+      }
+      return;
+    }
     if (webCheckout) {
       trackEvent('purchase_started', { sku: pack.sku, price_ngn: pack.price_ngn });
       tellStaff('started', pack.sku);
@@ -315,7 +339,7 @@ export default function Shop() {
     if (pack) setTimeout(() => void purchase(pack), 0);
   }
 
-  const canBuy = paystackOn || webCheckout || (storeAvailable && Object.keys(prices).length > 0);
+  const canBuy = embedded || paystackOn || webCheckout || (storeAvailable && Object.keys(prices).length > 0);
 
   return (
     <Screen back backTo="/coins" contentStyle={styles.content}>
@@ -336,8 +360,8 @@ export default function Shop() {
         )}
       </View>
 
-      <Text variant="heading" style={styles.section}>
-        {t('shop.coins')}
+      <Text variant="heading" style={styles.section} testID="shop-coins-title">
+        {embedded ? t('shop.coinsLagosLife') : t('shop.coins')}
       </Text>
       {!shopOn ? (
         <Text variant="body" align="center" testID="shop-closed">

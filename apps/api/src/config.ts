@@ -72,6 +72,18 @@ const Env = z.object({
     .string()
     .regex(/^sk_(test|live|fake)_\S+$/)
     .optional(),
+  /** Lagos Life (Vatar Games SDK, 8 Nov 2026): the game's secret (vtr_test_… or vtr_live_…). A secret. */
+  VATAR_SECRET: z
+    .string()
+    .regex(/^vtr_(test|live|fake)_\S+$/)
+    .optional(),
+  /** Signs Vatar's purchase.paid webhook (vtr_whsec_…). A secret. */
+  VATAR_WEBHOOK_SECRET: z
+    .string()
+    .regex(/^vtr_whsec_(test|live)_\S+$/)
+    .optional(),
+  /** Vatar's server API; their docs say it may move, with notice. */
+  VATAR_API_URL: z.url().default('https://lagoslife.app/api/games/v1'),
   OTP_SENDS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(20),
   /** SMS (TRD §3): Termii first, Africa's Talking as the fallback. In production, phone sign-in is on only when one is set. */
   TERMII_API_KEY: z.string().min(1).optional(),
@@ -171,6 +183,8 @@ export interface Config {
   revenueCatWebhookAuth?: string;
   /** Website payments through Paystack; off without a key. */
   paystackSecretKey?: string;
+  /** The game inside Lagos Life (Vatar); off without a secret. */
+  vatar?: { secret: string; webhookSecret?: string; apiUrl: string };
   otpSendsPerIpPerHour: number;
   sms: {
     termii?: { apiKey: string; senderId: string };
@@ -213,6 +227,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const required = ['JWT_PRIVATE_KEY', 'JWT_PUBLIC_KEY', 'ANALYTICS_KEY'];
     // Phone and email sign-in stay off until a provider is set; then their secrets are needed too.
     if (smsProvider || e.RESEND_API_KEY) required.push('OTP_SECRET', 'TURNSTILE_SECRET');
+    if (e.VATAR_SECRET?.startsWith('vtr_fake_')) {
+      throw new Error('VATAR_SECRET: the vtr_fake_ key is for development and tests only.');
+    }
     if (e.PAYSTACK_SECRET_KEY?.startsWith('sk_fake_')) {
       throw new Error('PAYSTACK_SECRET_KEY: the sk_fake_ key is for development and tests only.');
     }
@@ -253,6 +270,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     otpSecret: e.OTP_SECRET ?? DEV_OTP_SECRET,
     revenueCatWebhookAuth: e.REVENUECAT_WEBHOOK_AUTH,
     paystackSecretKey: e.PAYSTACK_SECRET_KEY,
+    vatar: e.VATAR_SECRET
+      ? {
+          secret: e.VATAR_SECRET,
+          webhookSecret: e.VATAR_WEBHOOK_SECRET,
+          apiUrl: e.VATAR_API_URL.replace(/\/+$/, ''),
+        }
+      : undefined,
     otpSendsPerIpPerHour: e.OTP_SENDS_PER_IP_PER_HOUR,
     sms: {
       termii: e.TERMII_API_KEY ? { apiKey: e.TERMII_API_KEY, senderId: e.TERMII_SENDER_ID } : undefined,

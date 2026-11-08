@@ -36,11 +36,15 @@ describe('the web app from the API origin', () => {
   afterAll(() => t.close());
 
   it('serves pages the app routes itself, always fresh', async () => {
-    for (const url of ['/', '/welcome', '/duel/d_123', '/d/abcdefghijklmnop?x=1']) {
+    for (const url of ['/', '/welcome', '/duel/d_123', '/d/abcdefghijklmnop?x=1', '/lagos-life/']) {
       const res = await t.app.inject({ method: 'GET', url });
       expect(res.statusCode, url).toBe(200);
       expect(res.headers['content-type']).toContain('text/html');
       expect(res.headers['cache-control']).toBe('no-cache');
+      // Only ourselves and Lagos Life's worlds may frame a page (the game inside Lagos Life).
+      expect(res.headers['content-security-policy']).toBe(
+        "frame-ancestors 'self' https://lagoslife.app https://www.lagoslife.app https://naijalife.app https://www.naijalife.app https://lagoslife.eliysites.com",
+      );
       expect(res.body).toContain('Shey You Sabi?');
     }
   });

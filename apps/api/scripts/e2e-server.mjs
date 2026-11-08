@@ -42,6 +42,8 @@ const env = {
   REVENUECAT_WEBHOOK_AUTH: 'Bearer e2e-revenuecat',
   // A stand-in Paystack: its "checkout" comes straight back to the shop, paid (never in production).
   PAYSTACK_SECRET_KEY: 'sk_fake_e2e',
+  // A stand-in Vatar for the game inside Lagos Life: fake sessions and purchases (never in production).
+  VATAR_SECRET: 'vtr_fake_e2e',
   // Source links aren't opened: the tests run without the internet.
   LINK_CHECK: 'off',
 };

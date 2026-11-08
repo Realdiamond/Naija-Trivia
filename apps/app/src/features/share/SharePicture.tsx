@@ -7,6 +7,7 @@ import { shareImage } from '../../platform/shareImage';
 import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
 import { colors } from '../../ui/theme';
+import { embedded } from '../vatar/embed';
 
 interface Props {
   /** The API path of the picture, e.g. routes.shareDuelCard(id). */
@@ -20,7 +21,7 @@ interface Props {
   testID?: string;
 }
 
-export function SharePicture({ path, fileName, text, onShared, variant = 'accent', testID }: Props) {
+function SharePictureShown({ path, fileName, text, onShared, variant = 'accent', testID }: Props) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
@@ -65,3 +66,8 @@ export function SharePicture({ path, fileName, text, onShared, variant = 'accent
 const styles = StyleSheet.create({
   root: { gap: 6 },
 });
+
+/** Nothing inside Lagos Life: games there may not share, copy or download (8 Nov 2026). */
+export function SharePicture(props: Props) {
+  return embedded ? null : <SharePictureShown {...props} />;
+}

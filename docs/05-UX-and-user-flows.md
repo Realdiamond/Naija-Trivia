@@ -151,6 +151,9 @@ flowchart TD
 
 ---
 
+### 3.4b Inside Lagos Life (8 Nov 2026)
+The same web app, opened from Lagos Life's Games app at `/lagos-life/` in their frame (their top bar stays above it). The player is their Lagos Life self (name and picture): no sign-up, sign-in or "Save your progress". A first-timer picks a language and plays the taste test; then Home. Home and the Daily result show the **Lagos Life leaderboard** (top players by XP and your place; XP goes to their board as it grows). Coins are bought through **Lagos Life's pay sheet** ("Coins, paid through Lagos Life"). Their rules take out: Paystack and Google Play buying, ads, WhatsApp sharing, share pictures, copy link and QR friend codes, "Send a link" duels, notifications and the bell, install and "Get the app" prompts, sign-out, the consent banner and usage stats. Duels by username or random opponent, the Daily, practice, party rooms (by code) and One phone all play as usual. Opened in a normal tab, `/lagos-life/` says it is for Lagos Life and offers the website.
+
 ### 3.5 Web layouts
 - **Phone browsers:** the same screens as the app.
 - **Tablets (600–1023 px):** content column up to 600 px wide; tab bar at the bottom.

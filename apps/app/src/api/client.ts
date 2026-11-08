@@ -69,6 +69,8 @@ const REFRESH_MARGIN_MS = 30_000;
 export class ApiClient {
   private session: Session | null = null;
   private refreshing: Promise<Session | null> | null = null;
+  /** Inside Lagos Life: a new session from Lagos Life's, in place of the refresh token. */
+  private renewer: (() => Promise<AuthResponse | null>) | null = null;
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
 
@@ -136,6 +138,10 @@ export class ApiClient {
   refresh(): Promise<Session | null> {
     this.refreshing ??= (async () => {
       try {
+        if (this.renewer) {
+          const renewed = await this.renewer();
+          return renewed ? this.adopt(renewed) : this.end();
+        }
         const stored = this.opts.refreshToken.inBody ? await this.opts.refreshToken.get() : null;
         if (this.opts.refreshToken.inBody && !stored) return this.end();
         const res = await this.send(
@@ -204,6 +210,19 @@ export class ApiClient {
     );
     await this.adopt(res);
     return res;
+  }
+
+  /**
+   * Inside Lagos Life (8 Nov 2026), sessions come from Lagos Life's: the website's refresh cookie
+   * can't work in another site's frame. The renewer asks Vatar for a session and signs in with it.
+   */
+  setRenewer(renew: () => Promise<AuthResponse | null>): void {
+    this.renewer = renew;
+  }
+
+  /** The Vatar SDK's session token, checked by our server with Vatar. Doesn't keep the session. */
+  signInWithVatar(session: string): Promise<SignInResponse> {
+    return this.post<SignInResponse>(routes.authVatar(), { session, platform: 'web' }, { auth: 'none' });
   }
 
   async signInWithGoogle(idToken: string): Promise<SignInResponse> {

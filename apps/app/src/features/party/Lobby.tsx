@@ -20,6 +20,7 @@ import { PlayerAvatar, RoomQr, useKindLabel } from './parts';
 import type { PartyView } from './useParty';
 import { useWaiting } from './useWaiting';
 import { PushPrompt } from '../push/PushPrompt';
+import { embedded } from '../vatar/embed';
 
 interface Props {
   room: PartyRoomState;
@@ -88,24 +89,26 @@ export function Lobby({ room, view, isHost, onStart, onKick, onLock, onLeave }: 
             </View>
             <RoomQr code={room.code} size={104} />
           </View>
-          <View style={styles.shareRow}>
-            <Button
-              label={t('party.shareWhatsapp')}
-              icon="whatsapp"
-              // For the host, Start below is the one filled button; for players, inviting is.
-              variant={isHost ? 'ghost-light' : 'accent'}
-              size="medium"
-              onPress={whatsapp}
-              style={styles.grow}
-            />
-            <Button
-              label={copied ? t('party.copied') : t('party.copyLink')}
-              variant="ghost-light"
-              size="medium"
-              onPress={() => void copy()}
-              testID="party-copy"
-            />
-          </View>
+          {embedded ? null : (
+            <View style={styles.shareRow}>
+              <Button
+                label={t('party.shareWhatsapp')}
+                icon="whatsapp"
+                // For the host, Start below is the one filled button; for players, inviting is.
+                variant={isHost ? 'ghost-light' : 'accent'}
+                size="medium"
+                onPress={whatsapp}
+                style={styles.grow}
+              />
+              <Button
+                label={copied ? t('party.copied') : t('party.copyLink')}
+                variant="ghost-light"
+                size="medium"
+                onPress={() => void copy()}
+                testID="party-copy"
+              />
+            </View>
+          )}
         </View>
       </SafeAreaView>
 

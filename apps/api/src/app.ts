@@ -26,10 +26,11 @@ import { practiceRoutes } from './practice/routes';
 import { onePhoneRoutes } from './onephone/routes';
 import { supportRoutes } from './support/routes';
 import { robotRoutes } from './robot/routes';
-import { watDate } from '@sheyyousabi/game-rules';
+import { coinPack, watDate } from '@sheyyousabi/game-rules';
 import { raiseStaffAlert } from './admin/alerts';
 import { makeLinkChecker, type LinkChecker } from './content/links';
 import { fakePaystack, httpPaystack, type Paystack } from './economy/paystack';
+import { fakeVatar, httpVatar, type Vatar } from './vatar/client';
 import type { Pool } from './db';
 import { registerErrorHandlers } from './errors';
 import { ingestRoutes } from '@sheyyousabi/ingest';
@@ -67,6 +68,8 @@ export interface AppDeps {
   linkChecker: LinkChecker;
   /** Website payments (economy/paystack.ts); null without a key. */
   paystack: Paystack | null;
+  /** The game inside Lagos Life (vatar/client.ts); null without VATAR_SECRET. */
+  vatar: Vatar | null;
 }
 
 export interface BuildOptions {
@@ -87,6 +90,8 @@ export interface BuildOptions {
   linkChecker?: LinkChecker;
   /** Paystack; tests give a stand-in, otherwise from config.paystackSecretKey. */
   paystack?: Paystack | null;
+  /** Vatar (Lagos Life); tests give a stand-in, otherwise from config.vatar. */
+  vatar?: Vatar | null;
 }
 
 export async function buildApp(options: BuildOptions): Promise<FastifyInstance> {
@@ -127,6 +132,14 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
           ? options.config.paystackSecretKey.startsWith('sk_fake_')
             ? fakePaystack(options.config.paystackSecretKey)
             : httpPaystack(options.config.paystackSecretKey)
+          : null,
+    vatar:
+      options.vatar !== undefined
+        ? options.vatar
+        : options.config.vatar
+          ? options.config.vatar.secret.startsWith('vtr_fake_')
+            ? fakeVatar((sku) => coinPack(sku)?.price_ngn ?? null)
+            : httpVatar(options.config.vatar)
           : null,
   };
 

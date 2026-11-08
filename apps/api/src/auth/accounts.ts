@@ -18,7 +18,7 @@ import { newId } from '../ids';
 import { bannedError, liftEndedBan } from '../moderation/bans';
 import type { AccessClaims } from './tokens';
 
-export type IdentityProvider = 'phone' | 'email' | 'google' | 'apple';
+export type IdentityProvider = 'phone' | 'email' | 'google' | 'apple' | 'vatar';
 
 export interface AccountRow {
   id: string;
@@ -38,6 +38,11 @@ export interface SignInInput {
   /** The session the request came with, if any and if the client asked to keep it. */
   current: AccessClaims | null;
   now: number;
+  /**
+   * Inside Lagos Life (8 Nov 2026): a new account gets this username at once (the player never
+   * sees our sign-up) and family-safe settings, since we don't ask their age there.
+   */
+  newAccount?: { username: (client: PoolClient) => Promise<string>; source: string };
 }
 
 export interface SignInResult {
@@ -102,13 +107,21 @@ export async function signInWithIdentity(client: PoolClient, input: SignInInput)
     } else if (current && (current.status === 'active' || current.status === 'restricted')) {
       user = current; // a new sign-in method for this account
     } else {
+      const preset = input.newAccount;
       user = (
         await client.query<AccountRow>(
-          `INSERT INTO users (id, status, signup_platform, last_platform, last_seen_at, acquisition_source,
-                              created_at, updated_at)
-           VALUES ($1, 'active', $2, $2, $3, 'organic', $3, $3)
-           RETURNING ${ACCOUNT_COLUMNS}`,
-          [newId('u', now), input.platform, new Date(now)],
+          preset
+            ? `INSERT INTO users (id, status, signup_platform, last_platform, last_seen_at, acquisition_source,
+                                  username, family_mode, discoverable, created_at, updated_at)
+               VALUES ($1, 'active', $2, $2, $3, $4, $5, true, false, $3, $3)
+               RETURNING ${ACCOUNT_COLUMNS}`
+            : `INSERT INTO users (id, status, signup_platform, last_platform, last_seen_at, acquisition_source,
+                                  created_at, updated_at)
+               VALUES ($1, 'active', $2, $2, $3, 'organic', $3, $3)
+               RETURNING ${ACCOUNT_COLUMNS}`,
+          preset
+            ? [newId('u', now), input.platform, new Date(now), preset.source, await preset.username(client)]
+            : [newId('u', now), input.platform, new Date(now)],
         )
       ).rows[0]!;
       isNew = true;

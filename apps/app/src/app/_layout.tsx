@@ -24,6 +24,9 @@ import { api } from '../api';
 import { queryClient } from '../api/queryClient';
 import { restoreSession, useSession } from '../auth/session';
 import { ConsentBanner, hidesConsent } from '../features/consent/ConsentBanner';
+// Before anything asks for a session: inside Lagos Life, sessions come from Lagos Life (8 Nov 2026).
+import { embedded } from '../features/vatar/embed';
+import { LagosLifeBridge } from '../features/vatar/LagosLifeBridge';
 import { loadConsent } from '../features/consent/store';
 import { startDataSaver } from '../features/dataSaver/store';
 import { LevelUpCelebration } from '../features/levelUp/LevelUpCelebration';
@@ -108,7 +111,8 @@ function RootLayout() {
       })
       .then((r) => rememberCategories(r.categories))
       .catch(() => undefined);
-    void startAnalytics().then(() => setAnalyticsReady(true));
+    // Inside Lagos Life: no usage stats (their rules: no tracking of their players).
+    if (!embedded) void startAnalytics().then(() => setAnalyticsReady(true));
     const sub = AppState.addEventListener('change', (state) => appVisible(state === 'active'));
     return () => {
       sub.remove();
@@ -155,10 +159,11 @@ function RootLayout() {
               {!desktop && signedIn && showsTabBar(pathname) ? <TabBar /> : null}
             </View>
           </View>
-          <ConsentBanner hidden={hidesConsent(pathname)} />
+          <ConsentBanner hidden={embedded || hidesConsent(pathname)} />
           <LevelUpCelebration />
           <UpdatePrompt />
           <TurnBanner />
+          <LagosLifeBridge />
           <FriendBanner />
         </View>
       </QueryClientProvider>

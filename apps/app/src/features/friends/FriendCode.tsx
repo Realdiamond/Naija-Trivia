@@ -15,8 +15,9 @@ import { canShare, shareText } from '../../platform/share';
 import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
 import { colors, radius } from '../../ui/theme';
+import { embedded } from '../vatar/embed';
 
-export function FriendCode() {
+function FriendCodeShown() {
   const t = useT();
   const code = useQuery({
     queryKey: ['friend-code'],
@@ -97,3 +98,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
 });
+
+/** Nothing inside Lagos Life: games there may not share, copy or download (8 Nov 2026). */
+export function FriendCode() {
+  return embedded ? null : <FriendCodeShown />;
+}

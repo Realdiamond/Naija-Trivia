@@ -16,6 +16,7 @@ import type { LocateIp } from '../src/geo/ipLocation';
 import type { AdKeys } from '../src/economy/ads';
 import type { LinkChecker } from '../src/content/links';
 import type { Paystack } from '../src/economy/paystack';
+import type { Vatar } from '../src/vatar/client';
 
 /** Never online in tests: a link with "dead" in it is gone, one with "blocked" turns checks away. */
 export const testLinkChecker: LinkChecker = async (url) =>
@@ -114,6 +115,7 @@ export async function createTestApp(
     locateIp?: LocateIp;
     linkChecker?: LinkChecker;
     paystack?: Paystack | null;
+    vatar?: Vatar | null;
   } = {},
 ) {
   const clock = new TestClock();
@@ -154,6 +156,7 @@ export async function createTestApp(
     locateIp: overrides.locateIp,
     linkChecker: overrides.linkChecker ?? testLinkChecker,
     paystack: overrides.paystack ?? null,
+    vatar: overrides.vatar ?? null,
   });
   await app.ready();
   return {

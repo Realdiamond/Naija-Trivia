@@ -1,6 +1,6 @@
 /**
  * Sign-in and sessions (TRD FR-AUTH-1 to FR-AUTH-8, doc 09 §2.1): guests, phone and email
- * codes, Google and Apple. Apps get the refresh token in the body; the web gets it as an HttpOnly
+ * codes, Google and Apple, and Lagos Life players (8 Nov 2026). Apps get the refresh token in the body; the web gets it as an HttpOnly
  * cookie that JavaScript can never read.
  */
 import { createHash, randomBytes } from 'node:crypto';
@@ -18,6 +18,7 @@ import {
   OtpVerifyRequest,
   PublicUser,
   RefreshRequest,
+  VatarAuthRequest,
   WebHandoffRedeemRequest,
   type AuthMethodsResponse,
   type OtpSendResponse,
@@ -34,7 +35,9 @@ import { eventContextFor } from '../events';
 import { newId } from '../ids';
 import { bannedError, liftEndedBan } from '../moderation/bans';
 import { noteConnection } from '../geo/connections';
-import { signInWithIdentity, type IdentityProvider } from './accounts';
+import { freeUsername } from '../vatar/names';
+import { vatarSubject } from '../vatar/purchases';
+import { signInWithIdentity, type IdentityProvider, type SignInInput } from './accounts';
 import { sessionFromHeader } from './context';
 import { emailChannel, OtpService, phoneChannel, RESEND_AFTER_SECONDS } from './otp';
 import type { IdTokenVerifier, VerifiedIdToken } from './providers';
@@ -74,6 +77,7 @@ const PROVIDER_NAMES: Record<IdentityProvider, string> = {
   apple: 'Apple',
   phone: 'a phone code',
   email: 'an email code',
+  vatar: 'Lagos Life',
 };
 const PLATFORM_NAMES: Record<Platform, string> = { android: 'Android', ios: 'iPhone', web: 'the web' };
 
@@ -389,9 +393,16 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
     identity: { provider: IdentityProvider; subject: string; phoneHash?: Buffer },
     platform: Platform,
     current: AccessClaims | null,
+    newAccount?: SignInInput['newAccount'],
   ) {
     const result = await withTransaction(pool, async (client) => {
-      const signedIn = await signInWithIdentity(client, { ...identity, platform, current, now: clock.now() });
+      const signedIn = await signInWithIdentity(client, {
+        ...identity,
+        platform,
+        current,
+        now: clock.now(),
+        newAccount,
+      });
       if (signedIn.deviceId) {
         // One live session per device: the guest session on this device ends here.
         await client.query(
@@ -562,6 +573,41 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
         { provider: 'apple', subject: identity.subject },
         body.platform,
         body.merge_guest ? current : null,
+      )
+    ).reply;
+  });
+
+  /**
+   * Inside Lagos Life (the owner's ask of 8 Nov 2026): the Vatar Games SDK's session token, checked
+   * with Vatar on our server. Each Lagos Life player is one account, created the first time with a
+   * username from their Lagos Life name; their test and live ids never mix. The game asks again
+   * whenever our session runs out, since the website's sign-in cookie can't work inside their frame.
+   */
+  app.post('/v1/auth/vatar', async (request, reply) => {
+    const body = parse(VatarAuthRequest, request.body);
+    if (!deps.vatar) {
+      throw new ApiError(503, ErrorCode.featureOff, 'Lagos Life sign-in is off', 'VATAR_SECRET is not set.');
+    }
+    const who = await deps.vatar.verifySession(body.session).catch((err: unknown) => {
+      request.log.error({ err }, 'vatar session check failed');
+      throw new ApiError(503, ErrorCode.providerUnavailable, 'Lagos Life could not be reached', 'Try again.');
+    });
+    if (!who) {
+      throw new ApiError(
+        401,
+        ErrorCode.idTokenInvalid,
+        'Lagos Life could not confirm who you are',
+        'Reopen the game.',
+      );
+    }
+    return (
+      await signIn(
+        request,
+        reply,
+        { provider: 'vatar', subject: vatarSubject(who.mode, who.playerId) },
+        body.platform,
+        null,
+        { username: (client) => freeUsername(client, who.name), source: 'lagos_life' },
       )
     ).reply;
   });

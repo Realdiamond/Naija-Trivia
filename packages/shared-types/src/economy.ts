@@ -116,6 +116,21 @@ export const PaystackLatestResponse = z.object({
 });
 export type PaystackLatestResponse = z.infer<typeof PaystackLatestResponse>;
 
+/** A coin pack paid through Lagos Life's pay sheet (Vatar): the server checks it with Vatar. */
+export const VatarClaimRequest = z.object({ purchase_id: z.string().min(1).max(100) });
+export type VatarClaimRequest = z.infer<typeof VatarClaimRequest>;
+
+/**
+ * `granted`: coins added now; `already`: given before (this or another check got there first);
+ * `refunded`: Lagos Life refunded it, so no coins; `pending`: not paid yet, or it needs a look.
+ */
+export const VatarClaimResponse = z.object({
+  outcome: z.enum(['granted', 'already', 'refunded', 'pending']),
+  coins: z.number().int(),
+  sku: z.string().nullable(),
+});
+export type VatarClaimResponse = z.infer<typeof VatarClaimResponse>;
+
 /** The payment journey, for the staff alerts (step 2.9b): the shop opened, a buy tapped. */
 /** Why someone backed out of paying, if they say (the owner's ask of 7 Nov 2026). */
 export const PaymentBackOutReason = z.enum([

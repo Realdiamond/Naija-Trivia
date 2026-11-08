@@ -21,6 +21,7 @@ import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/theme';
+import { embedded } from '../features/vatar/embed';
 
 export default function Challenge() {
   const t = useT();
@@ -107,27 +108,29 @@ export default function Challenge() {
       </Text>
       <Text variant="bodySoft">{t('challenge.rules')}</Text>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('challenge.link')}
-        disabled={busy !== null}
-        onPress={() => void start('link', { link: true })}
-        style={({ pressed }) => [styles.link, pressed && styles.pressed]}
-        testID="send-link"
-      >
-        {/* Shows it is making the link, so a slow connection doesn't look like a dead tap. */}
-        <View style={styles.linkIcon}>
-          {busy === 'link' ? (
-            <ActivityIndicator color={colors.gold} />
-          ) : (
-            <Icon name="link" color={colors.gold} />
-          )}
-        </View>
-        <View style={styles.linkText}>
-          <Text variant="heading">{t('challenge.link')}</Text>
-          <Text variant="body">{t('challenge.linkBody')}</Text>
-        </View>
-      </Pressable>
+      {embedded ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('challenge.link')}
+          disabled={busy !== null}
+          onPress={() => void start('link', { link: true })}
+          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+          testID="send-link"
+        >
+          {/* Shows it is making the link, so a slow connection doesn't look like a dead tap. */}
+          <View style={styles.linkIcon}>
+            {busy === 'link' ? (
+              <ActivityIndicator color={colors.gold} />
+            ) : (
+              <Icon name="link" color={colors.gold} />
+            )}
+          </View>
+          <View style={styles.linkText}>
+            <Text variant="heading">{t('challenge.link')}</Text>
+            <Text variant="body">{t('challenge.linkBody')}</Text>
+          </View>
+        </Pressable>
+      )}
 
       {errorText('link')}
 

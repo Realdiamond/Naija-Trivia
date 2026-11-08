@@ -31,7 +31,11 @@ export default function TasteResult() {
   // three facts, where it was often below the fold.
   const footer =
     status === 'account' ? (
-      <Button label={t('taste.result.continue')} onPress={() => router.replace('/')} />
+      <Button
+        label={t('taste.result.continue')}
+        onPress={() => router.replace('/')}
+        testID="taste-continue"
+      />
     ) : (
       <>
         <SignInOptions />

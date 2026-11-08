@@ -15,6 +15,7 @@ import { colors, CONTENT_MAX_WIDTH, fonts, radius } from '../../ui/theme';
 import { useLevelMoment } from '../levelUp/store';
 import { PlayerAvatar, useKindLabel } from './parts';
 import { useWaiting } from './useWaiting';
+import { embedded } from '../vatar/embed';
 
 interface Props {
   podium: PartyPodiumMessage;
@@ -148,11 +149,13 @@ export function Podium({ podium, code, youId, isHost, onPlayAgain, onHome, error
             testID="party-again"
           />
         ) : null}
-        <Button
-          label={t('party.shareResult')}
-          variant={isHost ? 'ghost-light' : 'accent'}
-          onPress={() => void share()}
-        />
+        {embedded ? null : (
+          <Button
+            label={t('party.shareResult')}
+            variant={isHost ? 'ghost-light' : 'accent'}
+            onPress={() => void share()}
+          />
+        )}
         <View style={styles.buttons}>
           <Button
             label={t('party.home')}
