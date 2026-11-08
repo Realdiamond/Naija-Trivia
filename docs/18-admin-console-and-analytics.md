@@ -249,7 +249,7 @@ Each metric has one definition, used by every dashboard, export and alert. All d
 
 ## 12. Content, moderation & integrity
 
-- **Content** is the CMS from [doc 04](04-content-strategy-and-question-bible.md) and TRD §4.9, inside the console: question workflow, CSV import, media, packs, the name dictionary, duplicate detection, calibration and the reports queue. Each question shows its live performance from §9.
+- **Content** is the CMS from [doc 04](04-content-strategy-and-question-bible.md) and TRD §4.9, inside the console: question workflow, CSV import, media, packs, the name dictionary, duplicate detection, calibration and the reports queue. Each question shows its live performance from §9. **Word cards** (8 Nov 2026) holds One phone's Yarn Am and Show Am cards by category: content.view sees them, content.publish adds, edits and switches them off, each change audited ([GDD §2.2b](03-game-design-document.md)).
 - **Moderation** covers the reports queue, username and nickname review, the enforcement ladder ([doc 10 §2](10-security-anti-cheat-privacy-compliance.md)) and appeals.
 - **Integrity** lists the flags from the nightly job (`integrity_flags`) by risk score, each with its evidence: accuracy against question difficulty, timing, time with the tab hidden on the web, and linked devices. A moderator dismisses or acts on each one. Nothing bans a player automatically.
 

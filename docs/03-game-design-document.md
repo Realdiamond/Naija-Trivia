@@ -51,6 +51,18 @@ Every mode plays the same in the Android and iOS apps and in the web app, with t
 - **Rounds can include "Wahala Round"** (×2 points, harder questions) as the final 3 questions.
 - After the game, the podium plus "MVP of the night" card is shared to the group.
 
+### 2.2b One phone (local, 2–4 teams)
+The owner's ask of 8 Nov 2026: for gatherings where not everyone has the game or data. Only one phone needs the game; it goes round the room. Party offers it next to the Party room, and it is in the Play tab (it keeps working while Party rooms are paused).
+| Rule | Value |
+|---|---|
+| Games | **Yarn Am**: explain the word to your team without saying it or its three banned words. **Show Am**: act it, no talking. **Pass the Phone Quiz**: our own questions, answered together |
+| Teams | 2 to 4, names editable (Team Green, Team White, Team Orange, Team Blue), players optional; with players, the explainer changes every turn |
+| Turns | Word games: 2, 3 or 5 turns per team of 45, 60 or 90 s. Quiz: 3, 5 or 10 questions per team of 15, 20 or 30 s |
+| Scoring | Word games: correct +1, pass 0, foul (a banned word said) 0; the team may change a card's outcome after the turn. Quiz: right +100; wrong or out of time, the next team may steal it for +50 |
+| Each turn | "Give the phone to …" first, so nobody else sees the word; a pause; a buzz (and on the web a sound) when time is up |
+| End | Podium, the star of the game (most words explained right), a Status picture, +30 XP for the phone's owner from 4 turns, 3 games a day (LiveOps `onephone.xp_per_game`, `onephone.xp_games_per_day`) |
+| Cards | Our own deck, edited on the console's Word cards page; family-safe; the phone keeps them, so the word games play offline. The quiz loads a set like Practice does (never a planned Daily question) |
+
 ### 2.3 Daily Sabi Challenge (solo, global)
 - The same 7 questions for everyone each day, one per category plus a "boss" hard question as #7.
 - Results are a Wordle-style emoji grid: `Shey You Sabi? #142  6/7 ⏱ 58s 🟩🟩🟩🟥🟩🟩🟩 🔥12`

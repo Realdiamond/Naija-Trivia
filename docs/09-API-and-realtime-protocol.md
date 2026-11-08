@@ -157,6 +157,15 @@ Party rooms run in the API process (build step 2.2a); these make rooms and hand 
 
 A **seat** is `{room_id, code, token, socket_path, expires_at}`. The token is a 12-hour JWT for that room's socket only (never the API), and the same token reconnects.
 
+**One phone** (8 Nov 2026; GDD §2.2b) plays on the phone; the server gives it what it plays and pays for a finished game. Signed in (a guest is fine).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/one-phone/cards` | Every live word card of the categories that are on: `{cards: [{id, category_id, word, banned[3]}]}`. The app keeps them for offline play. 30 a minute |
+| GET | `/one-phone/quiz?categories=a,b` | Up to 48 questions of those categories with their answers, as Practice's sets (`PracticeQuestion`): never one in today's or a planned Daily, family-safe for family-mode accounts, marked seen so duels prefer others. 12 an hour |
+| POST | `/one-phone/games` | `{id, game: yarn|show|quiz, teams: [{name, score}], turns, categories, played_at}` once per game (the id is the app's) → `201 {id, xp, level, capped}`; again → `200` with what it paid. 30 XP from 4 turns, 3 games a day; a team name that isn't allowed is kept as "Team N". Another player's id is `409` |
+| GET | `/share/one-phone/{id}/card.png` | The winners' Status picture (1080×1920), for the phone that sent the game |
+
 ### 2.8 Economy & shop
 | Method | Path | Notes |
 |---|---|---|
