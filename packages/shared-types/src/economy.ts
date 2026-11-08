@@ -102,6 +102,20 @@ export const PaystackVerifyResponse = z.object({
 });
 export type PaystackVerifyResponse = z.infer<typeof PaystackVerifyResponse>;
 
+/**
+ * Back in the Android app from the website's shop (8 Nov 2026): the player's latest Paystack
+ * payment started since `since`, and whether they already said what stopped them there.
+ * `none`: they didn't get as far as Paystack.
+ */
+export const PaystackLatestResponse = z.object({
+  outcome: z.enum(['paid', 'pending', 'failed', 'none']),
+  coins: z.number().int(),
+  sku: z.string().nullable(),
+  /** A "What stopped you?" answer was already sent, so the app shouldn't ask again. */
+  asked: z.boolean(),
+});
+export type PaystackLatestResponse = z.infer<typeof PaystackLatestResponse>;
+
 /** The payment journey, for the staff alerts (step 2.9b): the shop opened, a buy tapped. */
 /** Why someone backed out of paying, if they say (the owner's ask of 7 Nov 2026). */
 export const PaymentBackOutReason = z.enum([
@@ -109,6 +123,8 @@ export const PaymentBackOutReason = z.enum([
   'no_card',
   'payment_failed',
   'just_looking',
+  /** Asked to sign in first, and didn't want to (8 Nov 2026). */
+  'no_account',
   'other',
 ]);
 export type PaymentBackOutReason = z.infer<typeof PaymentBackOutReason>;

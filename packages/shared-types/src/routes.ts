@@ -97,6 +97,7 @@ export const routes = {
   shopEvents: () => `${API_PREFIX}/shop/events`,
   /** Website payments through Paystack (7 Nov 2026). */
   paystackCheckout: () => `${API_PREFIX}/shop/paystack/checkout`,
+  paystackLatest: (since: string) => `${API_PREFIX}/shop/paystack/latest?since=${encodeURIComponent(since)}`,
   paystackVerify: (reference: string) => `${API_PREFIX}/shop/paystack/${encodeURIComponent(reference)}`,
   /** Packs and Practice (step 2.8f). */
   packs: () => `${API_PREFIX}/packs`,
