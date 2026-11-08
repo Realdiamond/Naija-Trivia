@@ -1,7 +1,9 @@
 /**
  * "What stopped you?" (the owner's ask of 7 Nov 2026): after a player backs out of paying, or the
  * store says the payment failed, one tap says why, with an optional note. It goes to the staff
- * (an alert, and the console's Commerce page). Skipping is fine and sends nothing.
+ * (an alert, and the console's Commerce page). Skipping is fine and sends nothing. From 8 Nov 2026
+ * it comes after every way of backing out: the "sign in to buy" question too, which adds "I don't
+ * want to sign in".
  */
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
@@ -21,16 +23,19 @@ const REASONS: Array<{ id: PaymentBackOutReason; label: MessageKey }> = [
   { id: 'just_looking', label: 'shop.whyLooking' },
   { id: 'other', label: 'shop.whyOther' },
 ];
+const NO_ACCOUNT = { id: 'no_account', label: 'shop.whyNoAccount' } as const;
 
 interface Props {
   /** The pack they were buying; null when closed. */
   sku: string | null;
   /** The store said it failed: that reason comes ticked. */
   failed: boolean;
+  /** They closed "Sign in to buy": "I don't want to sign in" comes first. */
+  signIn?: boolean;
   onClose: () => void;
 }
 
-export function BackOutSheet({ sku, failed, onClose }: Props) {
+export function BackOutSheet({ sku, failed, signIn = false, onClose }: Props) {
   const t = useT();
   const reduceMotion = useReducedMotion();
   const [picked, setPicked] = useState<PaymentBackOutReason | null>(null);
@@ -81,7 +86,7 @@ export function BackOutSheet({ sku, failed, onClose }: Props) {
             <>
               <Text variant="bodySoft">{t('shop.whyBody')}</Text>
               <View style={styles.chips} accessibilityRole="radiogroup">
-                {REASONS.map((r) => {
+                {(signIn ? [NO_ACCOUNT, ...REASONS] : REASONS).map((r) => {
                   const on = reason === r.id;
                   return (
                     <Pressable

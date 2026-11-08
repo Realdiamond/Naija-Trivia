@@ -102,6 +102,7 @@ export async function exportAccount(
     dailies,
     party,
     practice,
+    onePhone,
     packs,
     ledger,
     purchases,
@@ -134,6 +135,7 @@ export async function exportAccount(
       `SELECT r.played_at, p.title AS pack, r.answered, r.correct, r.xp
          FROM practice_results r JOIN packs p ON p.id = r.pack_id WHERE r.user_id = $1 ORDER BY r.played_at`,
     ),
+    q(`SELECT game, teams, turns, xp, played_at FROM one_phone_games WHERE user_id = $1 ORDER BY played_at`),
     q(
       `SELECT p.title AS pack, u.coins, u.unlocked_at
          FROM pack_unlocks u JOIN packs p ON p.id = u.pack_id WHERE u.user_id = $1 ORDER BY u.unlocked_at`,
@@ -166,6 +168,7 @@ export async function exportAccount(
     dailies,
     party_games: party,
     practice_games: practice,
+    one_phone_games: onePhone,
     packs_unlocked: packs,
     coins_and_gems: ledger,
     purchases,

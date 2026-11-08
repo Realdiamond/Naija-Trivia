@@ -157,6 +157,15 @@ Party rooms run in the API process (build step 2.2a); these make rooms and hand 
 
 A **seat** is `{room_id, code, token, socket_path, expires_at}`. The token is a 12-hour JWT for that room's socket only (never the API), and the same token reconnects.
 
+**One phone** (8 Nov 2026; GDD §2.2b) plays on the phone; the server gives it what it plays and pays for a finished game. Signed in (a guest is fine).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/one-phone/cards` | Every live word card of the categories that are on: `{cards: [{id, category_id, word, banned[3]}]}`. The app keeps them for offline play. 30 a minute |
+| GET | `/one-phone/quiz?categories=a,b` | Up to 48 questions of those categories with their answers, as Practice's sets (`PracticeQuestion`): never one in today's or a planned Daily, family-safe for family-mode accounts, marked seen so duels prefer others. 12 an hour |
+| POST | `/one-phone/games` | `{id, game: yarn|show|quiz, teams: [{name, score}], turns, categories, played_at}` once per game (the id is the app's) → `201 {id, xp, level, capped}`; again → `200` with what it paid. 30 XP from 4 turns, 3 games a day; a team name that isn't allowed is kept as "Team N". Another player's id is `409` |
+| GET | `/share/one-phone/{id}/card.png` | The winners' Status picture (1080×1920), for the phone that sent the game |
+
 ### 2.8 Economy & shop
 | Method | Path | Notes |
 |---|---|---|
@@ -172,6 +181,7 @@ A **seat** is `{room_id, code, token, socket_path, expires_at}`. The token is a 
 | POST | `/webhooks/revenuecat` | Step 2.4d. `Authorization` must equal `REVENUECAT_WEBHOOK_AUTH` (else `401`). A coin pack's `NON_RENEWING_PURCHASE` from Google Play or the App Store credits the pack's coins (our number, by `product_id`) to `app_user_id`, once per `transaction_id` (`purchases.store_tx_id`), and raises a `payment_paid` staff alert; sandbox purchases say so. A `CANCELLATION` with `cancel_reason: CUSTOMER_SUPPORT` (a refund) takes back what is left of the coins. A payment for a player we don't know is a `problem` alert and no coins. Anything handled is `200 {outcome}`, so RevenueCat stops retrying; subscriptions (the Sabi Pass) come in v1.1 |
 | POST | `/shop/paystack/checkout` | The website and iPhone web app (the owner's ask of 7 Nov 2026). `{sku, email?}` → `{reference, access_code, authorization_url}`: a pending purchase for the pack's Naira price. The web app opens Paystack's checkout as a pop-up over the shop with `access_code` (InlineJS v2 `resumeTransaction`); when the pop-up can't load it goes to `authorization_url`, Paystack's page, which comes back to `/shop?reference=…` (Cancel adds `&cancelled=1`). Either way it then asks the verify route below. Accounts only: a guest is `403` ("Sign in to buy"); `email` is for Paystack's receipt, the account's email when there is one, else `400` asks for it. `404` when Paystack isn't set up or the shop is closed. 20 a minute |
 | GET | `/shop/paystack/{reference}` | The player's own purchase only (else `404`). Asks Paystack and, the first time it says paid for exactly the pack's price in Naira, adds the coins: `{outcome: paid|pending|failed, coins, sku}`. A different amount is a `problem` alert and no coins |
+| GET | `/shop/paystack/latest?since=` | The Android app, back from the website's shop (8 Nov 2026): the player's latest Paystack purchase started since `since` (less 2 minutes for the phone's clock, at most a day back), settled as above, and whether they already said what stopped them: `{outcome: paid|pending|failed|none, coins, sku, asked}`. `none` when they never got to Paystack. The app asks "What stopped you?" when it isn't paid or pending and `asked` is false. 30 a minute |
 | POST | `/webhooks/paystack` | Checks `x-paystack-signature` (HMAC-SHA512 of the body with the secret key; else `401`). `charge.success` settles the purchase as above (asking Paystack again, never trusting the body), so coins arrive even if the player never comes back; `refund.processed` takes back what is left of the coins, once. Each payment pays once (`iap:paystack:<reference>`), with a `payment_paid` staff alert. Anything else is `200 {outcome: ignored}` |
 | POST | `/ads/web/sessions` | Web only (v1.1). `{placement}` → `{ad_session_id}`, single use, valid 1 h |
 | POST | `/ads/web/sessions/{id}/complete` | Grants the reward if the session is valid, the minimum view time has passed and the player is under the daily cap (5) |

@@ -29,6 +29,8 @@ export const DEFAULT_CONFIG = {
   'web.rewarded_daily_cap': 5,
   'web.install_prompt_after_sessions': 2,
   'practice.xp_daily_cap': 300,
+  'onephone.xp_per_game': 30,
+  'onephone.xp_games_per_day': 3,
 } as const;
 
 export type ConfigKey = keyof typeof DEFAULT_CONFIG;
@@ -76,6 +78,13 @@ export const TUNABLE: readonly Tunable[] = [
   { key: 'econ.lifeline_skip', label: 'Price of Skip', min: 0, max: 1000, client: true },
   { key: 'econ.lifeline_time', label: 'Price of +10s', min: 0, max: 1000, client: true },
   { key: 'practice.xp_daily_cap', label: 'Most XP from practice, per player per day', min: 0, max: 5000 },
+  { key: 'onephone.xp_per_game', label: 'XP for a finished One phone game', min: 0, max: 500 },
+  {
+    key: 'onephone.xp_games_per_day',
+    label: 'One phone games that pay XP, per player per day',
+    min: 0,
+    max: 20,
+  },
 ];
 
 export function tunable(key: string): Tunable | undefined {

@@ -179,6 +179,53 @@ describe('paying on the website with Paystack', () => {
     expect((await verify(other.access, reference)).statusCode).toBe(404);
   });
 
+  it('tells the Android app, back from the website, whether they paid and whether they were asked why not', async () => {
+    const p = await account('bisi-back@example.com');
+    const latest = async (since: number) =>
+      (
+        await t.app.inject({
+          method: 'GET',
+          url: `/v1/shop/paystack/latest?since=${new Date(since).toISOString()}`,
+          headers: bearer(p.access),
+        })
+      ).json();
+    const opened = t.clock.now();
+    // Closed the website before Paystack: nothing started, nothing said yet.
+    expect(await latest(opened)).toEqual({ outcome: 'none', coins: 0, sku: null, asked: false });
+
+    t.clock.advance(60_000);
+    const { reference } = (await checkout(p.access, { sku: 'coins_small' })).json();
+    fake.answers.set(reference, {
+      status: 'abandoned',
+      amount: 0,
+      currency: 'NGN',
+      fees: null,
+      channel: null,
+    });
+    expect(await latest(opened)).toEqual({ outcome: 'failed', coins: 0, sku: 'coins_small', asked: false });
+    // They said why on the website: the app doesn't ask again.
+    const told = await t.app.inject({
+      method: 'POST',
+      url: '/v1/shop/events',
+      headers: bearer(p.access),
+      payload: { kind: 'cancelled', sku: 'coins_small', reason: 'no_account' },
+    });
+    expect(told.statusCode, told.body).toBeLessThan(300);
+    expect((await latest(opened)).asked).toBe(true);
+
+    // A later visit that paid.
+    t.clock.advance(10 * 60_000);
+    const again = t.clock.now();
+    const second = (await checkout(p.access, { sku: 'coins_small' })).json();
+    fake.answers.set(second.reference, paid(30_000));
+    expect(await latest(again)).toEqual({ outcome: 'paid', coins: 500, sku: 'coins_small', asked: false });
+    const alert = await t.pool.query(
+      "SELECT body FROM staff_alerts WHERE kind = 'payment_cancelled' AND url = $1",
+      [`/staff/player/${p.id}`],
+    );
+    expect(alert.rows).toEqual([{ body: expect.stringContaining("didn't want to sign in") }]);
+  });
+
   it("pays from the webhook alone when the player doesn't come back", async () => {
     const p = await account();
     const { reference } = (

@@ -42,6 +42,7 @@ import { adminDailyRoutes } from './dailyScheduler';
 import { adminEventRoutes } from './events';
 import { adminLiveOpsRoutes } from './liveops';
 import { adminCategoryRoutes } from './categories';
+import { adminWordCardRoutes } from './wordCards';
 import { adminRobotKeyRoutes } from './robotKeys';
 import { adminModerationRoutes } from './moderation';
 import { adminPlayer360Routes } from './player360';
@@ -335,6 +336,7 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
   adminExperimentRoutes(app, deps, ctx);
   adminModerationRoutes(app, deps, ctx);
   adminCategoryRoutes(app, deps, ctx);
+  adminWordCardRoutes(app, deps, ctx);
   adminRobotKeyRoutes(app, deps, ctx);
   adminDailyRoutes(app, deps, ctx);
   adminComplianceRoutes(app, deps, ctx);

@@ -14,7 +14,16 @@ import { DailyService } from '../daily/service';
 import { getAnswers, getDuel, getPlayers, getRounds, playerFor, sideOf, type PlayerRow } from '../duels/repo';
 import { resultFor } from '../duels/view';
 import { conflict, notFound } from '../errors';
-import { dailyCard, duelCard, previewCard, squareLabel, type CardPlayer, type DuelCardData } from './cards';
+import {
+  dailyCard,
+  duelCard,
+  onePhoneCard,
+  previewCard,
+  squareLabel,
+  type CardPlayer,
+  type DuelCardData,
+  type OnePhoneCardData,
+} from './cards';
 import { renderPng, type Node } from './render';
 
 export type ShareDeps = Pick<AppDeps, 'config' | 'pool' | 'redis' | 'clock' | 'events' | 'log'>;
@@ -259,6 +268,23 @@ export class ShareService {
       data.percentile,
     ].join(':');
     return this.png(key, card, STATUS);
+  }
+
+  /** A finished One phone game, for the phone's owner who sent it (8 Nov 2026). */
+  async onePhoneCard(gameId: string, viewer: string): Promise<Buffer> {
+    const row = (
+      await this.deps.pool.query<{ game: OnePhoneCardData['game']; teams: OnePhoneCardData['teams'] }>(
+        'SELECT game, teams FROM one_phone_games WHERE id = $1 AND user_id = $2',
+        [gameId, viewer],
+      )
+    ).rows[0];
+    if (!row) throw notFound('This game does not exist.');
+    const data: OnePhoneCardData = {
+      game: row.game,
+      teams: [...row.teams].sort((a, b) => b.score - a.score),
+    };
+    const card = await onePhoneCard(data, `${this.base}/`, this.host);
+    return this.png(['one-phone', gameId, viewer].join(':'), card, STATUS);
   }
 
   private async categoryNames(): Promise<Map<string, string>> {

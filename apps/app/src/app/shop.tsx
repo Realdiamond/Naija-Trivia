@@ -18,6 +18,7 @@ import {
   type CoinPackView,
   type PaystackCheckoutRequest,
   type PaystackCheckoutResponse,
+  type PaystackLatestResponse,
   type PaystackVerifyResponse,
   type ShopResponse,
   type WebHandoffResponse,
@@ -69,7 +70,9 @@ export default function Shop() {
   const [buying, setBuying] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // A purchase they backed out of (or that failed): ask why, once.
-  const [backedOut, setBackedOut] = useState<{ sku: string; failed: boolean } | null>(null);
+  const [backedOut, setBackedOut] = useState<{ sku: string; failed: boolean; signIn?: boolean } | null>(null);
+  // The pack a "sign in first" or "an email for the receipt" question is about.
+  const askedFor = useRef<string | null>(null);
   // The website: sign in first, or an email for Paystack's receipt.
   const [ask, setAsk] = useState<WebCheckoutAsk>(null);
   const [askError, setAskError] = useState<string | null>(null);
@@ -106,7 +109,9 @@ export default function Shop() {
             void queryClient.invalidateQueries({ queryKey: walletKeys.all });
             return;
           }
-          if (res.outcome === 'failed') {
+          // Shut Paystack before it was paid (still "ongoing" there too): ask why at once. A late
+          // transfer still adds the coins from Paystack's webhook.
+          if (res.outcome === 'failed' || (closed && i === 0)) {
             setNote(closed ? null : t('shop.failed'));
             if (res.sku) setBackedOut({ sku: res.sku, failed: !closed });
             if (!closed) trackEvent('purchase_failed', { sku: res.sku ?? '', error: 'failed' });
@@ -211,8 +216,10 @@ export default function Shop() {
     } catch (e) {
       setBuying(null);
       if (e instanceof ApiError && e.status === 403) {
+        askedFor.current = sku;
         setAsk({ kind: 'sign-in' });
       } else if (e instanceof ApiError && e.status === 400 && !email) {
+        askedFor.current = sku;
         setAsk({ kind: 'email', sku });
       } else if (email) {
         setAskError(errorMessage(e, t('error.network')));
@@ -223,20 +230,35 @@ export default function Shop() {
     }
   };
 
-  /** Android: the website's shop in a browser tab over the app, signed in as this account. */
+  /**
+   * Android: the website's shop in a browser tab over the app, signed in as this account. Back in
+   * the app, the server says whether it was paid; if not, and they didn't already say why on the
+   * website, "What stopped you?" (the owner's ask of 8 Nov 2026).
+   */
   const payOnWebsite = async (pack: CoinPackView) => {
     setBuying(pack.sku);
     try {
       const { url } = await api.post<WebHandoffResponse>(routes.authHandoff());
+      const since = new Date().toISOString();
       await WebBrowser.openBrowserAsync(`${url}&sku=${encodeURIComponent(pack.sku)}`);
       // Back in the app: the coins come once Paystack tells the server it's paid.
       setNote(t('shop.backFromWebsite'));
       for (const ms of [0, 2000, 6000, 15000]) {
         setTimeout(() => void queryClient.invalidateQueries({ queryKey: walletKeys.all }), ms);
       }
+      const back = await api.get<PaystackLatestResponse>(routes.paystackLatest(since)).catch(() => null);
+      if (!live.current || !back) return;
+      if (back.outcome === 'paid') {
+        setNote(t('shop.paid', { coins: back.coins.toLocaleString('en-NG') }));
+      } else if (back.outcome !== 'pending' && !back.asked) {
+        setNote(null);
+        setBackedOut({ sku: back.sku ?? pack.sku, failed: false });
+      }
     } catch (e) {
-      if (e instanceof ApiError && e.status === 403) setAsk({ kind: 'sign-in' });
-      else setNote(`${t('shop.failed')} ${errorMessage(e, t('error.network'))}`);
+      if (e instanceof ApiError && e.status === 403) {
+        askedFor.current = pack.sku;
+        setAsk({ kind: 'sign-in' });
+      } else setNote(`${t('shop.failed')} ${errorMessage(e, t('error.network'))}`);
     } finally {
       setBuying(null);
     }
@@ -248,6 +270,7 @@ export default function Shop() {
       trackEvent('purchase_started', { sku: pack.sku, price_ngn: pack.price_ngn });
       tellStaff('started', pack.sku);
       if (status === 'guest') {
+        askedFor.current = pack.sku;
         setAsk({ kind: 'sign-in' });
         return;
       }
@@ -258,6 +281,7 @@ export default function Shop() {
       trackEvent('purchase_started', { sku: pack.sku, price_ngn: pack.price_ngn });
       tellStaff('started', pack.sku);
       if (status === 'guest') {
+        askedFor.current = pack.sku;
         setAsk({ kind: 'sign-in' });
         return;
       }
@@ -417,6 +441,7 @@ export default function Shop() {
       <BackOutSheet
         sku={backedOut?.sku ?? null}
         failed={backedOut?.failed ?? false}
+        signIn={backedOut?.signIn ?? false}
         onClose={() => setBackedOut(null)}
       />
       <WebCheckoutSheet
@@ -430,6 +455,11 @@ export default function Shop() {
         }}
         onEmail={(sku, email) => void payOnWeb(sku, email)}
         onClose={() => {
+          // Backed out at "sign in first" or the receipt's email: what stopped them?
+          if (ask && askedFor.current) {
+            setBackedOut({ sku: askedFor.current, failed: false, signIn: ask.kind === 'sign-in' });
+          }
+          askedFor.current = null;
           setAsk(null);
           setAskError(null);
         }}

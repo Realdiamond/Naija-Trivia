@@ -97,6 +97,7 @@ export const routes = {
   shopEvents: () => `${API_PREFIX}/shop/events`,
   /** Website payments through Paystack (7 Nov 2026). */
   paystackCheckout: () => `${API_PREFIX}/shop/paystack/checkout`,
+  paystackLatest: (since: string) => `${API_PREFIX}/shop/paystack/latest?since=${encodeURIComponent(since)}`,
   paystackVerify: (reference: string) => `${API_PREFIX}/shop/paystack/${encodeURIComponent(reference)}`,
   /** Packs and Practice (step 2.8f). */
   packs: () => `${API_PREFIX}/packs`,
@@ -111,6 +112,13 @@ export const routes = {
     `${API_PREFIX}/wallet/history${before ? `?before=${encodeURIComponent(before)}` : ''}`,
   invite: (token: string) => `${API_PREFIX}/invites/${encodeURIComponent(token)}`,
   inviteAccept: (token: string) => `${API_PREFIX}/invites/${encodeURIComponent(token)}/accept`,
+  /** One phone (8 Nov 2026): the word cards, quiz questions, and a finished game. */
+  onePhoneCards: () => `${API_PREFIX}/one-phone/cards`,
+  onePhoneQuiz: (categories: readonly string[]) =>
+    `${API_PREFIX}/one-phone/quiz?categories=${encodeURIComponent(categories.join(','))}`,
+  onePhoneGames: () => `${API_PREFIX}/one-phone/games`,
+  shareOnePhoneCard: (gameId: string) =>
+    `${API_PREFIX}/share/one-phone/${encodeURIComponent(gameId)}/card.png`,
   /** Share pictures for WhatsApp Status (PNG, 1080×1920), for the players in it only. */
   shareDuelCard: (duelId: string) => `${API_PREFIX}/share/duels/${encodeURIComponent(duelId)}/card.png`,
   shareDailyCard: (dailyId: number) => `${API_PREFIX}/share/daily/${dailyId}/card.png`,
@@ -167,6 +175,10 @@ export const routes = {
     playerReportsReview: (userId: string) => `/admin/player-reports/${encodeURIComponent(userId)}`,
     /** Every category, to add, rename and switch on or off. */
     categories: () => '/admin/categories',
+    /** One phone's word cards (8 Nov 2026). */
+    wordCards: (category?: string) =>
+      `/admin/word-cards${category ? `?category=${encodeURIComponent(category)}` : ''}`,
+    wordCard: (id: string) => `/admin/word-cards/${encodeURIComponent(id)}`,
     /** The store versions the apps compare themselves with. */
     appVersions: () => '/admin/app-versions',
     /** The question robot's keys (owners). */

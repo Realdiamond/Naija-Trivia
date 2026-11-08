@@ -10,6 +10,7 @@ import { ErrorCode, type PublicUser } from '@sheyyousabi/shared-types';
 import { ApiError, type Session } from '../api/client';
 import { api, onSession } from '../api';
 import { queryClient } from '../api/queryClient';
+import { forgetOnePhone } from '../features/onephone/store';
 import { forgetPractice } from '../features/practice/store';
 import { forgetPush } from '../platform/push';
 import { storage } from '../platform/storage';
@@ -88,6 +89,7 @@ export async function signOut(): Promise<void> {
   // Pushes for this player stop coming to this phone, and their practice packs leave it.
   await forgetPush();
   await forgetPractice();
+  await forgetOnePhone();
   await api.logout().catch(() => undefined);
 }
 

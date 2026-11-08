@@ -17,6 +17,7 @@ import { watDateTime } from '../../../lib/format';
 
 const BACKOUT_REASON: Record<AdminCommerceResponse['backouts'][number]['reason'], string> = {
   too_expensive: 'Too expensive',
+  no_account: "Didn't want to sign in",
   no_card: "Doesn't have a way to pay",
   payment_failed: 'The payment failed',
   just_looking: 'Just looking',

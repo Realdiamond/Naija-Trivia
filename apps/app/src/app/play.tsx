@@ -51,6 +51,13 @@ export default function Play() {
       off: !partyOn,
     },
     {
+      key: 'one-phone',
+      icon: 'phone',
+      title: 'play.onePhone',
+      note: 'play.onePhoneNote',
+      onPress: () => router.push('/one-phone'),
+    },
+    {
       key: 'daily',
       icon: 'calendar',
       title: 'play.daily',

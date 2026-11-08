@@ -82,6 +82,23 @@ test('a guest signs in to buy, gives an email for the receipt, pays and gets the
   await expect(page.getByTestId('shop-note')).toHaveCount(0);
 });
 
+test('backing out at "sign in to buy" asks what stopped them', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('start').click();
+  await playTasteTest(page);
+  await page.getByTestId('later').click();
+  await page.getByTestId('tab-shop').click();
+  await page.getByTestId('pack-coins_small').click();
+  await expect(page.getByTestId('web-checkout-sheet')).toContainText('Sign in to buy coins');
+  await page.getByTestId('web-checkout-sheet').getByText('Not now', { exact: true }).click();
+  // "What stopped you?", with "I don't want to sign in" first; the staff get the answer.
+  await expect(page.getByTestId('backout-sheet')).toContainText('What stopped you?');
+  await expect(page.getByTestId('why-no_account')).toHaveText("I don't want to sign in");
+  await page.getByTestId('why-no_account').click();
+  await page.getByTestId('backout-send').click();
+  await expect(page.getByTestId('backout-thanks')).toBeVisible();
+});
+
 test('Paystack opens over the shop: paying there adds the coins without leaving the game', async ({
   page,
 }) => {

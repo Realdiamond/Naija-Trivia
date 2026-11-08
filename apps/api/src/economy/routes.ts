@@ -5,12 +5,14 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
 import { COIN_PACKS, coinPack } from '@sheyyousabi/game-rules';
 import {
   ErrorCode,
   PaystackCheckoutRequest,
   ShopEventRequest,
   type PaystackCheckoutResponse,
+  type PaystackLatestResponse,
   type PaystackVerifyResponse,
   WalletHistoryQuery,
   type ShopResponse,
@@ -37,6 +39,7 @@ const BACKOUT_WORDS: Record<PaymentBackOutReason, string> = {
   no_card: "doesn't have a way to pay",
   payment_failed: 'the payment failed',
   just_looking: 'just looking',
+  no_account: "didn't want to sign in",
   other: 'something else',
 };
 
@@ -82,6 +85,43 @@ export function economyRoutes(app: FastifyInstance, deps: AppDeps, adKeys: AdKey
         access_code: started.accessCode,
         authorization_url: started.authorizationUrl,
       };
+    },
+  );
+
+  /**
+   * Back in the Android app from the website's shop (8 Nov 2026): did the player pay, and did they
+   * already say there what stopped them? So the app only asks "What stopped you?" when it should.
+   */
+  const Since = z.object({ since: z.iso.datetime() });
+  app.get(
+    '/v1/shop/paystack/latest',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (request): Promise<PaystackLatestResponse> => {
+      const auth = requireAuth(request);
+      if (!deps.paystack) throw paystackOff();
+      const now = deps.clock.now();
+      // The phone's clock may be off: a little before, and never more than a day back.
+      const since = new Date(
+        Math.max(Date.parse(parse(Since, request.query).since) - 120_000, now - 86_400_000),
+      );
+      const latest = (
+        await deps.pool.query<{ store_tx_id: string; created_at: Date }>(
+          `SELECT store_tx_id, created_at FROM purchases
+            WHERE user_id = $1 AND store = 'paystack' AND created_at >= $2
+            ORDER BY created_at DESC LIMIT 1`,
+          [auth.userId, since],
+        )
+      ).rows[0];
+      const asked = async (from: Date) =>
+        (
+          await deps.pool.query(
+            'SELECT 1 FROM payment_backouts WHERE user_id = $1 AND created_at >= $2 LIMIT 1',
+            [auth.userId, from],
+          )
+        ).rowCount! > 0;
+      if (!latest) return { outcome: 'none', coins: 0, sku: null, asked: await asked(since) };
+      const settled = await settlePaystack(deps, deps.paystack, latest.store_tx_id, auth.userId);
+      return { ...settled, asked: await asked(latest.created_at) };
     },
   );
 

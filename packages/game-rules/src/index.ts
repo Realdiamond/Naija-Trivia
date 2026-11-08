@@ -12,6 +12,7 @@ export * from './hash';
 export * from './integrity';
 export * from './lifelines';
 export * from './matchmaking';
+export * from './onephone';
 export * from './party';
 export * from './practice';
 export * from './progression';

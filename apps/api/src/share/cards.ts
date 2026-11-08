@@ -405,3 +405,96 @@ export async function dailyCard(d: DailyCardData, url: string, host: string): Pr
   );
   return statusFrame(`DAILY SABI #${d.number}`, card, await statusFooter("Play today's Daily", url, host));
 }
+
+export interface OnePhoneCardData {
+  game: 'yarn' | 'show' | 'quiz';
+  /** Names already made safe to show, best first. */
+  teams: Array<{ name: string; score: number }>;
+}
+
+const GAME_LABEL: Record<OnePhoneCardData['game'], string> = {
+  yarn: 'YARN AM',
+  show: 'SHOW AM',
+  quiz: 'PASS THE PHONE QUIZ',
+};
+
+/** A One phone game's result for WhatsApp Status (8 Nov 2026): the winners, every team's score. */
+export async function onePhoneCard(d: OnePhoneCardData, url: string, host: string): Promise<Node> {
+  const best = Math.max(...d.teams.map((t) => t.score));
+  const winners = d.teams.filter((t) => t.score === best);
+  const headline = winners.length === 1 ? `${winners[0]!.name} wins!` : 'Na draw!';
+  const row = (t: { name: string; score: number }) => {
+    const top = t.score === best;
+    return h(
+      'div',
+      {
+        display: 'flex',
+        alignItems: 'center',
+        width: '100%',
+        padding: '22px 34px',
+        borderRadius: 32,
+        backgroundColor: top ? C.goldTint : '#FFFFFF',
+        border: `4px solid ${top ? C.gold : '#E8E2D2'}`,
+        gap: 24,
+      },
+      h(
+        'div',
+        {
+          display: 'flex',
+          flexGrow: 1,
+          flexShrink: 1,
+          overflow: 'hidden',
+          whiteSpace: 'nowrap',
+          textOverflow: 'ellipsis',
+          color: C.ink,
+          fontSize: 48,
+          ...body(800),
+        },
+        t.name,
+      ),
+      h(
+        'div',
+        { display: 'flex', color: top ? C.right : C.ink, fontSize: 72, lineHeight: 1, ...display },
+        number(t.score),
+      ),
+    );
+  };
+  const card = h(
+    'div',
+    {
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      width: '100%',
+      padding: '64px 48px',
+      borderRadius: 56,
+      backgroundColor: C.cream,
+      gap: 28,
+    },
+    h(
+      'div',
+      {
+        display: 'flex',
+        width: '100%',
+        justifyContent: 'center',
+        textAlign: 'center',
+        color: C.ink,
+        fontSize: headline.length > 22 ? 72 : 92,
+        lineHeight: 1.1,
+        ...display,
+      },
+      headline,
+    ),
+    h(
+      'div',
+      { display: 'flex', color: C.inkSoft, fontSize: 38, marginBottom: 12, ...body(700) },
+      'One phone, the whole room played',
+    ),
+    ...d.teams.map(row),
+  );
+  return statusFrame(
+    `ONE PHONE · ${GAME_LABEL[d.game]}`,
+    card,
+    await statusFooter('Who go beat una?', url, host),
+  );
+}
