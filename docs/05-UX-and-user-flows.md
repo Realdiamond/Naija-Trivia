@@ -163,8 +163,8 @@ flowchart TD
 | Correct | Correct! | You too sabi! 😎 |
 | Wrong | Not quite | E no reach 😅 |
 | Timeout | Time up! | You dey sleep? ⏰ |
-| Your turn push | Your turn vs Chidi | Chidi don play, na your turn! 🔥 |
-| Turn expiring | 4 hours left vs Chidi | Oya o! 4 hours remain for your duel with Chidi ⏳ |
+| Your turn push | Your turn vs Chidi · Round 2 is open. Your move. | Na your turn vs Chidi! 🔥 · Round 2 don open. Oya, come show am say you sabi. |
+| Round expiring | 6 hours left vs Chidi | Oya o! 6 hours remain for your duel with Chidi ⏳ |
 | Daily ready | Daily #142 is live | Daily don land! Show say you sabi 🇳🇬 |
 | Network lost | Reconnecting… | Network dey do anyhow… hold on 📶 |
 | Win | You win! | Na you get am today 👑 |

@@ -313,7 +313,7 @@ function TurnCard({ duel, main }: { duel: DuelSummary; main: boolean }) {
   const timeText = useTimeText();
   const name = useOpponentName(duel);
   const fresh = duel.score.you === 0 && duel.score.opponent === 0;
-  const round = currentRound(duel.state);
+  const round = currentRound(duel);
   const urgent = isUrgent(duel.turn_deadline, Date.now());
   return (
     <PlayerRow
@@ -362,7 +362,7 @@ function WaitingRow({ duel }: { duel: DuelSummary }) {
       avatarId={duel.opponent?.avatar_id}
       subtitle={
         duel.opponent
-          ? t('home.theirTurn', { round: currentRound(duel.state) })
+          ? t('home.theirTurn', { round: currentRound(duel) })
           : finding
             ? t('home.findingWaiting')
             : t('home.linkWaiting')

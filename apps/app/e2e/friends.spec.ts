@@ -30,11 +30,12 @@ test('friends by username, a direct challenge, and a decline', async ({ browser 
   await tolu.reload();
   await tolu.getByTestId(`friend-challenge-${chidiName}`).click();
   await expect(tolu).toHaveURL(/\/duel\//);
-  // The challenger is told the friend hears of it once round 1 is played.
-  await expect(tolu.getByTestId('challenge-note')).toContainText(`${chidiName} gets your challenge`);
+  // The challenger is told the friend hears of it at once and plays round 1 at the same time.
+  await expect(tolu.getByTestId('challenge-note')).toContainText(`${chidiName} hears of it now`);
   await pickCategory(tolu);
   await playRound(tolu);
-  await expect(tolu.getByTestId('waiting-title')).toBeVisible();
+  // Round 2 is Chidi's pick.
+  await expect(tolu.getByTestId('waiting-title')).toHaveText(`${chidiName} is picking round 2`);
 
   // Chidi, still in the game without notifications, gets a banner: the game looks every 30 s.
   await expect(chidi.getByTestId('turn-banner')).toContainText(`${toluName} challenged you!`, {

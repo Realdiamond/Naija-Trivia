@@ -1,7 +1,9 @@
 /**
  * The async duel (GDD §2.1, TRD §4.3 and §5.2–5.4). Every change runs in one transaction
- * that locks the duel's row, so the two players' requests never interleave, and turns move
- * only through the `game-rules` state machine. Analytics events and question stats are sent
+ * that locks the duel's row, so the two players' requests never interleave. Both play at the
+ * same time (the owner's ask of 8 Nov 2026): who may play or pick what, and what is due when,
+ * come from the `game-rules` duel rules, worked out again from the rounds and answers after
+ * every change (`refresh`). Analytics events and question stats are sent
  * after the commit, so nothing is ever reported for work that was rolled back.
  *
  * Expiry runs in two places: `expireDue` for the workers (build plan step 1.3), and lazily
@@ -35,14 +37,18 @@ import {
   optionPermutation,
   QUESTIONS_PER_ROUND,
   resolveTiebreak,
-  roundsForTurn,
   scoreAnswer,
   shuffleSeed,
   TIEBREAK_ROUND,
   toCanonicalIndex,
   toDisplayIndex,
-  turnSide,
+  AUTO_PICK_MS,
+  dueAction,
+  planDuel,
+  stepFor,
   type DuelOutcome,
+  type DuelRound,
+  type DuelStep,
   type DuelSide,
   type DuelSnapshot,
 } from '@sheyyousabi/game-rules';
@@ -89,6 +95,7 @@ import { applyDuelRatings } from './ratings';
 import {
   ACTIVE_STATES,
   activeDuelCount,
+  duelFacts,
   FINISHED_STATES,
   getAnswers,
   getDuel,
@@ -122,7 +129,9 @@ import {
 export const MAX_ACTIVE_DUELS = 20;
 /** A result push still means something for a day. */
 const RESULT_PUSH_MS = 24 * 3_600_000;
+/** How long a player has for a round (24 h since 8 Nov 2026), and the tie-break. */
 const TURN_MS = DEFAULT_CONFIG['duel.turn_expiry_h'] * 3_600_000;
+const TIMES = { roundMs: TURN_MS, pickMs: AUTO_PICK_MS };
 const TIME_LIMIT_MS = DEFAULT_CONFIG['duel.timer_text_s'] * 1000;
 /** Who acts for the Sabi Bot. Its events are never sent: they would count it as a player. */
 const BOT_ACTOR: EventContext = { userId: SABI_BOT_ID, platform: 'web' };
@@ -283,7 +292,7 @@ export class DuelService {
       }
       await lockPlayers(client, [viewer]);
       await this.assertCanStart(client, viewer, null);
-      await this.seat(client, duel, viewer, now);
+      await this.seat({ client, duel, now, outbox }, viewer);
       return { kind: 'done', id: duel.id } as const;
     });
     await flush(outbox);
@@ -312,10 +321,12 @@ export class DuelService {
         created_at: Date;
         ready: boolean;
       }>(
-        `SELECT d.id, d.player_a, coalesce(r.rating, $3) AS rating, d.created_at, d.state = 'wait_b_r1r2' AS ready
+        `SELECT d.id, d.player_a, coalesce(r.rating, $3) AS rating, d.created_at,
+                EXISTS (SELECT 1 FROM duel_rounds q WHERE q.duel_id = d.id AND q.round_no = 1
+                          AND q.category_id IS NOT NULL) AS ready
            FROM duels d LEFT JOIN ratings r ON r.user_id = d.player_a AND r.scope = 'overall'
           WHERE d.source = 'random' AND d.player_b IS NULL AND d.created_at > $2
-            AND d.state IN ('created', 'wait_b_r1r2') AND d.player_a <> $1
+            AND d.state IN ('created', 'playing') AND d.player_a <> $1
           ORDER BY d.created_at LIMIT 100`,
         [viewer, new Date(now - MATCH_WAIT_MS), NEW_PLAYER_RATING.rating],
       );
@@ -332,8 +343,8 @@ export class DuelService {
             [c.id],
           )
         ).rows[0];
-        if (!duel || (duel.state !== 'created' && duel.state !== 'wait_b_r1r2')) continue;
-        await this.seat(client, duel, viewer, now);
+        if (!duel || (duel.state !== 'created' && duel.state !== 'playing')) continue;
+        await this.seat({ client, duel, now, outbox }, viewer);
         return duel.id;
       }
       const id = await this.insertDuel(client, { playerA: viewer, playerB: null, source: 'random', now });
@@ -386,19 +397,23 @@ export class DuelService {
   // ----- Playing -----
 
   async pickCategory(duelId: string, roundNo: number, categoryId: string, viewer: string): Promise<DuelView> {
-    await this.withDuel(duelId, viewer, async ({ client, duel, side, now }) => {
-      if (isFinished(duel.state)) throw duelFinished();
-      const turnRounds: number[] = roundsForTurn(duel.state);
-      if (turnSide(duel.state) !== side || !turnRounds.includes(roundNo)) throw turnNotYours();
-      if (categoryPicker(roundNo as 1 | 2 | 3) !== side) {
+    await this.withDuel(duelId, viewer, async (tx) => {
+      const { client, duel, side, now } = tx;
+      if (isFinished(duel.state) || duel.state === 'tiebreak') throw duelFinished();
+      if (roundNo < 1 || roundNo > 3) throw notFound('A duel has rounds 1 to 3.');
+      if (categoryPicker(roundNo as DuelRound) !== side) {
         throw turnNotYours('Your opponent picks the category for this round.');
       }
       const rounds = await getRounds(client, [duel.id]);
-      assertEarlierRoundsDone(turnRounds, roundNo, rounds, await getAnswers(client, [duel.id]), viewer);
       const round = rounds.find((r) => r.round_no === roundNo)!;
       if (round.category_id !== null) {
         if (round.category_id === categoryId) return; // the same pick again
         throw conflict(ErrorCode.conflict, 'The category for this round is already picked');
+      }
+      // Your pick comes once you have played the round before it (round 1: at the start).
+      const step = stepFor(duelFacts(duel, rounds, await getAnswers(client, [duel.id])), side, TIMES);
+      if (step.kind !== 'pick' || step.round !== roundNo) {
+        throw conflict(ErrorCode.outOfOrder, `Finish round ${roundNo - 1} first`);
       }
       if (!round.offered.includes(categoryId)) {
         throw conflict(
@@ -415,6 +430,8 @@ export class DuelService {
           'Pick another category or try again soon.',
         );
       }
+      await this.refresh(tx);
+      await this.announceRound(tx, roundNo as DuelRound, viewer);
     });
     return this.view(duelId, viewer);
   }
@@ -437,12 +454,10 @@ export class DuelService {
         if (duel.state !== 'tiebreak' || !round) throw turnNotYours('There is no tie-break in this duel.');
         if (seq !== 1) throw notFound('The tie-break has one question.');
       } else {
-        const turnRounds: number[] = roundsForTurn(duel.state);
-        if (turnSide(duel.state) !== side || !turnRounds.includes(roundNo)) throw turnNotYours();
-        assertEarlierRoundsDone(turnRounds, roundNo, rounds, answers, viewer);
         if (!round || round.category_id === null) {
           throw conflict(ErrorCode.categoryNotPicked, 'Pick a category first');
         }
+        assertPlaying(duel, rounds, answers, side, roundNo);
         if (seq > round.question_ids.length) {
           throw notFound(`Round ${roundNo} has ${round.question_ids.length} questions.`);
         }
@@ -488,10 +503,9 @@ export class DuelService {
     return this.withDuel(duelId, viewer, async ({ client, duel, side, now, outbox }) => {
       const { type, round: roundNo, seq } = body;
       if (isFinished(duel.state)) throw duelFinished();
-      const turnRounds: number[] = roundsForTurn(duel.state);
-      if (turnSide(duel.state) !== side || !turnRounds.includes(roundNo)) throw turnNotYours();
       const rounds = await getRounds(client, [duel.id]);
       const round = rounds.find((r) => r.round_no === roundNo)!;
+      assertPlaying(duel, rounds, await getAnswers(client, [duel.id]), side, roundNo);
       const row = findAnswer(await getAnswers(client, [duel.id]), roundNo, seq, viewer);
       if (!row) throw conflict(ErrorCode.questionNotServed, 'This question has not been shown yet');
       const used = await lifelinesOf(client, duel.id, viewer);
@@ -637,8 +651,13 @@ export class DuelService {
         return this.answerResponse(tx, row);
       }
       if (isFinished(duel.state)) throw duelFinished();
-      const turnRounds: number[] = roundsForTurn(duel.state);
-      if (turnSide(duel.state) !== side || !turnRounds.includes(roundNo)) throw turnNotYours();
+      assertPlaying(
+        duel,
+        await getRounds(client, [duel.id]),
+        await getAnswers(client, [duel.id]),
+        side,
+        roundNo,
+      );
       if (!row) throw conflict(ErrorCode.questionNotServed, 'This question has not been shown yet');
 
       const q = (await loadQuestions(client, [row.question_id])).get(row.question_id)!;
@@ -840,30 +859,25 @@ export class DuelService {
       const waiting = await client.query<DuelRow>(
         `SELECT * FROM duels
           WHERE source = 'random' AND player_b IS NULL AND created_at <= $1
-            AND state IN ('created', 'wait_b_r1r2')
+            AND state IN ('created', 'playing')
           ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED`,
         [new Date(now - MATCH_WAIT_MS), limit],
       );
-      for (const duel of waiting.rows) await this.seat(client, duel, SABI_BOT_ID, now, 'bot');
+      for (const duel of waiting.rows) await this.seat({ client, duel, now, outbox: [] }, SABI_BOT_ID, 'bot');
       return waiting.rows.length;
     });
   }
 
   /**
-   * The bot's turns and tie-breaks, each played once it has waited BOT_TURN_DELAY_MS. Returns
-   * how many it played. One that fails (a category out of questions, say) waits for the next run.
+   * The bot's rounds, picks and tie-breaks: each round played once it has been open for the bot
+   * BOT_TURN_DELAY_MS, a pick made at once. Returns how many duels it moved. One that fails (a
+   * category out of questions, say) waits for the next run.
    */
   async playBotTurns(limit = 20): Promise<number> {
-    const now = this.deps.clock.now();
     const due = await this.deps.pool.query<{ id: string }>(
-      `SELECT d.id FROM duels d
-        WHERE d.player_b = $1 AND d.state = ANY($2::duel_state[]) AND d.turn_deadline <= $3
-          AND (d.turn_user_id = $1 OR (d.state = 'tiebreak' AND NOT EXISTS (
-                SELECT 1 FROM duel_answers a WHERE a.duel_id = d.id AND a.round_no = ${TIEBREAK_ROUND}
-                   AND a.user_id = $1 AND a.received_at IS NOT NULL)))
-        ORDER BY d.turn_deadline LIMIT $4`,
-      // A turn started at deadline − 48 h; the bot waits a little into it.
-      [SABI_BOT_ID, ACTIVE_STATES, new Date(now + TURN_MS - BOT_TURN_DELAY_MS), limit],
+      `SELECT id FROM duels WHERE player_b = $1 AND state = ANY($2::duel_state[])
+        ORDER BY turn_deadline NULLS LAST, id LIMIT $3`,
+      [SABI_BOT_ID, ACTIVE_STATES, limit],
     );
     let played = 0;
     for (const { id } of due.rows) {
@@ -886,28 +900,43 @@ export class DuelService {
       const tx: PlayerTx = { client, duel, now, outbox, viewer: SABI_BOT_ID, side };
       if (isDue(duel, now)) {
         await this.expire(tx);
-        return false;
+        if (isFinished(tx.duel.state)) return false;
       }
-      if (duel.state === 'tiebreak') return this.botTiebreak(tx);
-      if (turnSide(duel.state) !== side) return false;
+      if (tx.duel.state === 'tiebreak') {
+        // The tie-break started TURN_MS before its deadline; the bot waits a little into it.
+        const started = tx.duel.turn_deadline!.getTime() - TURN_MS;
+        return now >= started + BOT_TURN_DELAY_MS ? this.botTiebreak(tx) : false;
+      }
       // It plays at its opponent's level, for a fair game.
-      const strength = await combinedRating(client, humansOf(duel));
-      let streak = trailingStreak(playedRows(await getAnswers(client, [duel.id]), SABI_BOT_ID));
-      for (const roundNo of roundsForTurn(duel.state)) {
-        let rounds = await getRounds(client, [duel.id]);
-        if (rounds.find((r) => r.round_no === roundNo)!.category_id === null) {
-          // Whoever plays a round first picks it, so this one is the bot's pick.
-          const offered = sample(rounds.find((r) => r.round_no === roundNo)!.offered, 3);
+      const strength = await combinedRating(client, humansOf(tx.duel));
+      let moved = false;
+      for (let guard = 0; guard < 6 && inRounds(tx.duel); guard++) {
+        let rounds = await getRounds(client, [duelId]);
+        const facts = duelFacts(tx.duel, rounds, await getAnswers(client, [duelId]));
+        const step = stepFor(facts, side, TIMES);
+        if (step.kind === 'pick') {
+          // The bot's pick: one of the offered categories that has questions.
+          const offered = sample(rounds.find((r) => r.round_no === step.round)!.offered, 3);
           let filled = false;
           for (const categoryId of offered) {
-            if ((filled = await this.fillRound(tx, rounds, roundNo, categoryId, SABI_BOT_ID))) break;
+            if ((filled = await this.fillRound(tx, rounds, step.round, categoryId, SABI_BOT_ID))) break;
           }
-          if (!filled) throw new Error(`no questions for round ${roundNo} in any offered category`);
-          rounds = await getRounds(client, [duel.id]);
+          if (!filled) throw new Error(`no questions for round ${step.round} in any offered category`);
+          await this.refresh(tx, BOT_ACTOR);
+          await this.announceRound(tx, step.round, SABI_BOT_ID);
+          moved = true;
+          continue;
         }
+        // It waits a little once a round opens for it (or it joins), then plays on without pausing.
+        if (step.kind !== 'play') break;
+        const openedFor = Math.max(facts.openedAt[step.round - 1] ?? 0, facts.bJoinedAt ?? 0);
+        if (now < openedFor + BOT_TURN_DELAY_MS) break;
+        const roundNo = step.round;
+        rounds = await getRounds(client, [duelId]);
         const round = rounds.find((r) => r.round_no === roundNo)!;
         const questions = await loadQuestions(client, round.question_ids);
-        const answers = await getAnswers(client, [duel.id]);
+        const answers = await getAnswers(client, [duelId]);
+        let streak = trailingStreak(playedRows(answers, SABI_BOT_ID));
         for (const [i, qid] of round.question_ids.entries()) {
           if (findAnswer(answers, roundNo, i + 1, SABI_BOT_ID)?.received_at) continue;
           const q = questions.get(qid)!;
@@ -929,7 +958,7 @@ export class DuelService {
                                        correct, points)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12)`,
             [
-              duel.id,
+              duelId,
               roundNo,
               i + 1,
               SABI_BOT_ID,
@@ -937,7 +966,7 @@ export class DuelService {
               new Date(now - pick.elapsedMs),
               new Date(now),
               pick.elapsedMs,
-              toDisplayIndex(permFor(duel.id, SABI_BOT_ID, q), pick.chosenIndex),
+              toDisplayIndex(permFor(duelId, SABI_BOT_ID, q), pick.chosenIndex),
               pick.chosenIndex,
               pick.correct,
               score.points,
@@ -945,8 +974,9 @@ export class DuelService {
           );
         }
         await this.afterAnswer(tx, roundNo, BOT_ACTOR);
+        moved = true;
       }
-      return true;
+      return moved;
     });
     await flush(outbox);
     return played;
@@ -992,16 +1022,72 @@ export class DuelService {
     await flush(outbox);
   }
 
-  /** The deadline passed: the waiting player wins by forfeit, or the duel is cancelled (TRD §5.2). */
+  /**
+   * Something is due (TRD §5.2): a pick nobody made is made for them; a player out of time on a
+   * round loses by forfeit, or the duel is cancelled when there is nobody to give it to (game-rules
+   * `dueAction`). In a tie-break, whoever answered wins.
+   */
   private async expire(tx: Tx): Promise<void> {
-    let tiebreakAnswered: DuelSide | null = null;
     if (tx.duel.state === 'tiebreak') {
+      let tiebreakAnswered: DuelSide | null = null;
       const answered = (await getAnswers(tx.client, [tx.duel.id])).filter(
         (a) => a.round_no === TIEBREAK_ROUND && a.received_at !== null,
       );
       if (answered.length === 1) tiebreakAnswered = sideOf(tx.duel, answered[0]!.user_id);
+      await this.transition(tx, applyDuelEvent(snapshotOf(tx.duel), { type: 'expired', tiebreakAnswered }));
+      return;
     }
-    await this.transition(tx, applyDuelEvent(snapshotOf(tx.duel), { type: 'expired', tiebreakAnswered }));
+    const rounds = await getRounds(tx.client, [tx.duel.id]);
+    const answers = await getAnswers(tx.client, [tx.duel.id]);
+    const action = dueAction(duelFacts(tx.duel, rounds, answers), tx.now, TIMES);
+    if (action === null) {
+      // A deadline from before (or one moved on since): work out the next one.
+      await this.refresh(tx);
+      return;
+    }
+    if (action.kind === 'auto_pick') {
+      await this.autoPick(tx, action.side, action.round);
+      return;
+    }
+    const { a, b } = totals(tx.duel, answers);
+    await this.transition(
+      tx,
+      applyDuelEvent(snapshotOf(tx.duel), { type: 'timed_out', winner: action.winner, scoreA: a, scoreB: b }),
+    );
+  }
+
+  /** A pick nobody made within the hour: one of the offered categories that has questions. */
+  private async autoPick(tx: Tx, side: DuelSide, roundNo: DuelRound): Promise<void> {
+    const { client, duel } = tx;
+    const userId = playerFor(duel, side)!;
+    const rounds = await getRounds(client, [duel.id]);
+    const round = rounds.find((r) => r.round_no === roundNo)!;
+    const active = await client.query<{ id: string }>('SELECT id FROM categories WHERE active');
+    const candidates = [
+      ...sample(round.offered, round.offered.length),
+      ...sample(
+        active.rows.map((c) => c.id).filter((id) => !round.offered.includes(id)),
+        active.rows.length,
+      ),
+    ];
+    for (const categoryId of candidates) {
+      if (await this.fillRound(tx, rounds, roundNo, categoryId, userId)) {
+        this.deps.log.info(
+          { duel_id: duel.id, round: roundNo, category: categoryId },
+          'picked a category for a player',
+        );
+        await this.refresh(tx);
+        await this.announceRound(tx, roundNo, null);
+        return;
+      }
+    }
+    // Nothing left to ask anyone: the duel can't go on.
+    this.deps.log.error({ duel_id: duel.id, round: roundNo }, 'no questions left to pick for a duel round');
+    const { a, b } = totals(duel, await getAnswers(client, [duel.id]));
+    await this.transition(
+      tx,
+      applyDuelEvent(snapshotOf(duel), { type: 'timed_out', winner: null, scoreA: a, scoreB: b }),
+    );
   }
 
   // ----- Internals -----
@@ -1017,11 +1103,18 @@ export class DuelService {
       const duel = await lockDuel(client, duelId);
       const side = duel ? sideOf(duel, viewer) : null;
       if (!duel || side === null) return { kind: 'missing' } as const;
-      if (isDue(duel, now)) {
-        await this.expire({ client, duel, now, outbox });
-        return { kind: 'expired' } as const;
+      let current = duel;
+      // Something due first: a pick made for someone (the duel goes on), or the time is up.
+      for (let guard = 0; guard < 3 && isDue(current, now); guard++) {
+        const tx: Tx = { client, duel: current, now, outbox };
+        await this.expire(tx);
+        current = tx.duel;
+        if (isFinished(current.state)) return { kind: 'expired' } as const;
       }
-      return { kind: 'done', value: await work({ client, duel, now, outbox, viewer, side }) } as const;
+      return {
+        kind: 'done',
+        value: await work({ client, duel: current, now, outbox, viewer, side }),
+      } as const;
     });
     await flush(outbox);
     if (outcome.kind === 'missing') throw notFound('This duel does not exist.');
@@ -1029,9 +1122,9 @@ export class DuelService {
     return outcome.value;
   }
 
-  /** After an answer: report a finished round, and hand the turn over once every round of it is done. */
+  /** After an answer: report a finished round, then work out what comes next for both. */
   private async afterAnswer(tx: PlayerTx, roundNo: number, ctx: EventContext): Promise<void> {
-    const { client, duel, viewer, side, outbox } = tx;
+    const { client, duel, viewer, outbox } = tx;
     const rounds = await getRounds(client, [duel.id]);
     const answers = await getAnswers(client, [duel.id]);
     const round = rounds.find((r) => r.round_no === roundNo)!;
@@ -1057,30 +1150,94 @@ export class DuelService {
       );
     }
 
-    const turnDone = roundsForTurn(duel.state).every((r) =>
-      roundFinished(
-        rounds.find((x) => x.round_no === r),
-        answers,
-        viewer,
-      ),
-    );
-    if (!turnDone) return;
-    const total = (userId: string | null) =>
-      userId ? playedRows(answers, userId).reduce((sum, a) => sum + a.points, 0) : 0;
-    await this.transition(
-      tx,
-      applyDuelEvent(snapshotOf(duel), {
-        type: 'turn_completed',
-        side,
-        scoreA: total(duel.player_a),
-        scoreB: total(duel.player_b),
-      }),
-      ctx,
-    );
+    // The next step for both (a pick, the next round, or the result once both played everything).
+    await this.refresh(tx, ctx);
   }
 
   /**
-   * Persist a move of the state machine: the next turn and its 48 h deadline, or the result,
+   * Works out the duel again from its rounds and answers (game-rules `planDuel`): 'playing' once
+   * round 1 is picked, the running scores, each player's deadline for the round they're on, and
+   * the next moment anything is due (a pick to make for someone, a timeout). Once both played
+   * every round, the scores decide, or a tie-break.
+   */
+  private async refresh(tx: Tx, actor?: EventContext): Promise<void> {
+    const { client } = tx;
+    const duel = tx.duel;
+    if (isFinished(duel.state) || duel.state === 'tiebreak') return;
+    const rounds = await getRounds(client, [duel.id]);
+    const answers = await getAnswers(client, [duel.id]);
+    const facts = duelFacts(duel, rounds, answers);
+    const plan = planDuel(facts, TIMES);
+    const { a, b } = totals(duel, answers);
+    if (plan.allPlayed) {
+      await this.transition(
+        tx,
+        applyDuelEvent(snapshotOf(duel), { type: 'all_played', scoreA: a, scoreB: b }),
+        actor,
+      );
+      return;
+    }
+    const deadline = (step: DuelStep) => (step.kind === 'play' ? new Date(step.deadline) : null);
+    const dueOf = (step: DuelStep) =>
+      step.kind === 'play' ? step.deadline : step.kind === 'pick' ? step.autoPickAt : Infinity;
+    const first: DuelSide | null =
+      dueOf(plan.a) === Infinity && dueOf(plan.b) === Infinity
+        ? null
+        : dueOf(plan.a) <= dueOf(plan.b)
+          ? 'a'
+          : 'b';
+    const updated = await client.query<DuelRow>(
+      `UPDATE duels SET state = $2, score_a = $3, score_b = $4, deadline_a = $5, deadline_b = $6,
+              turn_deadline = $7, turn_user_id = $8
+        WHERE id = $1 RETURNING *`,
+      [
+        duel.id,
+        facts.openedAt[0] === null ? 'created' : 'playing',
+        a,
+        b,
+        deadline(plan.a),
+        deadline(plan.b),
+        plan.dueAt === null ? null : new Date(plan.dueAt),
+        playerFor(duel, first),
+      ],
+    );
+    tx.duel = updated.rows[0]!;
+  }
+
+  /**
+   * A round just opened (its category picked): whoever can play it now hears so, except who
+   * picked it. Round 1 is "X challenged you" for a friend who hasn't played yet.
+   */
+  private async announceRound(tx: Tx, roundNo: DuelRound, pickedBy: string | null): Promise<void> {
+    const { client, duel, now } = tx;
+    if (isFinished(duel.state) || duel.state === 'tiebreak') return;
+    const facts = duelFacts(duel, await getRounds(client, [duel.id]), await getAnswers(client, [duel.id]));
+    const players = await getPlayers(client, playersOf(duel));
+    for (const side of ['a', 'b'] as const) {
+      const userId = playerFor(duel, side);
+      if (!userId || userId === SABI_BOT_ID || userId === pickedBy) continue;
+      const step = stepFor(facts, side, TIMES);
+      if (step.kind !== 'play' || step.round !== roundNo) continue;
+      const other = playerFor(duel, side === 'a' ? 'b' : 'a');
+      const challenge = roundNo === 1 && side === 'b' && duel.source !== 'random' && !facts.started.b;
+      await queuePush(client, {
+        userId,
+        params: {
+          type: 'your_turn',
+          duel_id: duel.id,
+          kind: challenge ? 'challenge' : 'turn',
+          opponent: other ? (players.get(other)?.username ?? null) : null,
+          round: roundNo,
+        },
+        collapseKey: duelKey(duel.id),
+        expiresAt: step.deadline,
+        now,
+      });
+    }
+  }
+
+  /**
+   * Persist a move of the state machine: a tie-break and its 24 h deadline, or the result,
    * ratings and `duel_completed` events. Entering a tie-break also sets up its question. Duels
    * with the Sabi Bot are unrated.
    */
@@ -1092,21 +1249,26 @@ export class DuelService {
       decisive && duel.player_b !== SABI_BOT_ID
         ? await applyDuelRatings(client, { ...duel, player_b: duel.player_b! }, next.winner, now)
         : null;
+    // The rounds' deadlines are refresh's; a tie-break has one deadline for both, and no reminders.
+    const tiebreak = next.state === 'tiebreak';
     const updated = await client.query<DuelRow>(
       `UPDATE duels SET state = $2, score_a = $3, score_b = $4, turn_user_id = $5, turn_deadline = $6,
-              winner_id = $7, rating_delta_a = $8, rating_delta_b = $9, completed_at = $10
+              winner_id = $7, rating_delta_a = $8, rating_delta_b = $9, completed_at = $10,
+              deadline_a = $11, deadline_b = $12
         WHERE id = $1 RETURNING *`,
       [
         duel.id,
         next.state,
         next.scoreA,
         next.scoreB,
-        finished ? null : playerFor(duel, turnSide(next.state)),
-        finished ? null : new Date(now + TURN_MS),
+        finished || tiebreak ? null : duel.turn_user_id,
+        finished ? null : tiebreak ? new Date(now + TURN_MS) : duel.turn_deadline,
         playerFor(duel, next.winner),
         deltas?.a ?? null,
         deltas?.b ?? null,
         finished ? new Date(now) : null,
+        finished || tiebreak ? null : duel.deadline_a,
+        finished || tiebreak ? null : duel.deadline_b,
       ],
     );
     this.deps.log.info({ duel_id: duel.id, from: duel.state, to: next.state }, 'duel moved on');
@@ -1150,10 +1312,9 @@ export class DuelService {
       });
     };
 
+    // "Your turn" for the rounds goes out as each round opens (announceRound).
     if (duel.state === 'tiebreak') {
       for (const userId of playersOf(duel)) if (userId !== actor?.userId) await turn(userId, 'tiebreak');
-    } else if (duel.turn_user_id && duel.turn_user_id !== actor?.userId) {
-      await turn(duel.turn_user_id, before.state === 'created' ? 'challenge' : 'turn');
     }
 
     if ((duel.state === 'complete' || duel.state === 'forfeit') && duel.player_b !== null) {
@@ -1361,26 +1522,15 @@ export class DuelService {
     }
   }
 
-  /**
-   * `userId` takes seat B. If the challenger already played round 1, it is now B's turn, and
-   * their 48 h start now.
-   */
-  private async seat(
-    client: PoolClient,
-    duel: DuelRow,
-    userId: string,
-    now: number,
-    source: DuelSource = duel.source,
-  ): Promise<void> {
-    applyDuelEvent(snapshotOf(duel), { type: 'opponent_joined' });
-    const theirTurn = duel.state === 'wait_b_r1r2';
-    await client.query(
-      `UPDATE duels SET player_b = $2, source = $5,
-              turn_user_id = CASE WHEN $3 THEN $2 ELSE turn_user_id END,
-              turn_deadline = CASE WHEN $3 THEN $4 ELSE turn_deadline END
-        WHERE id = $1`,
-      [duel.id, userId, theirTurn, new Date(now + TURN_MS), source],
+  /** `userId` takes seat B: their 24 hours for the open round start now. */
+  private async seat(tx: Tx, userId: string, source: DuelSource = tx.duel.source): Promise<void> {
+    applyDuelEvent(snapshotOf(tx.duel), { type: 'opponent_joined' });
+    const updated = await tx.client.query<DuelRow>(
+      'UPDATE duels SET player_b = $2, source = $3, b_joined_at = $4 WHERE id = $1 RETURNING *',
+      [tx.duel.id, userId, source, new Date(tx.now)],
     );
+    tx.duel = updated.rows[0]!;
+    await this.refresh(tx);
   }
 
   /** The round's questions from `categoryId`, saved with its picker; false when the category runs dry. */
@@ -1401,9 +1551,9 @@ export class DuelService {
     });
     if (ids.length < QUESTIONS_PER_ROUND) return false;
     await client.query(
-      `UPDATE duel_rounds SET category_id = $3, picked_by = $4, question_ids = $5
+      `UPDATE duel_rounds SET category_id = $3, picked_by = $4, question_ids = $5, opened_at = $6
         WHERE duel_id = $1 AND round_no = $2`,
-      [duel.id, roundNo, categoryId, pickedBy, ids],
+      [duel.id, roundNo, categoryId, pickedBy, ids, new Date(now)],
     );
     return true;
   }
@@ -1434,17 +1584,19 @@ export class DuelService {
     const token = input.source === 'link' ? randomBytes(16).toString('base64url') : null;
     await client.query(
       `INSERT INTO duels (id, player_a, player_b, invite_token, source, state, turn_user_id, turn_deadline,
-                          rematch_of, created_at)
-       VALUES ($1, $2, $3, $4, $5, 'created', $2, $6, $7, $8)`,
+                          rematch_of, created_at, b_joined_at)
+       VALUES ($1, $2, $3, $4, $5, 'created', $2, $6, $7, $8, $9)`,
       [
         id,
         input.playerA,
         input.playerB,
         token,
         input.source,
-        new Date(input.now + TURN_MS),
+        // Round 1's category is picked for them if they haven't within the hour.
+        new Date(input.now + AUTO_PICK_MS),
         input.rematchOf ?? null,
         new Date(input.now),
+        input.playerB ? new Date(input.now) : null,
       ],
     );
     // Each round offers 3 of the categories at random (GDD §2.1).
@@ -1534,24 +1686,34 @@ export class DuelService {
   }
 }
 
+/** Still in the rounds (not over, not in a tie-break). The duel row changes as the bot plays. */
+const inRounds = (duel: DuelRow) => !isFinished(duel.state) && duel.state !== 'tiebreak';
+
+/** Each player's points in rounds 1–3 so far. */
+function totals(duel: DuelRow, answers: readonly AnswerRow[]): { a: number; b: number } {
+  const total = (userId: string | null) =>
+    userId ? playedRows(answers, userId).reduce((sum, a) => sum + a.points, 0) : 0;
+  return { a: total(duel.player_a), b: total(duel.player_b) };
+}
+
 function findAnswer(answers: readonly AnswerRow[], roundNo: number, seq: number, userId: string) {
   return answers.find((a) => a.round_no === roundNo && a.seq === seq && a.user_id === userId);
 }
 
-function assertEarlierRoundsDone(
-  turnRounds: readonly number[],
-  roundNo: number,
+/** The round must be the one this player is on now: open, and the rounds before it played. */
+function assertPlaying(
+  duel: DuelRow,
   rounds: readonly RoundRow[],
   answers: readonly AnswerRow[],
-  viewer: string,
+  side: DuelSide,
+  roundNo: number,
 ): void {
-  for (const earlier of turnRounds) {
-    if (earlier === roundNo) return;
-    const round = rounds.find((r) => r.round_no === earlier);
-    if (!roundFinished(round, answers, viewer)) {
-      throw conflict(ErrorCode.outOfOrder, `Finish round ${earlier} first`);
-    }
-  }
+  if (duel.state === 'tiebreak') throw turnNotYours('The rounds are over: answer the tie-break.');
+  const step = stepFor(duelFacts(duel, rounds, answers), side, TIMES);
+  if (step.kind === 'play' && step.round === roundNo) return;
+  if (step.kind === 'play' && step.round < roundNo)
+    throw conflict(ErrorCode.outOfOrder, `Finish round ${step.round} first`);
+  throw turnNotYours();
 }
 
 /** A repeat of an answer with a different Idempotency-Key is a second answer, and refused (doc 14 §4.2). */

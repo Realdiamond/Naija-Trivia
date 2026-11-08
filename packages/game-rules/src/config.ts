@@ -5,7 +5,7 @@
 export const DEFAULT_CONFIG = {
   'duel.timer_text_s': 15,
   'duel.timer_media_s': 20,
-  'duel.turn_expiry_h': 48,
+  'duel.turn_expiry_h': 24,
   'party.max_players_free': 20,
   'party.max_players_pass': 50,
   'score.speed_max': 100,

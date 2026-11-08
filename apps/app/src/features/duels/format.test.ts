@@ -40,10 +40,11 @@ describe('duel helpers', () => {
     expect(playerName(null, 'Guest', 'nobody')).toBe('nobody');
   });
 
-  it('knows the round from the state', () => {
-    expect(currentRound('created')).toBe(1);
-    expect(currentRound('wait_a_r2r3')).toBe(2);
-    expect(currentRound('wait_b_r3')).toBe(3);
+  it("takes the player's round from the server, else from the state", () => {
+    expect(currentRound({ state: 'playing', round: 2 })).toBe(2);
+    expect(currentRound({ state: 'created' })).toBe(1);
+    expect(currentRound({ state: 'wait_a_r2r3' })).toBe(2);
+    expect(currentRound({ state: 'wait_b_r3' })).toBe(3);
   });
 
   it('makes idempotency keys the API accepts', () => {

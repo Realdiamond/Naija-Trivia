@@ -18,7 +18,7 @@ const ONLINE_MS = 5 * MINUTE;
 const PLAYING = "status IN ('guest', 'active', 'restricted')";
 /** One player, signed in or not, in the analytics events. */
 const PLAYER = "coalesce(nullif(user_pid, ''), nullif(anon_id, ''))";
-const ACTIVE_DUELS = "('created', 'wait_b_r1r2', 'wait_a_r2r3', 'wait_b_r3', 'tiebreak')";
+const ACTIVE_DUELS = "('created', 'playing', 'wait_b_r1r2', 'wait_a_r2r3', 'wait_b_r3', 'tiebreak')";
 
 type Deps = Pick<AppDeps, 'pool' | 'redis'>;
 

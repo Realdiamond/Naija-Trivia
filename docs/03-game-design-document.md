@@ -37,10 +37,10 @@ Every mode plays the same in the Android and iOS apps and in the web app, with t
 | Rule | Value |
 |---|---|
 | Structure | 3 rounds × 3 questions = 9 questions |
-| Category pick | Round 1: challenger picks 1 of 3 random categories. Round 2: opponent picks. Round 3: challenger picks (they play it first, and the opponent sees the category before answering) |
-| Turn order | A plays round 1 → B plays round 1 and then round 2 → A plays rounds 2 and 3 → B plays round 3. This keeps waiting short |
+| Category pick | Round 1: challenger picks 1 of 3 random categories. Round 2: opponent picks. Round 3: challenger picks. Each picks once they have finished the round before; a pick not made within an hour is made for them |
+| Turn order | Both play at the same time (the owner's call of 8 Nov 2026): a round opens for both the moment its category is picked, and each player plays the rounds open to them in order. Nobody waits for the other to finish a round, only for the next pick |
 | Timer | 15 s per question (text), 20 s (image or audio) |
-| Turn expiry | 48 h, with reminders at 24 h and 4 h left |
+| Round expiry | 24 h per round for each player, counted from when they could start it (it opened, or they finished the round before), with reminders at 6 h and 1 h left. Running out loses the duel by forfeit, or cancels it when there is nobody to award it to (a challenge never played, or an opponent who never played either) |
 | Ties | Tie-break question: one "closest number" question (e.g. "What year did *Living in Bondage* first come out?"); closest guess wins, then faster answer |
 | Opponents | Friend, rematch, or random matchmaking within ±200 rating (widening over a minute), then the Sabi Bot, labelled as a bot, in an unrated duel |
 

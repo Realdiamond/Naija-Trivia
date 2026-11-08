@@ -185,14 +185,17 @@ describe('coins from duels (step 2.4a)', () => {
     await befriend(t.pool, a.id, b.id);
     const res = await req(a, 'POST', '/v1/duels', { opponent: { user_id: b.id } });
     const id = (res.json() as CreateDuelResponse).duel.id;
-    await playTurn(a, id, 'right');
-    t.clock.advance(49 * HOUR);
+    await playTurn(a, id, 'right'); // round 1
+    await playTurn(b, id, 'wrong'); // round 1, then picks round 2 and plays it
+    await playTurn(a, id, 'right'); // round 2, then picks round 3 and plays it
+    t.clock.advance(25 * HOUR); // b never plays round 3
     await expireDueDuels(new DuelService({ ...deps, config: t.config }));
     await wake(a, b);
 
     const seen = await getDuel(a, id);
-    expect(seen).toMatchObject({ state: 'forfeit', result: 'win', reward: { coins: 30, xp: 80 } });
-    expect((await getDuel(b, id)).reward).toEqual({ coins: 0, xp: 0 });
+    // 9 right answers and finishing: 9 × 10 + 50; b's 6 wrong ones: 6 × 2, and no 50.
+    expect(seen).toMatchObject({ state: 'forfeit', result: 'win', reward: { coins: 30, xp: 140 } });
+    expect((await getDuel(b, id)).reward).toEqual({ coins: 0, xp: 12 });
     expect(await wallet(b)).toEqual({ coins: 0, gems: 0 });
     expect((await history(b)).items).toEqual([]);
   });

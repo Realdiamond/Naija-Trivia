@@ -19,9 +19,12 @@ export type PushParams =
   | {
       type: 'your_turn';
       duel_id: string;
-      /** challenge: their first turn is done and the duel waits on you; tiebreak: one question decides it. */
+      /** challenge: round 1 is open and the duel waits on you; turn: a round opened for you;
+       *  tiebreak: one question decides it. */
       kind: 'challenge' | 'turn' | 'tiebreak';
       opponent: string | null;
+      /** The round that opened (from 8 Nov 2026; older queued pushes have none). */
+      round?: number;
     }
   | { type: 'duel_expiring'; duel_id: string; opponent: string | null; hours: number; cancelled: boolean }
   | {
@@ -78,9 +81,13 @@ export function renderPush(p: PushParams, language: string): RenderedPush {
         challenge: pcm
           ? [`${cap(name)} don challenge you! 🔥`, 'Na your turn. Show say you sabi pass am.']
           : [`${cap(name)} challenged you`, 'Your turn: play your rounds and show who sabi pass.'],
-        turn: pcm
-          ? [`${cap(name)} don play, na your turn! 🔥`, 'Oya, come show am say you sabi.']
-          : [`Your turn vs ${name}`, `${cap(name)} has played. Your move.`],
+        turn: p.round
+          ? pcm
+            ? [`Na your turn vs ${name}! 🔥`, `Round ${p.round} don open. Oya, come show am say you sabi.`]
+            : [`Your turn vs ${name}`, `Round ${p.round} is open. Your move.`]
+          : pcm
+            ? [`${cap(name)} don play, na your turn! 🔥`, 'Oya, come show am say you sabi.']
+            : [`Your turn vs ${name}`, `${cap(name)} has played. Your move.`],
         tiebreak: pcm
           ? [`Una draw with ${name}! 😮`, 'One question go settle am. Answer now.']
           : [`It's a tie with ${name}!`, 'One question decides it. Answer now.'],
@@ -96,15 +103,16 @@ export function renderPush(p: PushParams, language: string): RenderedPush {
         : p.cancelled
           ? 'the duel is cancelled'
           : `${name} wins the duel`;
+      const hours = `${p.hours} ${p.hours === 1 ? 'hour' : 'hours'}`;
       return duelPush(
         p.type,
         p.duel_id,
         pcm
           ? [
-              `Oya o! ${p.hours} hours remain for your duel with ${name}`,
-              `Play your turn before time finish, or ${outcome}.`,
+              `Oya o! ${hours} remain for your duel with ${name}`,
+              `Play your round before time finish, or ${outcome}.`,
             ]
-          : [`${p.hours} hours left vs ${name}`, `Play your turn before time runs out, or ${outcome}.`],
+          : [`${hours} left vs ${name}`, `Play your round before time runs out, or ${outcome}.`],
       );
     }
     case 'duel_result': {

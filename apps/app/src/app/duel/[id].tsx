@@ -87,6 +87,11 @@ function Duel({ id }: { id: string }) {
     );
   }
 
+  // Joined a duel whose round 1 is already open: who it is first, then the question's clock.
+  if (news.holdRound) {
+    return news.found ? <OpponentFound duel={news.found} onClose={news.closeFound} /> : <Loading />;
+  }
+
   return (
     <>
       <DuelStep
@@ -185,11 +190,15 @@ const styles = StyleSheet.create({
 /**
  * News about a random duel's opponent (the owner's ask of 7 Nov 2026): "Opponent found!" with
  * both of you, once per duel and never mid-question; while a round is on, only a small note at
- * the top ("Tobi joined your duel!", or the Sabi Bot), and the big screen after the round.
+ * the top ("Tobi joined your duel!", or the Sabi Bot), and the big screen after the round. The
+ * player who joins goes straight into round 1 (both play at the same time), so they see it
+ * before the round starts (`holdRound`).
  */
 function useMatchNews(duel: DuelView | undefined, playing: boolean) {
   const t = useT();
   const [seen, setSeen] = useState<boolean | null>(null);
+  // Whether the opponent was already there when this duel opened.
+  const [metAtOpen, setMetAtOpen] = useState<boolean | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const wasLooking = useRef<boolean | null>(null);
   const key = duel ? `duel.found.${duel.id}` : null;
@@ -202,6 +211,10 @@ function useMatchNews(duel: DuelView | undefined, playing: boolean) {
       live = false;
     };
   }, [key]);
+
+  useEffect(() => {
+    if (duel && metAtOpen === null) setMetAtOpen(Boolean(duel.opponent));
+  }, [duel, metAtOpen]);
 
   // Someone joined, or the Sabi Bot did, while this duel was open.
   useEffect(() => {
@@ -230,9 +243,19 @@ function useMatchNews(duel: DuelView | undefined, playing: boolean) {
     setSeen(true);
   }, [key]);
 
+  const next = duel?.next;
+  // About to start a round, nothing of it answered yet.
+  const atStart =
+    playing && next?.action === 'play' && next.seq === 1 && duel?.rounds[next.round - 1]?.you.answered === 0;
+  const holdRound =
+    Boolean(atStart) &&
+    duel?.source === 'random' &&
+    Boolean(duel.opponent) &&
+    metAtOpen !== false &&
+    seen !== true;
   const found =
-    duel && duel.source === 'random' && duel.opponent && duel.next && seen === false && !playing
+    duel && duel.source === 'random' && duel.opponent && next && seen === false && (!playing || holdRound)
       ? duel
       : null;
-  return { found, closeFound, toast };
+  return { found, closeFound, toast, holdRound };
 }

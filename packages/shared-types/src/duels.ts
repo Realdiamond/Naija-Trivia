@@ -9,8 +9,13 @@ import { z } from 'zod';
 import { GameReward } from './economy';
 import { AnswerResponse, Lifeline, ServedQuestion } from './rounds';
 
+/**
+ * 'created' until round 1's category is picked, then 'playing' while both play the rounds (at
+ * the same time, since 8 Nov 2026). The wait_* states are the turn-by-turn steps of older duels.
+ */
 export const DuelState = z.enum([
   'created',
+  'playing',
   'wait_b_r1r2',
   'wait_a_r2r3',
   'wait_b_r3',
@@ -65,7 +70,15 @@ export const DuelNextAction = z.discriminatedUnion('action', [
     seq: z.number().int().min(1),
   }),
   z.object({ action: z.literal('tiebreak') }),
-  z.object({ action: z.literal('wait') }),
+  z.object({
+    action: z.literal('wait'),
+    /**
+     * What for: the other to pick `round`'s category (picked for them after an hour), someone to
+     * take seat B, or the other to finish (every round of yours is played). Absent in a tie-break.
+     */
+    for: z.enum(['pick', 'join', 'opponent']).optional(),
+    round: z.number().int().min(1).max(3).optional(),
+  }),
 ]);
 export type DuelNextAction = z.infer<typeof DuelNextAction>;
 
@@ -127,6 +140,9 @@ export const DuelSummary = z.object({
   /** Null while a link invite is waiting to be accepted. */
   opponent: DuelPlayer.nullable(),
   your_turn: z.boolean(),
+  /** The round you're on: the one you play or pick next, or wait for (3 once yours are done).
+   *  Both players play at the same time, so the state alone doesn't say (8 Nov 2026). */
+  round: z.number().int().min(1).max(3).optional(),
   turn_deadline: z.iso.datetime().nullable(),
   /** The opponent's score only counts rounds you have finished. */
   score: z.object({ you: z.number().int().min(0), opponent: z.number().int().min(0) }),

@@ -17,13 +17,14 @@ import { IconButton } from '../../ui/IconButton';
 import { Text } from '../../ui/Text';
 import { colors, radius } from '../../ui/theme';
 import { useDuelList } from './api';
-import { playerName } from './format';
+import { currentRound, playerName } from './format';
 
 const SHOW_MS = 8000;
 /** Screens where a question may be on: the banner waits until the player leaves them. */
 const BUSY = [/^\/duel\//, /^\/daily\/play/, /^\/party\/[A-Z0-9]/, /^\/practice\/play/, /^\/taste/];
 
-const keyOf = (d: DuelSummary) => `${d.id}:${d.state}`;
+/** A new round opening for you is news; a duel stays in "playing" from round to round. */
+const keyOf = (d: DuelSummary) => `${d.id}:${d.state}:${d.round ?? ''}`;
 
 export function TurnBanner() {
   const t = useT();
@@ -78,8 +79,13 @@ export function TurnBanner() {
 
   if (!shown) return null;
   const name = playerName(shown.opponent, t('duel.guestOpponent'), t('duel.someone'));
-  // Their first turn of a duel someone else started: a new challenge.
-  const challenge = shown.you === 'b' && shown.state === 'wait_b_r1r2' && shown.source !== 'random';
+  // Round 1 of a duel a friend started, not played yet: a new challenge.
+  const challenge =
+    shown.you === 'b' &&
+    shown.source !== 'random' &&
+    shown.score.you === 0 &&
+    currentRound(shown) === 1 &&
+    shown.state !== 'tiebreak';
   const hours = shown.turn_deadline
     ? Math.max(1, Math.round((Date.parse(shown.turn_deadline) - Date.now()) / 3_600_000))
     : null;

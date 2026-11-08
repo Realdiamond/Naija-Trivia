@@ -1,6 +1,8 @@
 /**
- * Waiting for the opponent's turn, with the link to send while nobody has taken it yet. A random
- * duel says it is still finding a player, and a duel with the Sabi Bot says what the bot is.
+ * Waiting on the opponent: for their pick of the next round (made for them after an hour), for
+ * someone to take the link, or, once your rounds are done, for them to finish theirs. Both play
+ * at the same time (8 Nov 2026). A random duel says it is still finding a player, and a duel with
+ * the Sabi Bot says what the bot is.
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -40,8 +42,9 @@ export function DuelWaiting({ duel }: { duel: DuelView }) {
   // The challenger can call it off until the opponent has answered anything.
   const canCancel = duel.you === 'a' && (duel.rounds[0]?.opponent?.answered ?? 0) === 0;
   const finding = !duel.opponent && duel.source === 'random';
-  // Seated in a random duel whose challenger is still on round 1.
-  const theirFirst = duel.you === 'b' && duel.state === 'created';
+  const waitingFor = duel.next?.action === 'wait' ? duel.next : null;
+  // Their pick of the round you're on next.
+  const pickRound = duel.opponent && waitingFor?.for === 'pick' ? (waitingFor.round ?? null) : null;
 
   const cancel = async () => {
     setBusy(true);
@@ -67,14 +70,16 @@ export function DuelWaiting({ duel }: { duel: DuelView }) {
       <Text variant="title" accessibilityRole="header" style={styles.title} testID="waiting-title">
         {finding
           ? t('duel.findingTitle')
-          : theirFirst
-            ? t('duel.firstTurnTitle', { name })
-            : t('duel.waitingTitle')}
+          : pickRound
+            ? t('duel.waitPickTitle', { name, round: pickRound })
+            : !duel.opponent
+              ? t('duel.linkWaitTitle')
+              : t('duel.waitingTitle')}
       </Text>
       {finding ? (
         <SearchCard duel={duel} />
-      ) : theirFirst ? (
-        <Text variant="bodySoft">{t('duel.firstTurnBody')}</Text>
+      ) : pickRound ? (
+        <Text variant="bodySoft">{t('duel.waitPickBody')}</Text>
       ) : time && duel.opponent ? (
         <Text variant="bodySoft">{t('duel.waitingBody', { name, time })}</Text>
       ) : null}

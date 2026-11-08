@@ -201,14 +201,14 @@ describe('what a duel sends', () => {
     const { duel } = (
       await req(a, 'POST', '/v1/duels', { opponent: { user_id: b.id } })
     ).json() as CreateDuelResponse;
-    expect(await waiting(b.id)).toEqual([]); // nothing until tolu has played
+    expect(await waiting(b.id)).toEqual([]); // nothing until tolu picks round 1
 
     const transport = new TestTransport();
-    await playTurn(a, duel.id, 'right');
+    await playTurn(a, duel.id, 'right'); // ada hears as soon as round 1 is picked, and can play it too
     expect(await waiting(b.id)).toEqual([
       {
         type: 'your_turn',
-        params: { duel_id: duel.id, kind: 'challenge', opponent: 'tolu_push' },
+        params: { duel_id: duel.id, kind: 'challenge', opponent: 'tolu_push', round: 1 },
         collapse_key: `duel:${duel.id}`,
       },
     ]);
@@ -222,20 +222,24 @@ describe('what a duel sends', () => {
         collapseKey: `duel:${duel.id}`,
       }),
     ]);
-    expect(transport.to(phoneB)[0]!.ttlSeconds).toBeGreaterThan(47 * 3600);
+    // Until ada's 24 hours for the round run out.
+    expect(transport.to(phoneB)[0]!.ttlSeconds).toBeGreaterThan(23 * 3600);
+    expect(transport.to(phoneB)[0]!.ttlSeconds).toBeLessThanOrEqual(24 * 3600);
 
-    await playTurn(b, duel.id, 'wrong');
+    await playTurn(b, duel.id, 'wrong'); // round 1, then ada picks round 2 and plays it
     await sendDuePushes(deps, transport);
-    expect(transport.to(phoneA).map((p) => p.title)).toEqual(['Your turn vs ada_push']);
-
-    await playTurn(a, duel.id, 'right');
-    await sendDuePushes(deps, transport);
-    expect(transport.to(phoneB).map((p) => p.title)).toEqual([
-      'Tolu_push don challenge you! 🔥',
-      'Tolu_push don play, na your turn! 🔥',
+    expect(transport.to(phoneA)).toEqual([
+      expect.objectContaining({ title: 'Your turn vs ada_push', body: 'Round 2 is open. Your move.' }),
     ]);
 
-    // b plays the last turn: a hears the result, b is already looking at it.
+    await playTurn(a, duel.id, 'right'); // round 2, then tolu picks round 3 and plays it
+    await sendDuePushes(deps, transport);
+    expect(transport.to(phoneB).map((p) => [p.title, p.body])).toEqual([
+      ['Tolu_push don challenge you! 🔥', 'Na your turn. Show say you sabi pass am.'],
+      ['Na your turn vs tolu_push! 🔥', 'Round 3 don open. Oya, come show am say you sabi.'],
+    ]);
+
+    // b plays the last round: a hears the result, b is already looking at it.
     await playTurn(b, duel.id, 'wrong');
     await sendDuePushes(deps, transport);
     expect(transport.to(phoneA).at(-1)).toMatchObject({
@@ -271,8 +275,9 @@ describe('what a duel sends', () => {
     const { duel } = (
       await req(a, 'POST', '/v1/duels', { opponent: { user_id: b.id } })
     ).json() as CreateDuelResponse;
-    await playTurn(a, duel.id, 'right');
-    t.clock.advance(49 * HOUR); // b never plays
+    await playTurn(a, duel.id, 'right'); // round 1
+    await playTurn(b, duel.id, 'right'); // round 1, then picks round 2 and plays it
+    t.clock.advance(25 * HOUR); // a never plays round 2
     await expireDueDuels(new DuelService({ ...deps, config: t.config }));
     const results = await t.pool.query<{ user_id: string; params: Record<string, unknown> }>(
       "SELECT user_id, params FROM push_outbox WHERE type = 'duel_result' AND params->>'duel_id' = $1",
@@ -280,12 +285,12 @@ describe('what a duel sends', () => {
     );
     expect(results.rows.map((r) => [r.user_id, r.params.result, r.params.forfeit]).sort()).toEqual(
       [
-        [a.id, 'win', true],
-        [b.id, 'loss', true],
+        [b.id, 'win', true],
+        [a.id, 'loss', true],
       ].sort(),
     );
-    // b's waiting "your turn" was replaced by the result: one message per duel.
-    expect((await waiting(b.id)).map((p) => p.type)).toEqual(['duel_result']);
+    // a's waiting "your turn" was replaced by the result: one message per duel.
+    expect((await waiting(a.id)).map((p) => p.type)).toEqual(['duel_result']);
   });
 });
 

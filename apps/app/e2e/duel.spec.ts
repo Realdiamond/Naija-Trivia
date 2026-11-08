@@ -1,7 +1,7 @@
 /**
  * The M1 goal in the browser: two players finish a duel (doc 19 §3). Tolu sends a duel link,
- * Chidi opens it as a guest, and they take turns until the result, the tie-break included
- * when the scores are level.
+ * Chidi opens it as a guest, and they play their rounds (each picks one in turn) until the
+ * result, the tie-break included when the scores are level.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { newPlayer, pickCategory, playRound } from './helpers';
@@ -41,7 +41,7 @@ test('two players finish a duel through a link, both in the browser', async ({ b
   // It says why, not only greyed out (UX audit L20).
   await expect(tolu.getByTestId('lifeline-time')).toContainText(/Need \d+ coins/);
   await playRound(tolu);
-  await expect(tolu.getByTestId('waiting-title')).toBeVisible();
+  await expect(tolu.getByTestId('waiting-title')).toHaveText('Waiting for someone to open your link');
   const invite = new URL((await tolu.getByTestId('invite-url').textContent()) ?? '');
 
   // Chidi opens the link in another browser: no install, no sign-up.
@@ -61,7 +61,7 @@ test('two players finish a duel through a link, both in the browser', async ({ b
   await playRound(tolu); // round 2
   await pickCategory(tolu);
   await playRound(tolu); // round 3, Tolu's pick
-  await expect(tolu.getByTestId('waiting-title')).toBeVisible();
+  await expect(tolu.getByTestId('waiting-title')).toHaveText('Your rounds are done');
 
   // Chidi plays the last round; a level score goes to the tie-break.
   await chidi.reload();

@@ -61,7 +61,7 @@ export function PickCategory({ duel, round, offered }: { duel: DuelView; round: 
       <Text variant="bodySoft">
         {searching(duel) ? t('duel.pickBodySearching') : t('duel.pickBody', { name })}
       </Text>
-      {/* A challenge reaches the friend once round 1 is played (the owner's ask of 7 Nov 2026). */}
+      {/* The friend hears of the challenge once round 1 is picked, and plays it at the same time (8 Nov 2026). */}
       {duel.you === 'a' && duel.state === 'created' && duel.opponent && duel.source !== 'random' ? (
         <View style={styles.note} testID="challenge-note">
           <Text variant="body">{t('duel.challengeNote', { name })}</Text>

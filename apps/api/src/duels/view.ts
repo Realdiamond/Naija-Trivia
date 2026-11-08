@@ -4,15 +4,13 @@
  * Correct answers are only ever shown for rounds you have played.
  */
 import {
-  categoryPicker,
   displayOrder,
   isFinished,
   optionPermutation,
-  roundsForTurn,
   shuffleSeed,
+  stepFor,
   TIEBREAK_ROUND,
   toDisplayIndex,
-  turnSide,
   type DuelSide,
 } from '@sheyyousabi/game-rules';
 import type {
@@ -29,6 +27,7 @@ import type {
 } from '@sheyyousabi/shared-types';
 import type { DuelQuestion } from './questions';
 import {
+  duelFacts,
   playerFor,
   roundFinished,
   sideOf,
@@ -56,21 +55,37 @@ export function nextAction(data: DuelData, viewer: string): DuelNextAction | nul
     );
     return answered ? { action: 'wait' } : { action: 'tiebreak' };
   }
-  if (turnSide(duel.state) !== side) return { action: 'wait' };
-  for (const roundNo of roundsForTurn(duel.state)) {
-    const round = rounds.find((r) => r.round_no === roundNo);
-    if (!round) return { action: 'wait' };
-    if (round.category_id === null) {
-      return categoryPicker(roundNo) === side
-        ? { action: 'pick_category', round: roundNo, offered: round.offered }
-        : { action: 'wait' };
+  // Both play at the same time: each player's own next step (game-rules duel.ts).
+  const step = stepFor(duelFacts(duel, rounds, answers), side);
+  switch (step.kind) {
+    case 'play': {
+      const answered = answers.filter(
+        (a) => a.user_id === viewer && a.round_no === step.round && a.received_at !== null,
+      ).length;
+      return { action: 'play', round: step.round, seq: answered + 1 };
     }
-    const answered = answers.filter(
-      (a) => a.user_id === viewer && a.round_no === roundNo && a.received_at !== null,
-    ).length;
-    if (answered < round.question_ids.length) return { action: 'play', round: roundNo, seq: answered + 1 };
+    case 'pick':
+      return {
+        action: 'pick_category',
+        round: step.round,
+        offered: rounds.find((r) => r.round_no === step.round)!.offered,
+      };
+    case 'wait':
+      return { action: 'wait', for: step.for, round: step.round };
+    case 'done':
+      return { action: 'wait', for: 'opponent' };
   }
-  return { action: 'wait' };
+}
+
+/**
+ * The deadline that matters to the viewer: their own for the round they're on, else the other's
+ * (as "they have 20 h"), else none (a pick is made for them within the hour).
+ */
+function deadlineFor(duel: DuelRow, side: DuelSide): Date | null {
+  if (duel.state === 'tiebreak') return duel.turn_deadline;
+  const mine = side === 'a' ? duel.deadline_a : duel.deadline_b;
+  const theirs = side === 'a' ? duel.deadline_b : duel.deadline_a;
+  return mine ?? theirs ?? null;
 }
 
 export function buildSummary(data: DuelData, viewer: string): DuelSummary {
@@ -97,7 +112,8 @@ export function buildSummary(data: DuelData, viewer: string): DuelSummary {
     you: side,
     opponent: opponentId ? player(players.get(opponentId), opponentId) : null,
     your_turn: next !== null && next.action !== 'wait',
-    turn_deadline: finished ? null : iso(duel.turn_deadline),
+    round: next && 'round' in next && next.round ? next.round : 3,
+    turn_deadline: finished ? null : iso(deadlineFor(duel, side)),
     score: { you, opponent },
     result: resultFor(duel, side),
     rating_delta: side === 'a' ? duel.rating_delta_a : duel.rating_delta_b,

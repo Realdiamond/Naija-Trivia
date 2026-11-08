@@ -78,7 +78,7 @@ Nigerians love arguing about who knows Naija culture best: which Nollywood line 
 |---|---|---|
 | F1 | Phone or Google sign-in, plus guest play | P0 |
 | F2 | Profile: username, avatar (preset Naija-styled avatars), home state (optional) | P0 |
-| F3 | **Async 1v1 Duel**: 3 rounds × 3 questions, play your turn whenever you like, 48h turn timer | P0 |
+| F3 | **Async 1v1 Duel**: 3 rounds × 3 questions, both play at the same time, 24 h per round | P0 |
 | F4 | **Party Room** (live, 2–20 players), room code plus WhatsApp join link; guests can join on the **web without installing** | P0 |
 | F5 | **Daily Sabi Challenge**: 7 questions, same set for everyone, resets 00:00 WAT, shareable result grid | P0 |
 | F6 | Categories: Slang & Pidgin, Nollywood, Music, Food, Sport, plus a "Mixed Naija" bucket | P0 |
@@ -129,7 +129,7 @@ Nigerians love arguing about who knows Naija culture best: which Nollywood line 
 **US-3:** As a player, I can challenge a friend, a recent opponent or a random opponent to a duel.
 - AC1: A duel has 3 rounds. In each round the active player picks 1 of 3 offered categories and both players answer the same 3 questions.
 - AC2: The opponent gets a push notification ("Chidi don challenge you! 🔥") and a WhatsApp share link if they aren't on the app.
-- AC3: Each turn expires after 48h. On expiry the waiting player wins by forfeit.
+- AC3: Each player has 24 h for each round, counted from when they could start it. The one who runs out loses by forfeit; a challenge nobody played is cancelled, with no winner.
 - AC4: A player can have up to 20 active duels (free) or unlimited (Sabi Pass).
 
 **US-4:** As a player, I see each question with a 15-second timer, four options and immediate right/wrong feedback.

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pseudonymousId, serverEventRow } from '@sheyyousabi/analytics/server';
 import { watDate } from '@sheyyousabi/game-rules';
-import type { CreateDuelResponse } from '@sheyyousabi/shared-types';
+import type { CreateDuelResponse, DuelAnswerResponse, DuelView } from '@sheyyousabi/shared-types';
 import { recordQuestionStats } from '../src/content/stats';
 import { DuelService, type DuelDeps } from '../src/duels/service';
 import { ServerEvents } from '../src/events';
@@ -51,7 +51,46 @@ async function duelBetween() {
     payload: { opponent: { user_id: b.user.id } },
   });
   expect(res.statusCode, res.body).toBe(201);
-  return { a: a.user.id, b: b.user.id, duelId: (res.json() as CreateDuelResponse).duel.id };
+  return {
+    a: a.user.id,
+    b: b.user.id,
+    aAccess: a.access,
+    bAccess: b.access,
+    duelId: (res.json() as CreateDuelResponse).duel.id,
+  };
+}
+
+const duelReq = (access: string, url: string, payload?: object) =>
+  t.app.inject({
+    method: payload ? 'POST' : 'GET',
+    url,
+    headers: bearer(access),
+    ...(payload ? { payload } : {}),
+  });
+
+/** Picks the round's category and plays the round (any answer): what the player can do now, up to `rounds` rounds. */
+async function play(access: string, duelId: string, { rounds = 1, pickOnly = false } = {}) {
+  let next = ((await duelReq(access, `/v1/duels/${duelId}`)).json() as DuelView).next;
+  let played = 0;
+  while (next && played < rounds) {
+    if (next.action === 'pick_category') {
+      const res = await duelReq(access, `/v1/duels/${duelId}/rounds/${next.round}/category`, {
+        category_id: next.offered[0],
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      if (pickOnly) return;
+      next = (res.json() as DuelView).next;
+    } else if (next.action === 'play') {
+      const base = `/v1/duels/${duelId}/rounds/${next.round}/questions/${next.seq}`;
+      await duelReq(access, `${base}/serve`, {});
+      t.clock.advance(3000);
+      const res = await duelReq(access, `${base}/answer`, { display_index: 0, client_elapsed_ms: 2800 });
+      expect(res.statusCode, res.body).toBe(200);
+      const after = (res.json() as DuelAnswerResponse).next;
+      if (after?.action !== 'play' || after.round !== next.round) played++;
+      next = after;
+    } else return;
+  }
 }
 
 async function eventsOf(userId: string) {
@@ -70,38 +109,40 @@ describe('turn reminders', () => {
     await sendDuePushes(deps, transport);
   }
 
-  it('reminds the player whose turn it is at 24 h and 4 h left, once each, never in quiet hours', async () => {
+  it("reminds each player at 6 h and 1 h before their round's time is up, once each, never in quiet hours", async () => {
     startDayAt(9);
-    const { a, b } = await duelBetween();
+    const { a, b, aAccess, duelId } = await duelBetween();
     const [phoneA, phoneB] = [await givePhone(t.pool, a), await givePhone(t.pool, b)];
     await t.pool.query("UPDATE users SET username = 'ChidiOfLagos' WHERE id = $1", [b]);
+    await t.pool.query("UPDATE users SET username = 'AmakaWins' WHERE id = $1", [a]);
+    await play(aAccess, duelId, { pickOnly: true }); // round 1 opens for both: 24 hours each
     const transport = new TestTransport();
 
-    t.clock.advance(25 * HOUR); // 23 hours left, 10:00 WAT
+    t.clock.advance(19 * HOUR); // 5 hours left, 04:00 WAT: quiet hours
+    expect(inQuietHours(t.clock.now())).toBe(true);
     await remindAndSend(transport);
+    expect(transport.to(phoneA)).toEqual([]);
+
+    t.clock.advance(3 * HOUR); // 2 hours left, 07:00 WAT
+    await remindAndSend(transport);
+    // Nobody has played yet, so running out cancels the duel rather than handing it over.
     expect(transport.to(phoneA)).toEqual([
       expect.objectContaining({
         type: 'duel_expiring',
-        title: '24 hours left vs ChidiOfLagos',
-        // A challenger who never played their first turn loses the duel, not to the opponent.
-        body: 'Play your turn before time runs out, or the duel is cancelled.',
+        title: '2 hours left vs ChidiOfLagos',
+        body: 'Play your round before time runs out, or the duel is cancelled.',
       }),
     ]);
-    expect(transport.to(phoneB)).toEqual([]);
+    expect(transport.to(phoneB).map((m) => m.title)).toEqual(['2 hours left vs AmakaWins']);
     await remindAndSend(transport);
     expect(transport.to(phoneA)).toHaveLength(1);
 
-    t.clock.advance(18 * HOUR); // 5 hours left, 04:00 WAT
-    t.clock.advance(2 * HOUR); // 3 hours left, 06:00 WAT: quiet hours
-    expect(inQuietHours(t.clock.now())).toBe(true);
+    t.clock.advance(90 * 60_000); // 30 minutes left
     await remindAndSend(transport);
-    expect(transport.to(phoneA)).toHaveLength(1);
-
-    t.clock.advance(HOUR); // 2 hours left, 07:00 WAT
     await remindAndSend(transport);
     expect(transport.to(phoneA).map((m) => m.title)).toEqual([
-      '24 hours left vs ChidiOfLagos',
-      '4 hours left vs ChidiOfLagos',
+      '2 hours left vs ChidiOfLagos',
+      '1 hour left vs ChidiOfLagos',
     ]);
     expect((await eventsOf(a)).filter((e) => e.event === 'push_sent')).toEqual([
       { event: 'push_sent', props: { type: 'duel_expiring' } },
@@ -110,25 +151,24 @@ describe('turn reminders', () => {
   });
 
   it('names the opponent who wins on time, in Pidgin for a player who chose it', async () => {
-    startDayAt(9);
-    const { a, b, duelId } = await duelBetween();
-    const phoneB = await givePhone(t.pool, b);
-    // Round 1 played: the turn passes to B (doc 03 §2.1), and the time limit now decides a winner.
-    await t.pool.query("UPDATE duels SET state = 'wait_b_r1r2', turn_user_id = $2 WHERE id = $1", [
-      duelId,
-      b,
-    ]);
-    await t.pool.query("UPDATE users SET username = 'ToluSabi' WHERE id = $1", [a]);
-    await t.pool.query("UPDATE users SET language = 'pcm' WHERE id = $1", [b]);
+    startDayAt(15);
+    const { a, b, aAccess, bAccess, duelId } = await duelBetween();
+    const phoneA = await givePhone(t.pool, a);
+    await t.pool.query("UPDATE users SET username = 'ToluSabi' WHERE id = $1", [b]);
+    await t.pool.query("UPDATE users SET language = 'pcm' WHERE id = $1", [a]);
+    // Both play round 1, B picks round 2: both have played, so the time limit now decides a winner.
+    await play(aAccess, duelId);
+    await play(bAccess, duelId);
+    await play(bAccess, duelId, { pickOnly: true });
     const transport = new TestTransport();
 
-    t.clock.advance(25 * HOUR);
+    t.clock.advance(19.5 * HOUR); // 4½ hours left, 10:30 WAT
     await remindAndSend(transport);
-    expect(transport.to(phoneB)).toEqual([
+    expect(transport.to(phoneA)).toEqual([
       expect.objectContaining({
         type: 'duel_expiring',
-        title: 'Oya o! 24 hours remain for your duel with ToluSabi',
-        body: 'Play your turn before time finish, or ToluSabi go win am.',
+        title: 'Oya o! 5 hours remain for your duel with ToluSabi',
+        body: 'Play your round before time finish, or ToluSabi go win am.',
         url: `/duel/${duelId}`,
         channel: 'duels',
         data: { duel_id: duelId },
@@ -137,47 +177,59 @@ describe('turn reminders', () => {
   });
 
   it('tries again shortly when the push service could not take it', async () => {
-    startDayAt(9);
-    const { a } = await duelBetween();
+    startDayAt(12);
+    const { a, aAccess, duelId } = await duelBetween();
     const phone = await givePhone(t.pool, a);
+    await play(aAccess, duelId, { pickOnly: true });
     const transport = new TestTransport();
-    t.clock.advance(25 * HOUR);
+    t.clock.advance(19.5 * HOUR); // 07:30 WAT
     transport.failNext(phone, 'transient');
     await remindAndSend(transport);
     expect(transport.to(phone)).toEqual([]);
     t.clock.advance(61_000);
     await remindAndSend(transport);
-    expect(transport.to(phone).map((m) => m.title)).toEqual(['24 hours left vs your opponent']);
+    expect(transport.to(phone).map((m) => m.title)).toEqual(['5 hours left vs your opponent']);
   });
 });
 
 describe('turn reminders before real pushes exist', () => {
   it("logs the message and doesn't count it as a push sent", async () => {
-    startDayAt(9);
-    const { a } = await duelBetween();
+    startDayAt(12);
+    const { a, aAccess, duelId } = await duelBetween();
     await givePhone(t.pool, a);
-    t.clock.advance(25 * HOUR);
+    await play(aAccess, duelId, { pickOnly: true });
+    t.clock.advance(19.5 * HOUR);
     expect(await queueTurnReminders(deps)).toBeGreaterThanOrEqual(1);
     await sendDuePushes(deps, new LogTransport(t.app.log));
     expect((await eventsOf(a)).filter((e) => e.event === 'push_sent')).toEqual([]);
     const claimed = await t.pool.query('SELECT stage FROM duel_reminders WHERE user_id = $1', [a]);
-    expect(claimed.rows).toEqual([{ stage: '24h' }]);
+    expect(claimed.rows).toEqual([{ stage: '6h' }]);
     const outbox = await t.pool.query('SELECT outcome FROM push_outbox WHERE user_id = $1', [a]);
     expect(outbox.rows).toEqual([{ outcome: 'logged' }]);
   });
 });
 
 describe('duel expiry', () => {
-  it('ends every overdue duel, a batch at a time', async () => {
+  it('picks for a player who did not, then ends every overdue duel, a batch at a time', async () => {
     startDayAt(9);
     const duels = await Promise.all([duelBetween(), duelBetween(), duelBetween()]);
-    t.clock.advance(49 * HOUR);
+    const ids = duels.map((d) => d.duelId);
+    const states = async () =>
+      (await t.pool.query('SELECT state FROM duels WHERE id = ANY($1)', [ids])).rows.map((r) => r.state);
+
+    t.clock.advance(2 * HOUR); // nobody picked round 1 within the hour: the game does
     expect(await expireDueDuels(new DuelService(deps), 2)).toBeGreaterThanOrEqual(3);
-    const states = await t.pool.query('SELECT state FROM duels WHERE id = ANY($1)', [
-      duels.map((d) => d.duelId),
-    ]);
-    // Nobody played a turn, so there is no one to award the win to.
-    expect(states.rows.map((r) => r.state)).toEqual(['cancelled', 'cancelled', 'cancelled']);
+    expect(await states()).toEqual(['playing', 'playing', 'playing']);
+    const picked = await t.pool.query(
+      'SELECT count(*)::int AS n FROM duel_rounds WHERE duel_id = ANY($1) AND round_no = 1 AND category_id IS NOT NULL',
+      [ids],
+    );
+    expect(picked.rows[0].n).toBe(3);
+
+    t.clock.advance(25 * HOUR);
+    expect(await expireDueDuels(new DuelService(deps), 2)).toBeGreaterThanOrEqual(3);
+    // Nobody played a round, so there is no one to award the win to.
+    expect(await states()).toEqual(['cancelled', 'cancelled', 'cancelled']);
   });
 });
 
