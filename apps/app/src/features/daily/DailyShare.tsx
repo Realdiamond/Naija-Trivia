@@ -12,8 +12,9 @@ import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
 import { colors, radius, WHATSAPP_GREEN } from '../../ui/theme';
 import { SharePicture } from '../share/SharePicture';
+import { embedded } from '../vatar/embed';
 
-export function DailyShare({ id, text }: { id: number; text: string }) {
+function DailyShareShown({ id, text }: { id: number; text: string }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
 
@@ -91,3 +92,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   button: { flex: 1 },
 });
+
+/** Nothing inside Lagos Life: games there may not share, copy or download (8 Nov 2026). */
+export function DailyShare(props: { id: number; text: string }) {
+  return embedded ? null : <DailyShareShown {...props} />;
+}

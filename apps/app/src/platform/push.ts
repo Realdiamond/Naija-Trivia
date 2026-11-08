@@ -13,8 +13,17 @@ import { isIos, isStandalone } from './browser';
 
 const inBrowser = typeof window !== 'undefined' && typeof navigator !== 'undefined';
 
+/** Inside another site's frame (Lagos Life, 8 Nov 2026) a game may not ask for notifications. */
+const framed = (() => {
+  try {
+    return inBrowser && window.self !== window.top;
+  } catch {
+    return true;
+  }
+})();
+
 export const pushSupported =
-  inBrowser && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  inBrowser && !framed && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 /** Safari on iPhone or iPad, not opened from the Home Screen: no pushes until it is. */
 export const needsHomeScreen = inBrowser && !pushSupported && isIos() && !isStandalone();

@@ -25,6 +25,7 @@ import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/theme';
+import { embedded } from '../features/vatar/embed';
 
 export default function Settings() {
   const t = useT();
@@ -131,11 +132,13 @@ export default function Settings() {
       <Text variant="heading" accessibilityRole="header" style={styles.section}>
         {t('settings.playing')}
       </Text>
-      <Row
-        label="settings.notifications"
-        onPress={() => router.push('/notifications')}
-        testID="open-notify"
-      />
+      {embedded ? null : (
+        <Row
+          label="settings.notifications"
+          onPress={() => router.push('/notifications')}
+          testID="open-notify"
+        />
+      )}
 
       <Toggle
         label="settings.dataSaver"
@@ -221,7 +224,8 @@ export default function Settings() {
         testID="open-delete"
       />
 
-      {status === 'account' ? (
+      {/* Inside Lagos Life you are your Lagos Life self: nothing to sign out of. */}
+      {status === 'account' && !embedded ? (
         <Button
           label={t('home.signOut')}
           variant="link"

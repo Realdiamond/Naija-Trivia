@@ -55,6 +55,7 @@ HQ Trivia showed that cheating destroys trivia economies, with bots answering 90
 | Phone number | Login, fraud prevention | Contract | Stored as an E.164 identity. Hash used for discovery |
 | Email address | Login by email code (if chosen) | Contract | Stored as the identity, lower-cased. Masked for staff (`c•••@gmail.com`); sent to Resend only to deliver a code |
 | Google/Apple ID | Login | Contract | Only `sub` and email (if provided) |
+| Lagos Life player id and name | Login inside Lagos Life (Vatar Games SDK, 8 Nov 2026) | Contract | A per-game pseudonymous id (`test:t_…` / `live:p_…` as the identity) and the Lagos Life name, made into a username. Nothing else comes from Vatar: no phone, email, age or location, and we must not try to identify players or link them across games (Developer Agreement §8). Players there get family-safe questions and can't be found by phone; no usage stats are collected inside Lagos Life (§4(f): no tracking). The webhook and purchase checks use our secret, never sent to the game |
 | Username, avatar, home state | Profile, leaderboards | Contract / consent (state optional) | Home state is optional |
 | Age band | Child protection | Legal obligation | Never the exact date of birth |
 | Gameplay and answers | Game service, fairness | Contract / legitimate interest | Raw timing kept for 180 days |
@@ -70,7 +71,7 @@ HQ Trivia showed that cheating destroys trivia economies, with bots answering 90
 | Web storage and cookies | Session, consent choice, offline queue; analytics only with consent | Strictly necessary / consent | Cookie and consent banner on the first visit |
 | Database backups | Recovering the service after loss or damage | Legitimate interest | A nightly encrypted copy of the whole database (AES-256, passphrase held by the owner only) in Cloudflare R2, Western Europe; each kept 30 days, so an erased account leaves the backups within 30 days (docs/deploy/backups.md) |
 | Staff access records | Accountability for staff access to player data | Legal obligation | `admin_audit_log`, kept 6 years |
-| Purchase records | Billing, refunds | Contract / legal obligation | Via store/RevenueCat in the Android app, and Paystack on the website (with the email for its receipt); no card or bank data touches us |
+| Purchase records | Billing, refunds | Contract / legal obligation | Via store/RevenueCat in the Android app, Paystack on the website (with the email for its receipt), and Lagos Life's pay sheet inside Lagos Life (Vatar keeps 30%); no card or bank data touches us |
 
 ### 3.2 Obligations checklist
 - [ ] Appoint a **Data Protection Officer** (outsourced DPO or DPCO is fine at seed stage).

@@ -45,7 +45,7 @@ const shortText = (max = 64) => z.string().min(1).max(max);
 export const ScreenName = z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/);
 const Mode = z.enum(['duel', 'party', 'daily', 'practice', 'taste_test']);
 const ShareChannel = z.enum(['whatsapp', 'status', 'x', 'copy', 'web_share', 'other']);
-const Store = z.enum(['play', 'app_store', 'paystack']);
+const Store = z.enum(['play', 'app_store', 'paystack', 'vatar']);
 const AdFormat = z.enum(['rewarded', 'interstitial', 'banner']);
 const OpenedIn = z.enum(['app', 'web_app', 'party_client']);
 
@@ -80,7 +80,7 @@ export const TRACKING_PLAN = {
   signup_completed: spec(
     'server',
     'core',
-    z.object({ method: z.enum(['phone', 'email', 'google', 'apple']), merged_guest: z.boolean() }),
+    z.object({ method: z.enum(['phone', 'email', 'google', 'apple', 'vatar']), merged_guest: z.boolean() }),
   ),
   otp_sent: spec(
     'server',

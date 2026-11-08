@@ -16,6 +16,7 @@ import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/icons';
 import { Text } from '../../ui/Text';
 import { colors, radius } from '../../ui/theme';
+import { embedded } from '../vatar/embed';
 
 const DISMISSED_KEY = 'install.dismissedAt';
 const ASK_AGAIN_MS = 7 * 24 * 3_600_000;
@@ -28,7 +29,7 @@ export function InstallCard() {
 
   useEffect(() => {
     // Android browsers get the Play Store app instead (PlayCard).
-    if (!way || androidWeb) return;
+    if (!way || androidWeb || embedded) return;
     let live = true;
     void (async () => {
       const dismissed = Number((await storage.getItem(DISMISSED_KEY)) ?? 0);

@@ -18,6 +18,7 @@ import { useLevelMoment } from '../levelUp/store';
 import { STATE_NAMES } from '../profile/states';
 import { PushPrompt } from '../push/PushPrompt';
 import { DailyShare } from './DailyShare';
+import { LagosLifeBoard } from '../vatar/LagosLifeBoard';
 
 export function DailyResultView({ result }: { result: DailyResult }) {
   const t = useT();
@@ -124,6 +125,7 @@ export function DailyResultView({ result }: { result: DailyResult }) {
       <NextDaily date={result.date} />
 
       <DailyShare id={result.id} text={result.share_text} />
+      <LagosLifeBoard compact />
 
       <Button
         label={t('daily.leaderboards')}

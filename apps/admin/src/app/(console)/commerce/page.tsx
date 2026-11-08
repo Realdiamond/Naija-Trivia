@@ -212,7 +212,13 @@ export default async function Commerce({
                   <td>
                     {p.product_id}
                     <div className="muted small">
-                      {p.store === 'play' ? 'Google Play' : p.store === 'app_store' ? 'App Store' : p.store}
+                      {p.store === 'play'
+                        ? 'Google Play'
+                        : p.store === 'app_store'
+                          ? 'App Store'
+                          : p.store === 'vatar'
+                            ? 'Lagos Life'
+                            : p.store}
                       {p.coins !== null ? ` · ${n(p.coins)} coins` : ''}
                     </div>
                   </td>

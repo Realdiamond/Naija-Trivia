@@ -13,6 +13,8 @@ import {
   ShopEventRequest,
   type PaystackCheckoutResponse,
   type PaystackLatestResponse,
+  VatarClaimRequest,
+  type VatarClaimResponse,
   type PaystackVerifyResponse,
   WalletHistoryQuery,
   type ShopResponse,
@@ -31,6 +33,7 @@ import { raiseStaffAlert } from '../admin/alerts';
 import { rewardAd, rewardedLeft, verifySsv, type AdKeys } from './ads';
 import { handleRevenueCat, type RevenueCatEvent } from './purchases';
 import { refundPaystack, settlePaystack, startPaystackCheckout } from './paystack';
+import { claimVatarPurchase } from '../vatar/purchases';
 import { balances, userAccount } from './ledger';
 
 /** How a back-out reason reads in a staff alert. */
@@ -133,6 +136,20 @@ export function economyRoutes(app: FastifyInstance, deps: AppDeps, adKeys: AdKey
     return settlePaystack(deps, deps.paystack, reference, auth.userId);
   });
 
+  /**
+   * Inside Lagos Life (8 Nov 2026): after Lagos Life's pay sheet says paid (or when the game opens
+   * with purchases not yet delivered), the game asks us to check the purchase with Vatar.
+   */
+  app.post('/v1/shop/vatar/claim', async (request): Promise<VatarClaimResponse> => {
+    const auth = requireAuth(request);
+    const { purchase_id: id } = parse(VatarClaimRequest, request.body);
+    if (!deps.vatar) throw new ApiError(503, ErrorCode.featureOff, 'Buying in Lagos Life is off');
+    const claimed = await claimVatarPurchase(deps, deps.vatar, id, auth.userId);
+    if (!claimed)
+      throw new ApiError(404, ErrorCode.notFound, 'No such purchase', 'We don’t know that purchase.');
+    return claimed;
+  });
+
   // Paystack's webhook, signed with our secret key over the exact body: so this one route keeps
   // the body as text until the signature is checked. Anything signed gets a 200 so Paystack stops.
   void app.register(async (scoped) => {
@@ -167,6 +184,42 @@ export function economyRoutes(app: FastifyInstance, deps: AppDeps, adKeys: AdKey
         }
         request.log.info({ event: event.event, outcome }, 'paystack webhook');
         return { outcome };
+      },
+    );
+    // Vatar's purchase.paid, signed with the webhook secret over the exact body. It is a nudge,
+    // not proof: the purchase is checked with Vatar's API before any coins move. Vatar wants an
+    // answer within 5 s, so the check runs after we answer.
+    scoped.post(
+      '/v1/webhooks/vatar',
+      { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } },
+      async (request) => {
+        const raw = typeof request.body === 'string' ? request.body : '';
+        const signature = request.headers['x-vatar-signature'];
+        if (!deps.vatar || !deps.vatar.signedBy(raw, typeof signature === 'string' ? signature : undefined)) {
+          throw new ApiError(401, ErrorCode.unauthorized, 'Not signed by Vatar');
+        }
+        let body: Record<string, unknown>;
+        try {
+          body = JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+          body = {};
+        }
+        const header = request.headers['x-vatar-event'];
+        const event = typeof header === 'string' ? header : (body.type ?? body.event);
+        const data = (body.data ?? body) as Record<string, unknown>;
+        const purchaseId = [data.purchaseId, data.purchase_id, data.id].find(
+          (v): v is string => typeof v === 'string' && v.length > 0 && v.length <= 100,
+        );
+        if (event === 'purchase.paid' && purchaseId) {
+          const vatar = deps.vatar;
+          void claimVatarPurchase(deps, vatar, purchaseId).then(
+            (r) => request.log.info({ purchaseId, outcome: r?.outcome ?? 'not_ours' }, 'vatar webhook'),
+            (err: unknown) => request.log.error({ err, purchaseId }, 'vatar webhook check failed'),
+          );
+        } else {
+          request.log.info({ event }, 'vatar webhook ignored');
+        }
+        return { ok: true };
       },
     );
   });

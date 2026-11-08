@@ -118,6 +118,16 @@ export const GoogleAuthRequest = z.object({
 });
 export type GoogleAuthRequest = z.infer<typeof GoogleAuthRequest>;
 
+/**
+ * Shey You Sabi? inside Lagos Life (the owner's ask of 8 Nov 2026): the Vatar Games SDK's
+ * short-lived session token, which the server checks with Vatar before signing the player in.
+ */
+export const VatarAuthRequest = z.object({
+  session: z.string().min(8).max(4096),
+  platform: z.literal('web'),
+});
+export type VatarAuthRequest = z.infer<typeof VatarAuthRequest>;
+
 export const AppleAuthRequest = z.object({
   identity_token: z.string().min(20).max(8192),
   /** The raw nonce; Apple puts its SHA-256 in the token. */

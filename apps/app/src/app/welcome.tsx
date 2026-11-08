@@ -1,12 +1,13 @@
 /** First open (mockup 01): the name, the language and straight into the taste test. */
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { routes } from '@sheyyousabi/shared-types';
 import { api, errorMessage } from '../api';
 import { ensureSignedIn, useSession } from '../auth/session';
 import { androidWeb, openPlayStore } from '../features/install/getApp';
+import { embedded, useLagosLife } from '../features/vatar/embed';
 import { PlayMark } from '../features/install/PlayMark';
 import { useLanguage, useT, type AppLanguage } from '../i18n';
 import { Button } from '../ui/Button';
@@ -25,14 +26,27 @@ export default function Welcome() {
   useFocusEffect(
     useCallback(() => {
       const { status } = useSession.getState();
+      // Inside Lagos Life a first-timer is already signed in, and picks a language here first.
+      if (embedded && useLagosLife.getState().firstRun) return;
       if (status === 'guest' || status === 'account') router.replace('/');
     }, []),
   );
+  const lagosLifePlayer = useLagosLife((s) => s.player);
 
   const start = async () => {
     setBusy(true);
     setError(null);
     try {
+      if (embedded) {
+        // Lagos Life players are signed in by Lagos Life, never as a guest.
+        if (useSession.getState().status !== 'account' && !(await api.refresh())) {
+          throw new Error(t('lagosLife.failed'));
+        }
+        useLagosLife.setState({ firstRun: false });
+        void api.patch(routes.me(), { language }).catch(() => undefined);
+        router.push('/taste');
+        return;
+      }
       if ((await ensureSignedIn()) === 'account_device') {
         router.push({ pathname: '/sign-in', params: { reason: 'device' } });
         return;
@@ -110,18 +124,29 @@ export default function Welcome() {
               <Text variant="body" color={colors.white} align="center" accessibilityLiveRegion="polite">
                 {error}
               </Text>
+            ) : embedded ? (
+              <View style={styles.lagosLife} testID="welcome-lagos-life">
+                {lagosLifePlayer?.avatar ? (
+                  <Image source={{ uri: lagosLifePlayer.avatar }} style={styles.lagosLifeAvatar} />
+                ) : null}
+                <Text variant="body" color={colors.white} style={styles.grow}>
+                  {t('lagosLife.playingAs', { name: lagosLifePlayer?.name ?? '' })}
+                </Text>
+              </View>
             ) : (
               <Text variant="body" color={colors.white} align="center" style={styles.note}>
                 {t('welcome.note')}
               </Text>
             )}
-            <Button
-              label={t('welcome.haveAccount')}
-              variant="link-light"
-              size="medium"
-              onPress={() => router.push('/sign-in')}
-              style={styles.haveAccount}
-            />
+            {embedded ? null : (
+              <Button
+                label={t('welcome.haveAccount')}
+                variant="link-light"
+                size="medium"
+                onPress={() => router.push('/sign-in')}
+                style={styles.haveAccount}
+              />
+            )}
           </View>
         </View>
       </ScrollView>
@@ -189,6 +214,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   pressed: { opacity: 0.8 },
+  // Inside Lagos Life: who is playing, in place of "No sign-up needed" (8 Nov 2026).
+  lagosLife: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 6,
+    paddingRight: 14,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  lagosLifeAvatar: { width: 34, height: 34, borderRadius: 17 },
+  grow: { flex: 1 },
   title: { marginTop: 8 },
   tagline: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 27 },
   bottom: { gap: 14, paddingTop: 32 },

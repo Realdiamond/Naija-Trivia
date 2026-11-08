@@ -8,15 +8,16 @@ import { Linking, Platform } from 'react-native';
 import { trackEvent } from '../../analytics';
 import { isAndroid, isIos } from '../../platform/browser';
 import { PLAY_WEB_URL } from '../liveops/updates';
+import { embedded } from '../vatar/embed';
 
 export type GetAppPlace = 'welcome' | 'home' | 'side_nav';
 
 const onWeb = Platform.OS === 'web' && typeof navigator !== 'undefined';
 
-/** The web app in an Android browser. */
-export const androidWeb = onWeb && isAndroid();
+/** The web app in an Android browser (not inside Lagos Life, where games may not send people out). */
+export const androidWeb = onWeb && !embedded && isAndroid();
 /** The web app on a computer (not a phone or an iPad): the side menu offers the QR code. */
-export const computerWeb = onWeb && !isAndroid() && !isIos();
+export const computerWeb = onWeb && !embedded && !isAndroid() && !isIos();
 
 /** Opens the Play Store page (Android opens it in the Play Store app) and counts the tap. */
 export function openPlayStore(where: GetAppPlace): void {

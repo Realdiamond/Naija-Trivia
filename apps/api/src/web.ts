@@ -15,6 +15,20 @@ import type { NotFoundFallback } from './errors';
 import { PREVIEW, type PageMeta } from './share/service';
 
 const API_PATHS = ['/v1/', '/admin/', '/robot/', '/og/', '/.well-known/', '/health', '/party-client/'];
+/**
+ * Who may show our pages in a frame: only ourselves and Lagos Life's worlds (the Vatar Games SDK
+ * docs, 8 Nov 2026), where the game runs inside their Games app. Any other site is refused, so
+ * nobody can lay our pages under theirs to steal taps.
+ */
+export const FRAME_ANCESTORS = [
+  "'self'",
+  'https://lagoslife.app',
+  'https://www.lagoslife.app',
+  'https://naijalife.app',
+  'https://www.naijalife.app',
+  'https://lagoslife.eliysites.com',
+];
+const FRAME_POLICY = `frame-ancestors ${FRAME_ANCESTORS.join(' ')}`;
 const HASHED = ['_expo', 'assets'];
 /** A party link opened fresh: the light party client, unless it asks for the full app (?app=1). */
 const PARTY_LINK = /^\/r\/[A-Za-z0-9]{5}\/?$/;
@@ -119,6 +133,7 @@ export function webAppPage(
       return reply
         .type('text/html; charset=utf-8')
         .header('cache-control', 'no-cache')
+        .header('content-security-policy', FRAME_POLICY)
         .send(meta ? withPageMeta(html, meta) : html);
     })().catch((err: unknown) => reply.send(err));
     return true;

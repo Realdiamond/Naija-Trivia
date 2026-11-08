@@ -16,6 +16,7 @@ export const routes = {
   authHandoff: () => `${API_PREFIX}/auth/handoff`,
   authHandoffRedeem: () => `${API_PREFIX}/auth/handoff/redeem`,
   authGoogle: () => `${API_PREFIX}/auth/google`,
+  authVatar: () => `${API_PREFIX}/auth/vatar`,
   authApple: () => `${API_PREFIX}/auth/apple`,
   me: () => `${API_PREFIX}/me`,
   /** The Profile screen's numbers (step 2.11). */
@@ -98,6 +99,7 @@ export const routes = {
   /** Website payments through Paystack (7 Nov 2026). */
   paystackCheckout: () => `${API_PREFIX}/shop/paystack/checkout`,
   paystackLatest: (since: string) => `${API_PREFIX}/shop/paystack/latest?since=${encodeURIComponent(since)}`,
+  vatarClaim: () => `${API_PREFIX}/shop/vatar/claim`,
   paystackVerify: (reference: string) => `${API_PREFIX}/shop/paystack/${encodeURIComponent(reference)}`,
   /** Packs and Practice (step 2.8f). */
   packs: () => `${API_PREFIX}/packs`,
