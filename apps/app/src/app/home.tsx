@@ -13,6 +13,7 @@ import { useDailyToday } from '../features/daily/api';
 import { DailyBanner } from '../features/daily/DailyBanner';
 import { RequestsCard } from '../features/friends/RequestsCard';
 import { InstallCard } from '../features/install/InstallCard';
+import { PlayCard } from '../features/install/PlayCard';
 import { HomeBanners } from '../features/liveops/HomeBanners';
 import { useDuelList } from '../features/duels/api';
 import { useWallet } from '../features/economy/api';
@@ -190,6 +191,7 @@ export default function Home() {
       <RequestsCard />
       <HomeBanners />
       <InstallCard />
+      <PlayCard />
 
       {active.isPending ? <Skeleton style={styles.cardSkeleton} /> : null}
       {active.isError || done.isError ? (

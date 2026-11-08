@@ -9,6 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import { sessionsHere } from '../../ads/pacing';
 import { useT } from '../../i18n';
 import { promptInstall, useInstall } from '../../platform/install';
+import { androidWeb } from './getApp';
 import { IosInstallSheet } from './IosGuide';
 import { storage } from '../../platform/storage';
 import { Button } from '../../ui/Button';
@@ -26,7 +27,8 @@ export function InstallCard() {
   const [guide, setGuide] = useState(false);
 
   useEffect(() => {
-    if (!way) return;
+    // Android browsers get the Play Store app instead (PlayCard).
+    if (!way || androidWeb) return;
     let live = true;
     void (async () => {
       const dismissed = Number((await storage.getItem(DISMISSED_KEY)) ?? 0);

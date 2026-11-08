@@ -56,7 +56,7 @@ test('two players finish a duel through a link, both in the browser', async ({ b
 
   // Back to Tolu: the duel is on the home screen under "Your turn".
   await tolu.goto('/home');
-  await expect(tolu.getByText('Your turn')).toBeVisible();
+  await expect(tolu.getByRole('heading', { name: /^Your turn/ })).toBeVisible();
   await tolu.goto(duelPath);
   await playRound(tolu); // round 2
   await pickCategory(tolu);

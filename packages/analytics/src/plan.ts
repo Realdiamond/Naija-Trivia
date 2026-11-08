@@ -189,6 +189,8 @@ export const TRACKING_PLAN = {
     z.object({ game_id: shortText(), target: z.enum(['store', 'web_app']) }),
   ),
   pwa_installed: spec('client', 'behaviour', z.object({ prompt: z.enum(['auto', 'manual']) })),
+  /** 8 Nov 2026: a tap on a web app's "Get the app" (Google Play), and where it was. */
+  get_app_clicked: spec('client', 'behaviour', z.object({ where: z.enum(['welcome', 'home', 'side_nav']) })),
   daily_started: spec('server', 'core', z.object({ daily_id: count() })),
   daily_completed: spec('server', 'core', z.object({ daily_id: count(), score: count(), streak: count() })),
   daily_shared: spec('client', 'behaviour', z.object({ channel: ShareChannel })),

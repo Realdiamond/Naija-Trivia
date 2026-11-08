@@ -25,3 +25,8 @@ export function isStandalone(): boolean {
     window.matchMedia?.('(display-mode: standalone)').matches === true
   );
 }
+
+/** An Android phone or tablet's browser: there the game is on Google Play. */
+export function isAndroid(): boolean {
+  return /Android/i.test(navigator.userAgent);
+}

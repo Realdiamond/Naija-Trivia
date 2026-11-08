@@ -50,6 +50,7 @@ Common properties on every event: `event_id`, `ts`, `session_id`, `seq`, `screen
 | `party_game_completed` | Server | `players`, `web_guests`, `rank`, `game_id` | One per signed-in player |
 | `web_guest_install_clicked` | Client | `game_id`, `target` (store/web_app) | Party client → app or web app |
 | `pwa_installed` | Client | `prompt` (auto/manual) | Web only |
+| `get_app_clicked` | Client | `where` (welcome/home/side_nav) | Web only: a tap on a "Get the app" button or link to Google Play (8 Nov 2026) |
 | `daily_started` / `daily_completed` | Server | `daily_id`, `score`, `streak` | |
 | `daily_shared` | Client | `channel` | |
 | `pack_unlocked` | Server | `pack_id`, `coins` | A coins pack unlocked for Practice (step 2.8f) |
