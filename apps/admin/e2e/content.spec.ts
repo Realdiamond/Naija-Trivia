@@ -433,3 +433,37 @@ test('the import gives a blank template, refuses a misspelt column, and shows ev
   await page.goto('/questions?status=in_review');
   await expect(page.getByText(`Which soup draws in preview ${n}?`)).toBeVisible();
 });
+
+test('an editor adds a One phone word card, changes it and switches it off', async ({ page }) => {
+  const n = randomInt(1e9);
+  const editor = `e2e-words-${n}@sheyyousabi.app`;
+  addStaff(editor, 'editor');
+  await signIn(page, editor);
+  await page.goto('/word-cards?cat=food');
+  // The starter deck is there.
+  await expect(page.getByTestId('word-cards')).toContainText('Jollof rice');
+  await expect(page.getByTestId('word-cards')).toContainText('Party · Tomato · Ghana');
+
+  const word = `Boiled corn ${n}`;
+  const form = page.getByTestId('add-word-card');
+  await page.getByTestId('word-card-word').fill(word);
+  await form.locator('input[name="banned1"]').fill('Maize');
+  await form.locator('input[name="banned2"]').fill('Roadside');
+  await form.locator('input[name="banned3"]').fill('Pear');
+  await page.getByTestId('word-card-add').click();
+  await expect(form.getByText(`Added "${word}"`)).toBeVisible();
+  const row = page.locator('tr', { hasText: word });
+  await expect(row).toContainText('Maize · Roadside · Pear');
+  await expect(row).toContainText('Live');
+
+  // A banned word may not repeat the word.
+  await page.getByTestId('word-card-word').fill(`Corn soup ${n}`);
+  await form.locator('input[name="banned1"]').fill('Corn');
+  await form.locator('input[name="banned2"]').fill('Hot');
+  await form.locator('input[name="banned3"]').fill('Bowl');
+  await page.getByTestId('word-card-add').click();
+  await expect(form.getByText('A banned word repeats the word')).toBeVisible();
+
+  await row.getByRole('button', { name: 'Switch off' }).click();
+  await expect(page.locator('tr', { hasText: word })).toContainText('Off');
+});
