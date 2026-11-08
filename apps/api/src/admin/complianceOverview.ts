@@ -105,6 +105,13 @@ const POLICY: Array<{
     oldest: "SELECT min(reviewed_at) AS at FROM player_reports WHERE status <> 'open'",
   },
   {
+    rule: 'one_phone_games',
+    data: 'One phone games: teams, scores and the XP paid',
+    keep: '90 days',
+    by: 'retention job',
+    oldest: 'SELECT min(created_at) AS at FROM one_phone_games',
+  },
+  {
     rule: 'payment_backouts',
     data: 'Why someone stopped paying, when they said',
     keep: '13 months',
