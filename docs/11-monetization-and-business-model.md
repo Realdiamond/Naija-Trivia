@@ -15,8 +15,8 @@
 | Stream | Mechanic | Launch | Notes |
 |---|---|---|---|
 | **Rewarded video** | Watch to get a lifeline, coins, or double the Daily coins | MVP | Highest eCPM format. Opt-in, so data-conscious users choose when |
-| **Interstitial** | After every 3rd completed match, never in the first session, never for Sabi Pass | MVP | Frequency cap set in remote config |
-| **Native banner** | Results screen only (not during gameplay) | MVP | Small revenue, hidden in Data Saver mode |
+| **Interstitial** | After every 3rd completed match (a duel, or a One phone game from 8 Nov 2026), shown as the player leaves the result, never in the first session, never for Sabi Pass | MVP | Frequency cap set in remote config |
+| **Native banner** | Results screens only (duel, Daily, One phone winners), never during gameplay | MVP | Small revenue, hidden in Data Saver mode |
 | **Coin packs (IAP)** | Coins for lifelines and cosmetics | MVP | Google Play billing in Naira |
 | **Gems & cosmetics** | Premium outfits, emotes, button skins | v1.1 | Cosmetic only |
 | **Web purchases** | Coin packs bought on sheyyousabi.app and the iPhone web app through Paystack (card, bank transfer, USSD), accounts only; gems and the Sabi Pass with v1.1 | Coins: MVP (7 Nov 2026) | Paystack charges 1.5% (+ ₦100 from ₦2,500), capped at ₦2,000, against 15% in the stores; same Naira prices everywhere |

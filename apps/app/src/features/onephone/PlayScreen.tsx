@@ -32,6 +32,8 @@ import {
   type OnePhoneState,
 } from '@sheyyousabi/game-rules';
 import { routes, type OnePhoneGameRequest, type OnePhoneGameResponse } from '@sheyyousabi/shared-types';
+import { ResultsBanner } from '../../ads/ResultsBanner';
+import { useInterstitial } from '../../ads/useInterstitial';
 import { api } from '../../api';
 import { useSession } from '../../auth/session';
 import { trackEvent } from '../../analytics';
@@ -759,6 +761,9 @@ function Winner({ game, onLeave }: { game: CurrentGame; onLeave: () => void }) {
   const [again, setAgain] = useState(false);
   const order = state.teams.map((team, i) => ({ team, i, score: all[i]! })).sort((a, b) => b.score - a.score);
   const best = Math.max(1, ...all);
+  // Ads as after a duel (doc 11 §2, the owner's ask of 8 Nov 2026): a finished game counts towards
+  // the interstitial, which shows as the phone leaves the winners, never during a turn.
+  const leaving = useInterstitial(`onephone:${game.id}`);
 
   // Sent once, for the owner's XP and the picture; tried again on the next visit if offline.
   useEffect(() => {
@@ -832,7 +837,7 @@ function Winner({ game, onLeave }: { game: CurrentGame; onLeave: () => void }) {
   return (
     <Screen
       background={colors.primaryInk}
-      onBack={onLeave}
+      onBack={() => void leaving(onLeave)}
       footer={
         <View style={styles.footer}>
           {game.sent ? (
@@ -854,7 +859,7 @@ function Winner({ game, onLeave }: { game: CurrentGame; onLeave: () => void }) {
                 label={t('onephone.again')}
                 variant="light"
                 loading={again}
-                onPress={() => void playAgain()}
+                onPress={() => void leaving(() => void playAgain())}
                 testID="one-phone-again"
               />
             </View>
@@ -862,10 +867,12 @@ function Winner({ game, onLeave }: { game: CurrentGame; onLeave: () => void }) {
               <Button
                 label={t('onephone.newTeams')}
                 variant="ghost-light"
-                onPress={() => {
-                  setGame(null);
-                  router.replace(`/one-phone?screen=setup&game=${state.game}`);
-                }}
+                onPress={() =>
+                  void leaving(() => {
+                    setGame(null);
+                    router.replace(`/one-phone?screen=setup&game=${state.game}`);
+                  })
+                }
                 testID="one-phone-new-teams"
               />
             </View>
@@ -944,6 +951,10 @@ function Winner({ game, onLeave }: { game: CurrentGame; onLeave: () => void }) {
           {t('onephone.xpCapped')}
         </Text>
       ) : null}
+      {/* Under the results, as on a duel's; phones only, never during a turn. */}
+      <View style={styles.banner}>
+        <ResultsBanner />
+      </View>
     </Screen>
   );
 }
@@ -1105,6 +1116,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   starEmoji: { fontSize: 24, lineHeight: 30 },
+  banner: { marginTop: 16 },
   xp: {
     alignSelf: 'center',
     backgroundColor: colors.gold,
