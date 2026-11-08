@@ -14,7 +14,7 @@ test('a party link opens the light client, and its player plays to the podium', 
   await tolu.goto('/');
   await tolu.getByTestId('start').click();
   await expect(tolu).toHaveURL(/\/taste$/);
-  await tolu.goto('/party');
+  await tolu.goto('/party/new');
   await tolu.getByTestId('party-nickname').fill('Tolu');
   await tolu.getByTestId('party-questions-5').click();
   // The timer is under More options.
@@ -109,7 +109,7 @@ test('signed in, a party link joins as yourself, with "Not you?" for someone els
   await host.goto('/');
   await host.getByTestId('start').click();
   await expect(host).toHaveURL(/\/taste$/);
-  await host.goto('/party');
+  await host.goto('/party/new');
   await host.getByTestId('party-nickname').fill('Host');
   await host.getByTestId('party-create').click();
   await expect(host).toHaveURL(/\/party\/[A-Z0-9]{5}$/);

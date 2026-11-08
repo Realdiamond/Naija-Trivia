@@ -17,7 +17,7 @@ const ITEMS: Array<{ path: string; label: MessageKey; icon: IconName; also?: str
     path: '/play',
     label: 'tab.play',
     icon: 'play',
-    also: ['/challenge', '/duel', '/practice', '/party', '/leaderboards'],
+    also: ['/challenge', '/duel', '/practice', '/party', '/one-phone', '/leaderboards'],
   },
   { path: '/shop', label: 'nav.shop', icon: 'bag', also: ['/coins'] },
   { path: '/profile', label: 'nav.profile', icon: 'user', also: ['/friends', '/settings', '/help'] },

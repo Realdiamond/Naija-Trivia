@@ -35,7 +35,7 @@ test('a lost room connection says so at the top, hiding nothing, and goes once i
   await tolu.goto('/');
   await tolu.getByTestId('start').click();
   await expect(tolu).toHaveURL(/\/taste$/);
-  await tolu.goto('/party');
+  await tolu.goto('/party/new');
   await tolu.getByTestId('party-nickname').fill('Tolu');
   await tolu.getByTestId('party-create').click();
   await expect(tolu).toHaveURL(/\/party\/[A-Z0-9]{5}$/);
