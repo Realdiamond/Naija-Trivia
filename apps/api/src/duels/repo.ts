@@ -1,9 +1,9 @@
 /**
  * Duel rows (doc 08: `duels`, `duel_rounds`, `duel_answers`). Postgres is the record: turns
- * last up to 48 h, so nothing about a duel lives only in Redis. Times are written from the
+ * last up to 24 h, so nothing about a duel lives only in Redis. Times are written from the
  * app's clock, never the database's `now()`, so tests control them exactly.
  */
-import type { DuelSide, DuelSnapshot, DuelState } from '@sheyyousabi/game-rules';
+import type { DuelFacts, DuelSide, DuelSnapshot, DuelState } from '@sheyyousabi/game-rules';
 import { SABI_BOT_ID, type DuelSource, type Platform } from '@sheyyousabi/shared-types';
 import type { Pool, PoolClient } from '../db';
 
@@ -11,6 +11,7 @@ type Db = Pool | PoolClient;
 
 export const ACTIVE_STATES: readonly DuelState[] = [
   'created',
+  'playing',
   'wait_b_r1r2',
   'wait_a_r2r3',
   'wait_b_r3',
@@ -31,8 +32,14 @@ export interface DuelRow {
   invite_token: string | null;
   source: DuelSource;
   state: DuelState;
+  /** Whoever must act soonest, and the next moment anything is due (a pick, a timeout). */
   turn_user_id: string | null;
   turn_deadline: Date | null;
+  /** When seat B was taken (migration 0044). */
+  b_joined_at: Date | null;
+  /** Each player's own deadline for the round they're on, for the reminders. */
+  deadline_a: Date | null;
+  deadline_b: Date | null;
   score_a: number;
   score_b: number;
   winner_id: string | null;
@@ -55,6 +62,8 @@ export interface RoundRow {
   picked_by: string | null;
   offered: string[];
   question_ids: string[];
+  /** When its category was picked: the round is open from then (migration 0044). */
+  opened_at: Date | null;
 }
 
 export interface AnswerRow {
@@ -193,4 +202,45 @@ export function roundFinished(round: RoundRow | undefined, answers: readonly Ans
     (a) => a.user_id === userId && a.round_no === round.round_no && a.received_at !== null,
   ).length;
   return answered === round.question_ids.length;
+}
+
+/** When `userId` finished round `roundNo` (the last answer in it), or null. */
+export function finishedAt(
+  round: RoundRow | undefined,
+  answers: readonly AnswerRow[],
+  userId: string | null,
+): number | null {
+  if (!userId || !roundFinished(round, answers, userId)) return null;
+  return Math.max(
+    ...answers
+      .filter((a) => a.user_id === userId && a.round_no === round!.round_no)
+      .map((a) => a.received_at!.getTime()),
+  );
+}
+
+/** The facts the duel rules decide from (game-rules duel.ts): who joined, opened and finished what. */
+export function duelFacts(
+  duel: DuelRow,
+  rounds: readonly RoundRow[],
+  answers: readonly AnswerRow[],
+): DuelFacts {
+  const round = (n: number) => rounds.find((r) => r.round_no === n);
+  const perRound = <T>(f: (n: 1 | 2 | 3) => T): [T, T, T] => [f(1), f(2), f(3)];
+  const started = (userId: string | null) =>
+    userId !== null && answers.some((a) => a.user_id === userId && a.round_no <= 3 && a.received_at !== null);
+  return {
+    createdAt: duel.created_at.getTime(),
+    bJoinedAt: duel.player_b === null ? null : (duel.b_joined_at ?? duel.created_at).getTime(),
+    openedAt: perRound((n) => {
+      const r = round(n);
+      if (!r?.category_id) return null;
+      // A round picked before migration 0044 counts as opened when the duel was made.
+      return (r.opened_at ?? duel.created_at).getTime();
+    }),
+    finishedAt: {
+      a: perRound((n) => finishedAt(round(n), answers, duel.player_a)),
+      b: perRound((n) => finishedAt(round(n), answers, duel.player_b)),
+    },
+    started: { a: started(duel.player_a), b: started(duel.player_b) },
+  };
 }

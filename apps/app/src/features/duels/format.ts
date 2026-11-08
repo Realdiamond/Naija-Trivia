@@ -25,17 +25,16 @@ export function playerName(player: DuelPlayer | null, guest: string, nobody: str
   return player.username ?? guest;
 }
 
-/** The round a duel is on, for "Round 2 · their turn". */
-export function currentRound(state: string): number {
-  switch (state) {
+/** The round a duel is on for you, for "Round 2 · their turn": the server says (both play at the
+ *  same time); an older server's state says it otherwise. */
+export function currentRound(duel: { state: string; round?: number }): number {
+  if (duel.round) return duel.round;
+  switch (duel.state) {
     case 'created':
-      return 1;
     case 'wait_b_r1r2':
       return 1;
     case 'wait_a_r2r3':
       return 2;
-    case 'wait_b_r3':
-      return 3;
     default:
       return 3;
   }

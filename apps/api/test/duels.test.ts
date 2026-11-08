@@ -16,7 +16,7 @@ import { ServerEvents } from '../src/events';
 import { befriend, bearer, createTestApp, signInGuest } from './helpers';
 
 const HOUR = 3_600_000;
-const TURN = 48 * HOUR;
+const TURN = 24 * HOUR;
 
 let t: Awaited<ReturnType<typeof createTestApp>>;
 beforeAll(async () => {
@@ -94,7 +94,7 @@ async function numericAnswer(qid: string): Promise<number> {
   return Number(row.numeric_answer);
 }
 
-/** Do everything the player can do now (pick categories, answer questions) until the turn passes. */
+/** Do everything the player can do now (pick categories, answer questions) until they must wait. */
 async function playTurn(p: Player, duelId: string, mode: 'right' | 'wrong' = 'right'): Promise<number> {
   let next = (await getDuel(p, duelId)).next;
   let answered = 0;
@@ -139,7 +139,7 @@ async function eventsOf(userId: string) {
 }
 
 describe('a friend duel', () => {
-  it('plays A R1 → B R1+R2 → A R2+R3 → B R3, then settles the result and ratings', async () => {
+  it('plays the three rounds, then settles the result and ratings', async () => {
     const a = await player();
     const b = await player('web');
     const { duel, invite_url } = await createDuel(a, { user_id: b.id });
@@ -175,7 +175,7 @@ describe('a friend duel', () => {
     }
     let seenByB = await getDuel(b, duel.id);
     expect(seenByB).toMatchObject({
-      state: 'wait_b_r1r2',
+      state: 'playing',
       your_turn: true,
       next: { action: 'play', round: 1 },
     });
@@ -183,9 +183,10 @@ describe('a friend duel', () => {
     expect(seenByB.rounds[0]).toMatchObject({ opponent: null, questions: null });
     expect(seenByB.score.opponent).toBe(0);
 
+    // B plays round 1, picks round 2 and plays it; A, done with round 1, then has round 2 open.
     expect(await playTurn(b, duel.id, 'wrong')).toBe(6);
     seenByB = await getDuel(b, duel.id);
-    expect(seenByB.state).toBe('wait_a_r2r3');
+    expect(seenByB).toMatchObject({ state: 'playing', next: { action: 'wait', for: 'pick', round: 3 } });
     expect(seenByB.rounds[0]!.opponent).toMatchObject({ answered: 3, correct: 3 });
     expect(seenByB.rounds[0]!.questions).toHaveLength(3);
 
@@ -243,14 +244,15 @@ describe('a friend duel', () => {
     const offered = duel.next?.action === 'pick_category' ? duel.next.offered : [];
 
     expect((await pick(b, duel.id, 1, offered[0]!)).json().code).toBe('TURN_NOT_YOURS');
-    expect((await serve(b, duel.id, 1, 1)).json().code).toBe('TURN_NOT_YOURS');
+    expect((await serve(b, duel.id, 1, 1)).json().code).toBe('CATEGORY_NOT_PICKED');
     expect((await serve(a, duel.id, 1, 1)).json().code).toBe('CATEGORY_NOT_PICKED');
     const notOffered = ['slang', 'nollywood', 'music', 'food', 'mixed'].find((c) => !offered.includes(c))!;
     expect((await pick(a, duel.id, 1, notOffered)).json().code).toBe('CATEGORY_NOT_OFFERED');
     expect((await pick(a, duel.id, 1, offered[0]!)).statusCode).toBe(200);
     expect((await pick(a, duel.id, 1, offered[0]!)).statusCode).toBe(200);
     expect((await pick(a, duel.id, 1, offered[1]!)).json().code).toBe('CONFLICT');
-    expect((await serve(a, duel.id, 2, 1)).json().code).toBe('TURN_NOT_YOURS');
+    expect((await serve(a, duel.id, 2, 1)).json().code).toBe('CATEGORY_NOT_PICKED');
+    expect((await pick(a, duel.id, 3, offered[0]!)).json().code).toBe('QUESTION_OUT_OF_ORDER');
     expect((await serve(a, duel.id, 1, 2)).json().code).toBe('QUESTION_OUT_OF_ORDER');
     expect((await answer(a, duel.id, 1, 1, { display_index: 0, client_elapsed_ms: 900 })).json().code).toBe(
       'QUESTION_NOT_SERVED',
@@ -393,11 +395,16 @@ describe('invite links', () => {
     expect(preview).toMatchObject({ challenger: { id: a.id }, status: 'open' });
 
     await playTurn(a, duel.id);
-    expect(await getDuel(a, duel.id)).toMatchObject({ state: 'wait_b_r1r2', your_turn: false, invite_url });
+    expect(await getDuel(a, duel.id)).toMatchObject({
+      state: 'playing',
+      your_turn: false,
+      invite_url,
+      next: { action: 'wait', for: 'pick', round: 2 },
+    });
     expect((await req(a, 'POST', `/v1/invites/${token}/accept`)).json().code).toBe('CONFLICT');
 
-    // A friend opens it 40 hours later: their 48 hours start when they accept.
-    t.clock.advance(40 * HOUR);
+    // A friend opens it 20 hours later: their 24 hours start when they accept.
+    t.clock.advance(20 * HOUR);
     const b = await player('web');
     const accepted = await req(b, 'POST', `/v1/invites/${token}/accept`);
     expect(accepted.statusCode, accepted.body).toBe(200);
@@ -413,24 +420,98 @@ describe('invite links', () => {
   });
 });
 
+describe('both playing at the same time', () => {
+  it('lets both play round 1 at once, and round 2 opens with B’s pick', async () => {
+    const a = await player();
+    const b = await player();
+    const { duel } = await createDuel(a, { user_id: b.id });
+    const offered = duel.next?.action === 'pick_category' ? duel.next.offered : [];
+    expect((await pick(a, duel.id, 1, offered[0]!)).statusCode).toBe(200);
+
+    // B starts before A has answered anything.
+    expect(await getDuel(b, duel.id)).toMatchObject({
+      your_turn: true,
+      next: { action: 'play', round: 1, seq: 1 },
+    });
+    const qb = (await serve(b, duel.id, 1, 1)).json() as ServedQuestion;
+    const qa = (await serve(a, duel.id, 1, 1)).json() as ServedQuestion;
+    expect(qb.qid).toBe(qa.qid);
+
+    // B finishes round 1 first, picks round 2 and plays it; A, still on round 1, carries on.
+    await playTurn(b, duel.id);
+    const asB = await getDuel(b, duel.id);
+    expect(asB.rounds[1]!.picked_by).toBe('you');
+    expect(asB.next).toMatchObject({ action: 'wait', for: 'pick', round: 3 });
+    expect((await getDuel(a, duel.id)).next).toMatchObject({ action: 'play', round: 1 });
+
+    // A plays rounds 1 and 2 and picks round 3; then B plays round 3.
+    await playTurn(a, duel.id);
+    expect((await getDuel(b, duel.id)).next).toMatchObject({ action: 'play', round: 3 });
+    await playTurn(b, duel.id);
+    const end = await getDuel(a, duel.id);
+    expect(['complete', 'tiebreak']).toContain(end.state);
+  });
+
+  it('picks a category after an hour for whoever did not, and tells the other it is open', async () => {
+    const a = await player();
+    const b = await player();
+    const { duel } = await createDuel(a, { user_id: b.id });
+    const sweeper = new DuelService({
+      config: t.config,
+      pool: t.pool,
+      redis: t.redis,
+      clock: t.clock,
+      events: new ServerEvents(t.redis, t.config.analyticsKey, t.clock, t.app.log),
+      log: t.app.log,
+    });
+    t.clock.advance(HOUR - 1000);
+    await sweeper.expireDue(1000);
+    await wake(a, b);
+    expect((await getDuel(b, duel.id)).next).toMatchObject({ action: 'wait', for: 'pick', round: 1 });
+    t.clock.advance(2000);
+    await sweeper.expireDue(1000);
+    await wake(a, b);
+    const asB = await getDuel(b, duel.id);
+    expect(asB).toMatchObject({ state: 'playing', next: { action: 'play', round: 1 } });
+    expect(asB.rounds[0]!.picked_by).toBe('opponent');
+    const push = await t.pool.query(
+      "SELECT params->>'kind' AS kind FROM push_outbox WHERE user_id = $1 AND params->>'duel_id' = $2",
+      [b.id, duel.id],
+    );
+    expect(push.rows).toEqual([{ kind: 'challenge' }]);
+  });
+});
+
 describe('expiry', () => {
-  it('gives the win to the waiting player when a turn runs out', async () => {
+  it('gives the win to the other player when one runs out of time on a round', async () => {
+    const a = await player();
+    const b = await player();
+    const { duel } = await createDuel(a, { user_id: b.id });
+    await playTurn(a, duel.id); // round 1
+    await playTurn(b, duel.id); // rounds 1 and 2 (B's pick)
+    // A has round 2 open and lets the 24 hours run out.
+    t.clock.advance(TURN + 1000);
+    await wake(a, b);
+
+    expect((await serve(a, duel.id, 2, 1)).json().code).toBe('DUEL_FINISHED');
+    expect(await getDuel(b, duel.id)).toMatchObject({ state: 'forfeit', result: 'win', next: null });
+    expect(await getDuel(a, duel.id)).toMatchObject({ state: 'forfeit', result: 'loss' });
+    expect((await eventsOf(a.id)).find((e) => e.event === 'duel_completed')!.props).toMatchObject({
+      result: 'forfeit',
+    });
+  });
+
+  it('cancels a challenge the friend never played, with nobody winning', async () => {
     const a = await player();
     const b = await player();
     const { duel } = await createDuel(a, { user_id: b.id });
     await playTurn(a, duel.id);
     t.clock.advance(TURN + 1000);
     await wake(a, b);
-
-    expect((await serve(b, duel.id, 1, 1)).json().code).toBe('DUEL_FINISHED');
-    expect(await getDuel(a, duel.id)).toMatchObject({ state: 'forfeit', result: 'win', next: null });
-    expect(await getDuel(b, duel.id)).toMatchObject({ state: 'forfeit', result: 'loss' });
-    expect((await eventsOf(b.id)).find((e) => e.event === 'duel_completed')!.props).toMatchObject({
-      result: 'forfeit',
-    });
+    expect(await getDuel(a, duel.id)).toMatchObject({ state: 'cancelled', result: null, rating_delta: null });
   });
 
-  it('cancels a duel nobody played, through the sweep the workers run', async () => {
+  it('cancels a link nobody took, through the sweep the workers run', async () => {
     const a = await player();
     const { duel } = await createDuel(a, { link: true });
     const sweeper = new DuelService({
@@ -441,7 +522,13 @@ describe('expiry', () => {
       events: new ServerEvents(t.redis, t.config.analyticsKey, t.clock, t.app.log),
       log: t.app.log,
     });
-    t.clock.advance(TURN + 1000);
+    // An hour on, round 1 is picked for A; 24 hours after that, nobody having taken it, it closes.
+    t.clock.advance(HOUR + 1000);
+    expect(await sweeper.expireDue(1000)).toBeGreaterThanOrEqual(1);
+    expect((await t.pool.query('SELECT state FROM duels WHERE id = $1', [duel.id])).rows[0].state).toBe(
+      'playing',
+    );
+    t.clock.advance(TURN);
     expect(await sweeper.expireDue(1000)).toBeGreaterThanOrEqual(1);
     const row = (await t.pool.query('SELECT state, completed_at FROM duels WHERE id = $1', [duel.id]))
       .rows[0];

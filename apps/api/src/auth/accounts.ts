@@ -150,7 +150,7 @@ export async function mergeGuestInto(
   await client.query(
     `UPDATE duels SET state = 'cancelled', turn_user_id = NULL, turn_deadline = NULL, completed_at = $3
       WHERE ${betweenThem}
-        AND state IN ('created', 'wait_b_r1r2', 'wait_a_r2r3', 'wait_b_r3', 'tiebreak')`,
+        AND state IN ('created', 'playing', 'wait_b_r1r2', 'wait_a_r2r3', 'wait_b_r3', 'tiebreak')`,
     [g, x, at],
   );
   const moved = (

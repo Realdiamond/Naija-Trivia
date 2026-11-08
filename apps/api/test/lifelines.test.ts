@@ -214,10 +214,10 @@ describe('lifelines in duels (step 2.4b)', () => {
     await answer(a, duel, 1, 1, await rightIndex(q), 15_000);
     const answered = await lifeline(a, duel, 'ask_naija');
     expect([answered.statusCode, answered.json().code]).toEqual([409, 'LIFELINE_NOT_ALLOWED']);
-    // Not in the tie-break, and not in a round that isn't being played.
+    // Not in the tie-break, and not in a round ahead of the one they're on.
     expect((await lifeline(a, duel, 'time', 4, 1)).statusCode).toBe(400);
-    const notYours = await lifeline(a, duel, 'time', 3, 1);
-    expect([notYours.statusCode, notYours.json().code]).toEqual([409, 'TURN_NOT_YOURS']);
+    const ahead = await lifeline(a, duel, 'time', 3, 1);
+    expect([ahead.statusCode, ahead.json().code]).toEqual([409, 'QUESTION_OUT_OF_ORDER']);
     expect(await wallet(a)).toBe(500);
   });
 

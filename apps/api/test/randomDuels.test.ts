@@ -117,17 +117,19 @@ describe('random opponents', () => {
     expect(started).toMatchObject({ source: 'random', you: 'a', opponent: null, invite_url: null });
     expect(started.next).toMatchObject({ action: 'pick_category', round: 1 });
     await playTurn(a, started.id, 'right');
-    expect((await view(a, started.id)).next).toEqual({ action: 'wait' });
+    // Round 2 is the opponent's pick, once there is one.
+    expect((await view(a, started.id)).next).toEqual({ action: 'wait', for: 'pick', round: 2 });
 
     t.clock.advance(5 * SECOND);
     const joined = await random(b);
     expect(joined).toMatchObject({ id: started.id, source: 'random', you: 'b' });
     expect(joined.opponent?.id).toBe(a.id);
     expect(joined.next).toEqual({ action: 'play', round: 1, seq: 1 });
-    // Their 48 hours start now.
-    expect(Date.parse(joined.turn_deadline!)).toBe(t.clock.now() + 48 * 3_600_000);
+    // Their 24 hours start now.
+    expect(Date.parse(joined.turn_deadline!)).toBe(t.clock.now() + 24 * 3_600_000);
     await playTurn(b, started.id, 'right');
-    expect(await state(started.id)).toBe('wait_a_r2r3');
+    expect(await state(started.id)).toBe('playing');
+    expect((await view(a, started.id)).next).toMatchObject({ action: 'play', round: 2 });
   });
 
   it('widens the rating window every 10 seconds', async () => {
@@ -143,8 +145,8 @@ describe('random opponents', () => {
     t.clock.advance(7 * SECOND);
     const joined = await random(c);
     expect(joined).toMatchObject({ id: waiting.id, you: 'b' });
-    // a hasn't played round 1 yet: c waits for them.
-    expect(joined.next).toEqual({ action: 'wait' });
+    // a hasn't picked round 1 yet: c waits for that.
+    expect(joined.next).toEqual({ action: 'wait', for: 'pick', round: 1 });
   });
 
   it('never pairs players who blocked each other, or who are playing each other already', async () => {
@@ -181,7 +183,7 @@ describe('the Sabi Bot', () => {
     const seated = await view(e, duel.id);
     expect(seated).toMatchObject({ source: 'bot', opponent: { id: SABI_BOT_ID, username: 'Sabi Bot' } });
 
-    // Its turn waits a little, then it plays rounds 1 and 2 and picks round 2's category.
+    // It waits a little, then plays round 1 and picks round 2's category.
     expect(await workers.playBotTurns()).toBe(0);
     t.clock.advance(21 * SECOND);
     expect(await workers.playBotTurns()).toBeGreaterThanOrEqual(1);
