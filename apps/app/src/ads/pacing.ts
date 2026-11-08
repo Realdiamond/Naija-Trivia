@@ -1,7 +1,8 @@
 /**
- * When an interstitial is due (doc 11 §2): after every 3rd finished duel, never in the first
- * session on this device. Counted on the device, like the session itself; a duel counts once
- * however often its result is opened.
+ * When an interstitial is due (doc 11 §2): after every 2nd finished game (LiveOps can change it),
+ * from the first session on this device unless LiveOps keeps a new player's first sessions free.
+ * Counted on the device, like the session itself; a game counts once however often its result is
+ * opened.
  */
 import { interstitialDue } from '@sheyyousabi/game-rules';
 import { storage } from '../platform/storage';
@@ -44,7 +45,7 @@ export async function countSession(): Promise<void> {
 }
 
 /** A finished duel's result is on screen: true when an interstitial is due as the player leaves it. */
-export async function countMatch(key: string, every?: number): Promise<boolean> {
+export async function countMatch(key: string, every?: number, freeSessions?: number): Promise<boolean> {
   const counts = await read();
   if (counts.counted.includes(key)) return false;
   const next = {
@@ -53,5 +54,11 @@ export async function countMatch(key: string, every?: number): Promise<boolean> 
     counted: [...counts.counted, key].slice(-REMEMBERED),
   };
   await write(next);
-  return interstitialDue({ completedMatches: next.matches, sessions: next.sessions, hasPass: false, every });
+  return interstitialDue({
+    completedMatches: next.matches,
+    sessions: next.sessions,
+    hasPass: false,
+    every,
+    freeSessions,
+  });
 }

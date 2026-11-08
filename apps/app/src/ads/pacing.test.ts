@@ -14,22 +14,23 @@ Object.assign(globalThis, {
 describe('interstitial pacing (step 2.4c)', () => {
   beforeEach(() => store.clear());
 
-  it('never in the first session', async () => {
-    await countSession();
-    const due = [];
-    for (let i = 1; i <= 6; i++) due.push(await countMatch(`duel:${i}`));
-    expect(due).toEqual([false, false, false, false, false, false]);
-  });
-
-  it('after every 3rd finished duel from the second session, each duel counted once', async () => {
-    await countSession();
+  it('after every 2nd finished game from the first session, each game counted once', async () => {
     await countSession();
     expect(await countMatch('duel:a')).toBe(false);
-    expect(await countMatch('duel:b')).toBe(false);
+    expect(await countMatch('onephone:b')).toBe(true);
     // Opening an old result again counts nothing.
-    expect(await countMatch('duel:b')).toBe(false);
-    expect(await countMatch('duel:c')).toBe(true);
+    expect(await countMatch('onephone:b')).toBe(false);
     expect(await countMatch('duel:c')).toBe(false);
-    expect(await countMatch('duel:d')).toBe(false);
+    expect(await countMatch('duel:d')).toBe(true);
+  });
+
+  it('none in the sessions LiveOps keeps free', async () => {
+    await countSession();
+    const due = [];
+    for (let i = 1; i <= 4; i++) due.push(await countMatch(`duel:${i}`, 2, 1));
+    expect(due).toEqual([false, false, false, false]);
+    await countSession();
+    expect(await countMatch('duel:5', 2, 1)).toBe(false);
+    expect(await countMatch('duel:6', 2, 1)).toBe(true);
   });
 });

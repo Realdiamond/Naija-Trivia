@@ -71,7 +71,7 @@ describe('game and economy values (step 2.7g)', () => {
     const player = await signInGuest(t.app);
     const rewarded = async () =>
       (await t.app.inject({ method: 'GET', url: '/v1/ads/rewarded', headers: bearer(player.access) })).json();
-    expect(await rewarded()).toEqual({ coins: 25, left_today: 10 });
+    expect(await rewarded()).toEqual({ coins: 15, left_today: 10 });
 
     const url = '/admin/config/econ.rewarded_ad_coins';
     expect((await post(liveops, url, { value: 40 })).statusCode).toBe(400);
@@ -79,7 +79,7 @@ describe('game and economy values (step 2.7g)', () => {
     expect(
       (await post(liveops, '/admin/config/score.speed_max', { value: 50, reason: 'Not tunable' })).statusCode,
     ).toBe(404);
-    expect((await post(liveops, url, { value: 25, reason: 'Same' })).statusCode).toBe(409);
+    expect((await post(liveops, url, { value: 15, reason: 'Same' })).statusCode).toBe(409);
 
     const changed = (
       await post(liveops, url, { value: 40, reason: 'Weekend promo' })

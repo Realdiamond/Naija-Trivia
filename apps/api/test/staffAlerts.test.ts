@@ -300,7 +300,8 @@ describe('what raises a problem', () => {
     const finance = (await new AdminSessions(t.redis, t.clock.now).create(await staff(['owner']))).token;
     const commerce = (await get(finance, '/admin/commerce')).json() as AdminCommerceResponse;
     expect(commerce.backout_reasons).toContainEqual({ reason: 'too_expensive', count: expect.any(Number) });
-    expect(commerce.backouts[0]).toMatchObject({
+    // Other test files leave back-outs of their own (stamped by their own clocks), so find this one.
+    expect(commerce.backouts.find((b) => b.user_id === player.user.id)).toMatchObject({
       user_id: player.user.id,
       sku: 'coins_small',
       note: 'Maybe later',

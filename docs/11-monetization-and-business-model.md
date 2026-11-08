@@ -15,7 +15,7 @@
 | Stream | Mechanic | Launch | Notes |
 |---|---|---|---|
 | **Rewarded video** | Watch to get a lifeline, coins, or double the Daily coins | MVP | Highest eCPM format. Opt-in, so data-conscious users choose when |
-| **Interstitial** | After every 3rd completed match (a duel, or a One phone game from 8 Nov 2026), shown as the player leaves the result, never in the first session, never for Sabi Pass | MVP | Frequency cap set in remote config |
+| **Interstitial** | After every 2nd completed match (a duel or a One phone game; every 3rd and never in the first session until 8 Nov 2026), shown as the player leaves the result, never during a question, never for Sabi Pass | MVP | Set on LiveOps: `ads.interstitial_every_n_matches` (2) and `ads.interstitial_free_sessions` (0; 1 keeps a new player's first session ad-free) |
 | **Native banner** | Results screens only (duel, Daily, One phone winners), never during gameplay | MVP | Small revenue, hidden in Data Saver mode |
 | **Coin packs (IAP)** | Coins for lifelines and cosmetics | MVP | Google Play billing in Naira |
 | **Gems & cosmetics** | Premium outfits, emotes, button skins | v1.1 | Cosmetic only |

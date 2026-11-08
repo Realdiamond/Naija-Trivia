@@ -238,8 +238,9 @@ Built in step 2.7g: the economy values (duel, Daily and level-up coins, rewarded
 | `score.streak_step` | 20 |
 | `score.streak_cap` | 4 |
 | `econ.win_coins` | 30 |
-| `econ.rewarded_ad_coins` | 25 |
-| `ads.interstitial_every_n_matches` | 3 |
+| `econ.rewarded_ad_coins` | 15 (25 until 8 Nov 2026) |
+| `ads.interstitial_every_n_matches` | 2 (3 until 8 Nov 2026) |
+| `ads.interstitial_free_sessions` | 0: ads between games from a player's first session (1 until 8 Nov 2026) |
 | `content.repeat_window_days` | 30 |
 | `difficulty.k_factor` | 8 |
 | `web.rewarded_daily_cap` | 5 |
