@@ -146,6 +146,8 @@ flowchart TD
 - **Your turn** cards come first, sorted by expiry. Each card has the avatar, score, time left and a **Play** button.
 - The Daily banner is pinned until it's done.
 - **Empty state:** "No duel yet? Challenge your guy 👇" plus a contact list / share button.
+- **Friend requests (8 Nov 2026):** a card under the Daily banner ("Tunde wants to be your friend", **Accept** and **See**; with more, "Tunde and 2 more want to be your friends" and **See**) until each is answered, and a dot on the **Profile** tab. On Profile, the Friends row shows how many wait, and on Friends the **Requests** come first, above the friend code.
+- **Banners that drop in:** while the game is open, a new duel turn ("Tolu challenged you!", **Play**) or a new friend request ("Tunde wants to be your friend", **Accept**, then **Challenge**) drops in at the top of any screen, with or without notifications, never while a question may be on screen (a duel, the Daily, a party, practice, the taste test, One phone). One at a time: the other waits. The game looks for turns every 30 s and for requests every minute.
 
 ---
 

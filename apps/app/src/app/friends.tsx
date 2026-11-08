@@ -37,20 +37,21 @@ export default function Friends() {
   });
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  // Where the last answer shows: by the requests, or under the add box.
+  const [message, setMessage] = useState<{ text: string; ok: boolean; at: 'requests' | 'add' } | null>(null);
   const keys = useRef(new Map<string, string>());
 
   if (status === 'signed_out') return <Redirect href="/welcome" />;
 
-  const act = async (target: string, run: () => Promise<string | void>) => {
+  const act = async (target: string, run: () => Promise<string | void>, at: 'requests' | 'add' = 'add') => {
     setBusy(target);
     setMessage(null);
     try {
       const done = await run();
-      if (done) setMessage({ text: done, ok: true });
+      if (done) setMessage({ text: done, ok: true, at });
       await queryClient.invalidateQueries({ queryKey: ['friends'] });
     } catch (e) {
-      setMessage({ text: errorMessage(e, t('error.network')), ok: false });
+      setMessage({ text: errorMessage(e, t('error.network')), ok: false, at });
     } finally {
       setBusy(null);
     }
@@ -101,6 +102,61 @@ export default function Friends() {
         ) : null}
       </Text>
 
+      {/* Requests first, so Accept is in sight when a notification opens this page (8 Nov 2026). */}
+      {data && data.incoming.length > 0 ? (
+        <>
+          <SectionTitle title={t('friends.requests')} />
+          {data.incoming.map(({ user }) => (
+            <PlayerRow
+              key={user.id}
+              name={nameOf(user)}
+              avatarId={user.avatar_id}
+              subtitle={t('friends.wantsToBe')}
+              right={
+                <>
+                  <Button
+                    label={t('friends.accept')}
+                    size="medium"
+                    disabled={busy !== null}
+                    onPress={() =>
+                      void act(
+                        user.id,
+                        async () => {
+                          await api.post(routes.friendAccept(user.id));
+                          return t('friends.nowFriends', { name: nameOf(user) });
+                        },
+                        'requests',
+                      )
+                    }
+                    testID={`accept-${user.username}`}
+                  />
+                  <Button
+                    label={t('friends.decline')}
+                    size="medium"
+                    variant="outline"
+                    disabled={busy !== null}
+                    onPress={() =>
+                      void act(user.id, () => api.post(routes.friendDecline(user.id)), 'requests')
+                    }
+                  />
+                </>
+              }
+            />
+          ))}
+        </>
+      ) : null}
+      {message?.at === 'requests' ? (
+        <Text
+          variant="body"
+          color={message.ok ? colors.correctInk : colors.wrongInk}
+          accessibilityLiveRegion="polite"
+          style={styles.note}
+          testID="friends-message"
+        >
+          {message.text}
+        </Text>
+      ) : null}
+
       <FriendCode />
 
       <View style={styles.add}>
@@ -127,7 +183,7 @@ export default function Friends() {
           testID="friend-send"
         />
       </View>
-      {message ? (
+      {message?.at === 'add' ? (
         <Text
           variant="body"
           color={message.ok ? colors.correctInk : colors.wrongInk}
@@ -137,43 +193,6 @@ export default function Friends() {
         >
           {message.text}
         </Text>
-      ) : null}
-
-      {data && data.incoming.length > 0 ? (
-        <>
-          <SectionTitle title={t('friends.requests')} />
-          {data.incoming.map(({ user }) => (
-            <PlayerRow
-              key={user.id}
-              name={nameOf(user)}
-              avatarId={user.avatar_id}
-              subtitle={t('friends.wantsToBe')}
-              right={
-                <>
-                  <Button
-                    label={t('friends.accept')}
-                    size="medium"
-                    disabled={busy !== null}
-                    onPress={() =>
-                      void act(user.id, async () => {
-                        await api.post(routes.friendAccept(user.id));
-                        return t('friends.nowFriends', { name: nameOf(user) });
-                      })
-                    }
-                    testID={`accept-${user.username}`}
-                  />
-                  <Button
-                    label={t('friends.decline')}
-                    size="medium"
-                    variant="outline"
-                    disabled={busy !== null}
-                    onPress={() => void act(user.id, () => api.post(routes.friendDecline(user.id)))}
-                  />
-                </>
-              }
-            />
-          ))}
-        </>
       ) : null}
 
       {data && data.suggested.length > 0 ? (

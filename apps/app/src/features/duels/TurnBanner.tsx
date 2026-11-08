@@ -3,7 +3,8 @@
  * the game is open, a banner drops in at the top of any screen, with or without notifications.
  * The duel list is looked at every 30 seconds, and at once when a push arrives. It waits while
  * a question is on screen (a duel, the Daily, a party, practice), so it never costs points, and
- * shows when the player is back somewhere calm.
+ * shows when the player is back somewhere calm. A friend request's banner (FriendBanner) and this
+ * one take turns.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -13,6 +14,7 @@ import type { DuelSummary } from '@sheyyousabi/shared-types';
 import { useSession } from '../../auth/session';
 import { useT } from '../../i18n';
 import { Avatar } from '../../ui/Avatar';
+import { claimTop, QUESTION_SCREENS, releaseTop, useTopBanner } from '../nav/topBanner';
 import { IconButton } from '../../ui/IconButton';
 import { Text } from '../../ui/Text';
 import { colors, radius } from '../../ui/theme';
@@ -20,8 +22,6 @@ import { useDuelList } from './api';
 import { currentRound, playerName } from './format';
 
 const SHOW_MS = 8000;
-/** Screens where a question may be on: the banner waits until the player leaves them. */
-const BUSY = [/^\/duel\//, /^\/daily\/play/, /^\/party\/[A-Z0-9]/, /^\/practice\/play/, /^\/taste/];
 
 /** A new round opening for you is news; a duel stays in "playing" from round to round. */
 const keyOf = (d: DuelSummary) => `${d.id}:${d.state}:${d.round ?? ''}`;
@@ -36,6 +36,7 @@ export function TurnBanner() {
   const seen = useRef<Set<string> | null>(null);
   const [waiting, setWaiting] = useState<DuelSummary | null>(null);
   const [shown, setShown] = useState<DuelSummary | null>(null);
+  const topOwner = useTopBanner((s) => s.owner);
 
   useEffect(() => {
     if (!signedIn) {
@@ -66,13 +67,18 @@ export function TurnBanner() {
       setWaiting(null);
       return;
     }
-    if (BUSY.some((re) => re.test(pathname))) return;
+    if (QUESTION_SCREENS.some((re) => re.test(pathname))) return;
+    // A friend request's banner is up: this one comes after it.
+    if (!claimTop('turn')) return;
     setShown(waiting);
     setWaiting(null);
-  }, [waiting, pathname]);
+  }, [waiting, pathname, topOwner]);
 
   useEffect(() => {
-    if (!shown) return;
+    if (!shown) {
+      releaseTop('turn');
+      return;
+    }
     const timer = setTimeout(() => setShown(null), SHOW_MS);
     return () => clearTimeout(timer);
   }, [shown]);

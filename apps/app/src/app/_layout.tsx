@@ -29,6 +29,7 @@ import { startDataSaver } from '../features/dataSaver/store';
 import { LevelUpCelebration } from '../features/levelUp/LevelUpCelebration';
 import { UpdatePrompt } from '../features/liveops/UpdatePrompt';
 import { TurnBanner } from '../features/duels/TurnBanner';
+import { FriendBanner } from '../features/friends/FriendBanner';
 import { startLevelWatch } from '../features/levelUp/store';
 import { showsSideNav, SideNav } from '../features/nav/SideNav';
 import { showsTabBar, TabBar } from '../features/nav/TabBar';
@@ -158,6 +159,7 @@ function RootLayout() {
           <LevelUpCelebration />
           <UpdatePrompt />
           <TurnBanner />
+          <FriendBanner />
         </View>
       </QueryClientProvider>
     </SafeAreaProvider>
