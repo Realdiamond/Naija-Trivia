@@ -8,7 +8,13 @@
 import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AuthResponse, VatarClaimResponse, Wallet } from '@sheyyousabi/shared-types';
-import { vatarSignature, type Vatar, type VatarPurchase, type VatarSession } from '../src/vatar/client';
+import {
+  httpVatar,
+  vatarSignature,
+  type Vatar,
+  type VatarPurchase,
+  type VatarSession,
+} from '../src/vatar/client';
 import { usernameBase } from '../src/vatar/names';
 import { bearer, createTestApp } from './helpers';
 
@@ -71,7 +77,7 @@ function paid(playerId: string, productId = 'coins_medium', amount = 500): Vatar
     amount,
     currency: 'NGN',
     status: 'paid',
-    createdAt: new Date(t.clock.now()).toISOString(),
+    createdAt: t.clock.now(),
     mode: 'test',
   };
   fake.purchases.set(purchase.id, purchase);
@@ -211,5 +217,111 @@ describe('coin packs paid through Lagos Life', () => {
     await expect.poll(async () => (await wallet(p.body.access)).coins).toBe(before + 500);
     expect((await claim(p.body.access, purchase.id)).json()).toMatchObject({ outcome: 'already' });
     expect((await wallet(p.body.access)).coins).toBe(before + 500);
+  });
+});
+
+describe("talking to Vatar's API", () => {
+  /** Vatar's server, answering exactly as their docs show; records what we sent. */
+  function vatarServer(answers: Record<string, { status: number; body: unknown }>) {
+    const calls: Array<{
+      method: string;
+      url: string;
+      auth: string | null;
+      type: string | null;
+      body: string | null;
+    }> = [];
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      const key = `${init?.method ?? 'GET'} ${String(url)}`;
+      calls.push({
+        method: init?.method ?? 'GET',
+        url: String(url),
+        auth: headers.get('authorization'),
+        type: headers.get('content-type'),
+        body: typeof init?.body === 'string' ? init.body : null,
+      });
+      const answer = answers[key] ?? { status: 404, body: { error: 'not_found', message: 'Not found' } };
+      return new Response(JSON.stringify(answer.body), { status: answer.status });
+    }) as typeof fetch;
+    const vatar = httpVatar(
+      { secret: 'vtr_test_abc', webhookSecret: WEBHOOK_SECRET, apiUrl: 'https://lagoslife.app/api/games/v1' },
+      fetchImpl,
+    );
+    return { vatar, calls };
+  }
+  const API = 'https://lagoslife.app/api/games/v1';
+
+  it('reads a purchase as Vatar sends it (createdAt in milliseconds) and delivers with {}', async () => {
+    const { vatar, calls } = vatarServer({
+      [`GET ${API}/purchases/3b9d0c41e7a24f8f9a10`]: {
+        status: 200,
+        body: {
+          id: '3b9d0c41e7a24f8f9a10',
+          productId: 'coins_medium',
+          playerId: 't_Xc3V',
+          amount: 500,
+          currency: 'NGN',
+          status: 'paid',
+          createdAt: 1791719400000,
+          mode: 'test',
+        },
+      },
+      [`POST ${API}/purchases/3b9d0c41e7a24f8f9a10/deliver`]: {
+        status: 200,
+        body: { id: '3b9d0c41e7a24f8f9a10', status: 'delivered', deliveredAt: 1791719460000 },
+      },
+      [`POST ${API}/session/verify`]: {
+        status: 200,
+        body: { playerId: 't_Xc3V', name: 'Oluwatimilehin', gameId: 'g_1', exp: 1791720300, mode: 'test' },
+      },
+    });
+    expect(vatar.mode).toBe('test');
+    expect(await vatar.verifySession('sess')).toMatchObject({ playerId: 't_Xc3V', mode: 'test' });
+    expect(await vatar.purchase('3b9d0c41e7a24f8f9a10')).toMatchObject({
+      productId: 'coins_medium',
+      amount: 500,
+      status: 'paid',
+      createdAt: 1791719400000,
+    });
+    expect(await vatar.purchase('unknown')).toBeNull();
+    expect(await vatar.deliver('3b9d0c41e7a24f8f9a10')).toBe('delivered');
+    const deliver = calls.find((c) => c.url.endsWith('/deliver'))!;
+    expect(deliver).toMatchObject({
+      method: 'POST',
+      auth: 'Bearer vtr_test_abc',
+      type: 'application/json',
+      body: '{}',
+    });
+    expect(calls.every((c) => c.auth === 'Bearer vtr_test_abc')).toBe(true);
+  });
+
+  it('says so when a session is not valid, or a purchase was refunded', async () => {
+    const { vatar } = vatarServer({
+      [`POST ${API}/session/verify`]: { status: 401, body: { error: 'invalid_token', message: 'No' } },
+      [`POST ${API}/purchases/r1/deliver`]: { status: 409, body: { error: 'refunded', message: 'Refunded' } },
+    });
+    expect(await vatar.verifySession('bad')).toBeNull();
+    expect(await vatar.deliver('r1')).toBe('refunded');
+  });
+
+  it('keeps the coins when telling Vatar fails, and tells them on the next try', async () => {
+    const p = await player('Deliver Later');
+    const before = (await wallet(p.body.access)).coins;
+    const purchase = paid(p.playerId);
+    const deliver = fake.vatar.deliver;
+    fake.vatar.deliver = async () => {
+      throw new Error('Vatar delivery: 503');
+    };
+    try {
+      expect((await claim(p.body.access, purchase.id)).json()).toMatchObject({ outcome: 'granted' });
+    } finally {
+      fake.vatar.deliver = deliver;
+    }
+    expect((await wallet(p.body.access)).coins).toBe(before + 1000);
+    expect(fake.delivered).toEqual([]);
+    // The game asks again on its next open: no more coins, and Vatar hears it was delivered.
+    expect((await claim(p.body.access, purchase.id)).json()).toMatchObject({ outcome: 'already' });
+    expect(fake.delivered).toEqual([purchase.id]);
+    expect((await wallet(p.body.access)).coins).toBe(before + 1000);
   });
 });
