@@ -15,15 +15,16 @@ export const VatarSession = z.object({
 });
 export type VatarSession = z.infer<typeof VatarSession>;
 
+/** As Vatar's docs show it: `createdAt` is epoch milliseconds, `amount` naira. */
 export const VatarPurchase = z.object({
   id: z.string().min(1).max(100),
   productId: z.string().min(1).max(32),
   playerId: z.string().min(1).max(100),
   /** Naira. */
-  amount: z.number(),
+  amount: z.coerce.number(),
   currency: z.string(),
   status: z.enum(['paid', 'delivered', 'refunded']),
-  createdAt: z.string().optional(),
+  createdAt: z.union([z.number(), z.string()]).nullable().optional(),
   mode: z.enum(['live', 'test']),
 });
 export type VatarPurchase = z.infer<typeof VatarPurchase>;
@@ -104,7 +105,8 @@ export function httpVatar(
       return VatarPurchase.parse(json);
     },
     async deliver(id) {
-      const { status, json } = await call('POST', `/purchases/${encodeURIComponent(id)}/deliver`);
+      // An empty JSON body, as in Vatar's own example.
+      const { status, json } = await call('POST', `/purchases/${encodeURIComponent(id)}/deliver`, {});
       if (status === 409 && (json as { error?: string } | null)?.error === 'refunded') return 'refunded';
       if (status < 200 || status >= 300) return fail('delivery', status, json);
       return 'delivered';

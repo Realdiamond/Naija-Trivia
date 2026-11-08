@@ -114,7 +114,9 @@ export async function claimVatarPurchase(
     );
     await emitCoins(deps, done, ctx);
   }
-  // Tell Vatar either way: a repeat is safe, and an earlier try may not have reached them.
-  if (purchase.status === 'paid') await vatar.deliver(purchase.id);
+  // Tell Vatar either way: a repeat is safe, and an earlier try may not have reached them. If it
+  // fails, the coins stay given: the game asks again on its next open (Vatar lists purchases paid
+  // but not delivered), and so does the webhook.
+  if (purchase.status === 'paid') await vatar.deliver(purchase.id).catch(() => undefined);
   return { outcome: done ? 'granted' : 'already', coins: pack.coins, sku: pack.sku };
 }
