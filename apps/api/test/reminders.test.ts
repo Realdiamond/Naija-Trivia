@@ -15,8 +15,11 @@ import { bearer, createTestApp, testUsername } from './helpers';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-/** 2030-03-12 in WAT (UTC+1). */
-const at = (watHour: number, minute = 0) => Date.UTC(2030, 2, 12, watHour - 1, minute);
+/**
+ * 10 Nov 2027 in WAT (UTC+1): a month no other test uses, and before the segments test's window,
+ * which counts every player who joined in its last 2 days.
+ */
+const at = (watHour: number, minute = 0) => Date.UTC(2027, 10, 10, watHour - 1, minute);
 
 let t: Awaited<ReturnType<typeof createTestApp>>;
 let dailyId: number;
@@ -24,14 +27,14 @@ beforeAll(async () => {
   t = await createTestApp();
   dailyId = 3_000_000 + randomInt(900_000);
   await t.pool.query(
-    `INSERT INTO daily_challenges (id, play_date, question_ids) VALUES ($1, '2030-03-12', $2)`,
+    `INSERT INTO daily_challenges (id, play_date, question_ids) VALUES ($1, '2027-11-10', $2)`,
     [dailyId, ['x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7']],
   );
   // A fresh allowance and fresh once-a-day runs, whatever an earlier run of these tests left.
   await t.redis.del(
-    'email:reminders:2030-03-12',
-    'reminders:comeback:2030-03-12',
-    'push:streak-warning:2030-03-12',
+    'email:reminders:2027-11-10',
+    'reminders:comeback:2027-11-10',
+    'push:streak-warning:2027-11-10',
   );
 });
 afterAll(() => t.close());
@@ -190,7 +193,7 @@ describe('the welcome email', () => {
 
     t.clock.advance(11 * 60_000);
     const run = deps();
-    await t.redis.set('email:reminders:2030-03-12', '60');
+    await t.redis.set('email:reminders:2027-11-10', '60');
     await sendWelcomes(run);
     for (const p of [teen, off, full]) {
       const row = (await t.pool.query('SELECT email FROM users WHERE id = $1', [p.id])).rows[0];
@@ -206,7 +209,7 @@ describe('the welcome email', () => {
       [off.id]: false,
       [full.id]: true,
     });
-    await t.redis.set('email:reminders:2030-03-12', '0');
+    await t.redis.set('email:reminders:2027-11-10', '0');
   });
 });
 
@@ -220,7 +223,7 @@ describe('players who have been away', () => {
     });
     await t.pool.query('INSERT INTO streaks (user_id, current, best, last_play_date) VALUES ($1, 0, 5, $2)', [
       withBoth,
-      '2030-03-08',
+      '2027-11-06',
     ]);
     const guest = await awayPlayer(2.5, { device: true });
     const teen = await awayPlayer(4, {
@@ -265,7 +268,7 @@ describe('players who have been away', () => {
     expect(forBoth.text).toContain('Your best streak is 5 days');
 
     // Still away and already told: no second one, even on another run.
-    await t.redis.del('reminders:comeback:2030-03-12');
+    await t.redis.del('reminders:comeback:2027-11-10');
     expect(await sendComebacks(run)).not.toBeNull();
     expect(await pushesFor(withBoth)).toHaveLength(1);
     expect(run.sender.outbox.filter((m) => m.to === forBoth.to)).toHaveLength(1);
@@ -280,7 +283,7 @@ describe('the streak warning', () => {
     const playedToday = await awayPlayer(0.1, { device: true });
     await t.pool.query(
       `INSERT INTO streaks (user_id, current, best, last_play_date) VALUES
-         ($1, 4, 4, '2030-03-11'), ($2, 1, 3, '2030-03-11'), ($3, 6, 6, '2030-03-12')`,
+         ($1, 4, 4, '2027-11-09'), ($2, 1, 3, '2027-11-09'), ($3, 6, 6, '2027-11-10')`,
       [atRisk, short, playedToday],
     );
     const run = deps();
