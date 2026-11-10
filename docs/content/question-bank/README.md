@@ -27,6 +27,8 @@ Review on the admin console's **Question bank** page (under Questions in the men
 3. Writers can edit, add notes and mark "needs fix"; fact-checkers and editors also approve and reject.
 4. An editor presses **Add N approved to the game**. Only approved questions go in, through the console's Question Bible and duplicate checks; any that fail stay on the page with the reason.
 
+**Approving everything at once** (the owner's ask of 10 Nov 2026): the "Approve the Question bank" workflow (Actions, run it as a dry run first) approves every question still waiting for a decision, without the check above. The decisions carry the first owner's name, or the staff member named, and the audit log says they were approved all at once. A question whose source link doesn't open stays waiting, and decided ones are left as they are. Nothing goes live until an editor presses **Add N approved to the game**.
+
 The workbook (`question-bank.xlsx`) still opens for reading, but its review columns no longer reach the game: decide on the page.
 
 ## Columns
