@@ -64,6 +64,14 @@ export async function appAccount(request: APIRequestContext, phone: string): Pro
   return { access: (await res.json()).access as string };
 }
 
+/** Does what sends a code (a tap on "Send code", say), then returns that new code from the API's log. */
+export async function codeSentBy(action: () => Promise<unknown>): Promise<string> {
+  const before = (await sentCodes()).length;
+  await action();
+  await expect.poll(async () => (await sentCodes()).length).toBeGreaterThan(before);
+  return (await sentCodes()).at(-1)!;
+}
+
 /** An account made with an email code straight through the API, as an adult with a username. */
 export async function emailAccount(
   request: APIRequestContext,

@@ -297,3 +297,9 @@ export const SaveEmailResponse = z.object({
   email: z.string().nullable(),
 });
 export type SaveEmailResponse = z.infer<typeof SaveEmailResponse>;
+
+/** "Add my email" (10 Nov 2026): the code sent to the address, which becomes a sign-in too. */
+export const SaveEmailCodeRequest = z
+  .object({ request_id: z.string().min(1).max(100), code: z.string().regex(/^\d{6}$/) })
+  .strict();
+export type SaveEmailCodeRequest = z.infer<typeof SaveEmailCodeRequest>;

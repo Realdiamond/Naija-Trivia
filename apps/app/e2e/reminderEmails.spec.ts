@@ -5,7 +5,15 @@
  */
 import { createHmac } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { emailAccount, enterEmailCode, playTasteTest, uniqueName } from './helpers';
+import {
+  emailAccount,
+  enterEmailCode,
+  playTasteTest,
+  randomPhone,
+  codeSentBy,
+  signUp,
+  uniqueName,
+} from './helpers';
 
 /** The browser tests' API runs without OTP_SECRET, so it signs links with its development one. */
 const DEV_SECRET = 'dev-only-otp-secret-not-for-production-use';
@@ -64,4 +72,35 @@ test('the link in an email stops reminders without signing in, and can turn them
   await page.goto(`/emails/stop?u=${player.id}&t=${'A'.repeat(24)}`);
   await expect(page.getByTestId('emails-bad-link')).toBeVisible();
   expect((await me()).email_reminders).toBe(true);
+});
+
+test('a player who signed up with a phone number adds their email from Home', async ({ page }) => {
+  await signUp(page, randomPhone(), uniqueName('ph'));
+  const card = page.getByTestId('email-card');
+  await expect(card).toContainText('Get streak reminders by email');
+
+  // "Not now" hides it (for 5 days), also after a reload.
+  await page.getByTestId('email-card-later').click();
+  await expect(card).toBeHidden();
+  await page.reload();
+  await expect(page.getByTestId('greeting')).toBeVisible();
+  await expect(page.getByTestId('email-card')).toBeHidden();
+  await page.evaluate(() => localStorage.removeItem('sheyyousabi.emailCard.hiddenUntil'));
+  await page.reload();
+
+  await page.getByTestId('email-card-add').click();
+  await expect(page).toHaveURL(/\/add-email$/);
+  const address = `ph.${Date.now().toString(36)}@example.com`;
+  await page.getByTestId('add-email').fill(address);
+  const code = await codeSentBy(() => page.getByTestId('add-email-send').click());
+  await expect(page.getByText(`We sent a 6-digit code to ${address}.`, { exact: false })).toBeVisible();
+  await page.getByTestId('add-email-code').fill(code);
+
+  // Back on the Home it came from.
+  await expect(page).toHaveURL(/\/home(\?|$)/);
+  await expect(page.getByTestId('email-card-saved')).toHaveText(
+    `✓ Reminders will go to ${address.slice(0, 3)}•••@example.com`,
+  );
+  await page.goto('/settings');
+  await expect(page.getByTestId('reminder-emails-row')).toHaveAttribute('aria-checked', 'true');
 });

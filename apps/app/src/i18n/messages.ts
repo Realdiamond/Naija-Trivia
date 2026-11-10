@@ -266,6 +266,21 @@ export const en = {
   'settings.reminderEmails': 'Reminder emails',
   'settings.reminderEmailsHint':
     "A welcome, and a nudge when you've been away. At most one a week, to {email}.",
+  'emailCard.title': '📧 Get streak reminders by email',
+  'emailCard.bodyGoogle':
+    "We email you when your streak is about to end, or you've been away a few days. At most one a week.",
+  'emailCard.bodyAdd':
+    "Add your email and we'll tell you when your streak is about to end. At most one a week, and you can stop them any time.",
+  'emailCard.google': 'Continue with Google',
+  'emailCard.add': 'Add my email',
+  'emailCard.later': 'Not now',
+  'emailCard.saved': '✓ Reminders will go to {email}',
+  'emailCard.googleOther': 'Use the Google account you sign in with.',
+  'addEmail.title': 'Add your email',
+  'addEmail.sent': 'We sent a 6-digit code to {email}. Type it here to save your email.',
+  'addEmail.save': 'Save my email',
+  'addEmail.note': 'You can also sign in with this email from now on. We never share it.',
+  'addEmail.taken': 'That email is on another account. Use another one.',
   'emails.stopTitle': 'No more reminder emails',
   'emails.stopBody':
     "We won't send reminders to {email} any more. You'll still get your sign-in codes when you ask for one.",
@@ -1291,6 +1306,21 @@ export const pcm: Record<MessageKey, string> = {
   'settings.reminderEmails': 'Reminder emails',
   'settings.reminderEmailsHint':
     'Welcome email, and small reminder when you never come for some days. No pass one for one week, to {email}.',
+  'emailCard.title': '📧 Get streak reminders by email',
+  'emailCard.bodyGoogle':
+    'We go email you when your streak wan cut, or when you never come for some days. No pass one for one week.',
+  'emailCard.bodyAdd':
+    'Put your email and we go tell you when your streak wan cut. No pass one for one week, and you fit stop am anytime.',
+  'emailCard.google': 'Continue with Google',
+  'emailCard.add': 'Add my email',
+  'emailCard.later': 'No be now',
+  'emailCard.saved': '✓ Reminders go dey go {email}',
+  'emailCard.googleOther': 'Use the Google account wey you dey take sign in.',
+  'addEmail.title': 'Add your email',
+  'addEmail.sent': 'We don send 6-digit code go {email}. Type am here make we save your email.',
+  'addEmail.save': 'Save my email',
+  'addEmail.note': 'You fit sign in with this email from now. We no dey share am.',
+  'addEmail.taken': 'That email dey another account. Use another one.',
   'emails.stopTitle': 'Reminder emails don stop',
   'emails.stopBody':
     'We no go send reminder to {email} again. Your sign-in code go still come when you ask for am.',

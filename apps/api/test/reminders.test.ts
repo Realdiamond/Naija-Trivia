@@ -24,7 +24,7 @@ const at = (watHour: number, minute = 0) => Date.UTC(2027, 10, 10, watHour - 1, 
 let t: Awaited<ReturnType<typeof createTestApp>>;
 let dailyId: number;
 beforeAll(async () => {
-  t = await createTestApp();
+  t = await createTestApp({ OTP_SENDS_PER_IP_PER_HOUR: '10000' });
   dailyId = 3_000_000 + randomInt(900_000);
   await t.pool.query(
     `INSERT INTO daily_challenges (id, play_date, question_ids) VALUES ($1, '2027-11-10', $2)`,
@@ -393,6 +393,63 @@ describe('Google players who signed up before addresses were kept', () => {
     const row = await t.pool.query('SELECT email, welcome_due_at FROM users WHERE id = $1', [player.id]);
     // Saved for reminders; an old account gets no welcome.
     expect(row.rows[0]).toEqual({ email: address, welcome_due_at: null });
+  });
+});
+
+describe('"Add my email" with a code', () => {
+  const sendCode = async (address: string) => {
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/v1/auth/email/send',
+      payload: { email: address, platform: 'android' },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    return { request_id: res.json().request_id as string, code: t.email.codeFor(address) };
+  };
+  const addEmail = (access: string, body: object) =>
+    t.app.inject({ method: 'POST', url: '/v1/me/email/code', headers: bearer(access), payload: body });
+
+  it('saves the address for reminders and as a sign-in, but never one on another account', async () => {
+    t.clock.t = at(14);
+    const player = await googleSignIn(`ph${randomInt(1e9)}@example.com`);
+    await t.pool.query('UPDATE users SET email = NULL WHERE id = $1', [player.id]);
+    const address = `add${randomInt(1e9)}@example.com`;
+    const saved = await addEmail(player.access, await sendCode(address));
+    expect(saved.json()).toEqual({ email: maskAddress(address) });
+    const rows = await t.pool.query(
+      `SELECT u.email, i.provider FROM users u JOIN auth_identities i ON i.user_id = u.id AND i.provider = 'email'
+        WHERE u.id = $1`,
+      [player.id],
+    );
+    expect(rows.rows).toEqual([{ email: address, provider: 'email' }]);
+
+    // Someone else signs in with that address: nobody is moved between accounts.
+    const other = await googleSignIn(`other${randomInt(1e9)}@example.com`);
+    t.clock.advance(5 * 60_000); // past the wait before a second code to one address
+    const taken = await addEmail(other.access, await sendCode(address));
+    expect(taken.statusCode).toBe(409);
+    expect((await t.pool.query('SELECT email FROM users WHERE id = $1', [other.id])).rows[0].email).not.toBe(
+      address,
+    );
+
+    // A wrong code saves nothing.
+    const sent = await sendCode(`wrong${randomInt(1e9)}@example.com`);
+    const wrong = await addEmail(other.access, {
+      ...sent,
+      code: sent.code === '000000' ? '111111' : '000000',
+    });
+    expect(wrong.statusCode).toBeGreaterThanOrEqual(400);
+  });
+
+  it('is for accounts only', async () => {
+    const guest = await t.app.inject({
+      method: 'POST',
+      url: '/v1/auth/guest',
+      payload: { device_id: `dev${randomInt(1e12)}abcdefghijklmnop`, platform: 'android' },
+    });
+    const access = (guest.json() as AuthResponse).access;
+    const res = await addEmail(access, await sendCode(`guest${randomInt(1e9)}@example.com`));
+    expect(res.statusCode).toBe(403);
   });
 });
 
