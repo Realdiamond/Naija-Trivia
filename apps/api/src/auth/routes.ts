@@ -18,11 +18,13 @@ import {
   OtpVerifyRequest,
   PublicUser,
   RefreshRequest,
+  SaveGoogleEmailRequest,
   VatarAuthRequest,
   WebHandoffRedeemRequest,
   type AuthMethodsResponse,
   type OtpSendResponse,
   type Platform,
+  type SaveEmailResponse,
   type SignInResponse,
   type WebHandoffResponse,
 } from '@sheyyousabi/shared-types';
@@ -35,11 +37,12 @@ import { eventContextFor } from '../events';
 import { newId } from '../ids';
 import { bannedError, liftEndedBan } from '../moderation/bans';
 import { noteConnection } from '../geo/connections';
+import { maskAddress } from '../reminders/emails';
 import { rememberEmail } from '../reminders/job';
 import { freeUsername } from '../vatar/names';
 import { vatarSubject } from '../vatar/purchases';
 import { signInWithIdentity, type IdentityProvider, type SignInInput } from './accounts';
-import { sessionFromHeader } from './context';
+import { requireAuth, sessionFromHeader } from './context';
 import { emailChannel, OtpService, phoneChannel, RESEND_AFTER_SECONDS } from './otp';
 import type { IdTokenVerifier, VerifiedIdToken } from './providers';
 import {
@@ -566,6 +569,31 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
     }
     return signedIn.reply;
   });
+
+  /**
+   * The address of the Google account this player already signs in with, for reminder emails
+   * (the owner's ask of 10 Nov 2026): the Android app confirms it in the background, the website
+   * with Google's button. Saved only if that Google account is this player's own sign-in, and its
+   * address is verified; otherwise nothing changes. No new session: the player stays signed in.
+   */
+  app.post(
+    '/v1/me/email/google',
+    { config: { rateLimit: { max: 30, timeWindow: '1 hour' } } },
+    async (request): Promise<SaveEmailResponse> => {
+      const auth = requireAuth(request);
+      const body = parse(SaveGoogleEmailRequest, request.body);
+      const identity = await checkIdToken(deps.auth.google, 'Google', body.id_token);
+      const owner = (
+        await pool.query<{ user_id: string }>(
+          "SELECT user_id FROM auth_identities WHERE provider = 'google' AND subject = $1",
+          [identity.subject],
+        )
+      ).rows[0]?.user_id;
+      if (owner !== auth.userId || !identity.email || !identity.emailVerified) return { email: null };
+      await rememberEmail(pool, auth.userId, identity.email, false, clock.now());
+      return { email: maskAddress(identity.email.toLowerCase()) };
+    },
+  );
 
   app.post('/v1/auth/apple', async (request, reply) => {
     const body = parse(AppleAuthRequest, request.body);

@@ -27,6 +27,7 @@ import { ConsentBanner, hidesConsent } from '../features/consent/ConsentBanner';
 // Before anything asks for a session: inside Lagos Life, sessions come from Lagos Life (8 Nov 2026).
 import { embedded } from '../features/vatar/embed';
 import { LagosLifeBridge } from '../features/vatar/LagosLifeBridge';
+import { EmailKeeper } from '../features/reminders/EmailKeeper';
 import { loadConsent } from '../features/consent/store';
 import { startDataSaver } from '../features/dataSaver/store';
 import { LevelUpCelebration } from '../features/levelUp/LevelUpCelebration';
@@ -164,6 +165,7 @@ function RootLayout() {
           <UpdatePrompt />
           <TurnBanner />
           <LagosLifeBridge />
+          <EmailKeeper />
           <FriendBanner />
         </View>
       </QueryClientProvider>

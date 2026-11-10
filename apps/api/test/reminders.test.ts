@@ -52,12 +52,12 @@ function deps(sender: DevEmail = new DevEmail()): ReminderDeps & { sender: DevEm
   };
 }
 
-async function googleSignIn(email: string, verified = true) {
+async function googleSignIn(email: string, verified = true, sub = `g${randomInt(1e12)}`) {
   const res = await t.app.inject({
     method: 'POST',
     url: '/v1/auth/google',
     payload: {
-      id_token: await t.signGoogle({ sub: `g${randomInt(1e12)}`, email, email_verified: verified }),
+      id_token: await t.signGoogle({ sub, email, email_verified: verified }),
       platform: 'android',
     },
   });
@@ -356,6 +356,43 @@ describe('the stop link', () => {
     expect(oneClick.statusCode, oneClick.body).toBe(200);
     const row = await t.pool.query('SELECT email_reminders FROM users WHERE id = $1', [player.id]);
     expect(row.rows[0].email_reminders).toBe(false);
+  });
+});
+
+describe('Google players who signed up before addresses were kept', () => {
+  it("get theirs saved from their own Google account's token, and only from that", async () => {
+    t.clock.t = at(13);
+    const sub = `g${randomInt(1e12)}`;
+    const address = `old${randomInt(1e9)}@example.com`;
+    const player = await googleSignIn(address, true, sub);
+    // As if they signed up before 10 Nov 2026: no address kept.
+    await t.pool.query('UPDATE users SET email = NULL, welcome_due_at = NULL WHERE id = $1', [player.id]);
+    const me = await t.app.inject({ method: 'GET', url: '/v1/me', headers: bearer(player.access) });
+    expect(me.json()).toMatchObject({ email: null, has_google: true });
+
+    const save = (id_token: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: '/v1/me/email/google',
+        headers: bearer(player.access),
+        payload: { id_token },
+      });
+    // Someone else's Google account on the same phone: nothing is saved.
+    const other = await save(
+      await t.signGoogle({ sub: `g${randomInt(1e12)}`, email: 'x@example.com', email_verified: true }),
+    );
+    expect(other.json()).toEqual({ email: null });
+    const unverified = await save(await t.signGoogle({ sub, email: address, email_verified: false }));
+    expect(unverified.json()).toEqual({ email: null });
+    expect(
+      (await t.pool.query('SELECT email FROM users WHERE id = $1', [player.id])).rows[0].email,
+    ).toBeNull();
+
+    const mine = await save(await t.signGoogle({ sub, email: address, email_verified: true }));
+    expect(mine.json()).toEqual({ email: maskAddress(address) });
+    const row = await t.pool.query('SELECT email, welcome_due_at FROM users WHERE id = $1', [player.id]);
+    // Saved for reminders; an old account gets no welcome.
+    expect(row.rows[0]).toEqual({ email: address, welcome_due_at: null });
   });
 });
 

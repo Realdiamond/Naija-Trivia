@@ -124,6 +124,8 @@ export const Me = z.object({
   email: z.string().nullable(),
   /** Reminder emails on (Settings, or the link in every email). */
   email_reminders: z.boolean(),
+  /** Signs in with Google: the app can confirm the address without asking (10 Nov 2026). */
+  has_google: z.boolean(),
   /** Not seen yet, oldest first (step 2.7d). */
   notices: z.array(PlayerNotice),
 });
@@ -282,3 +284,16 @@ export const ReminderEmailsResponse = z.object({
   email: z.string().nullable(),
 });
 export type ReminderEmailsResponse = z.infer<typeof ReminderEmailsResponse>;
+
+/**
+ * The address of the Google account the player already signs in with, confirmed again in the
+ * background (Android) or with Google's button (web), for reminder emails (10 Nov 2026).
+ */
+export const SaveGoogleEmailRequest = z.object({ id_token: z.string().min(10).max(8192) }).strict();
+export type SaveGoogleEmailRequest = z.infer<typeof SaveGoogleEmailRequest>;
+
+export const SaveEmailResponse = z.object({
+  /** Partly hidden; null if nothing was saved (another Google account, or no verified address). */
+  email: z.string().nullable(),
+});
+export type SaveEmailResponse = z.infer<typeof SaveEmailResponse>;

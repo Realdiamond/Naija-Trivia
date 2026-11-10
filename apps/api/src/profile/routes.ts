@@ -41,6 +41,7 @@ interface MeRow {
   push_off: Me['push_off'];
   email: string | null;
   email_reminders: boolean;
+  has_google: boolean;
   age_band: Me['age_band'];
   guardian_consent_at: Date | null;
   xp: string | number;
@@ -51,7 +52,8 @@ interface MeRow {
 const ME_SQL = `
   SELECT u.id, u.username, u.status, u.avatar_id, u.home_state, u.language, u.data_saver, u.family_mode,
          u.discoverable, u.push_off, u.email, u.email_reminders, u.age_band, u.guardian_consent_at, u.xp,
-         u.created_at, r.rating
+         u.created_at, r.rating,
+         EXISTS (SELECT 1 FROM auth_identities i WHERE i.user_id = u.id AND i.provider = 'google') AS has_google
     FROM users u LEFT JOIN ratings r ON r.user_id = u.id AND r.scope = 'overall'
    WHERE u.id = $1`;
 
@@ -345,6 +347,7 @@ function toMe(row: MeRow, staff: boolean, notices: PlayerNotice[]): Me {
     push_off: row.push_off,
     email: row.email ? maskAddress(row.email) : null,
     email_reminders: row.email_reminders,
+    has_google: row.has_google,
     age_band: row.age_band,
     guardian: row.status !== 'restricted' ? 'not_needed' : row.guardian_consent_at ? 'given' : 'needed',
     level: progress.level,

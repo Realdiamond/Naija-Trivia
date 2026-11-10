@@ -22,15 +22,29 @@ export const googleAvailable = GOOGLE_WEB_CLIENT_ID !== '';
 
 let configured = false;
 
+function configure() {
+  if (configured) return;
+  GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+  configured = true;
+}
+
+/**
+ * A fresh ID token for the Google account this phone last signed in with, without showing
+ * anything; null if there is none. For saving a player's address (the owner's ask of 10 Nov 2026).
+ */
+export async function silentGoogleIdToken(): Promise<string | null> {
+  if (!googleAvailable) return null;
+  configure();
+  const result = await GoogleSignin.signInSilently();
+  return result.type === 'success' ? result.data.idToken : null;
+}
+
 /**
  * An ID token for the Google account the person picks, or null if they back out. The picker
  * always shows, so someone with several accounts (a staff one, say) can choose.
  */
 export async function googleIdToken(): Promise<string | null> {
-  if (!configured) {
-    GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
-    configured = true;
-  }
+  configure();
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   await GoogleSignin.signOut().catch(() => undefined);
   const result = await GoogleSignin.signIn();
