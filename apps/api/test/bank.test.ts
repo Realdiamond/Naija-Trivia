@@ -6,11 +6,14 @@ import type {
   AdminBankSendResponse,
   AdminRole,
 } from '@sheyyousabi/shared-types';
+import { loadAdmin } from '../src/admin/context';
 import { SYSTEM_ADMIN_ID } from '../src/admin/permissions';
 import { AdminSessions } from '../src/admin/sessions';
+import { BankReviews } from '../src/content/bankReview';
 import { syncBank } from '../src/content/bankSync';
 import { toCsv } from '../src/content/reviewEdits';
 import { newId } from '../src/ids';
+import { approver } from '../src/scripts/approve-bank';
 import { bearer, createTestApp } from './helpers';
 
 let t: Awaited<ReturnType<typeof createTestApp>>;
@@ -339,5 +342,69 @@ describe('the Question bank page', () => {
     );
     const item = (await list(editor, `q=${ref(1)}&show=all`)).items[0];
     expect(item).toMatchObject({ changed_since_review: true, fact: 'A different fact about egusi.' });
+  });
+
+  // Last in the file: it approves every waiting question in the bank, not only its own.
+  it('approves every waiting question at once, leaving decided ones and broken links', async () => {
+    const owner = await staff(['owner'], 'Owner Tunde');
+    const editor = await staff(['editor']);
+    const { ref } = await bank(4);
+    await review(editor, ref(1), { decision: 'rejected' });
+    await review(editor, ref(2), { decision: 'fix' });
+    await t.pool.query(
+      "UPDATE bank_questions SET link_status = 'broken', link_detail = 'HTTP 404' WHERE ref = $1",
+      [ref(3)],
+    );
+    await review(editor, ref(4), { note: 'Check the spelling of Banga.' });
+    const reviews = new BankReviews({ pool: t.pool, now: t.clock.now });
+    const as = async (id: string) => (await loadAdmin(t.pool, id, t.clock.now()))!;
+
+    // Only someone who can approve on the page can approve them all.
+    const writer = await staff(['writer']);
+    await expect(reviews.approveWaiting(await as(writer.id), 'test', false)).rejects.toMatchObject({
+      status: 403,
+      detail: expect.stringMatching(/fact-checker/),
+    });
+
+    const dry = await reviews.approveWaiting(await as(owner.id), 'test', true);
+    expect(dry.left_out).toContainEqual({ ref: ref(3), message: "Its source link doesn't open (HTTP 404)." });
+    expect((await list(editor, `q=${ref(4)}&show=all`)).items[0]?.review?.decision ?? null).toBeNull();
+
+    // With no email given, the first owner approves (the test database may have owners already).
+    const id = await approver(t.pool, undefined);
+    expect(
+      await approver(
+        t.pool,
+        (await t.pool.query<{ email: string }>('SELECT email FROM admin_users WHERE id = $1', [owner.id]))
+          .rows[0]!.email,
+      ),
+    ).toBe(owner.id);
+    expect(id).toMatch(/^adm_/);
+
+    const done = await reviews.approveWaiting(await as(owner.id), 'All at once, as the owner asked.', false);
+    expect(done.approved).toBe(dry.approved);
+    expect(done.by_category.food).toBeGreaterThanOrEqual(1);
+    const decision = async (r: string) => (await list(editor, `q=${r}&show=all`)).items[0]?.review ?? null;
+    expect(await decision(ref(1))).toMatchObject({ decision: 'rejected' });
+    expect(await decision(ref(2))).toMatchObject({ decision: 'fix' });
+    expect((await decision(ref(3)))?.decision ?? null).toBeNull();
+    expect(await decision(ref(4))).toMatchObject({
+      decision: 'approved',
+      note: 'Check the spelling of Banga.',
+      by: 'Owner Tunde',
+    });
+    const audit = await t.pool.query<{ actor: string; reason: string }>(
+      "SELECT actor, reason FROM admin_audit_log WHERE action = 'bank_review' AND entity_id = $1 ORDER BY id DESC LIMIT 1",
+      [ref(4)],
+    );
+    expect(audit.rows[0]).toEqual({ actor: owner.id, reason: 'All at once, as the owner asked.' });
+
+    // A second run finds nothing left of these, and "Add to the game" still decides what goes live.
+    const again = await reviews.approveWaiting(await as(owner.id), 'test', false);
+    expect(again.approved).toBe(0);
+    expect(await gameRow(ref(4))).toBeUndefined();
+    await send(editor);
+    expect(await gameRow(ref(4))).toMatchObject({ status: 'live' });
+    expect(await gameRow(ref(3))).toBeUndefined();
   });
 });

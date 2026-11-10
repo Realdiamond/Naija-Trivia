@@ -1,0 +1,55 @@
+name: Approve the Question bank
+
+# Approves every question waiting for a decision on the console's Question bank page, in one go
+# (the owner's ask of 10 Nov 2026; apps/api/src/scripts/approve-bank.ts). The decisions carry the
+# first owner's name, or the staff member named; a question whose source link is broken stays
+# waiting. Nothing reaches the game until an editor presses "Add to the game". Run it as a dry run
+# first. Needs the HEROKU_API_KEY secret.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: The Heroku game app's name
+        default: sheyyousabi-staging
+        required: true
+      as_email:
+        description: Approve as this staff member (empty for the first owner)
+        required: false
+        default: ''
+      dry_run:
+        description: Only report what would be approved
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: approve-question-bank-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@sheyyousabi/api..."
+      - name: Approve the waiting questions
+        working-directory: apps/api
+        run: |
+          pnpm exec tsx src/scripts/approve-bank.ts \
+            $( [ -n "$AS_EMAIL" ] && echo --as "$AS_EMAIL" ) \
+            ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          AS_EMAIL: ${{ inputs.as_email }}
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP: ${{ inputs.app }}
+          PGSSLMODE: no-verify

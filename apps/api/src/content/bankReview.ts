@@ -25,7 +25,7 @@ import {
 import type { AdminBankListQuery } from '@sheyyousabi/shared-types';
 import type { z } from 'zod';
 import { writeAudit } from '../admin/audit';
-import type { Pool } from '../db';
+import { withTransaction, type Pool } from '../db';
 import { ApiError, notFound } from '../errors';
 import { QuestionBank, inputOf, loadQuestionRowsByRef, type QuestionRow } from './bank';
 import { importQuestions } from './import';
@@ -374,6 +374,69 @@ export class BankReviews {
       ip,
     });
     return this.item(ref, actor);
+  }
+
+  /**
+   * Approves every question still waiting for a decision, in one go (the owner's ask of 10 Nov
+   * 2026), as the staff member given, who must be able to approve. A question whose source link is
+   * marked broken, or that is retired in the game, is left waiting for a person to look at. Each
+   * approval keeps the question's edits and note, and is audited like one made on the page.
+   * Nothing reaches the game: "Add to the game" still does that.
+   */
+  async approveWaiting(
+    actor: BankActor,
+    reason: string,
+    dryRun: boolean,
+  ): Promise<{
+    dry_run: boolean;
+    approved: number;
+    by_category: Record<string, number>;
+    left_out: { ref: string; message: string }[];
+  }> {
+    if (!actor.permissions.includes('content.review'))
+      throw forbidden('Only a fact-checker or an editor can approve questions.');
+    const { stored, games } = await this.load(actor);
+    const waiting = stored.filter((s) => !s.decision);
+    const left_out: { ref: string; message: string }[] = [];
+    const approve: Stored[] = [];
+    for (const s of waiting) {
+      if (games.get(s.ref)?.status === 'retired')
+        left_out.push({ ref: s.ref, message: 'Retired in the game.' });
+      else if (s.link_status === 'broken')
+        left_out.push({
+          ref: s.ref,
+          message: `Its source link doesn't open${s.link_detail ? ` (${s.link_detail})` : ''}.`,
+        });
+      else approve.push(s);
+    }
+    const by_category: Record<string, number> = {};
+    for (const s of approve) by_category[s.category_id] = (by_category[s.category_id] ?? 0) + 1;
+    if (!dryRun && approve.length > 0) {
+      const now = new Date(this.deps.now());
+      await withTransaction(this.deps.pool, async (client) => {
+        for (const s of approve) {
+          const edits = s.edits ?? {};
+          await client.query(
+            `INSERT INTO bank_reviews (ref, decision, edits, note, decided_by, decided_by_name, updated_at)
+             VALUES ($1, 'approved', $2::jsonb, $3, $4, $5, $6)
+             ON CONFLICT (ref) DO UPDATE SET decision = EXCLUDED.decision, decided_by = EXCLUDED.decided_by,
+               decided_by_name = EXCLUDED.decided_by_name, updated_at = EXCLUDED.updated_at, send_error = NULL
+             WHERE bank_reviews.decision IS NULL`,
+            [s.ref, JSON.stringify(edits), s.note, actor.id, actor.name, now],
+          );
+          await writeAudit(client, {
+            actor: actor.id,
+            action: 'bank_review',
+            entity: 'question_bank',
+            entityId: s.ref,
+            reason,
+            before: { decision: null, edits, note: s.note },
+            after: { decision: 'approved', edits, note: s.note },
+          });
+        }
+      });
+    }
+    return { dry_run: dryRun, approved: approve.length, by_category, left_out };
   }
 
   /** "Add to the game": everything decided since the last time, in one go. */
