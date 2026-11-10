@@ -35,6 +35,7 @@ import { eventContextFor } from '../events';
 import { newId } from '../ids';
 import { bannedError, liftEndedBan } from '../moderation/bans';
 import { noteConnection } from '../geo/connections';
+import { rememberEmail } from '../reminders/job';
 import { freeUsername } from '../vatar/names';
 import { vatarSubject } from '../vatar/purchases';
 import { signInWithIdentity, type IdentityProvider, type SignInInput } from './accounts';
@@ -394,6 +395,8 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
     platform: Platform,
     current: AccessClaims | null,
     newAccount?: SignInInput['newAccount'],
+    /** A verified address (Google, or the email the code went to), for welcome and reminder emails. */
+    email?: string,
   ) {
     const result = await withTransaction(pool, async (client) => {
       const signedIn = await signInWithIdentity(client, {
@@ -403,6 +406,7 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
         now: clock.now(),
         newAccount,
       });
+      if (email) await rememberEmail(client, signedIn.user.id, email, signedIn.isNew, clock.now());
       if (signedIn.deviceId) {
         // One live session per device: the guest session on this device ends here.
         await client.query(
@@ -488,12 +492,15 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
       throw checked.error;
     }
     const { to, platform, provider } = checked.code;
+    const identity = identityFor(to);
     const signedIn = await signIn(
       request,
       reply,
-      identityFor(to),
+      identity,
       platform,
       body.merge_guest ? current : null,
+      undefined,
+      identity.provider === 'email' ? to : undefined,
     );
     await deps.events.emit('otp_verified', { provider }, eventContextFor(request, signedIn.userId, platform));
     return signedIn.reply;
@@ -548,6 +555,8 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
       { provider: 'google', subject: identity.subject },
       body.platform,
       body.merge_guest ? current : null,
+      undefined,
+      identity.email && identity.emailVerified ? identity.email : undefined,
     );
     // Staff who play with their staff Google account get the Staff tab in the app (step 2.9a).
     const domainOk =

@@ -23,6 +23,11 @@ CREATE TABLE users (
   data_saver      boolean NOT NULL DEFAULT false,
   discoverable    boolean NOT NULL DEFAULT true,
   push_off        text[] NOT NULL DEFAULT '{}',        -- kinds switched off: 'duels','friends','daily' (0013)
+  email           citext,                              -- Google (verified) or email-code address, for welcome/reminder emails (0049)
+  email_reminders boolean NOT NULL DEFAULT true,       -- Settings "Reminder emails", or the link in every email (0049)
+  welcome_due_at  timestamptz,                         -- a new account's welcome email is waiting (0049)
+  reminder_email_at timestamptz,                       -- last welcome/reminder email: at most one a week (0049)
+  comeback_at     timestamptz,                         -- last "we miss you" nudge: one per time away (0049)
   level           int NOT NULL DEFAULT 1,
   xp              bigint NOT NULL DEFAULT 0,
   signup_platform text CHECK (signup_platform IN ('android','ios','web')),

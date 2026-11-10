@@ -217,6 +217,28 @@ The Content module (step 2.6a): `GET /admin/questions?status=&category=&q=&repor
 | Commerce & sponsors | `/admin/purchases` · `/admin/refunds` · `/admin/reconciliation` · `/admin/sponsors` · `/admin/prize-events` (v2). Built in step 2.7i with `commerce.view` (owners, admins, finance): `GET /admin/commerce?status=completed|refunded&sandbox=true&before=` (today, 7 and 30 days, each WAT day's naira, packs, purchases missing their coins, and a page of purchases) · `GET /admin/commerce/export?month=YYYY-MM` (CSV for finance, players as pseudonymous ids; audited) |
 | Compliance & settings | `/admin/dsar` · `/admin/consents` · `/admin/retention` · `/admin/audit` · `/admin/staff` (roles, with four-eyes approval). Built in step 2.8a: `GET /admin/dsar?status=open|done` (`compliance.view`) · `POST /admin/users/{id}/dsar {kind: access|erasure, note}` (support or the DPO log a request made by email or the help centre; due in 30 days) · `POST /admin/users/{id}/export {reason}` (`compliance.view`, logged before the data leaves) · `POST /admin/users/{id}/erase {reason}` (`compliance.erase`: the DPO and owners). Built in step 2.7n: `GET /admin/compliance/overview` (`compliance.view`: retention lines with their last run and oldest record, consent rates by purpose and platform, the staff list and the last access review) · `POST /admin/compliance/access-review {note}` (`compliance.review`: the DPO and owners; audited) |
 
+### 2.10b Welcome and reminder emails (10 Nov 2026)
+
+A player who signs in with Google (a verified address) or an email code has the address kept
+(`users.email`) for these emails only. The worker (`reminders` job, every 5 minutes) sends a
+**welcome** 10 minutes after an account is made with an address, and from **18:00 WAT** a "we
+miss you" email to players away 2 to 7 days, once each time they're away, with the `comeback`
+push to everyone away that long who has a phone. Emails go only to adults (`age_band = 18_plus`)
+with reminders on, at most one a week each, from `REMINDER_EMAIL_FROM` (default
+`Shey You Sabi? <hello@sheyyousabi.app>`), replies to `SUPPORT_INBOX`, and no more a day than the
+LiveOps value `email.reminders_per_day` (60: Resend's free plan sends 100 a day, sign-in codes
+included). Each carries a stop link and `List-Unsubscribe` (one-click, RFC 8058).
+
+- `GET /v1/me` → `email` (partly hidden, `chi•••@gmail.com`, or null) and `email_reminders`;
+  `PATCH /v1/me {email_reminders}` (Settings, "Reminder emails").
+- `POST /v1/emails/stop {u, t}` · `POST /v1/emails/start {u, t}` → `{reminders, email}`: the
+  website's `/emails/stop?u=…&t=…` page, no sign-in; `t` is an HMAC of the player's id with
+  `OTP_SECRET`. 404 for a wrong code.
+- `POST /v1/emails/unsubscribe?u=…&t=…` (form body `List-Unsubscribe=One-Click`): a mail app's
+  own Unsubscribe button.
+
+Deleting an account clears the address; the data download includes it.
+
 ### 2.10a The question robot (7 Nov 2026)
 
 A daily routine researches questions for every category and sends them to the Question bank. It
@@ -331,6 +353,8 @@ A player who drops and comes back within a question gets it again, timed from wh
 | `duel_result` | A duel ends, by points or by time | Each player who didn't end it | `duels`, `/duel/{id}` |
 | `friend_joined` | A friend request arrives, or yours is accepted | The other player | `friends`, `/friends` (requests first on that page). In the app, `GET /v1/friends` once a minute also shows a new request as a banner, a Home card and a dot on Profile, with notifications off |
 | `daily_live` | 09:00 WAT | Players who played a Daily in the last week and not yet today (with their streak) | `daily`, `/daily/play` |
+| `comeback` | 18:00 WAT, once each time a player has been away 2 to 7 days (10 Nov 2026) | That player ("Your Daily misses you 👀" · "Where you dey? 👀") | `daily`, `/daily/play` |
+| `streak_warning` | 19:00 WAT (10 Nov 2026) | Players with a Daily streak of 2+ days who played yesterday and not yet today ("Your 5-day streak ends at midnight 🔥") | `daily`, `/daily/play` |
 | `content_correction` | A played question's answer was corrected and the player's games from the last 14 days were re-scored (step 2.6b-2): "+173 points in your duel vs Tolu", "You won your duel vs Tolu! 🎉", "Your duel vs Tolu changed", or "+340 points from a corrected question" over several games. One push per player and correction | Each player who gained points, and both players of a duel whose result changed | `duels` (or `daily` for one Daily); the duel, else Home |
 
 `league_recap` and `party_invite` come with leagues and party rooms. A player's waiting push about a duel is dropped once they act in it.

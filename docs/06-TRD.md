@@ -110,7 +110,7 @@ This document turns the PRD into technical requirements: the platforms, the stac
 - **FR-ECO-6:** The Android and iOS apps never mention or link to web prices (store anti-steering rules). Re-check the current Google Play and App Store rules before launch.
 
 ### 4.8 Notifications
-- **FR-NOT-1:** Types: your_turn, duel_expiring, duel_result, friend_joined, daily_live, league_recap, party_invite, content_correction.
+- **FR-NOT-1:** Types: your_turn, duel_expiring, duel_result, friend_joined, daily_live, league_recap, party_invite, content_correction; since 10 Nov 2026 also comeback (away 2 days) and streak_warning (streak ends at midnight).
 - **FR-NOT-2:** Quiet hours 22:00–07:00 WAT (except party invites from friends). Max 4 non-turn pushes a day per user.
 - **FR-NOT-3:** Pidgin or English templates, based on the user's language setting.
 - **FR-NOT-4:** Web push uses the standard Web Push protocol: the browser subscribes with our VAPID public key, the API keeps the subscription (only at known push services), and the worker encrypts each push for that browser (RFC 8291) and signs it (RFC 8292). A service worker shows it and opens its screen. On iPhone it only works after the player adds the web app to the Home Screen (iOS 16.4+), so there the web app doesn't prompt, the notifications screen explains how, and the game leans on WhatsApp nudges instead.

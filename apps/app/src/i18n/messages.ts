@@ -263,6 +263,20 @@ export const en = {
   'settings.familyMode': 'Family mode',
   'settings.familyModeHint': 'Only family-safe questions.',
   'settings.familyModeLocked': 'Always on for players under 18.',
+  'settings.reminderEmails': 'Reminder emails',
+  'settings.reminderEmailsHint':
+    "A welcome, and a nudge when you've been away. At most one a week, to {email}.",
+  'emails.stopTitle': 'No more reminder emails',
+  'emails.stopBody':
+    "We won't send reminders to {email} any more. You'll still get your sign-in codes when you ask for one.",
+  'emails.stopSettings': 'Changed your mind? Turn them back on in Settings.',
+  'emails.play': 'Play Shey You Sabi?',
+  'emails.again': 'Send me reminders again',
+  'emails.backOnTitle': 'Reminder emails are back on',
+  'emails.backOnBody': 'We send at most one a week, to {email}.',
+  'emails.working': 'One moment…',
+  'emails.badLink':
+    "This link doesn't work. Use the link in your latest email, or switch reminder emails off in Settings.",
   'settings.discoverable': 'Friends can find me',
   'settings.discoverableHint': 'People with your number in their contacts can find you.',
   'settings.dataSaver': 'Data Saver',
@@ -1274,6 +1288,20 @@ export const pcm: Record<MessageKey, string> = {
   'settings.familyMode': 'Family mode',
   'settings.familyModeHint': 'Na only family-safe questions.',
   'settings.familyModeLocked': 'E dey on for players wey never reach 18.',
+  'settings.reminderEmails': 'Reminder emails',
+  'settings.reminderEmailsHint':
+    'Welcome email, and small reminder when you never come for some days. No pass one for one week, to {email}.',
+  'emails.stopTitle': 'Reminder emails don stop',
+  'emails.stopBody':
+    'We no go send reminder to {email} again. Your sign-in code go still come when you ask for am.',
+  'emails.stopSettings': 'You don change mind? Turn dem back on for Settings.',
+  'emails.play': 'Play Shey You Sabi?',
+  'emails.again': 'Send me reminders again',
+  'emails.backOnTitle': 'Reminder emails don come back',
+  'emails.backOnBody': 'We no dey send pass one for one week, to {email}.',
+  'emails.working': 'Small time…',
+  'emails.badLink':
+    'This link no dey work. Use the link for your latest email, or off reminder emails for Settings.',
   'settings.discoverable': 'Make friends fit find me',
   'settings.discoverableHint': 'People wey get your number for their contacts fit find you.',
   'settings.dataSaver': 'Data Saver',

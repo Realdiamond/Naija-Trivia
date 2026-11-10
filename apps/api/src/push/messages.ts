@@ -9,6 +9,8 @@ export type PushType =
   | 'duel_result'
   | 'friend_joined'
   | 'daily_live'
+  | 'streak_warning'
+  | 'comeback'
   | 'league_recap'
   | 'party_invite'
   | 'content_correction'
@@ -38,6 +40,10 @@ export type PushParams =
     }
   | { type: 'friend_joined'; kind: 'request' | 'accepted'; user_id: string; name: string | null }
   | { type: 'daily_live'; daily_id: number; streak: number }
+  /** 19:00 WAT: a streak of 2 days or more ends at midnight unless today's Daily is played. */
+  | { type: 'streak_warning'; daily_id: number; streak: number }
+  /** 18:00 WAT, once each time a player has been away 2 days (the owner's ask of 10 Nov 2026). */
+  | { type: 'comeback'; daily_id: number | null }
   | {
       /** A question was corrected and this player's games were re-scored (FR-CON-7, step 2.6b-2). */
       type: 'content_correction';
@@ -233,6 +239,32 @@ export function renderPush(p: PushParams, language: string): RenderedPush {
         url: '/daily/play',
         channel: 'daily',
         data: { daily_id: String(p.daily_id) },
+      };
+    }
+    case 'streak_warning': {
+      const [title, body] = pcm
+        ? [`Your ${p.streak}-day streak go cut for midnight o 🔥`, 'Play today Daily make e no cut.']
+        : [`Your ${p.streak}-day streak ends at midnight 🔥`, "Play today's Daily to keep it."];
+      return {
+        type: p.type,
+        title,
+        body,
+        url: '/daily/play',
+        channel: 'daily',
+        data: { daily_id: String(p.daily_id) },
+      };
+    }
+    case 'comeback': {
+      const [title, body] = pcm
+        ? ['Where you dey? 👀', 'Today Daily don land. Come show say you still sabi.']
+        : ['Your Daily misses you 👀', "Today's 7 questions are up. 2 minutes: see how far you go."];
+      return {
+        type: p.type,
+        title,
+        body,
+        url: p.daily_id === null ? '/home' : '/daily/play',
+        channel: 'daily',
+        data: p.daily_id === null ? {} : { daily_id: String(p.daily_id) },
       };
     }
   }
