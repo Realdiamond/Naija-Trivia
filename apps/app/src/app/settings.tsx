@@ -139,6 +139,19 @@ export default function Settings() {
           testID="open-notify"
         />
       )}
+      {/* Only players who signed in with Google or an email code have an address (10 Nov 2026). */}
+      {me.data?.email && status === 'account' ? (
+        <Toggle
+          label="settings.reminderEmails"
+          hint="settings.reminderEmailsHint"
+          hintValues={{ email: me.data.email }}
+          value={me.data.email_reminders}
+          disabled={false}
+          failed={failed === 'email_reminders'}
+          onChange={(email_reminders) => save.mutate({ email_reminders })}
+          testID="reminder-emails"
+        />
+      ) : null}
 
       <Toggle
         label="settings.dataSaver"
@@ -292,6 +305,7 @@ function Row({
 function Toggle({
   label,
   hint,
+  hintValues,
   value,
   disabled,
   failed = false,
@@ -300,6 +314,8 @@ function Toggle({
 }: {
   label: MessageKey;
   hint: MessageKey;
+  /** Filled into the hint, e.g. the address emails go to. */
+  hintValues?: Record<string, string | number>;
   value: boolean;
   disabled: boolean;
   /** The last change didn't save: the switch is back where it was, and this says so. */
@@ -323,7 +339,7 @@ function Toggle({
       >
         <View style={styles.grow}>
           <Text variant="body">{t(label)}</Text>
-          <Text variant="caption">{t(hint)}</Text>
+          <Text variant="caption">{t(hint, hintValues)}</Text>
         </View>
         {/* The row takes the tap (so a tap on the switch doesn't count twice); the switch shows it. */}
         <View

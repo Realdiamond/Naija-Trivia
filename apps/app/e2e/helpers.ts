@@ -64,6 +64,27 @@ export async function appAccount(request: APIRequestContext, phone: string): Pro
   return { access: (await res.json()).access as string };
 }
 
+/** An account made with an email code straight through the API, as an adult with a username. */
+export async function emailAccount(
+  request: APIRequestContext,
+  email: string,
+  username: string,
+): Promise<{ access: string; id: string }> {
+  const before = (await sentCodes()).length;
+  const sent = await (
+    await request.post(`${API}/v1/auth/email/send`, { data: { email, platform: 'android' } })
+  ).json();
+  await expect.poll(async () => (await sentCodes()).length).toBeGreaterThan(before);
+  const res = await request.post(`${API}/v1/auth/email/verify`, {
+    data: { request_id: sent.request_id, code: (await sentCodes()).at(-1)!, merge_guest: false },
+  });
+  const body = (await res.json()) as { access: string; user: { id: string } };
+  const auth = { authorization: `Bearer ${body.access}` };
+  await request.post(`${API}/v1/me/age`, { headers: auth, data: { age_band: '18_plus' } });
+  await request.patch(`${API}/v1/me`, { headers: auth, data: { username } });
+  return { access: body.access, id: body.user.id };
+}
+
 /** Like a phone code, by email (step 2.10): codes go to the API's log in development too. */
 export async function enterEmailCode(page: Page, email: string) {
   const before = (await sentCodes()).length;

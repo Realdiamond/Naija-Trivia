@@ -117,6 +117,13 @@ export const Me = z.object({
   staff: z.boolean(),
   /** Kinds of push switched off in the app (step 2.5c). */
   push_off: z.array(PushKind),
+  /**
+   * The address welcome and reminder emails go to, partly hidden (`chi•••@gmail.com`); null
+   * without one (guests, phone and Lagos Life sign-ins). The owner's ask of 10 Nov 2026.
+   */
+  email: z.string().nullable(),
+  /** Reminder emails on (Settings, or the link in every email). */
+  email_reminders: z.boolean(),
   /** Not seen yet, oldest first (step 2.7d). */
   notices: z.array(PlayerNotice),
 });
@@ -137,6 +144,7 @@ export const UpdateMeRequest = z
     family_mode: z.boolean(),
     discoverable: z.boolean(),
     push_off: z.array(PushKind).max(3),
+    email_reminders: z.boolean(),
   })
   .partial()
   .strict();
@@ -261,3 +269,16 @@ export type MyStats = z.infer<typeof MyStats>;
 /** A player's friend code (step 2.12): their sheyyousabi.app/u/{username} link, and it as a QR code (SVG). */
 export const FriendCode = z.object({ url: z.url(), svg: z.string() });
 export type FriendCode = z.infer<typeof FriendCode>;
+
+/** The link in a reminder email: the player's id and the code the server made for it. */
+export const ReminderEmailsRequest = z
+  .object({ u: z.string().min(1).max(64), t: z.string().min(1).max(64) })
+  .strict();
+export type ReminderEmailsRequest = z.infer<typeof ReminderEmailsRequest>;
+
+export const ReminderEmailsResponse = z.object({
+  reminders: z.boolean(),
+  /** Partly hidden, e.g. `chi•••@gmail.com`. */
+  email: z.string().nullable(),
+});
+export type ReminderEmailsResponse = z.infer<typeof ReminderEmailsResponse>;

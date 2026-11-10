@@ -100,6 +100,8 @@ const Env = z.object({
   RESEND_API_KEY: z.string().min(1).optional(),
   /** The sender of sign-in codes, on a domain verified in Resend. */
   EMAIL_FROM: z.string().min(3).default('Shey You Sabi? <codes@sheyyousabi.app>'),
+  /** The sender of welcome and reminder emails (the owner's ask of 10 Nov 2026), same domain. */
+  REMINDER_EMAIL_FROM: z.string().min(3).default('Shey You Sabi? <hello@sheyyousabi.app>'),
   /** Cloudflare Turnstile secret for code sends (required in production when phone or email sign-in is on). */
   TURNSTILE_SECRET: z.string().min(1).optional(),
   /** OAuth client ids (Android, iOS, web) whose Google ID tokens we accept; empty turns Google sign-in off. */
@@ -194,6 +196,8 @@ export interface Config {
   /** Email codes: on outside production (codes go to the log), and in production once Resend is set. */
   emailSignIn: boolean;
   resend?: { apiKey: string; from: string };
+  /** Who welcome and reminder emails come from. */
+  reminderEmailFrom: string;
   turnstileSecret?: string;
   googleClientIds: string[];
   appleAudiences: string[];
@@ -288,6 +292,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     smsRetrieverAppHash: e.SMS_RETRIEVER_APP_HASH,
     emailSignIn: e.NODE_ENV !== 'production' || Boolean(e.RESEND_API_KEY),
     resend: e.RESEND_API_KEY ? { apiKey: e.RESEND_API_KEY, from: e.EMAIL_FROM } : undefined,
+    reminderEmailFrom: e.REMINDER_EMAIL_FROM,
     turnstileSecret: e.TURNSTILE_SECRET,
     googleClientIds: list(e.GOOGLE_CLIENT_IDS),
     appleAudiences: list(e.APPLE_AUDIENCES),

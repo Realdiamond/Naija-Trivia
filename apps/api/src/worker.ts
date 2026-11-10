@@ -34,6 +34,7 @@ import { checkLedger } from './jobs/ledgerCheck';
 import { applyRetention } from './jobs/retention';
 import { flushQuestionStats } from './jobs/questionStats';
 import { queueDailyReminders } from './jobs/dailyReminder';
+import { runReminders } from './reminders/job';
 import { queueTurnReminders } from './jobs/reminders';
 import { migrate } from './migrate';
 import { flushReports, reportError, startMonitoring } from './monitoring';
@@ -78,6 +79,17 @@ const alertOutlets = {
       : new DevEmail(log),
   emailTo: config.alertEmails,
   slackWebhookUrl: config.slackAlertsWebhookUrl,
+};
+
+// Welcome and reminder emails (the owner's ask of 10 Nov 2026): from hello@, through Resend.
+const reminderDeps = {
+  ...deps,
+  email: config.resend
+    ? new ResendEmail({ apiKey: config.resend.apiKey, from: config.reminderEmailFrom })
+    : config.env === 'production'
+      ? undefined
+      : new DevEmail(log),
+  links: { webUrl: config.publicWebUrl, secret: config.otpSecret, replyTo: config.supportInbox },
 };
 
 if (config.env !== 'production') await migrate(pool);
@@ -142,6 +154,7 @@ const jobs = [
   every('staff-alerts', 5 * SECOND, () => sendStaffAlerts(deps, transport)),
   every('turn-reminders', MINUTE, () => queueTurnReminders(deps)),
   every('daily-reminder', 5 * MINUTE, () => queueDailyReminders(deps)),
+  every('reminders', 5 * MINUTE, () => runReminders(reminderDeps)),
   every('push-prune', 60 * MINUTE, () => prunePushes(deps)),
   every('daily-schedule', 5 * MINUTE, () => daily.schedule()),
   every('leaderboard-snapshot', 10 * MINUTE, () => daily.snapshot()),

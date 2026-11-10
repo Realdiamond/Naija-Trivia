@@ -29,6 +29,9 @@ export const routes = {
   meDelete: () => `${API_PREFIX}/me/delete`,
   meExport: () => `${API_PREFIX}/me/export`,
   meAge: () => `${API_PREFIX}/me/age`,
+  /** The link in a welcome or reminder email: stop them, or turn them back on (no sign-in). */
+  emailsStop: () => `${API_PREFIX}/emails/stop`,
+  emailsStart: () => `${API_PREFIX}/emails/start`,
   /** A parent's or guardian's consent for a 13–17 account (step 2.8d). */
   meGuardianSend: () => `${API_PREFIX}/me/guardian/send`,
   meGuardianVerify: () => `${API_PREFIX}/me/guardian/verify`,

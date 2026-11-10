@@ -12,6 +12,8 @@ export interface OutgoingEmail {
   html: string;
   /** Where a reply goes, e.g. the player who wrote to support. */
   replyTo?: string;
+  /** Extra headers, e.g. List-Unsubscribe on reminder emails. */
+  headers?: Record<string, string>;
 }
 
 export interface EmailSender {
@@ -50,6 +52,7 @@ export class ResendEmail implements EmailSender {
         text: email.text,
         html: email.html,
         ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+        ...(email.headers ? { headers: email.headers } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     });

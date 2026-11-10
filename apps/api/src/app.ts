@@ -25,6 +25,7 @@ import { economyRoutes } from './economy/routes';
 import { practiceRoutes } from './practice/routes';
 import { onePhoneRoutes } from './onephone/routes';
 import { supportRoutes } from './support/routes';
+import { reminderEmailRoutes } from './reminders/routes';
 import { robotRoutes } from './robot/routes';
 import { coinPack, watDate } from '@sheyyousabi/game-rules';
 import { raiseStaffAlert } from './admin/alerts';
@@ -211,6 +212,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   practiceRoutes(app, deps);
   onePhoneRoutes(app, deps);
   supportRoutes(app, deps);
+  reminderEmailRoutes(app, deps);
   robotRoutes(app, deps);
   shareRoutes(app, deps);
   liveOpsRoutes(app, deps);

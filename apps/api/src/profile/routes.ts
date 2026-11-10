@@ -25,6 +25,7 @@ import { requestEventContext } from '../events';
 import { markNoticeSeen, unseenNotices } from '../moderation/notices';
 import { isBlocked } from '../social/graph';
 import { loadStreak } from '../daily/repo';
+import { maskAddress } from '../reminders/emails';
 import { checkUsername } from './usernames';
 
 interface MeRow {
@@ -38,6 +39,8 @@ interface MeRow {
   family_mode: boolean;
   discoverable: boolean;
   push_off: Me['push_off'];
+  email: string | null;
+  email_reminders: boolean;
   age_band: Me['age_band'];
   guardian_consent_at: Date | null;
   xp: string | number;
@@ -47,7 +50,8 @@ interface MeRow {
 
 const ME_SQL = `
   SELECT u.id, u.username, u.status, u.avatar_id, u.home_state, u.language, u.data_saver, u.family_mode,
-         u.discoverable, u.push_off, u.age_band, u.guardian_consent_at, u.xp, u.created_at, r.rating
+         u.discoverable, u.push_off, u.email, u.email_reminders, u.age_band, u.guardian_consent_at, u.xp,
+         u.created_at, r.rating
     FROM users u LEFT JOIN ratings r ON r.user_id = u.id AND r.scope = 'overall'
    WHERE u.id = $1`;
 
@@ -61,6 +65,7 @@ const SETTABLE = [
   'family_mode',
   'discoverable',
   'push_off',
+  'email_reminders',
 ] as const;
 
 /** The player's own profile and settings, as GET /v1/me returns them. */
@@ -194,6 +199,7 @@ export function profileRoutes(app: FastifyInstance, deps: AppDeps): void {
         'data_saver',
         'family_mode',
         'discoverable',
+        'email_reminders',
       ] as const) {
         if (body[key] !== undefined) changes[key] = body[key];
       }
@@ -337,6 +343,8 @@ function toMe(row: MeRow, staff: boolean, notices: PlayerNotice[]): Me {
     family_mode: row.family_mode,
     discoverable: row.discoverable,
     push_off: row.push_off,
+    email: row.email ? maskAddress(row.email) : null,
+    email_reminders: row.email_reminders,
     age_band: row.age_band,
     guardian: row.status !== 'restricted' ? 'not_needed' : row.guardian_consent_at ? 'given' : 'needed',
     level: progress.level,

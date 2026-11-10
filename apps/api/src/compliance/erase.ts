@@ -56,7 +56,8 @@ export async function eraseAccount(
     const ids = [userId, ...guests.rows.map((g) => g.guest_id)];
     await client.query(
       `UPDATE users SET status = 'deleted', username = NULL, display_name = NULL, avatar_id = NULL, home_state = NULL,
-              discoverable = false, banned_until = NULL, deleted_at = $2, updated_at = $2
+              discoverable = false, banned_until = NULL, email = NULL, email_reminders = false,
+              welcome_due_at = NULL, deleted_at = $2, updated_at = $2
         WHERE id = $1`,
       [userId, at],
     );
@@ -92,7 +93,7 @@ export async function exportAccount(
     (await pool.query(sql, params)).rows as T[];
   const [profile] = await q<Record<string, unknown>>(
     `SELECT id, username, status, age_band, home_state, language, family_mode, discoverable, data_saver,
-            level, xp, signup_platform, created_at
+            email, email_reminders, level, xp, signup_platform, created_at
        FROM users WHERE id = $1`,
   );
   const [

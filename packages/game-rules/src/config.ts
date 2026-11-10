@@ -32,6 +32,7 @@ export const DEFAULT_CONFIG = {
   'practice.xp_daily_cap': 300,
   'onephone.xp_per_game': 30,
   'onephone.xp_games_per_day': 3,
+  'email.reminders_per_day': 60,
 } as const;
 
 export type ConfigKey = keyof typeof DEFAULT_CONFIG;
@@ -92,6 +93,13 @@ export const TUNABLE: readonly Tunable[] = [
     label: 'One phone games that pay XP, per player per day',
     min: 0,
     max: 20,
+  },
+  {
+    key: 'email.reminders_per_day',
+    label:
+      "Welcome and reminder emails a day, for all players (Resend's free plan sends 100 a day, sign-in codes included)",
+    min: 0,
+    max: 50000,
   },
 ];
 

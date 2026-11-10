@@ -12,7 +12,7 @@ export interface LegalPage {
 
 export const PRIVACY: LegalPage = {
   title: 'Privacy Policy',
-  updated: '7 November 2026',
+  updated: '10 November 2026',
   intro:
     'This is what Shey You Sabi? keeps about you, why, who helps us run the game, and what you can do about it. For anything about your data, write to help@sheyyousabi.app.',
   sections: [
@@ -21,6 +21,7 @@ export const PRIVACY: LegalPage = {
       points: [
         'How you sign in: your phone number, your email address, or your Google account’s ID and email, whichever you use. Guests have only an ID for their device.',
         'Your profile: your username, your avatar, your age range (never your date of birth) and, if you choose, your home state.',
+        'Your email address, if you sign in with Google or an email code: we keep it to send you a welcome and, when you’ve been away a few days, a reminder, at most one a week. Players under 18 get none.',
         'Your games: answers, scores, times and ratings, so the game works and stays fair.',
         'Your device: its model, the app’s version and, if you allow notifications, a token to send them.',
         'Usage stats, only if you allow them: which screens get used and for how long, under an ID that isn’t your name. Without your OK we keep only what running the game needs, such as when you play.',
@@ -41,7 +42,7 @@ export const PRIVACY: LegalPage = {
     {
       heading: 'Who helps us',
       points: [
-        'Companies that run parts of the game for us: Heroku (our servers), Google (sign-in, ads and Play payments), RevenueCat (purchase records), Paystack (website payments), Sentry (crash reports) and the service that sends email codes. Some of them are outside Nigeria; we use agreements that protect your data when it leaves.',
+        'Companies that run parts of the game for us: Heroku (our servers), Google (sign-in, ads and Play payments), RevenueCat (purchase records), Paystack (website payments), Sentry (crash reports) and Resend (email codes, and welcome and reminder emails). Some of them are outside Nigeria; we use agreements that protect your data when it leaves.',
         'We never sell your data.',
       ],
     },
@@ -68,6 +69,7 @@ export const PRIVACY: LegalPage = {
       heading: 'Your choices',
       points: [
         'See or correct your profile in the app at any time.',
+        'Stop welcome and reminder emails in Settings, “Reminder emails”, or with the link at the bottom of any of them. Sign-in codes still come when you ask for one.',
         'Delete your account in Settings, “Delete my account”, or at /delete-account on the web. It is done at once.',
         'For a copy of your data, or to object to how we use it, write to help@sheyyousabi.app. We answer within 30 days.',
         'You can also complain to the Nigeria Data Protection Commission.',
