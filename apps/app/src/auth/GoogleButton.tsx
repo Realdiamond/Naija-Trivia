@@ -27,6 +27,11 @@ interface GoogleId {
 
 export const googleAvailable = GOOGLE_WEB_CLIENT_ID !== '';
 
+/** The phone app only: the web can't ask Google without showing something. */
+export async function silentGoogleIdToken(): Promise<string | null> {
+  return null;
+}
+
 /** The phone's account picker; the web signs in through the button below instead. */
 export async function googleIdToken(): Promise<string | null> {
   throw new Error('Google sign-in by picker is for the phone app');

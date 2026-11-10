@@ -18,11 +18,14 @@ import {
   OtpVerifyRequest,
   PublicUser,
   RefreshRequest,
+  SaveEmailCodeRequest,
+  SaveGoogleEmailRequest,
   VatarAuthRequest,
   WebHandoffRedeemRequest,
   type AuthMethodsResponse,
   type OtpSendResponse,
   type Platform,
+  type SaveEmailResponse,
   type SignInResponse,
   type WebHandoffResponse,
 } from '@sheyyousabi/shared-types';
@@ -35,11 +38,12 @@ import { eventContextFor } from '../events';
 import { newId } from '../ids';
 import { bannedError, liftEndedBan } from '../moderation/bans';
 import { noteConnection } from '../geo/connections';
+import { maskAddress } from '../reminders/emails';
 import { rememberEmail } from '../reminders/job';
 import { freeUsername } from '../vatar/names';
 import { vatarSubject } from '../vatar/purchases';
 import { signInWithIdentity, type IdentityProvider, type SignInInput } from './accounts';
-import { sessionFromHeader } from './context';
+import { requireAuth, sessionFromHeader } from './context';
 import { emailChannel, OtpService, phoneChannel, RESEND_AFTER_SECONDS } from './otp';
 import type { IdTokenVerifier, VerifiedIdToken } from './providers';
 import {
@@ -565,6 +569,79 @@ export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
       await linkStaffPlayer(deps.pool, identity.email.toLowerCase(), signedIn.userId);
     }
     return signedIn.reply;
+  });
+
+  /**
+   * The address of the Google account this player already signs in with, for reminder emails
+   * (the owner's ask of 10 Nov 2026): the Android app confirms it in the background, the website
+   * with Google's button. Saved only if that Google account is this player's own sign-in, and its
+   * address is verified; otherwise nothing changes. No new session: the player stays signed in.
+   */
+  app.post(
+    '/v1/me/email/google',
+    { config: { rateLimit: { max: 30, timeWindow: '1 hour' } } },
+    async (request): Promise<SaveEmailResponse> => {
+      const auth = requireAuth(request);
+      const body = parse(SaveGoogleEmailRequest, request.body);
+      const identity = await checkIdToken(deps.auth.google, 'Google', body.id_token);
+      const owner = (
+        await pool.query<{ user_id: string }>(
+          "SELECT user_id FROM auth_identities WHERE provider = 'google' AND subject = $1",
+          [identity.subject],
+        )
+      ).rows[0]?.user_id;
+      if (owner !== auth.userId || !identity.email || !identity.emailVerified) return { email: null };
+      await rememberEmail(pool, auth.userId, identity.email, false, clock.now());
+      return { email: maskAddress(identity.email.toLowerCase()) };
+    },
+  );
+
+  /**
+   * "Add my email" on Home (the owner's OK'd mock-up of 10 Nov 2026): an account proves an address
+   * with an email code (sent by /v1/auth/email/send) and it is saved for reminder emails and
+   * added as a way to sign in. An address that already signs in to another account is refused,
+   * so nobody is moved between accounts. No new session.
+   */
+  app.post('/v1/me/email/code', async (request): Promise<SaveEmailResponse> => {
+    const auth = requireAuth(request);
+    const body = parse(SaveEmailCodeRequest, request.body);
+    const account = (
+      await pool.query<{ status: string }>('SELECT status FROM users WHERE id = $1', [auth.userId])
+    ).rows[0];
+    if (account?.status !== 'active' && account?.status !== 'restricted') {
+      throw new ApiError(
+        403,
+        ErrorCode.accountRequired,
+        'Sign up to add an email',
+        'Guests play without one.',
+      );
+    }
+    const checked = await emailCodes().verify(body.request_id, body.code);
+    if (!checked.ok) throw checked.error;
+    const address = checked.code.to.trim().toLowerCase();
+    const owner = (
+      await pool.query<{ user_id: string }>(
+        "SELECT user_id FROM auth_identities WHERE provider = 'email' AND subject = $1",
+        [address],
+      )
+    ).rows[0]?.user_id;
+    if (owner && owner !== auth.userId) {
+      throw conflict(
+        ErrorCode.conflict,
+        'That email is on another account',
+        'Use another email, or sign in with that one instead.',
+      );
+    }
+    const now = clock.now();
+    if (!owner) {
+      await pool.query(
+        `INSERT INTO auth_identities (id, user_id, provider, subject, verified_at, created_at)
+         VALUES ($1, $2, 'email', $3, $4, $4) ON CONFLICT (provider, subject) DO NOTHING`,
+        [newId('ai', now), auth.userId, address, new Date(now)],
+      );
+    }
+    await rememberEmail(pool, auth.userId, address, false, now);
+    return { email: maskAddress(address) };
   });
 
   app.post('/v1/auth/apple', async (request, reply) => {

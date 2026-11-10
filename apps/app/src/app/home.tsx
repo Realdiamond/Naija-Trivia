@@ -12,6 +12,7 @@ import { updateUser, useSession } from '../auth/session';
 import { useDailyToday } from '../features/daily/api';
 import { DailyBanner } from '../features/daily/DailyBanner';
 import { RequestsCard } from '../features/friends/RequestsCard';
+import { EmailCard } from '../features/reminders/EmailCard';
 import { InstallCard } from '../features/install/InstallCard';
 import { PlayCard } from '../features/install/PlayCard';
 import { HomeBanners } from '../features/liveops/HomeBanners';
@@ -199,6 +200,7 @@ export default function Home() {
       ) : !settled ? (
         <Skeleton style={styles.bannerSkeleton} label={t('common.loading')} />
       ) : null}
+      <EmailCard />
       <RequestsCard />
       <HomeBanners />
       <InstallCard />

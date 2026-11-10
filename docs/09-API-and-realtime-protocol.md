@@ -237,6 +237,18 @@ included). Each carries a stop link and `List-Unsubscribe` (one-click, RFC 8058)
 - `POST /v1/emails/unsubscribe?u=…&t=…` (form body `List-Unsubscribe=One-Click`): a mail app's
   own Unsubscribe button.
 
+- `GET /v1/me` → `has_google`. `POST /v1/me/email/google {id_token}` → `{email}`: the address of
+  a Google token is saved only when that Google account is this player's own sign-in and the
+  address is verified (else `{email: null}`, nothing changes; no new session). The Android app
+  sends one in the background (`signInSilently`, once a day) for Google players with no address;
+  the website's Home card has Google's button for them.
+- `POST /v1/me/email/code {request_id, code}` → `{email}`: "Add my email" on Home for players who
+  signed up with a phone number. The code comes from `POST /v1/auth/email/send`; the address is
+  saved and becomes an `email` sign-in for the account. One that signs in to another account is
+  refused (409), so nobody is moved between accounts; guests get 403.
+- The Home card shows to adults with an account and no address (not inside Lagos Life, not to
+  Android Google players); "Not now" hides it for 5 days.
+
 Deleting an account clears the address; the data download includes it.
 
 ### 2.10a The question robot (7 Nov 2026)

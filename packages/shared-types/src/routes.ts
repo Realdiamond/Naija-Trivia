@@ -32,6 +32,10 @@ export const routes = {
   /** The link in a welcome or reminder email: stop them, or turn them back on (no sign-in). */
   emailsStop: () => `${API_PREFIX}/emails/stop`,
   emailsStart: () => `${API_PREFIX}/emails/start`,
+  /** Save the address of this account's own Google sign-in (POST {id_token}). */
+  meEmailGoogle: () => `${API_PREFIX}/me/email/google`,
+  /** Save an address the player proved with an email code (POST {request_id, code}). */
+  meEmailCode: () => `${API_PREFIX}/me/email/code`,
   /** A parent's or guardian's consent for a 13–17 account (step 2.8d). */
   meGuardianSend: () => `${API_PREFIX}/me/guardian/send`,
   meGuardianVerify: () => `${API_PREFIX}/me/guardian/verify`,
