@@ -10,11 +10,17 @@ import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads'
 import { bannerAllowed } from '../features/dataSaver/rules';
 import { useDataSaver } from '../features/dataSaver/store';
 import { useFlag } from '../features/liveops/config';
+import { useT } from '../i18n';
+import { Text } from '../ui/Text';
+import { colors } from '../ui/theme';
 import { startAds } from '.';
+import { adUnit, useAdsTestMode } from './testMode';
 
-const BANNER_UNIT = process.env.EXPO_PUBLIC_ADMOB_BANNER_UNIT || TestIds.ADAPTIVE_BANNER;
+const BANNER_UNIT = process.env.EXPO_PUBLIC_ADMOB_BANNER_UNIT;
 
 export function ResultsBanner() {
+  const t = useT();
+  const testAds = useAdsTestMode((s) => s.on);
   const flagOn = useFlag('ads.enabled');
   const dataOk = useDataSaver(bannerAllowed);
   const allowed = flagOn && dataOk;
@@ -33,8 +39,14 @@ export function ResultsBanner() {
   if (!allowed || !ready || failed) return null;
   return (
     <View style={styles.slot} testID="results-banner">
+      {/* Labelled, and kept well clear of buttons so it isn't tapped by mistake (AdMob banner
+          guidance, checked 11 Nov 2026). */}
+      <Text variant="caption" color={colors.muted} style={styles.label}>
+        {t('ads.label')}
+      </Text>
       <BannerAd
-        unitId={BANNER_UNIT}
+        key={testAds ? 'test' : 'live'}
+        unitId={adUnit(BANNER_UNIT, TestIds.ADAPTIVE_BANNER)}
         size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
         requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdFailedToLoad={() => setFailed(true)}
@@ -43,4 +55,7 @@ export function ResultsBanner() {
   );
 }
 
-const styles = StyleSheet.create({ slot: { alignItems: 'center', marginVertical: 12 } });
+const styles = StyleSheet.create({
+  slot: { alignItems: 'center', marginTop: 32, marginBottom: 32 },
+  label: { marginBottom: 4, fontSize: 11, letterSpacing: 0.5 },
+});

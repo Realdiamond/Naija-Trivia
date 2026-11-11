@@ -57,7 +57,7 @@ export function WatchAdCard({ placement }: { placement: 'coins' | 'shop' }) {
     >
       <Icon name="play" size={28} color={colors.primaryInk} />
       <View style={styles.grow}>
-        <Text variant="heading">{t('coins.watchAd')}</Text>
+        <Text variant="heading">{t('coins.watchAd', { coins: rewarded.data.coins })}</Text>
         <Text variant="caption" color={colors.inkSoft} accessibilityLiveRegion="polite">
           {note ??
             (left === 0 ? t('coins.adsDone') : `${t('coins.adWhen')} · ${t('coins.adsLeft', { n: left })}`)}

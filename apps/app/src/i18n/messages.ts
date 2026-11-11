@@ -104,7 +104,8 @@ export const en = {
   'coins.how':
     'Win a duel for 30 (10 if you lose), play the Daily for 20 and more with a streak, and get 100 for every level.',
   'coins.soon': 'Spend them on lifelines in duels.',
-  'coins.watchAd': 'Watch a short ad',
+  'coins.watchAd': 'Watch a short ad, get {coins} coins',
+  'ads.label': 'Advertisement',
   'coins.adWhen': 'Only when you choose, never during a question',
   'coins.buy': 'Buy coins',
   'coins.adsLeft': '{n} more videos pay today',
@@ -1142,7 +1143,8 @@ export const pcm: Record<MessageKey, string> = {
   'coins.how':
     'Win duel make you get 30 (10 if you lose), play the Daily for 20 and more if your streak dey, and 100 for every level.',
   'coins.soon': 'Use dem buy lifelines for duel.',
-  'coins.watchAd': 'Watch short ad',
+  'coins.watchAd': 'Watch short ad, collect {coins} coins',
+  'ads.label': 'Advert',
   'coins.adWhen': 'Only when you want, never during question',
   'coins.buy': 'Buy coins',
   'coins.adsLeft': '{n} more videos go pay today',
