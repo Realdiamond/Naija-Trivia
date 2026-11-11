@@ -118,6 +118,29 @@ Reporting for brands: players reached, questions answered, average time in pack,
 3. Rewarded lifeline: 1 ad vs 60 coins.
 4. Interstitial every 3 vs 4 matches (watch D7 retention as the guardrail).
 
+## 6b. AdMob policy check (11 Nov 2026)
+
+After AdMob turned down the account application (no reason given), the game was checked against
+the AdMob program policies, behavioural policies, rewarded ad policy and the banner and
+interstitial guidance:
+
+- **Own ads:** publishers may not view or click their own live ads. Staff phones (and development
+  builds) now get Google's test units (`ads/testMode.ts`), labelled "Test Ad".
+- **Banner placement:** "banner ads should not be placed immediately next to interactive
+  elements". The results banner sat 12 px under a duel's Home link and right above One phone's
+  Play again buttons; it now has 32 px clear above and below and an "Advertisement" label.
+- **Rewarded disclosure:** the reward must be stated before the ad. The card said "+15"; it now
+  says "Watch a short ad, get 15 coins". Coins stay in the game, can't be transferred or cashed out.
+- **Interstitials:** only at a natural break (leaving a result), at most one per two games, never
+  on app open or during a question: as the guidance asks.
+- **Privacy:** the policy now names Google AdMob and the advertising ID, and says (as the code
+  does) that ads are never personalised; 13–17 players are tagged under age; ads are rated PG.
+- **app-ads.txt** at sheyyousabi.app lists `pub-5569224178401864`, the account's publisher id.
+
+Outside the code, for the owner before asking for a review again: account details matching the
+owner's ID, one AdMob/AdSense account only, the Play listing's developer website set to
+sheyyousabi.app (for app-ads.txt), and Play's Data safety form declaring the advertising ID.
+
 ## 7. What we will NOT do
 - Entry fees, cash tournaments, wallets, withdrawals (legal and Play policy risk, see doc 10).
 - Selling or sharing player data. Sponsors only ever see aggregate brand reports.

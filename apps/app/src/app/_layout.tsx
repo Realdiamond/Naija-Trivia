@@ -28,6 +28,7 @@ import { ConsentBanner, hidesConsent } from '../features/consent/ConsentBanner';
 import { embedded } from '../features/vatar/embed';
 import { LagosLifeBridge } from '../features/vatar/LagosLifeBridge';
 import { EmailKeeper } from '../features/reminders/EmailKeeper';
+import { AdsTestMode } from '../ads/AdsTestMode';
 import { loadConsent } from '../features/consent/store';
 import { startDataSaver } from '../features/dataSaver/store';
 import { LevelUpCelebration } from '../features/levelUp/LevelUpCelebration';
@@ -166,6 +167,7 @@ function RootLayout() {
           <TurnBanner />
           <LagosLifeBridge />
           <EmailKeeper />
+          <AdsTestMode />
           <FriendBanner />
         </View>
       </QueryClientProvider>

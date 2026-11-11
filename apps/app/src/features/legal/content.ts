@@ -12,7 +12,7 @@ export interface LegalPage {
 
 export const PRIVACY: LegalPage = {
   title: 'Privacy Policy',
-  updated: '10 November 2026',
+  updated: '11 November 2026',
   intro:
     'This is what Shey You Sabi? keeps about you, why, who helps us run the game, and what you can do about it. For anything about your data, write to help@sheyyousabi.app.',
   sections: [
@@ -24,6 +24,7 @@ export const PRIVACY: LegalPage = {
         'Your email address, if you sign in with Google or an email code: we keep it to send you a welcome and, when you’ve been away a few days, a reminder, at most one a week. Players under 18 get none.',
         'Your games: answers, scores, times and ratings, so the game works and stays fair.',
         'Your device: its model, the app’s version and, if you allow notifications, a token to send them.',
+        'Ads in the Android app come from Google AdMob. They are never personalised. Google may still use your phone’s advertising ID to count and limit how often an ad shows, measure it and stop fraud; you can reset or delete that ID in your phone’s settings. The website shows no ads.',
         'Usage stats, only if you allow them: which screens get used and for how long, under an ID that isn’t your name. Without your OK we keep only what running the game needs, such as when you play.',
         'Purchases: Google Play takes the payment in the Android app, and Paystack on the website (card, bank transfer or USSD). We get a record of what you bought, and on the website the email Paystack sends your receipt to, never your card or bank details. If you stop before paying and tell us why, we keep that too.',
         'Reports and blocks: if you report a player, the reason, any note and where you reported them from; if you block someone, who. Our moderators see who sent a report; the player you report never does.',
@@ -42,7 +43,7 @@ export const PRIVACY: LegalPage = {
     {
       heading: 'Who helps us',
       points: [
-        'Companies that run parts of the game for us: Heroku (our servers), Google (sign-in, ads and Play payments), RevenueCat (purchase records), Paystack (website payments), Sentry (crash reports) and Resend (email codes, and welcome and reminder emails). Some of them are outside Nigeria; we use agreements that protect your data when it leaves.',
+        'Companies that run parts of the game for us: Heroku (our servers), Google (sign-in, Play payments, and ads through Google AdMob), RevenueCat (purchase records), Paystack (website payments), Sentry (crash reports) and Resend (email codes, and welcome and reminder emails). Some of them are outside Nigeria; we use agreements that protect your data when it leaves.',
         'We never sell your data.',
       ],
     },
@@ -50,7 +51,7 @@ export const PRIVACY: LegalPage = {
       heading: 'Ads and young players',
       points: [
         'Shey You Sabi? is for ages 13 and up. Players aged 13 to 17 need a parent or guardian to agree.',
-        'Ads are only personalised if you agree. Players under 18 see ads that are not personalised.',
+        'Ads are never personalised, for anyone, and are limited to ones suitable for a general audience. Players under 18 are also marked as under age to Google, which adds its own protections.',
       ],
     },
     {

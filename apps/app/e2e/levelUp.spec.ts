@@ -13,7 +13,8 @@ async function playPractice(page: Page) {
     await expect(page.getByTestId('reveal')).toBeVisible();
     await page.getByTestId('next').click();
   }
-  await expect(page.getByTestId('practice-xp')).toHaveText(/^\+\d+ XP$/);
+  // A third game can reach the daily practice cap (practice.xp_daily_cap), which the line says.
+  await expect(page.getByTestId('practice-xp')).toHaveText(/^\+\d+ XP(: that's today's practice XP done)?$/);
 }
 
 test('a new level is celebrated over the result, once', async ({ page }) => {

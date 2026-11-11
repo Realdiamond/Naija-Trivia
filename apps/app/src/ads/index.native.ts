@@ -2,8 +2,8 @@
  * Ads on phones (doc 11 §2, build plan step 2.4c), through Google AdMob. Requests are always
  * for non-personalised ads (the consent banner promises no ad tracking) rated PG; gambling ads
  * are blocked in the AdMob console too (doc 11 §7), and a 13–17 player's are tagged as for
- * someone under the age of consent (doc 10 §3.3). Without our own ad unit ids in the build,
- * Google's test units show.
+ * someone under the age of consent (doc 10 §3.3). Without our own ad unit ids in the build, and
+ * always on staff phones (ads/testMode.ts), Google's test units show.
  */
 import mobileAds, {
   AdEventType,
@@ -14,11 +14,12 @@ import mobileAds, {
   TestIds,
 } from 'react-native-google-mobile-ads';
 import { useSession } from '../auth/session';
+import { adUnit } from './testMode';
 
 export type RewardedOutcome = 'earned' | 'closed' | 'failed' | 'unavailable';
 
-const REWARDED_UNIT = process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT || TestIds.REWARDED;
-const INTERSTITIAL_UNIT = process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT || TestIds.INTERSTITIAL;
+const REWARDED_UNIT = process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT;
+const INTERSTITIAL_UNIT = process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT;
 const REQUEST = { requestNonPersonalizedAdsOnly: true };
 
 export const adsAvailable = true;
@@ -44,7 +45,7 @@ export async function showRewarded(userId: string): Promise<RewardedOutcome> {
     return 'failed';
   }
   // Our server pays when AdMob calls it back with this user id (TRD FR-ECO-2).
-  const ad = RewardedAd.createForAdRequest(REWARDED_UNIT, {
+  const ad = RewardedAd.createForAdRequest(adUnit(REWARDED_UNIT, TestIds.REWARDED), {
     ...REQUEST,
     serverSideVerificationOptions: { userId, customData: 'coins' },
   });
@@ -73,7 +74,7 @@ export function prepareInterstitial(): void {
   if (interstitial) return;
   void startAds()
     .then(() => {
-      const ad = InterstitialAd.createForAdRequest(INTERSTITIAL_UNIT, REQUEST);
+      const ad = InterstitialAd.createForAdRequest(adUnit(INTERSTITIAL_UNIT, TestIds.INTERSTITIAL), REQUEST);
       interstitial = ad;
       ad.addAdEventListener(AdEventType.LOADED, () => {
         interstitialReady = true;

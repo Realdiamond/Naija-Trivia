@@ -371,6 +371,13 @@ A player who drops and comes back within a question gets it again, timed from wh
 
 `league_recap` and `party_invite` come with leagues and party rooms. A player's waiting push about a duel is dropped once they act in it.
 
+**One place per player (11 Nov 2026).** A push goes to the Android app when the player opened it
+in the last 30 days (it registers its token again on each start), else to their browsers, else
+to whatever app they once had: never the app and the browser both. Chrome on Android flagged a
+reminder that arrived twice as "Possible spam", so browsers also get plainer words
+(`webCopy` in push/messages.ts): what it is about and where to go, no emoji and no "or else"
+("Your duel with Tolu · Your round closes in 6 hours. Open Shey You Sabi? to play it.").
+
 **Browsers (Web Push, step 2.5c).** The worker POSTs to the subscription's endpoint: the JSON `{title, body, url, type, tag}` encrypted for that browser (`Content-Encoding: aes128gcm`, RFC 8291), `Authorization: vapid t=<ES256 JWT for the push service's origin>, k=<public key>` (RFC 8292), `TTL` (the push's lifetime), `Urgency` (`high` for turns) and `Topic` (from the collapse key, so a newer push about the same duel replaces a waiting one). `404`/`410` ends the subscription; `429` and `5xx` are tried again. The service worker (`/sw.js`) shows it with `tag` and opens `url`, in an open game window when there is one.
 
 ## 5. Deep links
