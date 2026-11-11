@@ -10,6 +10,7 @@ import type { WebPushKeyResponse } from '@sheyyousabi/shared-types';
 import { ServerEvents } from '../src/events';
 import type { JobDeps } from '../src/jobs/deps';
 import { sendDuePushes } from '../src/push/dispatch';
+import { renderPush, webCopy, type PushParams } from '../src/push/messages';
 import { queuePush } from '../src/push/queue';
 import { INVALID_TOKEN, PushRejected, PushRouter, type OutgoingPush } from '../src/push/transport';
 import {
@@ -270,5 +271,99 @@ describe('browsers subscribing', () => {
         push: expect.objectContaining({ type: 'your_turn', url: '/duel/d_web' }),
       },
     ]);
+  });
+
+  // The owner's ask of 11 Nov 2026: Chrome flagged a reminder that came to the app and the browser.
+  it('goes to the app only when the player has both, and to the browser in plain words', async () => {
+    const guest = await signInGuest(t.app);
+    const tab = browser();
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${guest.user.id}-both`;
+    await subscribe(guest.access, { endpoint, keys: tab.keys });
+    const phone = await t.app.inject({
+      method: 'POST',
+      url: '/v1/me/devices',
+      headers: bearer(guest.access),
+      payload: {
+        platform: 'android',
+        push_token: `fcm-${guest.user.id}-${'x'.repeat(40)}`,
+        app_version: '0.2.0',
+      },
+    });
+    expect(phone.statusCode).toBe(204);
+    const expiring = async (key: string) =>
+      queuePush(t.pool, {
+        userId: guest.user.id,
+        params: { type: 'duel_expiring', duel_id: key, opponent: 'Sabi Bot', hours: 6, cancelled: false },
+        collapseKey: `duel:${key}`,
+        expiresAt: t.clock.now() + 3_600_000,
+        now: t.clock.now(),
+      });
+
+    await expiring('d_both');
+    let web = new TestTransport();
+    let android = new TestTransport();
+    await sendDuePushes(deps, new PushRouter({ web, android }, new TestTransport()));
+    expect(web.sent).toEqual([]);
+    expect(android.sent).toEqual([
+      expect.objectContaining({ push: expect.objectContaining({ title: '6 hours left vs Sabi Bot' }) }),
+    ]);
+
+    // An app not opened for over a month: the browser gets it, without the "or Sabi Bot wins".
+    await t.pool.query("UPDATE devices SET last_seen_at = $2 WHERE user_id = $1 AND platform = 'android'", [
+      guest.user.id,
+      new Date(t.clock.now() - 40 * 24 * 3_600_000),
+    ]);
+    await expiring('d_web_only');
+    web = new TestTransport();
+    android = new TestTransport();
+    await sendDuePushes(deps, new PushRouter({ web, android }, new TestTransport()));
+    expect(android.sent).toEqual([]);
+    expect(web.sent).toEqual([
+      expect.objectContaining({
+        push: expect.objectContaining({
+          title: 'Your duel with Sabi Bot',
+          body: 'Your round closes in 6 hours. Open Shey You Sabi? to play it.',
+        }),
+      }),
+    ]);
+  });
+});
+
+describe('what the browser shows', () => {
+  const kinds: PushParams[] = [
+    { type: 'your_turn', duel_id: 'd1', kind: 'challenge', opponent: 'tolu' },
+    { type: 'your_turn', duel_id: 'd1', kind: 'turn', opponent: 'tolu', round: 2 },
+    { type: 'your_turn', duel_id: 'd1', kind: 'tiebreak', opponent: 'tolu' },
+    { type: 'duel_expiring', duel_id: 'd1', opponent: 'tolu', hours: 1, cancelled: true },
+    {
+      type: 'duel_result',
+      duel_id: 'd1',
+      opponent: 'tolu',
+      result: 'win',
+      forfeit: false,
+      you: 900,
+      them: 700,
+    },
+    { type: 'friend_joined', kind: 'request', user_id: 'u1', name: 'tolu' },
+    { type: 'daily_live', daily_id: 148, streak: 5 },
+    { type: 'streak_warning', daily_id: 148, streak: 5 },
+    { type: 'comeback', daily_id: 148 },
+  ];
+
+  it('has no emoji and no "or else", in English and Pidgin, and differs from the app only in words', () => {
+    for (const language of ['en', 'pcm']) {
+      for (const params of kinds) {
+        const shown = webCopy(params, language);
+        expect(shown.title, JSON.stringify(params)).not.toMatch(/\p{Extended_Pictographic}/u);
+        expect(shown.body, JSON.stringify(params)).not.toMatch(/\p{Extended_Pictographic}/u);
+        expect(`${shown.title} ${shown.body}`).not.toMatch(/ or .* wins|before time/i);
+        expect(shown.title.length).toBeGreaterThan(0);
+        expect(renderPush(params, language).url).toBeTruthy();
+      }
+    }
+    expect(webCopy({ type: 'comeback', daily_id: 148 }, 'en')).toEqual({
+      title: "Today's Daily is ready",
+      body: "Open Shey You Sabi? to play today's 7 questions. About 2 minutes.",
+    });
   });
 });

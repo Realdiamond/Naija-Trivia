@@ -280,3 +280,77 @@ function duelPush(type: PushType, duelId: string, [title, body]: [string, string
     data: { duel_id: duelId },
   };
 }
+
+/** Emoji and the joiners that go with them. */
+const EMOJI = /\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]|\uFE0F|\u200D/gu;
+const plain = (text: string) =>
+  text
+    .replace(EMOJI, '')
+    .replace(/\s+([!?.,])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+/**
+ * What a website notification says (the owner's ask of 11 Nov 2026): Chrome on Android reads each
+ * one and flags wording that looks urgent or like clickbait as "Possible spam", so the browser
+ * gets a plain version: what it is about and where to go, no emoji, no "or else". The app keeps
+ * the words above.
+ */
+export function webCopy(p: PushParams, language: string): { title: string; body: string } {
+  const pcm = language === 'pcm';
+  switch (p.type) {
+    case 'duel_expiring': {
+      const name = p.opponent ?? (pcm ? 'your person' : 'your opponent');
+      const hours = `${p.hours} ${p.hours === 1 ? 'hour' : 'hours'}`;
+      return pcm
+        ? {
+            title: `Your duel with ${name}`,
+            body: `Your round go close in ${hours}. Open Shey You Sabi? play am.`,
+          }
+        : {
+            title: `Your duel with ${name}`,
+            body: `Your round closes in ${hours}. Open Shey You Sabi? to play it.`,
+          };
+    }
+    case 'comeback':
+      return pcm
+        ? {
+            title: 'Today Daily don ready',
+            body: 'Open Shey You Sabi? play today 7 questions. E go take like 2 minutes.',
+          }
+        : {
+            title: "Today's Daily is ready",
+            body: "Open Shey You Sabi? to play today's 7 questions. About 2 minutes.",
+          };
+    case 'streak_warning':
+      return pcm
+        ? {
+            title: `Keep your ${p.streak}-day Daily streak`,
+            body: 'Play today Daily before midnight make e no cut.',
+          }
+        : {
+            title: `Keep your ${p.streak}-day Daily streak`,
+            body: "Play today's Daily before midnight to keep it.",
+          };
+    case 'daily_live':
+      return pcm
+        ? {
+            title: `Daily #${p.daily_id} don ready`,
+            body:
+              p.streak > 0
+                ? `Play today 7 questions make your ${p.streak}-day streak no cut.`
+                : 'Open Shey You Sabi? play today 7 questions.',
+          }
+        : {
+            title: `Daily #${p.daily_id} is ready`,
+            body:
+              p.streak > 0
+                ? `Play today's 7 questions to keep your ${p.streak}-day streak.`
+                : "Open Shey You Sabi? to play today's 7 questions.",
+          };
+    default: {
+      const shown = renderPush(p, language);
+      return { title: plain(shown.title), body: plain(shown.body) };
+    }
+  }
+}
