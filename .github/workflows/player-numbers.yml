@@ -1,0 +1,45 @@
+name: Player numbers
+
+# Prints the game's headline numbers (players, active players, matches, questions) for a pitch deck
+# or a funding application (apps/api/src/scripts/player-numbers.ts). Totals only, read-only: no
+# names, emails or ids are printed and nothing is changed. Needs the HEROKU_API_KEY secret.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: The Heroku game app's name
+        default: sheyyousabi-staging
+        required: true
+  # Once, for the AWS credits application of 12 Nov 2026, from the branch that adds it.
+  push:
+    branches: [ccr-87251629-dcmltj]
+    paths:
+      - .github/workflows/player-numbers.yml
+      - apps/api/src/scripts/player-numbers.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: player-numbers
+  cancel-in-progress: false
+
+jobs:
+  numbers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@sheyyousabi/api..."
+      - name: Count
+        working-directory: apps/api
+        run: pnpm exec tsx src/scripts/player-numbers.ts
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP: ${{ inputs.app || 'sheyyousabi-staging' }}
+          PGSSLMODE: no-verify
