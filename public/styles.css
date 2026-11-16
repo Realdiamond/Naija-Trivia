@@ -146,10 +146,11 @@ small { font-size: .75em; font-weight: 500; color: var(--umber); }
 
 /* phones and small tablets: the vase comes first, full width, fading into the text below */
 @media (max-width: 860px) {
-  .hero-media { position: relative; width: 100%; height: min(100vw, 62vh);
-    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
-  .hero-media img { object-position: 50% 45%; }
-  .hero-inner { min-height: 0; margin-top: -48px; padding-top: 0; }
+  /* photo first, then the text 16px below it — no overlap with the vase */
+  .hero-media { position: relative; width: 100%; height: min(86vw, 480px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent); mask-image: linear-gradient(to bottom, #000 90%, transparent); }
+  .hero-media img { object-position: 50% 78%; }
+  .hero-inner { min-height: 0; margin-top: 0; padding-top: 16px; }
   .hero-copy h1 { max-width: 13ch; }
   .hero-stamp { width: 92px; height: 92px; top: 16px; right: 16px; }
   .hero-stamp svg { width: 92px; height: 92px; }
