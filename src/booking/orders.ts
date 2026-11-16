@@ -330,3 +330,46 @@ export async function expireHolds(env: Env) {
   const n = res[0].meta.changes ?? 0;
   if (n) console.log(JSON.stringify({ event: 'holds_expired', bookings: n }));
 }
+
+// ------------------------------------------------------------------ open studio packages: remaining sessions
+export type PackageState = {
+  id: number; packageName: string; sessionsTotal: number; used: number; firstDate: string | null; deadline: string | null;
+  serviceId: number; status: string; sessions: { date: string; start_time: string; end_time: string }[];
+};
+
+export async function packageState(env: Env, orderId: number): Promise<PackageState | null> {
+  const cp = await env.DB.prepare(
+    `SELECT cp.id, p.name, cp.sessions_total, cp.first_session_date, cp.expires_at, cp.status, p.session_service_id
+       FROM customer_packages cp JOIN packages p ON p.id = cp.package_id WHERE cp.order_id = ?`,
+  ).bind(orderId).first<{ id: number; name: string; sessions_total: number; first_session_date: string | null; expires_at: string | null; status: string; session_service_id: number }>();
+  if (!cp) return null;
+  const { results } = await env.DB.prepare("SELECT date, start_time, end_time FROM bookings WHERE customer_package_id = ? AND status IN ('confirmed','attended') ORDER BY date, start_time").bind(cp.id).all<{ date: string; start_time: string; end_time: string }>();
+  return { id: cp.id, packageName: cp.name, sessionsTotal: cp.sessions_total, used: results.length, firstDate: cp.first_session_date, deadline: cp.expires_at, serviceId: cp.session_service_id, status: cp.status, sessions: results };
+}
+
+/** Books one more session of a package. Enforces: sessions left, the 7/9-day window (or expiry), 48h notice, slot capacity. */
+export async function bookPackageSession(env: Env, o: OrderRow, date: string, time: string): Promise<void> {
+  const st = await packageState(env, o.id);
+  if (!st || st.status !== 'active') throw new CheckoutError('package', 'This package has no sessions left.', 409);
+  if (st.used >= st.sessionsTotal) throw new CheckoutError('package', 'All sessions in this package are booked.', 409);
+  if (st.deadline && date > st.deadline) throw new CheckoutError('package', `Sessions must be used by ${when(st.deadline)}.`);
+  if (st.sessions.some((s) => s.date === date && s.start_time === time)) throw new CheckoutError('package', 'You already have that session.');
+  const cfg = await settings(env);
+  const slot = (await slotsFor(env, st.serviceId, date, cfg.minHoursAhead)).find((s) => s.time === time && s.left > 0);
+  if (!slot) throw new CheckoutError('date', `That time isn’t available. Choose a time at least ${cfg.minHoursAhead} hours ahead.`);
+  const now = new Date().toISOString();
+  // One statement: still sessions left + seat free + within the window. Concurrent clicks can't overbook.
+  const row = await env.DB.prepare(
+    `INSERT INTO bookings (public_id, customer_id, order_id, service_id, customer_package_id, date, start_time, end_time, seats, status)
+     SELECT ?, cp.customer_id, ?, s.id, cp.id, ?, ?, ?, 1, 'confirmed' FROM customer_packages cp, services s
+      WHERE cp.id = ? AND s.id = ? AND cp.status = 'active' AND (cp.expires_at IS NULL OR ? <= cp.expires_at)
+        AND cp.sessions_total > (SELECT COUNT(*) FROM bookings WHERE customer_package_id = cp.id AND status IN ('confirmed','attended'))
+        AND s.capacity >= 1 + COALESCE((SELECT SUM(b.seats) FROM bookings b WHERE b.service_id = s.id AND b.date = ? AND b.start_time = ? AND b.cohort_id IS NULL
+              AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))), 0)
+     RETURNING id`,
+  ).bind(randomId(), o.id, date, time, slot.end, st.id, st.serviceId, date, date, time, now).first();
+  if (!row) throw new CheckoutError('full', 'That session was just taken, or your package is fully booked.', 409);
+  if (st.used + 1 >= st.sessionsTotal) await env.DB.prepare("UPDATE customer_packages SET status = 'used' WHERE id = ?").bind(st.id).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?), ('gcal_upsert', ?, ?)")
+    .bind(`pkg-session:${row.id}`, JSON.stringify({ template: 'booking.confirmed', bookingId: row.id }), `gcal-b:${row.id}`, JSON.stringify({ bookingId: row.id })).run();
+}

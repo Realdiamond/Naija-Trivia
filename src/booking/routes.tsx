@@ -8,7 +8,7 @@ import { Arrow } from '../views/home';
 import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { clientIp, rateLimited } from '../lib/security';
 import {
-  CheckoutError, createOrder, eventDates, finalizeOrder, getOrder, slotsFor, type Contact, type ItemInput, type OrderRow,
+  CheckoutError, bookPackageSession, createOrder, eventDates, finalizeOrder, getOrder, packageState, slotsFor, type Contact, type ItemInput, type OrderRow,
 } from './orders';
 import { createPayment, sdkUrl, squareReady, verifyWebhook } from './square';
 
@@ -285,6 +285,7 @@ book.get('/order/:id', async (c) => {
     </dl>
   );
   if (o.status === 'paid' || o.status === 'part_paid') {
+    const pkg = o.kind === 'package' ? await PackageSessions({ c, o }) : null;
     const codes = o.kind === 'cohort' ? (await c.env.DB.prepare("SELECT g.code, g.reward_time_of_day tod, g.expires_at FROM gift_cards g JOIN bookings b ON b.id = g.reward_source_booking_id WHERE b.order_id = ? AND g.kind = 'reward'").bind(o.id).all<{ code: string; tod: string; expires_at: string }>()).results : [];
     return page(c, 'Booking confirmed', (
       <div class="co-done">
@@ -300,6 +301,7 @@ book.get('/order/:id', async (c) => {
             <ul>{codes.map((x) => <li><code>{x.code}</code> <span>{x.tod}</span></li>)}</ul>
           </div>
         )}
+        {pkg}
         <p class="co-note">A confirmation will be emailed to {item.contact?.email}. Keep this page’s link — it’s your booking record.</p>
         <a class="bk-cta" href="/"><span>Back to the website</span><Arrow /></a>
       </div>
@@ -340,6 +342,64 @@ book.get('/order/:id', async (c) => {
       {ready && charge > 0 && <><script src={sdkUrl(c.env)} defer /><script src="/js/pay.js" defer /></>}
     </>
   ));
+});
+
+/** On a paid open studio package: sessions booked so far + picker for the next one (within the 7/9-day window). */
+async function PackageSessions({ c, o }: { c: C; o: OrderRow }) {
+  const st = await packageState(c.env, o.id);
+  if (!st) return null;
+  const left = st.sessionsTotal - st.used;
+  const rules = await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'booking_rules'").first<{ value: string }>();
+  const minHours = Number(rules ? JSON.parse(rules.value).open_studio_min_hours_ahead : 48);
+  const today = todayIn(c.env.TIMEZONE);
+  const days: { date: string; slots: Awaited<ReturnType<typeof slotsFor>> }[] = [];
+  if (left > 0 && st.status === 'active') {
+    for (let i = 0; i < 40 && days.length < 10; i++) {
+      const d = addDays(today, i);
+      if (st.deadline && d > st.deadline) break;
+      const sl = (await slotsFor(c.env, st.serviceId, d, minHours)).filter((x) => x.left > 0 && !st.sessions.some((s) => s.date === x.date && s.start_time === x.time));
+      if (sl.length) days.push({ date: d, slots: sl });
+    }
+  }
+  const day = days.find((d) => d.date === c.req.query('date'));
+  const slot = day?.slots.find((s) => s.time === c.req.query('time'));
+  const ERR: Record<string, string> = { package: 'That date is outside your package window, or all sessions are booked.', date: 'That time isn’t available any more. Please choose another.', full: 'That session was just taken. Please choose another.' };
+  const err = ERR[c.req.query('err') ?? ''];
+  return (
+    <div class="co-codes co-pkg" id="sessions">
+      <p class="co-step">Your sessions · {st.used} of {st.sessionsTotal} booked</p>
+      <ul>{st.sessions.map((s) => <li><span>{fd(s.date)}</span><span>{formatTime(s.start_time)} – {formatTime(s.end_time)}</span></li>)}</ul>
+      {left > 0 && st.status === 'active' ? (
+        <>
+          <p class="co-note">Book your {st.used === 0 ? 'first' : 'next'} session{st.deadline ? ` — by ${fd(st.deadline)}` : ''}. Bookings need {minHours} hours’ notice.</p>
+          {err && <p class="form-error" role="alert">{err}</p>}
+          <Pick p={{ label: 'Date', options: days.map((d) => ({ value: d.date, label: fd(d.date), sub: `${d.slots.length} time${d.slots.length > 1 ? 's' : ''}`, href: `?date=${d.date}#sessions`, on: d.date === day?.date })) }} />
+          {day && <Pick p={{ label: 'Time', options: day.slots.map((s) => ({ value: s.time, label: formatTime(s.time), href: `?date=${day.date}&time=${s.time}#sessions`, on: s.time === slot?.time })) }} />}
+          {slot && (
+            <form method="post" action={`/order/${o.public_id}/session`}>
+              <input type="hidden" name="date" value={slot.date} /><input type="hidden" name="time" value={slot.time} />
+              <button class="bk-cta" type="submit"><span>Book {fd(slot.date)}, {formatTime(slot.time)}</span><Arrow /></button>
+            </form>
+          )}
+        </>
+      ) : <p class="co-note">All sessions in this package are booked.</p>}
+    </div>
+  );
+}
+
+book.post('/order/:id/session', async (c) => {
+  if (!sameOrigin(c)) return c.text('Forbidden', 403);
+  if (await rateLimited(c.env, `pkg:${clientIp(c.req.raw)}`, 20, 600)) return c.text('Too many attempts. Please wait a few minutes.', 429);
+  const o = await getOrder(c.env, c.req.param('id'));
+  if (!o || o.kind !== 'package' || (o.status !== 'paid' && o.status !== 'part_paid')) return c.notFound();
+  const b = await c.req.parseBody();
+  try {
+    await bookPackageSession(c.env, o, String(b.date ?? ''), String(b.time ?? ''));
+    return c.redirect(`/order/${o.public_id}#sessions`, 303);
+  } catch (e) {
+    if (e instanceof CheckoutError) return c.redirect(`/order/${o.public_id}?err=${encodeURIComponent(e.code)}#sessions`, 303);
+    throw e;
+  }
 });
 
 // zero-amount orders (reward code / 100% coupon / gift card covers everything)
