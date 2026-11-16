@@ -517,14 +517,7 @@ async function shortcutForm(c: any, id: number | null, v: ShortcutInput, errors:
           {id && <Box title="Delete"><form method="post" action={`/admin/shortcuts/${id}/delete`} data-confirm="Delete this shortcut? Ads using its link will open the homepage instead."><button class="wpa-btn-danger">Delete shortcut</button></form></Box>}
         </aside>
       </div>
-      <script dangerouslySetInnerHTML={{ __html: `
-        const pick=document.getElementById('target-pick'),url=document.getElementById('target-url');
-        const sync=()=>{url.hidden=pick.value!=='';if(pick.value)url.value=pick.value;};
-        pick.addEventListener('change',()=>{sync();if(!pick.value){url.value='';url.focus();}});sync();
-        document.querySelectorAll('[data-preview]').forEach(i=>i.addEventListener('input',()=>{const o=document.querySelector('[data-out="'+i.dataset.preview+'"]');o.textContent=i.value||(i.dataset.preview==='heading'?'Your text here':i.dataset.preview==='button'?'Book now':'');}));
-        const h=document.querySelector('[name=heading]'),s=document.querySelector('[name=slug]');
-        if(!s.value)h.addEventListener('input',()=>{if(!s.dataset.touched)s.value=h.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)});
-        s.addEventListener('input',()=>s.dataset.touched=1);` }} />
+
     </>
   ), {}, status);
 }
@@ -554,6 +547,69 @@ admin.post('/shortcuts/:id{[0-9]+}/move', async (c) => {
   const f = await c.req.parseBody();
   await moveShortcut(c.env, Number(c.req.param('id')), f.dir === 'up' ? 'up' : 'down');
   return c.redirect('/admin/shortcuts');
+});
+
+// ------------------------------------------------------------------ refunds (Square)
+type PayRow = { id: number; order_id: number; provider: string; provider_ref: string | null; amount_cents: number; refunded_cents: number; customer: string; description: string; public_id: string };
+const payRow = (env: Env, id: number) => env.DB.prepare(
+  `SELECT p.id, p.order_id, p.provider, p.provider_ref, p.amount_cents, p.refunded_cents, c.name customer, o.description, o.public_id
+     FROM payments p JOIN orders o ON o.id = p.order_id JOIN customers c ON c.id = o.customer_id WHERE p.id = ?`,
+).bind(id).first<PayRow>();
+
+async function refundForm(c: any, p: PayRow, error?: string, status = 200) {
+  const left = p.amount_cents - p.refunded_cents;
+  return page(c, 'Refund payment', 'payments', (
+    <>
+      <p class="wpa-back"><a href="/admin/payments">← Back to payments</a></p>
+      {error && <div class="wpa-notice is-error"><p>{error}</p></div>}
+      <div class="wpa-edit"><form class="wpa-edit-main" method="post" action={`/admin/payments/${p.id}/refund`}>
+        <div class="wpa-box"><div class="wpa-box-in"><table class="wpa-form-table"><tbody>
+          <tr><th>Customer</th><td>{p.customer}</td></tr>
+          <tr><th>For</th><td>{p.description}</td></tr>
+          <tr><th>Paid by card</th><td>{money(p.amount_cents)}{p.refunded_cents ? ` (already refunded ${money(p.refunded_cents)})` : ''}</td></tr>
+          <tr><th><label for="amt">Refund amount *</label></th><td><span class="wpa-money"><input id="amt" name="amount" inputmode="decimal" value={(left / 100).toFixed(2)} /></span><p class="description">Up to {money(left)}. The money goes back to the customer’s card through Square.</p></td></tr>
+          <tr><th><label for="why">Reason *</label></th><td><input id="why" name="reason" maxlength={190} placeholder="e.g. Cancelled 3+ weeks before the class" /></td></tr>
+          <tr><th>Booking</th><td><label class="wpa-check"><input type="checkbox" name="cancel" /> Also cancel the booking and free the seat(s)</label></td></tr>
+        </tbody></table></div></div>
+        <p><button class="wpa-btn-primary" data-confirm-click="Refund this amount to the customer’s card?">Refund</button></p>
+      </form></div>
+    </>
+  ), {}, status);
+}
+admin.get('/payments/:id{[0-9]+}/refund', async (c) => {
+  const p = await payRow(c.env, Number(c.req.param('id')));
+  if (!p || p.provider !== 'square') return c.redirect('/admin/payments');
+  return refundForm(c, p);
+});
+admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
+  const { refundPayment, squareReady } = await import('../booking/square');
+  const p = await payRow(c.env, Number(c.req.param('id')));
+  if (!p || p.provider !== 'square' || !p.provider_ref) return c.redirect('/admin/payments');
+  if (c.get('admin').role !== 'owner') return refundForm(c, p, 'Only the studio owner can issue refunds.', 403);
+  if (!squareReady(c.env)) return refundForm(c, p, 'Square is not connected yet.', 503);
+  const b = await c.req.parseBody();
+  const amount = Math.round(Number(String(b.amount ?? '').replace(/[$,\s]/g, '')) * 100);
+  const reason = String(b.reason ?? '').trim().slice(0, 190);
+  if (!Number.isInteger(amount) || amount <= 0) return refundForm(c, p, 'Enter an amount to refund.', 400);
+  if (!reason) return refundForm(c, p, 'Please give a reason (it is kept in the records).', 400);
+  // Reserve the amount first so two clicks can never refund more than was paid.
+  const reserved = await c.env.DB.prepare('UPDATE payments SET refunded_cents = refunded_cents + ? WHERE id = ? AND refunded_cents + ? <= amount_cents RETURNING refunded_cents')
+    .bind(amount, p.id, amount).first<{ refunded_cents: number }>();
+  if (!reserved) return refundForm(c, p, 'That is more than is left to refund.', 400);
+  const res = await refundPayment(c.env, { idempotencyKey: `refund-${p.id}-${reserved.refunded_cents}`, paymentId: p.provider_ref, amountCents: amount, reason });
+  if (!res.ok) {
+    await c.env.DB.prepare('UPDATE payments SET refunded_cents = refunded_cents - ? WHERE id = ?').bind(amount, p.id).run();
+    return refundForm(c, (await payRow(c.env, p.id))!, `Square refused the refund: ${res.message}`, 502);
+  }
+  const full = reserved.refunded_cents >= p.amount_cents;
+  const stmts = [
+    c.env.DB.prepare('UPDATE payments SET status = ? WHERE id = ?').bind(full ? 'refunded' : 'part_refunded', p.id),
+    c.env.DB.prepare("UPDATE orders SET refunded_cents = refunded_cents + ?, status = CASE WHEN refunded_cents + ? >= paid_cents THEN 'refunded' ELSE 'part_refunded' END WHERE id = ?").bind(amount, amount, p.order_id),
+    c.env.DB.prepare('INSERT INTO audit_log (actor, action, entity, entity_id, detail) VALUES (?, ?, ?, ?, ?)').bind(c.get('admin').email, 'refund', 'payment', String(p.id), JSON.stringify({ amount, reason, square: res.refundId })),
+  ];
+  if (b.cancel === 'on') stmts.push(c.env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE order_id = ? AND status IN ('confirmed','held')").bind(p.order_id));
+  await c.env.DB.batch(stmts);
+  return c.redirect('/admin/payments?done=saved');
 });
 
 // ------------------------------------------------------------------ generic sections

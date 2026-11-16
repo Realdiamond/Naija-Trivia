@@ -199,19 +199,10 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
           <a class="btn btn-primary" href="#book" data-f="cta">Book <Arrow /></a>
         </div>
       )}
-      <script dangerouslySetInnerHTML={{ __html: DETAIL_JS }} />
     </>
   );
 }
 
-// Selecting a pill updates the summary, price and Book link; on phones a slim Book bar appears once the card scrolls away.
-const DETAIL_JS = `(()=>{const card=document.querySelector('[data-booking]');if(!card)return;
-const bar=document.querySelector('[data-bar]');
-const set=(root,f,v)=>root&&root.querySelectorAll('[data-f="'+f+'"]').forEach(el=>{if(f==='lines'){el.innerHTML='';v.forEach(t=>{const li=document.createElement('li');li.textContent=t;el.appendChild(li)})}else if(f==='status'){el.hidden=!v;if(v){el.textContent=v.text;el.className='bk-status is-'+v.tone}}else if(f==='cta'){el.href=v}else el.textContent=v});
-card.querySelectorAll('.bk-pill').forEach(p=>p.addEventListener('click',e=>{e.preventDefault();card.querySelectorAll('.bk-pill').forEach(x=>{x.classList.remove('is-on');x.setAttribute('aria-checked','false')});p.classList.add('is-on');p.setAttribute('aria-checked','true');
-const o=JSON.parse(p.dataset.opt);set(card,'title',o.title);set(card,'lines',o.lines);set(card,'status',o.status);set(card,'price',o.price);set(card,'unit',o.unit);set(card,'cta',o.href);set(card,'ctatext',o.cta);
-if(bar){set(bar,'price',o.price);set(bar,'unit',o.unit);bar.querySelector('[data-f="cta"]').href=o.href}}));
-if(bar&&'IntersectionObserver'in window){bar.hidden=false;new IntersectionObserver(([en])=>bar.classList.toggle('is-shown',!en.isIntersecting&&en.boundingClientRect.top<0),{threshold:0}).observe(card)}
-const on=card.querySelector('.bk-pill.is-on');if(on){const o=JSON.parse(on.dataset.opt);if(bar){bar.querySelector('[data-f="cta"]').href=o.href;set(bar,'price',o.price);set(bar,'unit',o.unit)}}})();`;
+
 
 export type { Child };

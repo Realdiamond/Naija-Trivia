@@ -2,6 +2,9 @@
 // Bundling avoids a separate asset upload step and keeps the site to a single deployable unit.
 import siteCss from '../public/styles.css';
 import adminCss from '../public/admin.css';
+import siteJs from '../public/js/site.js';
+import adminJs from '../public/js/admin.js';
+import payJs from '../public/js/pay.js';
 import logo from '../public/brand/logo.webp';
 import fraunces from '../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2';
 import frauncesItalic from '../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-italic.woff2';
@@ -19,6 +22,9 @@ export const STATIC: Record<string, File> = {
   // CSS changes with each deploy, so browsers revalidate it (ETag) instead of caching for a year.
   '/styles.css': { body: siteCss, type: 'text/css; charset=utf-8', immutable: false },
   '/admin.css': { body: adminCss, type: 'text/css; charset=utf-8', immutable: false },
+  '/js/site.js': { body: siteJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
+  '/js/pay.js': { body: payJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
+  '/js/admin.js': { body: adminJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/brand/logo.webp': { body: logo, type: 'image/webp', immutable: false },
   '/fonts/fraunces-latin-full-normal.woff2': { body: fraunces, type: 'font/woff2', immutable: true },
   '/fonts/fraunces-latin-full-italic.woff2': { body: frauncesItalic, type: 'font/woff2', immutable: true },

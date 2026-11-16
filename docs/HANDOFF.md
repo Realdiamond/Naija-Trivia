@@ -66,7 +66,29 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       Marquee, Portfolio, Staff, Notifications (email templates), Settings (studio, banner, social, tax, booking rules,
       6-week reward codes). Code: `src/admin/` (generic CRUD in `crud.tsx`, sections in `resources.tsx`).
       Still to come: page text & homepage section editor, media upload, manual bookings/cancel/refund (with booking engine).
-- [ ] Durable Objects (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
+- [x] Booking engine (milestone 3), `src/booking/`:
+      - Checkout `/book/{cohort|event|service|package}/…` and `/book/gift-card` → order page `/order/<random id>` → Square card form.
+      - Seat holds 15 min. Capacity enforced by one conditional INSERT per hold (D1 runs writes one at a time) —
+        tested: 12 simultaneous buyers for 2 seats → exactly 2 holds. A cron every 5 min releases unpaid holds
+        (never while that order's payment is in progress).
+      - Prices, GST, deposits, coupons, gift card balances and free studio codes are computed server-side only
+        (`pricing.ts`, unit-tested). Gift cards untaxed. 6-week bookings issue 2 morning + 1 evening free codes
+        (expire 16 days after the first class; settings → reward codes); codes work only on 2h Practice of that time of day.
+      - Payments: Square Web Payments SDK (card data never reaches us). One payment attempt at a time per order
+        (`pay_lock_until`), Square idempotency key per attempt, network retries reuse the key. `finalizeOrder` runs once
+        (conditional pending→paid). Webhook `/api/square/webhook`: HMAC-SHA256 signature checked, each event processed once.
+      - Admin: owner-only refunds from Finance → Payments (amount reserved first, so double clicks can't over-refund).
+      - Waiting list for full 6-week classes (no charge).
+      - Not yet: remaining package sessions (book 2nd session within 7/9 days), emails (outbox rows are queued now),
+        Google Calendar sync (queued), manual bookings in admin.
+- [x] Security baseline: CSP (no inline scripts; only our scripts + Square), HSTS, X-Frame-Options DENY, nosniff,
+      Referrer-Policy, Permissions-Policy; same-origin check on every POST; D1 rate limits on booking (20/10 min/IP)
+      and payment (12/10 min/IP); structured request logs without personal data; admin PBKDF2 + lockout.
+- [ ] Square: needs sandbox Application ID + Location ID (public, go in wrangler.jsonc) and Access token + Webhook
+      signature key as Worker **secrets** (Cloudflare dashboard → Workers → potterybytolu-preview → Settings → Variables
+      and Secrets, type Secret: SQUARE_ACCESS_TOKEN, SQUARE_WEBHOOK_SIGNATURE_KEY). Webhook URL:
+      https://potterybytolu-preview.potterybytolu.workers.dev/api/square/webhook (events payment.updated, refund.updated).
+- [ ] Durable Objects (not needed for seat holds — the conditional INSERT is enough; keep for later only if load requires) (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps
 1. ~~Scaffold the project~~ (done).

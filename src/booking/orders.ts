@@ -1,0 +1,332 @@
+// Creating orders with seat holds, applying codes, finalising after payment, expiring holds.
+// Capacity is enforced by a single conditional INSERT per hold (D1/SQLite runs writes one at a time,
+// so two customers cannot both take the last seat).
+import type { Env } from '../env';
+import { addDays, addMinutes, formatDate, formatTime, todayIn } from '../lib/format';
+
+const when = (date: string, time?: string) => `${formatDate(date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}${time ? `, ${formatTime(time)}` : ''}`;
+import { priceOrder, type Discount, type Price } from './pricing';
+import { DATE_RE, TIME_RE, isoIn, weekdayOf, zonedToUtc } from './time';
+
+export const HOLD_MINUTES = 15;
+
+export type Contact = { name: string; email: string; phone: string };
+export type ItemInput =
+  | { kind: 'cohort'; cohortId: number; seats: number }
+  | { kind: 'event'; eventSlug: string; date: string; seats: number }
+  | { kind: 'service'; serviceSlug: string; date: string; time: string; seats: number }
+  | { kind: 'package'; packageSlug: string; date: string; time: string }
+  | { kind: 'gift_card'; amountCents: number; recipientName: string; recipientEmail: string; message: string; deliverOn: string | null };
+
+export class CheckoutError extends Error {
+  constructor(public code: string, message: string, public status = 400) { super(message); }
+}
+
+const randomId = (bytes = 16) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function settings(env: Env) {
+  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('tax','booking_rules','reward_codes','gift_cards')").all<{ key: string; value: string }>();
+  const s = Object.fromEntries(results.map((r) => [r.key, JSON.parse(r.value)]));
+  return {
+    taxPercent: Number(s.tax?.percent ?? 5),
+    minHoursAhead: Number(s.booking_rules?.open_studio_min_hours_ahead ?? 48),
+    reward: s.reward_codes ?? { morning_codes: 2, evening_codes: 1, expires_days_after_first_class: 16, six_week_service_ids: [] },
+    giftMin: Number(s.gift_cards?.custom_min ?? 25), giftMax: Number(s.gift_cards?.custom_max ?? 1000),
+  };
+}
+
+// ------------------------------------------------------------------ what can be booked
+export type Slot = { date: string; time: string; end: string; left: number };
+
+/** Bookable time slots for a weekly-availability service on one date (respects closures, past times, min notice). */
+export async function slotsFor(env: Env, serviceId: number, date: string, minHoursAhead = 0): Promise<Slot[]> {
+  if (!DATE_RE.test(date)) return [];
+  const svc = await env.DB.prepare('SELECT duration_minutes d, capacity c FROM services WHERE id = ? AND live = 1').bind(serviceId).first<{ d: number; c: number }>();
+  if (!svc) return [];
+  const closed = await env.DB.prepare('SELECT 1 FROM availability_exceptions WHERE date = ? AND closed = 1 AND (service_id IS NULL OR service_id = ?)').bind(date, serviceId).first();
+  if (closed) return [];
+  const { results: wins } = await env.DB.prepare(
+    `SELECT start_time s, end_time e FROM availability WHERE service_id = ? AND weekday = ?
+     UNION SELECT start_time, end_time FROM availability_exceptions WHERE service_id = ? AND date = ? AND closed = 0 AND start_time IS NOT NULL`,
+  ).bind(serviceId, weekdayOf(date), serviceId, date).all<{ s: string; e: string }>();
+  const earliest = Date.now() + minHoursAhead * 3600_000;
+  const out: Slot[] = [];
+  for (const w of wins) {
+    for (let t = w.s; addMinutes(t, svc.d) <= w.e && t < w.e; t = addMinutes(t, svc.d)) {
+      if (zonedToUtc(date, t, env.TIMEZONE).getTime() < earliest) continue;
+      const taken = await env.DB.prepare(
+        `SELECT COALESCE(SUM(seats),0) n FROM bookings WHERE service_id = ? AND date = ? AND start_time = ? AND cohort_id IS NULL
+          AND (status IN ('confirmed','attended') OR (status = 'held' AND hold_expires_at > ?))`,
+      ).bind(serviceId, date, t, new Date().toISOString()).first<{ n: number }>();
+      out.push({ date, time: t, end: addMinutes(t, svc.d), left: svc.c - (taken?.n ?? 0) });
+    }
+  }
+  return out.sort((a, b) => a.time.localeCompare(b.time));
+}
+
+/** Upcoming dates for an event: listed dates plus generated weekly dates for the next 10 weeks. */
+export async function eventDates(env: Env, eventId: number): Promise<{ date: string; time: string; left: number }[]> {
+  const ev = await env.DB.prepare('SELECT capacity, recurrence, recurrence_weekday wd, recurrence_time t FROM events WHERE id = ? AND live = 1').bind(eventId).first<{ capacity: number; recurrence: string | null; wd: number | null; t: string | null }>();
+  if (!ev) return [];
+  const today = todayIn(env.TIMEZONE);
+  const map = new Map<string, { date: string; time: string; cap: number; status: string }>();
+  if (ev.recurrence === 'weekly' && ev.wd != null && ev.t) {
+    for (let i = 1; i <= 70; i++) { const d = addDays(today, i); if (weekdayOf(d) === ev.wd) map.set(`${d} ${ev.t}`, { date: d, time: ev.t, cap: ev.capacity, status: 'open' }); }
+  }
+  const { results: occ } = await env.DB.prepare('SELECT date, start_time, capacity, status FROM event_occurrences WHERE event_id = ? AND date > ?').bind(eventId, today).all<{ date: string; start_time: string; capacity: number; status: string }>();
+  for (const o of occ) map.set(`${o.date} ${o.start_time}`, { date: o.date, time: o.start_time, cap: o.capacity, status: o.status });
+  const out = [];
+  for (const v of [...map.values()].filter((x) => x.status === 'open').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 12)) {
+    const taken = await env.DB.prepare(
+      `SELECT COALESCE(SUM(b.seats),0) n FROM bookings b JOIN event_occurrences o ON o.id = b.event_occurrence_id
+        WHERE o.event_id = ? AND o.date = ? AND o.start_time = ? AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))`,
+    ).bind(eventId, v.date, v.time, new Date().toISOString()).first<{ n: number }>();
+    out.push({ date: v.date, time: v.time, left: v.cap - (taken?.n ?? 0) });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ codes (coupon / gift card / reward)
+export type AppliedCode =
+  | { type: 'none' }
+  | { type: 'coupon'; id: number; percent: number | null; amountCents: number | null; code: string }
+  | { type: 'gift'; id: number; balance: number; code: string }
+  | { type: 'reward'; id: number; code: string };
+
+export async function lookupCode(env: Env, raw: string, ctx: { kind: string; packageLine?: string; packageHours?: number; tod?: string }): Promise<AppliedCode> {
+  const code = raw.trim().toUpperCase().replace(/\s+/g, '');
+  if (!code) return { type: 'none' };
+  if (!/^[A-Z0-9-]{3,32}$/.test(code)) throw new CheckoutError('code_invalid', 'That code isn’t valid.');
+  const now = new Date().toISOString();
+  const gc = await env.DB.prepare('SELECT id, kind, balance_cents b, reward_time_of_day tod, status, expires_at FROM gift_cards WHERE code = ?').bind(code).first<{ id: number; kind: string; b: number; tod: string | null; status: string; expires_at: string | null }>();
+  if (gc) {
+    if (gc.status !== 'active' || (gc.expires_at && gc.expires_at < now)) throw new CheckoutError('code_used', 'That code has already been used or has expired.');
+    if (ctx.kind === 'gift_card') throw new CheckoutError('code_scope', 'Gift cards can’t be used to buy another gift card.');
+    if (gc.kind === 'reward') {
+      if (ctx.kind !== 'package' || ctx.packageLine !== 'practice' || ctx.packageHours !== 2) throw new CheckoutError('code_scope', 'This free open studio code works for a 2-hour Open Studio Practice session.');
+      if (gc.tod && ctx.tod && gc.tod !== ctx.tod) throw new CheckoutError('code_scope', `This code is for a ${gc.tod} session.`);
+      return { type: 'reward', id: gc.id, code };
+    }
+    if (gc.b <= 0) throw new CheckoutError('code_used', 'That gift card has no balance left.');
+    return { type: 'gift', id: gc.id, balance: gc.b, code };
+  }
+  const cp = await env.DB.prepare('SELECT id, percent_off p, amount_off_cents a, max_uses m, used u, starts_at s, expires_at e, active FROM coupons WHERE code = ?').bind(code).first<{ id: number; p: number | null; a: number | null; m: number | null; u: number; s: string | null; e: string | null; active: number }>();
+  const today = todayIn(env.TIMEZONE);
+  if (!cp || !cp.active || (cp.s && cp.s > today) || (cp.e && cp.e < today) || (cp.m != null && cp.u >= cp.m)) throw new CheckoutError('code_invalid', 'That code isn’t valid.');
+  if (ctx.kind === 'gift_card') throw new CheckoutError('code_scope', 'Coupons can’t be used on gift cards.');
+  return { type: 'coupon', id: cp.id, percent: cp.p, amountCents: cp.a, code };
+}
+
+// ------------------------------------------------------------------ create order + hold
+type Resolved = {
+  kind: ItemInput['kind']; description: string; unitCents: number; seats: number; depositPercent: number; taxable: boolean;
+  item: Record<string, unknown>; hold: (orderId: number, customerId: number, publicId: string, expires: string) => Promise<boolean>;
+  codeCtx: { kind: string; packageLine?: string; packageHours?: number; tod?: string };
+};
+
+async function resolve(env: Env, input: ItemInput, cfg: Awaited<ReturnType<typeof settings>>): Promise<Resolved> {
+  const now = () => new Date().toISOString();
+  const seatsOk = (n: number, max = 20) => Number.isInteger(n) && n >= 1 && n <= max;
+  if (input.kind === 'cohort') {
+    if (!seatsOk(input.seats, 7)) throw new CheckoutError('seats', 'Choose between 1 and 7 seats.');
+    const c = await env.DB.prepare(
+      `SELECT c.id, c.start_date, c.start_time, c.weeks, c.capacity, c.status, s.name, s.price_cents, s.deposit_percent, s.duration_minutes
+         FROM cohorts c JOIN services s ON s.id = c.service_id WHERE c.id = ? AND s.live = 1`,
+    ).bind(input.cohortId).first<{ id: number; start_date: string; start_time: string; weeks: number; capacity: number; status: string; name: string; price_cents: number; deposit_percent: number; duration_minutes: number }>();
+    if (!c || c.status !== 'open' || c.start_date < todayIn(env.TIMEZONE)) throw new CheckoutError('not_available', 'This class is no longer open for booking.', 409);
+    return {
+      kind: 'cohort', description: `${c.name} — starts ${when(c.start_date, c.start_time)}`, unitCents: c.price_cents, seats: input.seats, depositPercent: c.deposit_percent, taxable: true,
+      item: { cohortId: c.id, date: c.start_date, time: c.start_time, weeks: c.weeks }, codeCtx: { kind: 'cohort' },
+      hold: async (orderId, customerId, publicId, expires) => !!(await env.DB.prepare(
+        `INSERT INTO bookings (public_id, customer_id, order_id, service_id, cohort_id, staff_id, date, start_time, end_time, seats, status, hold_expires_at)
+         SELECT ?, ?, ?, c.service_id, c.id, c.staff_id, c.start_date, c.start_time, ?, ?, 'held', ? FROM cohorts c
+          WHERE c.id = ? AND c.status = 'open' AND c.capacity >= ? + COALESCE((SELECT SUM(b.seats) FROM bookings b WHERE b.cohort_id = c.id
+                AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))), 0)
+         RETURNING id`,
+      ).bind(publicId, customerId, orderId, addMinutes(c.start_time, c.duration_minutes), input.seats, expires, c.id, input.seats, now()).first()),
+    };
+  }
+  if (input.kind === 'event') {
+    if (!seatsOk(input.seats, 20)) throw new CheckoutError('seats', 'Choose between 1 and 20 guests.');
+    const ev = await env.DB.prepare('SELECT id, name, price_cents, deposit_percent, capacity, duration_minutes, staff_id FROM events WHERE slug = ? AND live = 1').bind(input.eventSlug).first<{ id: number; name: string; price_cents: number; deposit_percent: number; capacity: number; duration_minutes: number; staff_id: number | null }>();
+    if (!ev) throw new CheckoutError('not_available', 'This event isn’t available.', 404);
+    const date = (await eventDates(env, ev.id)).find((d) => d.date === input.date);
+    if (!date) throw new CheckoutError('date', 'Choose one of the listed dates.');
+    return {
+      kind: 'event', description: `${ev.name} — ${when(input.date, date.time)}`, unitCents: ev.price_cents, seats: input.seats, depositPercent: ev.deposit_percent, taxable: true,
+      item: { eventId: ev.id, date: input.date, time: date.time }, codeCtx: { kind: 'event' },
+      hold: async (orderId, customerId, publicId, expires) => {
+        await env.DB.prepare('INSERT OR IGNORE INTO event_occurrences (event_id, date, start_time, capacity) VALUES (?, ?, ?, ?)').bind(ev.id, input.date, date.time, ev.capacity).run();
+        return !!(await env.DB.prepare(
+          `INSERT INTO bookings (public_id, customer_id, order_id, event_occurrence_id, staff_id, date, start_time, end_time, seats, status, hold_expires_at)
+           SELECT ?, ?, ?, o.id, ?, o.date, o.start_time, ?, ?, 'held', ? FROM event_occurrences o
+            WHERE o.event_id = ? AND o.date = ? AND o.start_time = ? AND o.status = 'open'
+              AND o.capacity >= ? + COALESCE((SELECT SUM(b.seats) FROM bookings b WHERE b.event_occurrence_id = o.id
+                  AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))), 0)
+           RETURNING id`,
+        ).bind(publicId, customerId, orderId, ev.staff_id, addMinutes(date.time, ev.duration_minutes), input.seats, expires, ev.id, input.date, date.time, input.seats, now()).first());
+      },
+    };
+  }
+  if (input.kind === 'service' || input.kind === 'package') {
+    let svcId: number; let unit = 0; let deposit = 0; let name = ''; let seats = 1; let line = ''; let hours = 0; let tod = '';
+    let pkg: { id: number; sessions: number } | null = null;
+    if (input.kind === 'service') {
+      if (!seatsOk(input.seats, 10)) throw new CheckoutError('seats', 'Choose between 1 and 10 people.');
+      const s = await env.DB.prepare("SELECT id, name, price_cents, deposit_percent, kind FROM services WHERE slug = ? AND live = 1 AND kind IN ('drop_in','private','pass')").bind(input.serviceSlug).first<{ id: number; name: string; price_cents: number; deposit_percent: number }>();
+      if (!s) throw new CheckoutError('not_available', 'This class isn’t available.', 404);
+      svcId = s.id; unit = s.price_cents; deposit = s.deposit_percent; name = s.name; seats = input.seats;
+    } else {
+      const p = await env.DB.prepare('SELECT id, name, price_cents, session_service_id, sessions, line, hours, time_of_day FROM packages WHERE slug = ? AND live = 1').bind(input.packageSlug).first<{ id: number; name: string; price_cents: number; session_service_id: number; sessions: number; line: string; hours: number; time_of_day: string }>();
+      if (!p) throw new CheckoutError('not_available', 'This package isn’t available.', 404);
+      svcId = p.session_service_id; unit = p.price_cents; name = p.name; line = p.line; hours = p.hours; tod = p.time_of_day; pkg = { id: p.id, sessions: p.sessions };
+    }
+    if (!DATE_RE.test(input.date) || !TIME_RE.test(input.time)) throw new CheckoutError('date', 'Choose a date and time.');
+    const slots = await slotsFor(env, svcId, input.date, input.kind === 'package' ? cfg.minHoursAhead : 2);
+    const slot = slots.find((x) => x.time === input.time);
+    if (!slot) throw new CheckoutError('date', input.kind === 'package' ? `Choose an available time at least ${cfg.minHoursAhead} hours ahead.` : 'That time isn’t available. Please choose another.');
+    return {
+      kind: input.kind, description: `${name} — ${when(input.date, input.time)}`, unitCents: unit, seats, depositPercent: deposit, taxable: true,
+      item: { serviceId: svcId, date: input.date, time: input.time, ...(pkg ? { packageId: pkg.id, sessions: pkg.sessions } : {}) },
+      codeCtx: { kind: input.kind, packageLine: line, packageHours: hours, tod },
+      hold: async (orderId, customerId, publicId, expires) => !!(await env.DB.prepare(
+        `INSERT INTO bookings (public_id, customer_id, order_id, service_id, date, start_time, end_time, seats, status, hold_expires_at)
+         SELECT ?, ?, ?, s.id, ?, ?, ?, ?, 'held', ? FROM services s
+          WHERE s.id = ? AND s.capacity >= ? + COALESCE((SELECT SUM(b.seats) FROM bookings b WHERE b.service_id = s.id AND b.date = ? AND b.start_time = ?
+                AND b.cohort_id IS NULL AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))), 0)
+         RETURNING id`,
+      ).bind(publicId, customerId, orderId, input.date, input.time, slot.end, seats, expires, svcId, seats, input.date, input.time, now()).first()),
+    };
+  }
+  // gift card
+  const amt = input.amountCents;
+  if (!Number.isInteger(amt) || amt < cfg.giftMin * 100 || amt > cfg.giftMax * 100) throw new CheckoutError('amount', `Choose an amount from $${cfg.giftMin} to $${cfg.giftMax}.`);
+  if (input.deliverOn && (!DATE_RE.test(input.deliverOn) || input.deliverOn < todayIn(env.TIMEZONE) || input.deliverOn > addDays(todayIn(env.TIMEZONE), 365))) throw new CheckoutError('deliver_on', 'Choose a delivery date within the next year.');
+  return {
+    kind: 'gift_card', description: `Gift card $${amt / 100}`, unitCents: amt, seats: 1, depositPercent: 0, taxable: false,
+    item: { recipientName: input.recipientName, recipientEmail: input.recipientEmail, message: input.message, deliverOn: input.deliverOn }, codeCtx: { kind: 'gift_card' },
+    hold: async () => true,
+  };
+}
+
+export type CreatedOrder = { publicId: string; price: Price };
+
+export async function createOrder(env: Env, input: ItemInput, contact: Contact, codeRaw: string): Promise<CreatedOrder> {
+  const cfg = await settings(env);
+  const r = await resolve(env, input, cfg);
+  const code = await lookupCode(env, codeRaw, r.codeCtx);
+  const discount: Discount = code.type === 'coupon' ? { type: 'coupon', percent: code.percent, amountCents: code.amountCents } : code.type === 'reward' ? { type: 'reward' } : { type: 'none' };
+  const price = priceOrder({ unitCents: r.unitCents, seats: r.seats, taxPercent: cfg.taxPercent, taxable: r.taxable, depositPercent: r.depositPercent, discount, giftBalanceCents: code.type === 'gift' ? code.balance : 0 });
+
+  await env.DB.prepare('INSERT INTO customers (name, email, phone) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(contact.name, contact.email, contact.phone || null).run();
+  const cust = await env.DB.prepare('SELECT id FROM customers WHERE email = ?').bind(contact.email).first<{ id: number }>();
+  const publicId = randomId();
+  const expires = isoIn(HOLD_MINUTES);
+  const order = await env.DB.prepare(
+    `INSERT INTO orders (public_id, customer_id, status, subtotal_cents, discount_cents, tax_cents, total_cents, due_now_cents, idempotency_key,
+       kind, description, item, seats, deposit_percent, coupon_id, gift_card_id, gift_applied_cents, hold_expires_at)
+     VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+  ).bind(publicId, cust!.id, price.subtotal, price.discount, price.tax, price.total, price.dueNow, randomId(),
+    r.kind, r.description, JSON.stringify({ ...r.item, contact, code: code.type === 'none' ? null : { type: code.type, code: code.code } }), r.seats, r.depositPercent,
+    code.type === 'coupon' ? code.id : null, code.type === 'gift' || code.type === 'reward' ? code.id : null, price.giftApplied, expires).first<{ id: number }>();
+  const held = await r.hold(order!.id, cust!.id, randomId(), expires);
+  if (!held) {
+    await env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(order!.id).run();
+    throw new CheckoutError('full', 'Sorry — those spots were just taken. Please choose another date or time.', 409);
+  }
+  return { publicId, price };
+}
+
+// ------------------------------------------------------------------ after payment
+export type OrderRow = {
+  id: number; public_id: string; customer_id: number; status: string; kind: string; description: string; item: string; seats: number;
+  subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; due_now_cents: number; paid_cents: number;
+  gift_applied_cents: number; gift_card_id: number | null; coupon_id: number | null; idempotency_key: string; hold_expires_at: string | null;
+  pay_attempts: number; deposit_percent: number; created_at: string; paid_at: string | null;
+};
+
+export async function getOrder(env: Env, publicId: string) {
+  if (!/^[A-Za-z0-9_-]{16,32}$/.test(publicId)) return null;
+  return env.DB.prepare('SELECT * FROM orders WHERE public_id = ?').bind(publicId).first<OrderRow>();
+}
+
+const codeChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const newCode = (prefix: string) => prefix + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => codeChars[b % codeChars.length]).join('');
+
+/**
+ * Marks an order paid exactly once and creates everything that follows (confirmed bookings, package,
+ * gift card, reward codes, emails). Safe to call again (e.g. from a webhook): only the first call does anything.
+ */
+export async function finalizeOrder(env: Env, orderId: number, payment: { provider: string; ref: string | null; amount: number }): Promise<boolean> {
+  const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first<OrderRow>();
+  if (!o) return false;
+  const paid = o.gift_applied_cents + payment.amount;
+  const status = paid >= o.total_cents ? 'paid' : 'part_paid';
+  const won = await env.DB.prepare(
+    "UPDATE orders SET status = ?, paid_cents = ?, paid_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'), pay_lock_until = NULL WHERE id = ? AND status = 'pending' RETURNING id",
+  ).bind(status, paid, orderId).first();
+  if (!won) return false; // already finalised
+
+  const item = JSON.parse(o.item);
+  const stmts: D1PreparedStatement[] = [
+    env.DB.prepare("UPDATE bookings SET status = 'confirmed', hold_expires_at = NULL WHERE order_id = ? AND status = 'held'").bind(orderId),
+  ];
+  if (payment.amount > 0) stmts.push(env.DB.prepare("INSERT INTO payments (order_id, provider, provider_ref, amount_cents, status) VALUES (?, ?, ?, ?, 'completed')").bind(orderId, payment.provider, payment.ref, payment.amount));
+  if (o.gift_applied_cents > 0) stmts.push(env.DB.prepare("INSERT INTO payments (order_id, provider, amount_cents, status) VALUES (?, 'gift_card', ?, 'completed')").bind(orderId, o.gift_applied_cents));
+  if (o.coupon_id) stmts.push(env.DB.prepare('UPDATE coupons SET used = used + 1 WHERE id = ?').bind(o.coupon_id));
+  if (o.kind === 'package') {
+    stmts.push(env.DB.prepare(
+      `INSERT INTO customer_packages (customer_id, package_id, order_id, sessions_total, first_session_date, expires_at)
+       SELECT ?, p.id, ?, p.sessions, ?, CASE WHEN p.sessions_within_days IS NOT NULL THEN date(?, '+' || p.sessions_within_days || ' days')
+                                             WHEN p.expires_after_days IS NOT NULL THEN date('now', '+' || p.expires_after_days || ' days') END
+         FROM packages p WHERE p.id = ? ON CONFLICT DO NOTHING`,
+    ).bind(o.customer_id, orderId, item.date, item.date, item.packageId));
+  }
+  if (o.kind === 'gift_card') {
+    stmts.push(env.DB.prepare(
+      `INSERT INTO gift_cards (code, kind, initial_cents, balance_cents, purchaser_customer_id, recipient_name, recipient_email, message, deliver_on, order_id)
+       VALUES (?, 'purchased', ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+    ).bind(newCode('PBT-GIFT-'), o.subtotal_cents, o.subtotal_cents, o.customer_id, item.recipientName || null, item.recipientEmail || null, item.message || null, item.deliverOn || null, orderId));
+  }
+  stmts.push(env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`order-confirmed:${orderId}`, JSON.stringify({ template: `${o.kind}.confirmed`, orderId })));
+  stmts.push(env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('gcal_upsert', ?, ?)").bind(`gcal:${orderId}`, JSON.stringify({ orderId })));
+  await env.DB.batch(stmts);
+  if (o.kind === 'package') {
+    await env.DB.prepare('UPDATE bookings SET customer_package_id = (SELECT id FROM customer_packages WHERE order_id = ?) WHERE order_id = ?').bind(orderId, orderId).run();
+  }
+  if (o.kind === 'cohort') await issueRewardCodes(env, o);
+  console.log(JSON.stringify({ event: 'order_paid', order: o.public_id, kind: o.kind, amount: payment.amount, status }));
+  return true;
+}
+
+/** Free open-studio codes for 6-week classes: valid immediately, expire N days after the first class. */
+async function issueRewardCodes(env: Env, o: OrderRow) {
+  const cfg = (await settings(env)).reward;
+  const b = await env.DB.prepare('SELECT b.id, b.service_id, b.date, b.seats FROM bookings b WHERE b.order_id = ? AND b.cohort_id IS NOT NULL').bind(o.id).first<{ id: number; service_id: number; date: string; seats: number }>();
+  if (!b || !(cfg.six_week_service_ids ?? []).includes(b.service_id)) return;
+  const expires = `${addDays(b.date, Number(cfg.expires_days_after_first_class ?? 16))}T23:59:59Z`;
+  const stmts: D1PreparedStatement[] = [];
+  for (let s = 0; s < b.seats; s++) {
+    for (const [tod, n] of [['morning', cfg.morning_codes], ['evening', cfg.evening_codes]] as const) {
+      for (let i = 0; i < Number(n ?? 0); i++) {
+        stmts.push(env.DB.prepare("INSERT INTO gift_cards (code, kind, reward_time_of_day, reward_source_booking_id, purchaser_customer_id, expires_at) VALUES (?, 'reward', ?, ?, ?, ?)")
+          .bind(newCode('PBT-OS-'), tod, b.id, o.customer_id, expires));
+      }
+    }
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+}
+
+/** Releases seats from checkouts that were never paid. Run by the scheduled job. */
+export async function expireHolds(env: Env) {
+  const now = new Date().toISOString();
+  const res = await env.DB.batch([
+    // never release a seat while that order's payment is in progress
+    env.DB.prepare(`UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE status = 'held' AND hold_expires_at < ?
+      AND order_id NOT IN (SELECT id FROM orders WHERE pay_lock_until > ?)`).bind(now, now, now),
+    env.DB.prepare("UPDATE orders SET status = 'expired' WHERE status = 'pending' AND hold_expires_at < ? AND (pay_lock_until IS NULL OR pay_lock_until < ?)").bind(now, now),
+    env.DB.prepare('DELETE FROM rate_limits WHERE window < ?').bind(Math.floor(Date.now() / 60000) - 1440),
+  ]);
+  const n = res[0].meta.changes ?? 0;
+  if (n) console.log(JSON.stringify({ event: 'holds_expired', bookings: n }));
+}

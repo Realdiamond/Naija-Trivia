@@ -158,22 +158,11 @@ export function OpenStudioPage2({ c, packages, windows, pass, minHours, settings
           </aside>
         </div>
       </div>
-      <script dangerouslySetInnerHTML={{ __html: OS_JS }} />
     </section>
   );
 }
 
-// Three choices (type → length → morning/evening) narrow the packages down to one; the Book link follows.
-const OS_JS = `(()=>{const card=document.querySelector('[data-os]');if(!card)return;const picks=JSON.parse(card.dataset.picks);
-const st={line:card.querySelector('.os2-line.is-on')?.dataset.v};const g=n=>card.querySelector('[data-group="'+n+'"]');
-const pill=(v,label,on)=>{const a=document.createElement('a');a.href='#book';a.className='bk-pill'+(on?' is-on':'');a.dataset.v=v;a.innerHTML='<span class="bk-pill-big"></span>';a.firstChild.textContent=label;return a};
-function render(){const ofLine=picks.filter(p=>p.line===st.line);const sizes=[...new Set(ofLine.map(p=>p.size))];if(!sizes.includes(st.size))st.size=sizes[0];
-const ofSize=ofLine.filter(p=>p.size===st.size);const tods=[...new Set(ofSize.map(p=>p.tod))];if(!tods.includes(st.tod))st.tod=tods.includes('evening')?'evening':tods[0];
-g('size').replaceChildren(...sizes.map(s=>pill(s,s,s===st.size)));g('tod').replaceChildren(...['morning','evening'].filter(t=>tods.includes(t)).map(t=>pill(t,t[0].toUpperCase()+t.slice(1),t===st.tod)));
-card.querySelectorAll('.os2-line').forEach(a=>a.classList.toggle('is-on',a.dataset.v===st.line));
-const p=ofSize.find(x=>x.tod===st.tod);card.querySelector('[data-f=title]').textContent=p.title;const ul=card.querySelector('[data-f=lines]');ul.replaceChildren(...p.rules.map(r=>{const li=document.createElement('li');li.textContent=r;return li}));
-card.querySelector('[data-f=price]').textContent=p.price;card.querySelector('[data-f=cta]').href='/book/package/'+p.slug}
-card.addEventListener('click',e=>{const a=e.target.closest('.bk-pill');if(!a)return;e.preventDefault();const grp=a.parentElement.dataset.group;st[grp]=a.dataset.v;render()});render()})();`;
+
 
 // ------------------------------------------------------------------ Gift cards
 export function GiftCardsPage2({ c, settings }: { c: any; settings: SiteSettings }) {
@@ -224,13 +213,8 @@ export function GiftCardsPage2({ c, settings }: { c: any; settings: SiteSettings
           </aside>
         </div>
       </div>
-      <script dangerouslySetInnerHTML={{ __html: GC_JS }} />
     </section>
   );
 }
 
-const GC_JS = `(()=>{const f=document.querySelector('[data-gc]');if(!f)return;const cu=f.querySelector('.gc2-custom'),inp=cu.querySelector('input');
-const upd=()=>{const v=f.querySelector('input[name=amount]:checked').value;f.querySelectorAll('.bk-pill').forEach(l=>l.classList.toggle('is-on',l.querySelector('input').checked));
-cu.hidden=v!=='custom';const amt=v==='custom'?(inp.value||'—'):v;document.querySelectorAll('[data-preview]').forEach(e=>e.textContent='$'+amt);f.querySelector('[data-total]').textContent='$'+amt;if(v==='custom')inp.focus()};
-f.addEventListener('change',upd);inp.addEventListener('input',upd);
-f.addEventListener('submit',e=>{const v=f.querySelector('input[name=amount]:checked').value;if(v==='custom'){const n=Number(inp.value);if(!(n>=25&&n<=1000)){e.preventDefault();inp.setCustomValidity('Choose an amount from $25 to $1000');inp.reportValidity();return}inp.setCustomValidity('')}});})();`;
+

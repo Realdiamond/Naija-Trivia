@@ -7,7 +7,7 @@
   "compatibility_flags": ["nodejs_compat"],
   // Stylesheets, fonts and the logo are bundled into the Worker (see src/static.ts).
   "rules": [
-    { "type": "Text", "globs": ["**/*.css"], "fallthrough": true },
+    { "type": "Text", "globs": ["**/*.css", "**/public/js/*.js"], "fallthrough": true },
     { "type": "Data", "globs": ["**/*.woff2", "**/*.webp"], "fallthrough": true }
   ],
   "d1_databases": [
@@ -17,6 +17,7 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
   "vars": { "SITE_URL": "http://localhost:8787", "TIMEZONE": "America/Winnipeg" },
   "observability": { "enabled": true },
+  "triggers": { "crons": ["*/5 * * * *"] },
   "env": {
     // Preview on the client's workers.dev address. Hidden from search engines; sample data allowed.
     "preview": {
@@ -26,7 +27,8 @@
         { "binding": "DB", "database_name": "potterybytolu-preview", "database_id": "4eefbc5f-61e0-4f47-a1c1-0dc480b8cddf", "migrations_dir": "migrations" }
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
-      "vars": { "SITE_URL": "https://potterybytolu-preview.potterybytolu.workers.dev", "TIMEZONE": "America/Winnipeg", "ENVIRONMENT": "preview" }
+      "vars": { "SITE_URL": "https://potterybytolu-preview.potterybytolu.workers.dev", "TIMEZONE": "America/Winnipeg", "ENVIRONMENT": "preview", "SQUARE_ENV": "sandbox" },
+      "triggers": { "crons": ["*/5 * * * *"] }
     }
   }
   // Durable Objects (seat holds) and Cron (reminders, code expiry) are added with the booking engine.

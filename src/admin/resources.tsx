@@ -296,7 +296,9 @@ export const payments: Resource<PaymentRow> = {
     { key: 'customer', label: 'Customer', render: (r) => r.customer },
     { key: 'amount', label: 'Amount', render: (r) => money(r.amount_cents) },
     { key: 'method', label: 'Method', render: (r) => r.provider },
-    { key: 'status', label: 'Status', render: (r) => <Pill tone={r.status === 'completed' ? 'green' : r.status === 'failed' ? 'red' : 'amber'}>{r.status}</Pill> },
+    { key: 'refunded', label: 'Refunded', render: (r) => (r.refunded_cents ? money(r.refunded_cents) : '—') },
+    { key: 'status', label: 'Status', render: (r) => <Pill tone={r.status === 'completed' ? 'green' : r.status === 'failed' ? 'red' : 'amber'}>{r.status.replace('_', ' ')}</Pill> },
+    { key: 'act', label: '', render: (r) => (r.provider === 'square' && r.refunded_cents < r.amount_cents ? <a class="wpa-btn-small" href={`/admin/payments/${r.id}/refund`}>Refund…</a> : null) },
   ],
 };
 

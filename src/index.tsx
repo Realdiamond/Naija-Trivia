@@ -5,10 +5,14 @@ import { Layout, NAV } from './views/layout';
 import { ComingSoon, HomePage } from './views/home';
 import admin from './admin';
 import site from './public';
+import book from './booking/routes';
+import { expireHolds } from './booking/orders';
 import { serveStatic } from './static';
+import { securityHeaders } from './lib/security';
 import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/shortcuts';
 
 const app = new Hono<{ Bindings: Env }>();
+app.use('*', securityHeaders);
 
 // The preview site must not compete with potterybytolu.com in search results.
 app.use('*', async (c, next) => {
@@ -21,6 +25,7 @@ app.get('/robots.txt', (c) =>
 app.get('/styles.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/admin.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/fonts/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
+app.get('/js/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/brand/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 
 app.route('/admin', admin);
@@ -83,6 +88,7 @@ app.get('/media/*', async (c) => {
   return new Response(obj.body, { headers });
 });
 
+app.route('/', book);
 app.route('/', site);
 
 app.get('/healthz', async (c) => {
@@ -95,7 +101,7 @@ const PLACEHOLDERS: Record<string, string> = { '/privacy': 'Privacy policy' };
 app.get('*', async (c) => {
   const path = c.req.path.replace(/\/+$/, '') || '/';
   const base = '/' + (path.split('/')[1] ?? '');
-  const title = PLACEHOLDERS[path] ?? (path.startsWith('/book/') ? 'Booking' : PLACEHOLDERS[base]);
+  const title = PLACEHOLDERS[path] ?? PLACEHOLDERS[base];
   if (!title) return c.notFound();
   const settings = await getSettings(c.env);
   c.status(200);
@@ -110,4 +116,10 @@ function siteUrl(c: { env: Env; req: { url: string } }) {
   return c.env.PUBLIC_URL || new URL(c.req.url).origin;
 }
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // Every 5 minutes: release seats from unpaid checkouts (emails and calendar sync join this job later).
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(expireHolds(env));
+  },
+} satisfies ExportedHandler<Env>;

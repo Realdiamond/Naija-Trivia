@@ -123,10 +123,7 @@ export function Shell({ title, user, active, children, flash, actions, badges }:
           {flash && <div class="wpa-notice is-success" role="status"><p>{flash}</p></div>}
           {children}
         </main>
-        <script dangerouslySetInnerHTML={{ __html: `
-          document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)})}});
-          document.querySelectorAll('form[data-confirm]').forEach(f=>f.addEventListener('submit',e=>{if(!confirm(f.dataset.confirm))e.preventDefault()}));
-          document.querySelectorAll('[data-check-all]').forEach(c=>c.addEventListener('change',()=>document.querySelectorAll('input[name=ids]').forEach(x=>x.checked=c.checked)));` }} />
+        <script src="/js/admin.js" defer></script>
       </body>
     </html>
   );
