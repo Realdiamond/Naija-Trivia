@@ -4,10 +4,10 @@ import { todayIn } from '../lib/format';
 export type Shortcut = {
   id: number; slug: string; heading: string; detail: string; button_label: string; target_url: string;
   starts_on: string | null; ends_on: string | null; sort: number; visible: number;
-  ad_visits: number; book_clicks: number; updated_at: string;
+  ad_visits: number; book_clicks: number; updated_at: string; image_id: number | null;
 };
 
-const COLS = 'id, slug, heading, detail, button_label, target_url, starts_on, ends_on, sort, visible, ad_visits, book_clicks, updated_at';
+const COLS = 'id, slug, heading, detail, button_label, target_url, starts_on, ends_on, sort, visible, ad_visits, book_clicks, updated_at, image_id';
 
 export type ShortcutStatus = 'showing' | 'scheduled' | 'ended' | 'hidden';
 
@@ -51,7 +51,7 @@ export async function countVisit(env: Env, id: number, field: 'ad_visits' | 'boo
 
 export type ShortcutInput = {
   slug: string; heading: string; detail: string; button_label: string; target_url: string;
-  starts_on: string | null; ends_on: string | null; visible: number;
+  starts_on: string | null; ends_on: string | null; visible: number; image_id: number | null;
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -68,6 +68,7 @@ export function validateShortcut(form: Record<string, unknown>): { value: Shortc
     starts_on: str('starts_on') || null,
     ends_on: str('ends_on') || null,
     visible: form.visible === 'on' || form.visible === '1' ? 1 : 0,
+    image_id: /^\d+$/.test(str('image_id')) ? Number(str('image_id')) : null,
   };
   const errors: Record<string, string> = {};
   if (!value.heading) errors.heading = 'Write the text people will see.';
@@ -89,15 +90,15 @@ export async function saveShortcut(env: Env, id: number | null, v: ShortcutInput
   if (clash) return { slugTaken: true };
   if (id) {
     await env.DB.prepare(
-      `UPDATE shortcuts SET slug=?, heading=?, detail=?, button_label=?, target_url=?, starts_on=?, ends_on=?, visible=?,
+      `UPDATE shortcuts SET slug=?, heading=?, detail=?, button_label=?, target_url=?, starts_on=?, ends_on=?, visible=?, image_id=?,
               updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?`,
-    ).bind(v.slug, v.heading, v.detail, v.button_label, v.target_url, v.starts_on, v.ends_on, v.visible, id).run();
+    ).bind(v.slug, v.heading, v.detail, v.button_label, v.target_url, v.starts_on, v.ends_on, v.visible, v.image_id, id).run();
     return { id };
   }
   const row = await env.DB.prepare(
-    `INSERT INTO shortcuts (slug, heading, detail, button_label, target_url, starts_on, ends_on, visible, sort)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort), -1) + 1 FROM shortcuts)) RETURNING id`,
-  ).bind(v.slug, v.heading, v.detail, v.button_label, v.target_url, v.starts_on, v.ends_on, v.visible).first<{ id: number }>();
+    `INSERT INTO shortcuts (slug, heading, detail, button_label, target_url, starts_on, ends_on, visible, image_id, sort)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort), -1) + 1 FROM shortcuts)) RETURNING id`,
+  ).bind(v.slug, v.heading, v.detail, v.button_label, v.target_url, v.starts_on, v.ends_on, v.visible, v.image_id).first<{ id: number }>();
   return { id: row!.id };
 }
 
@@ -135,4 +136,33 @@ export async function linkChoices(env: Env): Promise<{ label: string; url: strin
   ).all<{ label: string; url: string }>();
   const seen = new Set(fixed.map((f) => f.url));
   return [...fixed, ...results.filter((r) => !seen.has(r.url) && seen.add(r.url))];
+}
+
+/** For shortcuts that point at a class or event page: the next start date and seats left, shown on the card. */
+export async function nextDates(env: Env, list: Shortcut[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  const today = todayIn(env.TIMEZONE);
+  for (const s of list) {
+    const page = s.target_url.replace(/^\/|[#?].*$/g, '').replace(/\/$/, '');
+    if (!page) continue;
+    const row = await env.DB.prepare(
+      `SELECT c.start_date, c.start_time, c.capacity,
+              COALESCE((SELECT SUM(seats) FROM bookings b WHERE b.cohort_id = c.id AND b.status IN ('held','confirmed','attended')),0) booked
+         FROM cohorts c JOIN services sv ON sv.id = c.service_id
+        WHERE sv.page_slug = ? AND sv.live = 1 AND c.start_date >= ? AND c.status = 'open'
+        ORDER BY c.start_date, c.start_time LIMIT 1`,
+    ).bind(page, today).first<{ start_date: string; start_time: string; capacity: number; booked: number }>();
+    if (!row) continue;
+    const left = row.capacity - row.booked;
+    const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${row.start_date}T12:00:00Z`));
+    out.set(s.id, `Next start ${d}${left > 0 && left <= 3 ? ` · ${left} left` : ''}`);
+  }
+  return out;
+}
+
+export async function mediaChoices(env: Env) {
+  const { results } = await env.DB.prepare(
+    `SELECT id, COALESCE(thumb_key, r2_key) k FROM media WHERE content_type = 'image/webp' AND (r2_key LIKE '2026/%' OR r2_key LIKE '2025/%') ORDER BY id DESC LIMIT 80`,
+  ).all<{ id: number; k: string }>();
+  return results;
 }

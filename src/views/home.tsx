@@ -8,7 +8,7 @@ type Ctx = {
   marquee: { text: string; href: string | null }[];
   cohorts: CohortCard[];
   fromPrices: Record<string, number | null>;
-  shortcuts: { list: Shortcut[]; pinned: string | null };
+  shortcuts: { list: Shortcut[]; pinned: string | null; next: Map<number, string>; media: Map<number, Media> };
 };
 
 export function Img({ m, sizes, class: cls, eager }: { m?: Media; sizes?: string; class?: string; eager?: boolean }) {
@@ -306,22 +306,31 @@ const RENDER: Record<string, (p: { d: any; ctx: Ctx }) => any> = {
 };
 
 /** Booking shortcuts edited in the admin ("Book 6 Weeks Class below — Book now"). Ad visitors see theirs first. */
+/** Booking shortcuts edited in the admin. Same job as the old "Book … below / Book now" boxes; ad visitors see theirs first. */
 function Shortcuts({ ctx }: { ctx: Ctx }) {
-  const { list, pinned } = ctx.shortcuts;
+  const { list, pinned, next, media } = ctx.shortcuts;
   if (!list.length) return null;
   return (
-    <section class="shortcuts" id="shortcuts" aria-label="Book now">
+    <section class="sc" id="shortcuts" aria-label="Book now">
       <div class="wrap">
-        <ul class={`shortcut-list count-${Math.min(list.length, 3)}`}>
-          {list.map((s) => (
-            <li class={`shortcut${s.slug === pinned ? ' is-pinned' : ''}`}>
-              <div class="shortcut-text">
-                <p class="shortcut-heading">{s.heading}</p>
-                {s.detail && <p class="shortcut-detail">{s.detail}</p>}
-              </div>
-              <a class="btn btn-primary" href={`/go/${s.slug}/book`}>{s.button_label} <Arrow /></a>
-            </li>
-          ))}
+        <ul class={`sc-list count-${Math.min(list.length, 3)}`}>
+          {list.map((s) => {
+            const m = s.image_id ? media.get(s.image_id) : undefined;
+            const meta = next.get(s.id) ?? s.detail;
+            return (
+              <li class={`sc-card${s.slug === pinned ? ' is-pinned' : ''}${m ? '' : ' no-photo'}`}>
+                <a href={`/go/${s.slug}/book`}>
+                  {m && <span class="sc-photo"><img src={`/media/${m.thumb_key ?? m.r2_key}`} alt="" width="120" height="120" /></span>}
+                  <span class="sc-text">
+                    {s.slug === pinned && <span class="sc-flag">From our ad</span>}
+                    <span class="sc-title">{s.heading}</span>
+                    {meta && <span class="sc-meta">{meta}</span>}
+                  </span>
+                  <span class="sc-go"><span class="sc-go-label">{s.button_label}</span><Arrow /></span>
+                </a>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </section>

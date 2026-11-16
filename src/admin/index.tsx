@@ -6,7 +6,7 @@ import {
   currentAdmin, endSession, hashPassword, loginLocked, passwordProblem, recordLogin, sha256Hex, startSession, type AdminUser,
 } from '../lib/auth';
 import {
-  deleteShortcut, getShortcut, linkChoices, listShortcuts, moveShortcut, saveShortcut, shortcutStatus, validateShortcut,
+  deleteShortcut, getShortcut, linkChoices, listShortcuts, mediaChoices, moveShortcut, saveShortcut, shortcutStatus, validateShortcut,
   type Shortcut, type ShortcutInput,
 } from '../db/shortcuts';
 import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
@@ -477,6 +477,7 @@ admin.get('/shortcuts', async (c) => {
 
 async function shortcutForm(c: any, id: number | null, v: ShortcutInput, errors: Record<string, string> = {}, status = 200) {
   const choices = await linkChoices(c.env);
+  const photos = await mediaChoices(c.env);
   const known = choices.some((ch) => ch.url === v.target_url);
   const err = (k: string) => errors[k] && <p class="wpa-field-error">{errors[k]}</p>;
   return page(c, id ? 'Edit shortcut' : 'Add shortcut', 'shortcuts', (
@@ -493,6 +494,13 @@ async function shortcutForm(c: any, id: number | null, v: ShortcutInput, errors:
               <tr><th><label for="target-pick">Button goes to *</label></th><td>
                 <select id="target-pick">{choices.map((ch) => <option value={ch.url} selected={ch.url === v.target_url}>{ch.label}</option>)}<option value="" selected={!known}>Another link…</option></select>
                 <input name="target_url" id="target-url" value={v.target_url} placeholder="/classes/hand-building or https://…" />{err('target_url')}
+              </td></tr>
+              <tr><th>Photo</th><td>
+                <div class="wpa-photos" role="radiogroup" aria-label="Photo">
+                  <label class="wpa-photo"><input type="radio" name="image_id" value="" checked={!v.image_id} /><span class="wpa-photo-none">No photo</span></label>
+                  {photos.map((ph) => <label class="wpa-photo"><input type="radio" name="image_id" value={String(ph.id)} checked={v.image_id === ph.id} /><img src={`/media/${ph.k}`} alt="" loading="lazy" /></label>)}
+                </div>
+                <p class="description">Shown on the homepage card.</p>
               </td></tr>
               <tr><th><label for="so">Show from</label></th><td><input type="date" id="so" name="starts_on" value={v.starts_on ?? ''} />{err('starts_on')}</td></tr>
               <tr><th><label for="eo">Show until</label></th><td><input type="date" id="eo" name="ends_on" value={v.ends_on ?? ''} />{err('ends_on')}<p class="description">Leave both dates empty to show it every day.</p></td></tr>
@@ -520,7 +528,7 @@ async function shortcutForm(c: any, id: number | null, v: ShortcutInput, errors:
     </>
   ), {}, status);
 }
-const EMPTY: ShortcutInput = { slug: '', heading: '', detail: '', button_label: 'Book now', target_url: '/classes/wheel-throwing', starts_on: null, ends_on: null, visible: 1 };
+const EMPTY: ShortcutInput = { slug: '', heading: '', detail: '', button_label: 'Book now', target_url: '/classes/wheel-throwing', starts_on: null, ends_on: null, visible: 1, image_id: null };
 admin.get('/shortcuts/new', (c) => shortcutForm(c, null, EMPTY));
 admin.get('/shortcuts/:id{[0-9]+}', async (c) => {
   const s = await getShortcut(c.env, Number(c.req.param('id')));

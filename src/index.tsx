@@ -6,7 +6,7 @@ import { ComingSoon, HomePage } from './views/home';
 import admin from './admin';
 import site from './public';
 import { serveStatic } from './static';
-import { activeShortcuts, countVisit, getShortcutBySlug } from './db/shortcuts';
+import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/shortcuts';
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -55,7 +55,7 @@ app.get('/', async (c) => {
   const cohorts = cohortSection ? await getUpcomingCohorts(env, cohortSection.data.limit ?? 6) : [];
 
   const mediaIds = page.sections.flatMap((s) => [s.data.image_id, s.data.inset_image_id, ...(s.data.media_ids ?? []), ...(s.data.cards ?? []).map((x: any) => x.image_id)]);
-  const media = await getMediaMap(env, mediaIds);
+  const [media, next] = await Promise.all([getMediaMap(env, [...mediaIds, ...shortcuts.list.map((x) => x.image_id)]), nextDates(env, shortcuts.list)]);
 
   // Always fresh, so changes made in the admin show immediately.
   c.header('Cache-Control', 'no-cache');
@@ -63,7 +63,7 @@ app.get('/', async (c) => {
     '<!doctype html>' +
       (
         <Layout settings={settings} title={page.title} description={page.meta_description} path="/" siteUrl={siteUrl(c)} noindex={env.ENVIRONMENT === 'preview'}>
-          <HomePage sections={page.sections} ctx={{ settings, media, marquee, cohorts, fromPrices, shortcuts }} />
+          <HomePage sections={page.sections} ctx={{ settings, media, marquee, cohorts, fromPrices, shortcuts: { ...shortcuts, next, media } }} />
         </Layout>
       ),
   );

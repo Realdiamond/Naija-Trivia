@@ -6,8 +6,9 @@ import {
   cohortsFor, eventsBy, getSetting, livePackages, occurrencesFor, portfolio, saveMessage, servicesBy, staffFor, windowsFor,
 } from './db/catalog';
 import { Layout } from './views/layout';
+import { DetailPage } from './views/detail';
 import {
-  AboutPage, ContactPage, DetailPage, FeedbackPage, GiftCardsPage, GlazeLabPage, ListPage, OpenStudioPage, PolicyPage, PortfolioPage,
+  AboutPage, ContactPage, FeedbackPage, GiftCardsPage, GlazeLabPage, ListPage, OpenStudioPage, PolicyPage, PortfolioPage,
   type DetailBooking, type DetailData, type ListCard,
 } from './views/pages';
 
