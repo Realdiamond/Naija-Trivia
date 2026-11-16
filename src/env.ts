@@ -15,4 +15,11 @@ export type Env = {
   /** Secrets — set with `wrangler secret put`, never in code or wrangler.jsonc */
   SQUARE_ACCESS_TOKEN?: string;
   SQUARE_WEBHOOK_SIGNATURE_KEY?: string;
+  /** Email via the studio's Hostinger mailbox. SMTP_PASSWORD is a secret; SMTP_USER defaults to the studio address. */
+  SMTP_USER?: string;
+  SMTP_PASSWORD?: string;
+  /** Google Calendar service account. GOOGLE_SA_KEY (private key PEM) is a secret. */
+  GOOGLE_SA_EMAIL?: string;
+  GOOGLE_SA_KEY?: string;
+  GCAL_ID?: string;
 };

@@ -1,0 +1,193 @@
+// Delivers queued emails and calendar updates (outbox rows written in the same step as the booking).
+// Each row is "leased" before work starts so overlapping runs never send twice; failures retry with backoff.
+import type { Env } from '../env';
+import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
+import { zonedToUtc } from '../booking/time';
+import { buildIcs, buildMime, type Mail } from './mime';
+import { smtpSend } from './smtp';
+import { deleteEvent, gcalReady, upsertEvent } from './gcal';
+
+export const emailReady = (env: Env) => !!env.SMTP_PASSWORD;
+
+type Studio = { name: string; short_name: string; email: string; phone: string; address: { line1: string; city: string; region: string } };
+async function studioSettings(env: Env) {
+  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('studio','email')").all<{ key: string; value: string }>();
+  const s = Object.fromEntries(results.map((r) => [r.key, JSON.parse(r.value)]));
+  return { studio: s.studio as Studio, email: (s.email ?? {}) as { from_name?: string; from_address?: string; smtp_host?: string; smtp_port?: number } };
+}
+
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
+const site = (env: Env) => env.PUBLIC_URL || env.SITE_URL;
+
+// ------------------------------------------------------------------ booking context
+type BookingCtx = {
+  bookingId: number; orderPublic: string | null; customer: { name: string; email: string }; what: string; isEvent: boolean; serviceId: number | null;
+  date: string; start: string; end: string; weeks: number; seats: number; staff: string | null; total: number | null; paid: number | null;
+  codes: { code: string; tod: string; expires_at: string }[]; packageName: string | null;
+};
+async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }): Promise<BookingCtx | null> {
+  const b = await env.DB.prepare(
+    `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.service_id, b.order_id, c.weeks, cu.name, cu.email, st.name staff,
+            COALESCE(s.name, e.name) what, e.id event_id, o.public_id, o.total_cents, o.paid_cents, p.name package_name
+       FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id LEFT JOIN cohorts c ON c.id = b.cohort_id
+       LEFT JOIN event_occurrences eo ON eo.id = b.event_occurrence_id LEFT JOIN events e ON e.id = eo.event_id LEFT JOIN staff st ON st.id = b.staff_id
+       LEFT JOIN orders o ON o.id = b.order_id LEFT JOIN customer_packages cp ON cp.id = b.customer_package_id LEFT JOIN packages p ON p.id = cp.package_id
+      WHERE ${by.bookingId ? 'b.id = ?' : 'b.order_id = ?'} ORDER BY b.id LIMIT 1`,
+  ).bind(by.bookingId ?? by.orderId).first<any>();
+  if (!b) return null;
+  const codes = (await env.DB.prepare("SELECT code, reward_time_of_day tod, expires_at FROM gift_cards WHERE kind = 'reward' AND reward_source_booking_id = ?").bind(b.id).all<{ code: string; tod: string; expires_at: string }>()).results;
+  return {
+    bookingId: b.id, orderPublic: b.public_id, customer: { name: b.name, email: b.email }, what: b.package_name ? `${b.package_name} — session` : b.what, isEvent: !!b.event_id,
+    serviceId: b.service_id, date: b.date, start: b.start_time, end: b.end_time, weeks: b.weeks ?? 1, seats: b.seats, staff: b.staff,
+    total: b.total_cents, paid: b.paid_cents, codes, packageName: b.package_name,
+  };
+}
+
+function placeholders(ctx: BookingCtx, st: Studio, env: Env): Record<string, string> {
+  const d = formatDate(ctx.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const list = (tod: string) => ctx.codes.filter((x) => x.tod === tod).map((x) => `<strong>${esc(x.code)}</strong>`).join('<br>') || '—';
+  const expires = ctx.codes[0] ? formatDate(ctx.codes[0].expires_at.slice(0, 10), { month: 'long', day: 'numeric' }) : '';
+  const addr = `${st.address.line1}, ${st.address.city}, ${st.address.region}`;
+  return {
+    customer_full_name: esc(ctx.customer.name), customer_first_name: esc(ctx.customer.name.split(' ')[0]), customer_email: esc(ctx.customer.email),
+    service_name: esc(ctx.what), event_name: esc(ctx.what), package_name: esc(ctx.packageName ?? ctx.what), company_name: esc(st.name), company_phone: esc(st.phone), company_email: esc(st.email),
+    location_address: esc(addr), event_location: esc(addr), employee_full_name: esc(ctx.staff ?? 'Tolu'),
+    appointment_date: esc(d), appointment_start_time: esc(formatTime(ctx.start)), appointment_end_time: esc(formatTime(ctx.end)), appointment_date_time: esc(`${d}, ${formatTime(ctx.start)}`),
+    event_start_date: esc(d), event_start_time: esc(formatTime(ctx.start)), event_end_time: esc(formatTime(ctx.end)), event_period_date: esc(d), event_period_date_time: esc(`${d}, ${formatTime(ctx.start)}`),
+    booked_persons: String(ctx.seats), appointment_price: ctx.total != null ? esc(money(ctx.total)) : '', booking_price: ctx.total != null ? esc(money(ctx.total)) : '',
+    giftcodes_morning: list('morning'), giftcodes_evening: list('evening'), giftcodes_expiry: esc(expires),
+    booking_link: ctx.orderPublic ? `${site(env)}/order/${ctx.orderPublic}` : site(env),
+  };
+}
+const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/%([a-z_]+)%/g, (m, k) => (k in vars ? vars[k] : ''));
+
+async function template(env: Env, trigger: string, audience: 'customer' | 'staff', serviceId: number | null) {
+  const { results } = await env.DB.prepare('SELECT subject, html, service_ids FROM email_templates WHERE trigger = ? AND audience = ? AND enabled = 1').bind(trigger, audience).all<{ subject: string; html: string; service_ids: string }>();
+  const specific = results.find((t) => serviceId != null && (JSON.parse(t.service_ids) as number[]).includes(serviceId));
+  return specific ?? results.find((t) => JSON.parse(t.service_ids).length === 0) ?? null;
+}
+
+const FOOTER = (st: Studio, env: Env) => `<hr style="border:0;border-top:1px solid #e6d7cb;margin:24px 0"><p style="color:#6b5b52;font-size:13px">${esc(st.name)} · ${esc(st.address.line1)}, ${esc(st.address.city)} · <a href="${site(env)}">${site(env).replace(/^https?:\/\//, '')}</a> · ${esc(st.phone)}</p>`;
+const wrap = (inner: string, st: Studio, env: Env) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#2c2520;max-width:560px">${inner}${FOOTER(st, env)}</div>`;
+
+// ------------------------------------------------------------------ build the emails for a payload
+type Built = { mails: Mail[]; then?: { dedupe: string; payload: object; at: string }[] };
+async function build(env: Env, payload: any): Promise<Built> {
+  const { studio: st, email } = await studioSettings(env);
+  const from = { name: email.from_name || st.short_name, address: email.from_address || st.email };
+  const T = String(payload.template ?? '');
+  // Gift cards: receipt to the buyer now; the card itself to the recipient on the chosen day.
+  if (T === 'gift_card.confirmed' || T === 'gift_card.deliver') {
+    const g = await env.DB.prepare(
+      `SELECT g.code, g.initial_cents, g.recipient_name, g.recipient_email, g.message, g.deliver_on, cu.name buyer, cu.email buyer_email
+         FROM gift_cards g JOIN orders o ON o.id = g.order_id JOIN customers cu ON cu.id = o.customer_id WHERE g.order_id = ? AND g.kind = 'purchased'`,
+    ).bind(payload.orderId).first<any>();
+    if (!g) return { mails: [] };
+    const card = `<div style="background:#c1714f;color:#fff;border-radius:16px;padding:24px;margin:16px 0"><div style="font-size:13px;letter-spacing:2px;text-transform:uppercase">Experience gift card</div><div style="font-size:40px;margin:8px 0">${esc(money(g.initial_cents))}</div><div style="font-size:18px;letter-spacing:1px;font-weight:bold">${esc(g.code)}</div></div>`;
+    if (T === 'gift_card.deliver') {
+      return { mails: [{ from, to: g.recipient_email, replyTo: st.email, subject: `${g.buyer} sent you a pottery gift card`, html: wrap(
+        `<p>Hi ${esc(g.recipient_name)},</p><p><strong>${esc(g.buyer)}</strong> has given you a gift card for ${esc(st.name)}.</p>${g.message ? `<blockquote style="border-left:3px solid #c1714f;margin:0;padding-left:12px;color:#6b5b52">${esc(g.message)}</blockquote>` : ''}${card}<p>Use the code when you book any class, workshop or open studio session at <a href="${site(env)}">${site(env).replace(/^https?:\/\//, '')}</a>. It never expires.</p>`, st, env) }] };
+    }
+    const at = g.deliver_on ? zonedToUtc(g.deliver_on, '09:00', env.TIMEZONE).toISOString() : new Date().toISOString();
+    return {
+      mails: [{ from, to: g.buyer_email, replyTo: st.email, subject: 'Your gift card receipt', html: wrap(
+        `<p>Hi ${esc(g.buyer.split(' ')[0])},</p><p>Thank you! Your ${esc(money(g.initial_cents))} gift card for <strong>${esc(g.recipient_name)}</strong> ${g.deliver_on ? `will be emailed to them on ${esc(formatDate(g.deliver_on, { month: 'long', day: 'numeric' }))}` : 'is on its way to them now'}.</p>${card}`, st, env) }],
+      then: [{ dedupe: `gift-deliver:${payload.orderId}`, payload: { template: 'gift_card.deliver', orderId: payload.orderId }, at }],
+    };
+  }
+  const ctx = await bookingCtx(env, payload.bookingId ? { bookingId: payload.bookingId } : { orderId: payload.orderId });
+  if (!ctx) return { mails: [] };
+  if (typeof payload.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.date)) { ctx.date = payload.date; ctx.weeks = 1; } // reminder for week 2–6
+  const vars = placeholders(ctx, st, env);
+  const trigger = ({ 'cohort.confirmed': 'booking.confirmed', 'service.confirmed': 'booking.confirmed', 'event.confirmed': 'event.confirmed', 'package.confirmed': 'package.purchased' } as Record<string, string>)[T] ?? T;
+  const mails: Mail[] = [];
+  const cust = await template(env, ctx.isEvent && trigger.startsWith('booking.') ? trigger.replace('booking.', 'event.') : trigger, 'customer', ctx.serviceId);
+  const ics = trigger.endsWith('.confirmed') || trigger === 'package.purchased' || trigger === 'booking.reminder'
+    ? { filename: 'pottery-booking.ics', content: buildIcs({ uid: `booking-${ctx.bookingId}@potterybytolu`, title: `${ctx.what} — ${st.short_name}`, date: ctx.date, start: ctx.start, end: ctx.end, tz: env.TIMEZONE, location: `${st.address.line1}, ${st.address.city}, ${st.address.region}`, description: `Booking details: ${vars.booking_link}`, weeks: ctx.weeks }) }
+    : undefined;
+  let html = cust ? fill(cust.html, vars) : `<p>Dear ${vars.customer_full_name},</p><p>${esc(trigger.includes('cancel') ? 'Your booking has been cancelled' : 'Your booking is confirmed')}: <strong>${vars.service_name}</strong>, ${vars.appointment_date_time}.</p>`;
+  if (ctx.codes.length && !/giftcodes_/.test(cust?.html ?? '') && trigger === 'booking.confirmed') {
+    html += `<p><strong>Your free open studio codes</strong> (2-hour Practice sessions, valid until ${vars.giftcodes_expiry}):<br>Morning: ${vars.giftcodes_morning}<br>Evening: ${vars.giftcodes_evening}</p>`;
+  }
+  if (ctx.orderPublic) html += `<p><a href="${vars.booking_link}">View your booking</a></p>`;
+  mails.push({ from, to: ctx.customer.email, replyTo: st.email, subject: fill(cust?.subject ?? `${vars.service_name} — ${trigger.includes('cancel') ? 'cancelled' : 'confirmed'}`, vars).replace(/<[^>]+>/g, ''), html: wrap(html, st, env), ics });
+  const staff = await template(env, trigger, 'staff', ctx.serviceId);
+  if (staff && st.email) mails.push({ from, to: st.email, subject: fill(staff.subject, vars).replace(/<[^>]+>/g, ''), html: wrap(fill(staff.html, vars), st, env) });
+  return { mails };
+}
+
+// ------------------------------------------------------------------ calendar
+async function calendar(env: Env, kind: string, payload: any) {
+  const { studio: st } = await studioSettings(env);
+  const ids = payload.bookingId ? [payload.bookingId] : (await env.DB.prepare("SELECT id FROM bookings WHERE order_id = ? AND status = 'confirmed'").bind(payload.orderId).all<{ id: number }>()).results.map((r) => r.id);
+  for (const id of ids) {
+    const b = await env.DB.prepare('SELECT gcal_event_id, status FROM bookings WHERE id = ?').bind(id).first<{ gcal_event_id: string | null; status: string }>();
+    if (!b) continue;
+    if (kind === 'gcal_delete' || b.status === 'cancelled') {
+      if (b.gcal_event_id) { await deleteEvent(env, b.gcal_event_id); await env.DB.prepare('UPDATE bookings SET gcal_event_id = NULL WHERE id = ?').bind(id).run(); }
+      continue;
+    }
+    const ctx = await bookingCtx(env, { bookingId: id });
+    if (!ctx) continue;
+    const gid = await upsertEvent(env, {
+      summary: `${ctx.what} — ${ctx.customer.name}${ctx.seats > 1 ? ` (+${ctx.seats - 1})` : ''}`,
+      description: `${ctx.customer.name} · ${ctx.customer.email}\nPeople: ${ctx.seats}${ctx.total != null ? `\nTotal ${money(ctx.total)} · paid ${money(ctx.paid ?? 0)}` : ''}\n${ctx.orderPublic ? `${site(env)}/order/${ctx.orderPublic}` : ''}`,
+      location: `${st.address.line1}, ${st.address.city}`, date: ctx.date, start: ctx.start, end: ctx.end, tz: env.TIMEZONE, weeks: ctx.weeks, privateKey: `b${id}`,
+    }, b.gcal_event_id);
+    await env.DB.prepare('UPDATE bookings SET gcal_event_id = ? WHERE id = ?').bind(gid, id).run();
+  }
+}
+
+// ------------------------------------------------------------------ the worker loop
+export async function processOutbox(env: Env, limit = 15) {
+  const now = new Date().toISOString();
+  const kinds = [...(emailReady(env) ? ['email'] : []), ...(gcalReady(env) ? ['gcal_upsert', 'gcal_delete'] : [])];
+  if (!kinds.length) return;
+  const { results } = await env.DB.prepare(`SELECT id, kind, payload, attempts FROM outbox WHERE status = 'pending' AND next_attempt_at <= ? AND kind IN (${kinds.map(() => '?').join(',')}) ORDER BY id LIMIT ?`)
+    .bind(now, ...kinds, limit).all<{ id: number; kind: string; payload: string; attempts: number }>();
+  const { email } = await studioSettings(env);
+  for (const row of results) {
+    // lease: only one run may work on this row for 10 minutes
+    const leased = await env.DB.prepare("UPDATE outbox SET next_attempt_at = ? WHERE id = ? AND status = 'pending' AND next_attempt_at <= ? RETURNING id")
+      .bind(new Date(Date.now() + 600_000).toISOString(), row.id, now).first();
+    if (!leased) continue;
+    try {
+      const payload = JSON.parse(row.payload);
+      if (row.kind === 'email') {
+        const built = await build(env, payload);
+        for (const m of built.mails) {
+          const mime = buildMime(m, { messageId: `${row.id}.${crypto.randomUUID()}@potterybytolu.com` });
+          await smtpSend({ host: email.smtp_host || 'smtp.hostinger.com', port: Number(email.smtp_port || 587), user: env.SMTP_USER || m.from.address, pass: env.SMTP_PASSWORD!, heloName: 'potterybytolu.com' }, m.from.address, m.to, mime);
+        }
+        for (const t of built.then ?? []) await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload, next_attempt_at) VALUES ('email', ?, ?, ?)").bind(t.dedupe, JSON.stringify(t.payload), t.at).run();
+      } else {
+        await calendar(env, row.kind, payload);
+      }
+      await env.DB.prepare("UPDATE outbox SET status = 'sent', attempts = attempts + 1, last_error = NULL WHERE id = ?").bind(row.id).run();
+    } catch (e) {
+      const attempts = row.attempts + 1;
+      const msg = String((e as Error)?.message ?? e).slice(0, 300);
+      const wait = Math.min(360, 2 ** attempts) * 60_000; // 2, 4, 8 … up to 6 hours
+      await env.DB.prepare('UPDATE outbox SET attempts = ?, last_error = ?, status = ?, next_attempt_at = ? WHERE id = ?')
+        .bind(attempts, msg, attempts >= 8 ? 'failed' : 'pending', new Date(Date.now() + wait).toISOString(), row.id).run();
+      console.log(JSON.stringify({ event: 'outbox_failed', id: row.id, kind: row.kind, attempts, error: msg }));
+    }
+  }
+}
+
+/** Day-before reminders at 5 pm studio time (once per booking, thanks to the dedupe key). */
+export async function enqueueReminders(env: Env) {
+  const hm = new Intl.DateTimeFormat('en-CA', { timeZone: env.TIMEZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  if (hm < '17:00' || hm > '17:30') return;
+  const tomorrow = addDays(todayIn(env.TIMEZONE), 1);
+  const { results } = await env.DB.prepare(
+    `SELECT b.id FROM bookings b LEFT JOIN cohorts c ON c.id = b.cohort_id
+      WHERE b.status = 'confirmed' AND (b.date = ? OR (c.id IS NOT NULL AND c.weeks > 1 AND julianday(?) > julianday(c.start_date)
+            AND (julianday(?) - julianday(c.start_date)) % 7 = 0 AND (julianday(?) - julianday(c.start_date)) / 7 < c.weeks))`,
+  ).bind(tomorrow, tomorrow, tomorrow, tomorrow).all<{ id: number }>();
+  for (const r of results) {
+    await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`reminder:${r.id}:${tomorrow}`, JSON.stringify({ template: 'booking.reminder', bookingId: r.id, date: tomorrow })).run();
+  }
+}
+
+export const _test = { fill, placeholders };

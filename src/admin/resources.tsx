@@ -464,6 +464,7 @@ export const notifications: Resource<TemplateRow> = {
     { key: 'name', label: 'Email', primary: true, render: (r) => `${TRIGGER_LABEL[r.trigger] ?? r.trigger}${r.name.includes('6-week') ? ' — 6-week classes' : ''}` },
     { key: 'subject', label: 'Subject', render: (r) => r.subject },
     { key: 'enabled', label: 'Status', render: (r) => <Pill tone={r.enabled ? 'green' : 'grey'}>{r.enabled ? 'On' : 'Off'}</Pill> },
+    { key: 'pv', label: '', render: (r) => <a class="wpa-btn-small" href={`/admin/notifications/${r.id}/preview`}>Preview</a> },
   ],
   fields: [
     { name: 'subject', label: 'Subject', type: 'text', required: true },
@@ -474,4 +475,34 @@ export const notifications: Resource<TemplateRow> = {
   ],
 };
 
-export const RESOURCES = [cohorts, services, availability, packages, events, occurrences, customers, payments, giftCards, coupons, marquee, portfolio, staff, notifications];
+type OutboxRow = { id: number; kind: string; payload: string; status: string; attempts: number; last_error: string | null; created_at: string; next_attempt_at: string; tz?: string };
+const localStamp = (iso: string, tz: string) => {
+  const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : iso.replace(' ', 'T') + 'Z');
+  return isNaN(+d) ? iso : new Intl.DateTimeFormat('en-CA', { timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d);
+};
+const OUT_LABEL: Record<string, string> = { email: 'Email', gcal_upsert: 'Calendar: add/update', gcal_delete: 'Calendar: remove' };
+export const deliveries: Resource<OutboxRow> = {
+  key: 'deliveries', path: 'deliveries', title: 'Delivery log', singular: 'delivery', table: 'outbox',
+  intro: <p>Every email and calendar update the website sends. Failed items retry automatically (up to 8 times). Emails start sending once the mailbox password is added; calendar updates once Google Calendar is connected.</p>,
+  filters: async (env) => {
+    const by = await all<{ status: string; n: number }>(env, 'SELECT status, COUNT(*) n FROM outbox GROUP BY status');
+    const n = (k: string) => by.find((x) => x.status === k)?.n ?? 0;
+    return [{ label: 'Waiting', key: '', count: n('pending') }, { label: 'Sent', key: 'sent', count: n('sent') }, { label: 'Failed', key: 'failed', count: n('failed') }];
+  },
+  list: async (env, { filter, limit, offset }) => {
+    const st = filter === 'sent' ? 'sent' : filter === 'failed' ? 'failed' : 'pending';
+    return {
+      total: await count(env, 'SELECT COUNT(*) n FROM outbox WHERE status = ?', st),
+      rows: (await all<OutboxRow>(env, 'SELECT id, kind, payload, status, attempts, last_error, created_at, next_attempt_at FROM outbox WHERE status = ? ORDER BY id DESC LIMIT ? OFFSET ?', st, limit, offset)).map((r) => ({ ...r, tz: env.TIMEZONE })),
+    };
+  },
+  columns: [
+    { key: 'what', label: 'What', primary: true, render: (r) => { const p = JSON.parse(r.payload); return `${OUT_LABEL[r.kind] ?? r.kind}${p.template ? ` — ${String(p.template).replace('.', ' ').replace('_', ' ')}` : ''}`; } },
+    { key: 'created', label: 'Queued', render: (r) => localStamp(r.created_at, r.tz!) },
+    { key: 'next', label: 'Next try', render: (r) => (r.status === 'pending' ? localStamp(r.next_attempt_at, r.tz!) : '—') },
+    { key: 'attempts', label: 'Tries', render: (r) => r.attempts },
+    { key: 'err', label: 'Last error', render: (r) => <span class="wpa-muted">{r.last_error ?? ''}</span> },
+  ],
+};
+
+export const RESOURCES = [deliveries, cohorts, services, availability, packages, events, occurrences, customers, payments, giftCards, coupons, marquee, portfolio, staff, notifications];

@@ -7,6 +7,7 @@ import admin from './admin';
 import site from './public';
 import book from './booking/routes';
 import { expireHolds } from './booking/orders';
+import { enqueueReminders, processOutbox } from './notify/outbox';
 import { serveStatic } from './static';
 import { securityHeaders } from './lib/security';
 import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/shortcuts';
@@ -118,8 +119,13 @@ function siteUrl(c: { env: Env; req: { url: string } }) {
 
 export default {
   fetch: app.fetch,
-  // Every 5 minutes: release seats from unpaid checkouts (emails and calendar sync join this job later).
+  // Every 5 minutes: release unpaid holds, queue 5 pm reminders, send emails and calendar updates.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(expireHolds(env));
+    ctx.waitUntil((async () => {
+      // each step isolated: one failing never stops the others
+      for (const step of [expireHolds, enqueueReminders, processOutbox]) {
+        try { await step(env); } catch (e) { console.log(JSON.stringify({ event: 'cron_step_failed', step: step.name, error: String(e).slice(0, 300) })); }
+      }
+    })());
   },
 } satisfies ExportedHandler<Env>;

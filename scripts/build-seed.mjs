@@ -224,7 +224,7 @@ for (const t of templates) {
   if (!trig) continue; // pending/rejected (no manual approval), cart, invoice, panel/account emails, birthday greeting
   insert('email_templates', {
     trigger: q(trig), audience: q(m2[1] === 'provider' ? 'staff' : 'customer'),
-    name: q(t.customName ? `${trig} — 6-week classes` : trig), subject: q(t.subject), html: q(t.html),
+    name: q(t.customName ? `${trig} — 6-week classes` : trig), subject: q(t.subject), html: q(t.html.replace('valid for <strong>five weeks from %appointment_date%</strong>', 'valid until <strong>%giftcodes_expiry%</strong> (16 days after your first class)')),
     service_ids: j(t.onlyForServiceIds.filter((x) => liveServiceIds.has(x))), send_time: q(t.sendAt ? t.sendAt.slice(0, 5) : null),
     send_after_minutes: q(t.afterSeconds ? Math.round(t.afterSeconds / 60) : null), enabled: 1, legacy_amelia_id: t.id,
   });

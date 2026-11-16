@@ -57,7 +57,10 @@ export const MENU: MenuItem[] = [
     { key: 'portfolio', label: 'Portfolio', href: '/admin/portfolio' },
   ] },
   { key: 'staff', label: 'Staff', href: '/admin/staff', icon: 'staff' },
-  { key: 'notifications', label: 'Notifications', href: '/admin/notifications', icon: 'notifications' },
+  { key: 'notifications', label: 'Notifications', href: '/admin/notifications', icon: 'notifications', sub: [
+    { key: 'notifications', label: 'Email texts', href: '/admin/notifications' },
+    { key: 'deliveries', label: 'Delivery log', href: '/admin/deliveries' },
+  ] },
   { key: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings' },
 ];
 

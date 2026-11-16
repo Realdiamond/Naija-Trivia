@@ -12,7 +12,7 @@ export const CSP = [
   `img-src 'self' data: ${SQUARE}`,
   `font-src 'self' ${SQUARE}`,
   `connect-src 'self' ${SQUARE} https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com`,
-  `frame-src ${SQUARE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com https://centinelapistag.cardinalcommerce.com`,
+  `frame-src 'self' ${SQUARE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com https://centinelapistag.cardinalcommerce.com`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

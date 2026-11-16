@@ -79,8 +79,6 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
         (conditional pending→paid). Webhook `/api/square/webhook`: HMAC-SHA256 signature checked, each event processed once.
       - Admin: owner-only refunds from Finance → Payments (amount reserved first, so double clicks can't over-refund).
       - Waiting list for full 6-week classes (no charge).
-      - Not yet: remaining package sessions (book 2nd session within 7/9 days), emails (outbox rows are queued now),
-        Google Calendar sync (queued), manual bookings in admin.
 - [x] Security baseline: CSP (no inline scripts; only our scripts + Square), HSTS, X-Frame-Options DENY, nosniff,
       Referrer-Policy, Permissions-Policy; same-origin check on every POST; D1 rate limits on booking (20/10 min/IP)
       and payment (12/10 min/IP); structured request logs without personal data; admin PBKDF2 + lockout.
@@ -88,6 +86,25 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       signature key as Worker **secrets** (Cloudflare dashboard → Workers → potterybytolu-preview → Settings → Variables
       and Secrets, type Secret: SQUARE_ACCESS_TOKEN, SQUARE_WEBHOOK_SIGNATURE_KEY). Webhook URL:
       https://potterybytolu-preview.potterybytolu.workers.dev/api/square/webhook (events payment.updated, refund.updated).
+- [x] Open studio second sessions: `/order/<id>` lets a package holder book session 2 (and 3 for the 3-session package)
+      within 7 or 9 days of the first, same time of day, atomically checked (sessions left, deadline, capacity).
+- [x] Admin extras: add a booking by hand (cash/e-transfer), cancel a booking (sends cancel email, removes calendar
+      event), page text editor (only existing fields can change), media upload (JPEG/PNG/WebP checked by file bytes,
+      8 MB max, random file names), email template preview (sandboxed frame), delivery log (Notifications → Delivery log).
+- [x] Emails + Google Calendar (`src/notify/`): every booking/cancel/gift card/reminder writes an `outbox` row in the same
+      step as the booking; the cron (every 5 min) sends them with retries (backoff, 8 tries, then "failed" in the
+      delivery log). Emails use the existing Amelia-style templates and placeholders, plus a .ics calendar file
+      (6-week classes repeat weekly). Reminders go out the evening before (5–5:30 pm studio time), including weeks 2–6.
+      Gift card recipients get their card at 9 am on the chosen delivery date. A copy of each booking goes to the studio.
+      SMTP: Hostinger `smtp.hostinger.com:587`, STARTTLS before login, header-injection-safe MIME (unit-tested).
+      Calendar: service account + JWT; events found by a private key so retries never duplicate.
+      **Waiting for secrets** — rows stay "Waiting" until these are set (nothing is lost):
+      - `SMTP_PASSWORD` (Secret) — the studio mailbox password. `SMTP_USER` var = the mailbox address.
+      - `GOOGLE_SA_KEY` (Secret) — the service account's private key (the `private_key` value from its JSON key file).
+      - `GOOGLE_SA_EMAIL` and `GCAL_ID` (plain vars) — service account email and the studio calendar ID.
+      Google side: Cloud console → new project → enable Google Calendar API → IAM → Service accounts → create → Keys →
+      add JSON key. Then in Google Calendar → the studio calendar → Settings → Share with specific people → add the service
+      account email with "Make changes to events"; the calendar ID is under "Integrate calendar".
 - [ ] Durable Objects (not needed for seat holds — the conditional INSERT is enough; keep for later only if load requires) (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps
