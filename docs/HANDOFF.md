@@ -38,13 +38,29 @@ waitlist) · Customers (history, package & gift balances) · Gift cards & coupon
 Payments · Messages (form entries) · Pages & content (text, photos, homepage sections, banner, portfolio) ·
 Media · Staff & hours · Email templates · Settings (studio details, tax, policies, booking rules).
 
+## Progress
+- [x] Project scaffolded: Workers + Hono (server-rendered JSX), D1 schema (`migrations/0001_init.sql`), R2 media route,
+      seed built from the exports (live items only; Amelia's seven "Tolu" employees merged into one staff member).
+- [x] Homepage built from editable D1 content — **waiting for owner approval** before building other pages.
+- [ ] Durable Objects (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
+
 ## Next steps
-1. Scaffold the project on this branch (Workers + D1 schema from `content/export/*.json`).
-2. Homepage design → owner approval.
+1. ~~Scaffold the project~~ (done).
+2. Homepage design → owner approval (in review).
 3. Public pages, booking engine, Square, admin, emails, calendar, gift cards.
 4. Launch plan: freeze old bookings, migrate customers/future bookings/gift card and package balances, switch DNS
    (DNS is at Hostinger), keep WordPress as backup for a few weeks.
 
 ## Open items
+- Gift cards: `/gift-cards/` says "Expires after 1 year"; the refund policy and the decided rule say purchased cards never expire.
+  New homepage says "Never expires" — confirm.
+- Tolu's timeline conflicts: About page says throwing since 2011, "20 years of practice", studio opened 2019; staff bio says
+  since 2005; site says Est. 2021. Homepage avoids numbers except "Est. 2021" — confirm the facts before the About page.
+- Studio hours on the Contact page (Mon–Fri 6–9 pm, Sat 10–7, drop-in 5–6 pm) don't match the booking hours in Amelia
+  (open studio from 10–11 am Mon/Tue/Thu/Fri, drop-in Mon & Fri 4:30–6 pm, kids Sat noon). Homepage shows the Contact-page hours.
+- Social media links: no URLs in the export; the footer hides them until they're entered in Settings.
+- Birthday party sessions in Amelia move from 2 pm to 3 pm (and 5 → 6 pm) after Nov 1 — looks like a daylight-saving bug.
+  Seeded at 2 pm / 5 pm; confirm.
+- Next 6-week start dates are unknown; the preview uses sample dates (Jan 11–15, 2027).
 - Two "Wheel Throwing – Thursday (Intermediate)" services (#19, #25): ask owner whether to merge.
 - "Wheel Throwing Beginner" page books service #2 (Tuesday *Intermediate*) — likely a mix-up; confirm.

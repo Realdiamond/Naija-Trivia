@@ -1,0 +1,153 @@
+import type { Child } from 'hono/jsx';
+import { raw } from 'hono/html';
+import type { SiteSettings } from '../db/content';
+
+export const NAV = [
+  { href: '/classes', label: 'Classes' },
+  { href: '/events', label: 'Events & Workshops' },
+  { href: '/open-studio', label: 'Open Studio' },
+  { href: '/glaze-lab', label: 'Glaze Lab' },
+  { href: '/gift-cards', label: 'Gift Cards' },
+  { href: '/about', label: 'About' },
+  { href: '/contact', label: 'Contact' },
+];
+
+type Props = {
+  settings: SiteSettings;
+  title: string;
+  description?: string;
+  path: string;
+  siteUrl: string;
+  children: Child;
+};
+
+export function Layout({ settings, title, description, path, siteUrl, children }: Props) {
+  const { studio, banner, social } = settings;
+  const canonical = new URL(path, siteUrl).toString();
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    name: studio.name,
+    description: studio.tagline,
+    url: siteUrl,
+    email: studio.email,
+    telephone: studio.phone,
+    foundingDate: String(studio.established),
+    address: {
+      '@type': 'PostalAddress', streetAddress: studio.address.line1, addressLocality: studio.address.city,
+      addressRegion: studio.address.region, addressCountry: studio.address.country,
+    },
+    sameAs: Object.values(social).filter(Boolean),
+  };
+  const socials = Object.entries(social).filter(([, url]) => url);
+
+  return (
+    <html lang="en-CA">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title}</title>
+        {description && <meta name="description" content={description} />}
+        <link rel="canonical" href={canonical} />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={title} />
+        {description && <meta property="og:description" content={description} />}
+        <meta property="og:url" content={canonical} />
+        <meta name="theme-color" content="#2C2520" />
+        <link rel="icon" href="/brand/logo.webp" type="image/webp" />
+        <link rel="preload" href="/fonts/italiana-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin="" />
+        <link rel="preload" href="/fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin="" />
+        <link rel="stylesheet" href="/styles.css" />
+        <script type="application/ld+json">{raw(JSON.stringify(jsonLd).replace(/</g, '\\u003c'))}</script>
+      </head>
+      <body>
+        <a class="skip" href="#main">Skip to content</a>
+        {banner?.enabled && (
+          <div class="banner">
+            <p>
+              {banner.text}
+              {banner.href && <> · <a href={banner.href}>{banner.link_label ?? 'Learn more'}</a></>}
+            </p>
+          </div>
+        )}
+        <header class="site-header">
+          <div class="wrap header-inner">
+            <a class="brand" href="/" aria-label={`${studio.short_name} — home`}>
+              <img src="/brand/logo.webp" alt="" width="44" height="44" />
+              <span>
+                <span class="brand-name">{studio.short_name}</span>
+                <span class="brand-sub">Ceramic arts studio</span>
+              </span>
+            </a>
+            <nav class="nav" aria-label="Main">
+              <ul>
+                {NAV.map((n) => (
+                  <li><a href={n.href} aria-current={path.startsWith(n.href) ? 'page' : undefined}>{n.label}</a></li>
+                ))}
+              </ul>
+            </nav>
+            <a class="btn btn-primary header-cta" href="/classes">Book a class</a>
+            <details class="mobile-nav">
+              <summary aria-label="Menu">
+                <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>
+              </summary>
+              <nav aria-label="Mobile">
+                <ul>
+                  {NAV.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
+                  <li><a class="btn btn-primary" href="/classes">Book a class</a></li>
+                </ul>
+              </nav>
+            </details>
+          </div>
+        </header>
+        <main id="main">{children}</main>
+        <footer class="site-footer">
+          <div class="wrap footer-grid">
+            <div class="footer-brand">
+              <img src="/brand/logo.webp" alt="" width="64" height="64" class="footer-logo" />
+              <p class="footer-name">{studio.name}</p>
+              <p>A professional ceramic studio offering immersive pottery experiences, structured learning and a creative community for artists of every level.</p>
+              {socials.length > 0 && (
+                <ul class="socials">
+                  {socials.map(([name, url]) => <li><a href={url} rel="me noopener">{name[0].toUpperCase() + name.slice(1)}</a></li>)}
+                </ul>
+              )}
+            </div>
+            <div>
+              <h2 class="footer-h">Studio</h2>
+              <ul class="footer-links">
+                <li><a href="/classes">Classes</a></li>
+                <li><a href="/events">Events & workshops</a></li>
+                <li><a href="/open-studio">Open studio</a></li>
+                <li><a href="/glaze-lab">Glaze Research Lab</a></li>
+                <li><a href="/gift-cards">Gift cards</a></li>
+              </ul>
+            </div>
+            <div>
+              <h2 class="footer-h">About</h2>
+              <ul class="footer-links">
+                <li><a href="/about">About Tolu</a></li>
+                <li><a href="/portfolio">Portfolio</a></li>
+                <li><a href="/feedback">Feedback</a></li>
+                <li><a href="/refund-policy">Refund policy</a></li>
+                <li><a href="/privacy">Privacy</a></li>
+              </ul>
+            </div>
+            <div>
+              <h2 class="footer-h">Get in touch</h2>
+              <address class="footer-contact">
+                <a href={studio.maps_url}>{studio.address.line1}<br />{studio.address.city}, {studio.address.region}</a>
+                <a href={`mailto:${studio.email}`}>{studio.email}</a>
+                <a href={`tel:${studio.phone.replace(/[^+\d]/g, '')}`}>{studio.phone}</a>
+              </address>
+            </div>
+          </div>
+          <div class="wrap footer-base">
+            <p>© {new Date().getFullYear()} {studio.name}. All rights reserved.</p>
+            <p>Prices in Canadian dollars. {settings.tax.name} {settings.tax.percent}% is added at checkout.</p>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}

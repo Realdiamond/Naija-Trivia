@@ -1,0 +1,29 @@
+{
+  "name": "potterybytolu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "setup": "npm run fonts && npm run db:reset && npm run media:seed",
+    "fonts": "node scripts/copy-fonts.mjs",
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:seed": "node scripts/build-seed.mjs && wrangler d1 execute DB --local --file seed/seed.sql && wrangler d1 execute DB --local --file seed/preview-sample.sql",
+    "db:reset": "rm -rf .wrangler/state/v3/d1 && npm run db:migrate && npm run db:seed",
+    "media:seed": "node scripts/seed-media.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.13.19"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261116.1",
+    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource/dm-sans": "^5.3.0",
+    "@fontsource/italiana": "^5.3.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0",
+    "wrangler": "^4.163.0"
+  }
+}

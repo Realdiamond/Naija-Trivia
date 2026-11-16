@@ -1,0 +1,311 @@
+import type { CohortCard, Media, Section, SiteSettings } from '../db/content';
+import { addDays, addMinutes, formatDate, formatTime, money } from '../lib/format';
+
+type Ctx = {
+  settings: SiteSettings;
+  media: Map<number, Media>;
+  marquee: { text: string; href: string | null }[];
+  cohorts: CohortCard[];
+  fromPrices: Record<string, number | null>;
+};
+
+export function Img({ m, sizes, class: cls, eager }: { m?: Media; sizes?: string; class?: string; eager?: boolean }) {
+  if (!m) return null;
+  return (
+    <img
+      src={`/media/${m.r2_key}`}
+      alt={m.alt}
+      width={m.width ?? undefined}
+      height={m.height ?? undefined}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      fetchpriority={eager ? 'high' : undefined}
+      sizes={sizes}
+      class={cls}
+    />
+  );
+}
+
+const Arrow = () => (
+  <svg class="arrow" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+    <path d="M4 10h11m-4-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+);
+
+const Eyebrow = ({ children }: { children: any }) => <p class="eyebrow">{children}</p>;
+
+function Hero({ d, ctx }: { d: any; ctx: Ctx }) {
+  return (
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <Eyebrow>{d.eyebrow}</Eyebrow>
+          <h1>{d.title}</h1>
+          <p class="lead">{d.lead}</p>
+          <div class="actions">
+            <a class="btn btn-primary btn-lg" href={d.primary.href}>{d.primary.label} <Arrow /></a>
+            <a class="btn btn-ghost btn-lg" href={d.secondary.href}>{d.secondary.label}</a>
+          </div>
+          <ul class="facts">
+            {(d.facts as string[]).map((f) => <li>{f}</li>)}
+          </ul>
+        </div>
+        <div class="hero-art">
+          <div class="arch arch-hero">
+            <Img m={ctx.media.get(d.image_id)} eager sizes="(min-width: 960px) 40vw, 90vw" />
+          </div>
+          <div class="hero-inset">
+            <Img m={ctx.media.get(d.inset_image_id)} eager sizes="200px" />
+          </div>
+          <span class="hero-stamp" aria-hidden="true">
+            <svg viewBox="0 0 120 120" width="120" height="120">
+              <defs><path id="stamp-circle" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
+              <text><textPath href="#stamp-circle">HANDMADE IN WINNIPEG · SINCE 2021 ·</textPath></text>
+            </svg>
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Marquee({ items }: { items: Ctx['marquee'] }) {
+  if (!items.length) return null;
+  const row = (hidden: boolean) => (
+    <ul aria-hidden={hidden ? 'true' : undefined}>
+      {items.map((i) => <li>{i.text}</li>)}
+    </ul>
+  );
+  return (
+    <section class="marquee" aria-label="What we offer">
+      <div class="marquee-track">{row(false)}{row(true)}</div>
+    </section>
+  );
+}
+
+function seatsLabel(left: number, full: boolean) {
+  if (full || left <= 0) return 'Class full';
+  if (left === 1) return 'Last spot';
+  if (left <= 3) return `Only ${left} spots left`;
+  return `${left} spots left`;
+}
+
+function Cohorts({ d, ctx }: { d: any; ctx: Ctx }) {
+  const cohorts = ctx.cohorts;
+  return (
+    <section class="section cohorts" id="upcoming" aria-labelledby="upcoming-h">
+      <div class="wrap">
+        <div class="section-head split">
+          <div>
+            <Eyebrow>{d.eyebrow}</Eyebrow>
+            <h2 id="upcoming-h">{d.title}</h2>
+          </div>
+          <p class="section-intro">{d.intro}</p>
+        </div>
+        {cohorts.length === 0 ? (
+          <div class="empty">
+            <p>New start dates are being scheduled. <a href="/contact">Ask to be told first</a> when the next 6-week classes open.</p>
+          </div>
+        ) : (
+          <ol class="cohort-list">
+            {cohorts.map((c) => {
+              const left = c.capacity - c.booked;
+              const full = c.status === 'closed' || left <= 0;
+              const last = addDays(c.start_date, 7 * (c.weeks - 1));
+              const sameMonth = last.slice(0, 7) === c.start_date.slice(0, 7);
+              return (
+                <li class={`cohort${full ? ' is-full' : ''}`}>
+                  <div class="cohort-day">
+                    <span class="cohort-weekday">{formatDate(c.start_date, { weekday: 'long' })}</span>
+                    <span class="cohort-level">{c.level}</span>
+                  </div>
+                  <dl class="cohort-meta">
+                    <div><dt>Starts</dt><dd>{formatDate(c.start_date, { month: 'short', day: 'numeric' })}</dd></div>
+                    <div><dt>Time</dt><dd>{formatTime(c.start_time)} – {formatTime(addMinutes(c.start_time, c.duration_minutes))}</dd></div>
+                    <div><dt>{c.weeks} weeks</dt><dd>
+                      {formatDate(c.start_date, { month: 'short', day: 'numeric' })} – {formatDate(last, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}
+                    </dd></div>
+                  </dl>
+                  <div class="cohort-seats">
+                    <span class="seat-dots" aria-hidden="true">
+                      {Array.from({ length: c.capacity }, (_, i) => <span class={i < c.booked ? 'taken' : ''}></span>)}
+                    </span>
+                    <span class="seat-label">{seatsLabel(left, full)}</span>
+                  </div>
+                  <div class="cohort-buy">
+                    <span class="price">{money(c.price_cents)} <small>+{ctx.settings.tax.name}</small></span>
+                    {full ? (
+                      <a class="btn btn-ghost" href={`/book/cohort/${c.id}?waitlist=1`}>Join waitlist</a>
+                    ) : (
+                      <a class="btn btn-primary" href={`/book/cohort/${c.id}`}>Book</a>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <p class="section-foot"><a class="link" href="/classes/wheel-throwing">What you’ll learn in six weeks <Arrow /></a></p>
+      </div>
+    </section>
+  );
+}
+
+function Ways({ d, ctx }: { d: any; ctx: Ctx }) {
+  return (
+    <section class="section ways" aria-labelledby="ways-h">
+      <div class="wrap">
+        <div class="section-head center">
+          <Eyebrow>{d.eyebrow}</Eyebrow>
+          <h2 id="ways-h">{d.title}</h2>
+          <p class="section-intro">{d.intro}</p>
+        </div>
+        <ul class="way-grid">
+          {(d.cards as any[]).map((card) => {
+            const from = card.price_from ? ctx.fromPrices[card.price_from] : null;
+            return (
+              <li class={`way accent-${card.accent}`}>
+                <a href={card.href}>
+                  <div class="way-media"><Img m={ctx.media.get(card.image_id)} sizes="(min-width: 960px) 25vw, (min-width: 600px) 50vw, 100vw" /></div>
+                  <div class="way-body">
+                    <p class="way-label">{card.label}</p>
+                    <h3>{card.title}</h3>
+                    <p>{card.text}</p>
+                    <ul class="chips">{(card.chips as string[]).map((c) => <li>{c}</li>)}</ul>
+                    <p class="way-foot">
+                      <span>{from != null ? <>From {money(from)} <small>+{ctx.settings.tax.name}</small></> : 'Join the sign-up list'}</span>
+                      <Arrow />
+                    </p>
+                  </div>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function About({ d, ctx }: { d: any; ctx: Ctx }) {
+  return (
+    <section class="section about" aria-labelledby="about-h">
+      <div class="wrap about-grid">
+        <div class="arch arch-about"><Img m={ctx.media.get(d.image_id)} sizes="(min-width: 960px) 36vw, 90vw" /></div>
+        <div class="about-copy">
+          <Eyebrow>{d.eyebrow}</Eyebrow>
+          <blockquote id="about-h"><p>“{d.quote}”</p><footer>— Tolu</footer></blockquote>
+          <p>{d.body}</p>
+          <a class="link" href={d.cta.href}>{d.cta.label} <Arrow /></a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Gallery({ d, ctx }: { d: any; ctx: Ctx }) {
+  return (
+    <section class="section gallery" aria-labelledby="gallery-h">
+      <div class="wrap">
+        <div class="section-head split">
+          <div>
+            <Eyebrow>{d.eyebrow}</Eyebrow>
+            <h2 id="gallery-h">{d.title}</h2>
+          </div>
+          <a class="link" href={d.cta.href}>{d.cta.label} <Arrow /></a>
+        </div>
+        <ul class="gallery-grid">
+          {(d.media_ids as number[]).map((id) => (
+            <li><Img m={ctx.media.get(id)} sizes="(min-width: 960px) 30vw, 50vw" /></li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Gift({ d, ctx }: { d: any; ctx: Ctx }) {
+  const amounts = ctx.settings.gift_cards?.amounts ?? [];
+  return (
+    <section class="section gift" aria-labelledby="gift-h">
+      <div class="wrap gift-grid">
+        <div class="gift-card" aria-hidden="true">
+          <img src="/brand/logo.webp" alt="" width="72" height="72" />
+          <p class="gift-card-amount">${amounts[0] ?? 50}</p>
+          <p class="gift-card-label">Experience gift card</p>
+          <p class="gift-card-studio">{ctx.settings.studio.short_name}</p>
+        </div>
+        <div class="gift-copy">
+          <Eyebrow>{d.eyebrow}</Eyebrow>
+          <h2 id="gift-h">{d.title}</h2>
+          <p>{d.body}</p>
+          <ul class="ticks">{(d.points as string[]).map((p) => <li>{p}</li>)}</ul>
+          <ul class="amounts" aria-label="Choose an amount">
+            {amounts.map((a) => <li><a href={`/gift-cards?amount=${a}`}>${a}</a></li>)}
+            <li><a href="/gift-cards?amount=custom">Custom</a></li>
+          </ul>
+          <a class="btn btn-light btn-lg" href={d.cta.href}>{d.cta.label} <Arrow /></a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Visit({ d, ctx }: { d: any; ctx: Ctx }) {
+  const { studio, hours } = ctx.settings;
+  return (
+    <section class="section visit" aria-labelledby="visit-h">
+      <div class="wrap visit-grid">
+        <div>
+          <Eyebrow>{d.eyebrow}</Eyebrow>
+          <h2 id="visit-h">{d.title}</h2>
+          <p>{d.body}</p>
+          <div class="actions">
+            <a class="btn btn-primary" href={d.cta.href}>{d.cta.label} <Arrow /></a>
+            <a class="btn btn-ghost" href={studio.maps_url}>Get directions</a>
+          </div>
+        </div>
+        <div class="visit-card">
+          <h3>Studio hours</h3>
+          <dl class="hours">
+            {hours.map((h) => <div><dt>{h.label}</dt><dd>{h.value}</dd></div>)}
+          </dl>
+          <h3>Find us</h3>
+          <address>
+            {studio.address.line1}<br />{studio.address.city}, {studio.address.region}<br />
+            <a href={`mailto:${studio.email}`}>{studio.email}</a><br />
+            <a href={`tel:${studio.phone.replace(/[^+\d]/g, '')}`}>{studio.phone}</a>
+          </address>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const RENDER: Record<string, (p: { d: any; ctx: Ctx }) => any> = {
+  hero: Hero,
+  marquee: ({ ctx }) => <Marquee items={ctx.marquee} />,
+  cohorts: Cohorts,
+  cards: Ways,
+  about: About,
+  gallery: Gallery,
+  giftcard: Gift,
+  visit: Visit,
+};
+
+export function HomePage({ sections, ctx }: { sections: Section[]; ctx: Ctx }) {
+  return <>{sections.map((s) => RENDER[s.kind]?.({ d: s.data, ctx }) ?? null)}</>;
+}
+
+export function ComingSoon({ title }: { title: string }) {
+  return (
+    <section class="section">
+      <div class="wrap narrow">
+        <p class="eyebrow">Being rebuilt</p>
+        <h1>{title}</h1>
+        <p class="lead">This page is part of the new site and will be built after the homepage design is approved.</p>
+        <a class="btn btn-primary" href="/">Back to the homepage</a>
+      </div>
+    </section>
+  );
+}

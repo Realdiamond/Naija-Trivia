@@ -1,7 +1,9 @@
-node_modules/
-.wrangler/
+.DS_Store
 .dev.vars
 .env*
+.wrangler/
 dist/
-.DS_Store
 export/private/
+node_modules/
+public/fonts/
+seed/seed.sql

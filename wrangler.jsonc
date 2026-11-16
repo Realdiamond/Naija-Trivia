@@ -1,0 +1,17 @@
+{
+  // Pottery by Tolu — deploys to the CLIENT's Cloudflare account only.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "potterybytolu",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "public", "binding": "ASSETS" },
+  "d1_databases": [
+    // database_id is filled in when the client's database is created (wrangler d1 create potterybytolu)
+    { "binding": "DB", "database_name": "potterybytolu", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
+  "vars": { "SITE_URL": "http://localhost:8787", "TIMEZONE": "America/Winnipeg" },
+  "observability": { "enabled": true }
+  // Durable Objects (seat holds) and Cron (reminders, code expiry) are added with the booking engine.
+}
