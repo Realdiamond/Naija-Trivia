@@ -50,7 +50,9 @@ export const MENU: MenuItem[] = [
   ] },
   { key: 'messages', label: 'Messages', href: '/admin/messages', icon: 'messages' },
   { key: 'shortcuts', label: 'Booking shortcuts', href: '/admin/shortcuts', icon: 'shortcuts' },
-  { key: 'website', label: 'Website', href: '/admin/marquee', icon: 'website', sub: [
+  { key: 'website', label: 'Website', href: '/admin/pages', icon: 'website', sub: [
+    { key: 'pages', label: 'Pages & text', href: '/admin/pages' },
+    { key: 'media', label: 'Media library', href: '/admin/media' },
     { key: 'marquee', label: 'Marquee items', href: '/admin/marquee' },
     { key: 'portfolio', label: 'Portfolio', href: '/admin/portfolio' },
   ] },
@@ -81,6 +83,7 @@ export function Shell({ title, user, active, children, flash, actions, badges }:
           <details class="wpa-new">
             <summary>{ICONS.plus} New</summary>
             <div class="wpa-new-menu">
+              <a href="/admin/bookings/new">Booking</a>
               <a href="/admin/cohorts/new">Class start date</a>
               <a href="/admin/occurrences/new">Event date</a>
               <a href="/admin/shortcuts/new">Booking shortcut</a>

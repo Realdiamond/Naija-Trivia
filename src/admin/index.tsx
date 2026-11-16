@@ -13,6 +13,7 @@ import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { AddNew, Box, ListTable, LoginShell, Pill, Shell } from './shell';
 import { audit, FormTable, register, type Field } from './crud';
 import { RESOURCES } from './resources';
+import { registerExtra } from './extra';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
 const admin = new Hono<Ctx>();
@@ -269,7 +270,7 @@ admin.get('/bookings', async (c) => {
   const cnt = async (w: string, ...b: unknown[]) => (await env.DB.prepare(`SELECT COUNT(*) n FROM bookings b WHERE ${w}`).bind(...b).first<{ n: number }>())?.n ?? 0;
   return page(c, 'Bookings', 'bookings', (
     <>
-      <div class="wpa-intro"><p>Every class seat, open studio session and event booking. Adding bookings by hand, cancelling and refunds arrive with online booking.</p></div>
+      <div class="wpa-intro"><p>Every class seat, open studio session and event booking. Refunds are in Finance → Payments.</p></div>
       <ListTable rows={rows} total={total} page={pageN} perPage={20} baseHref={`/admin/bookings${filter ? `?filter=${filter}` : ''}`}
         search={{ name: 's', value: qs, placeholder: 'Search customer' }}
         filters={[
@@ -286,9 +287,11 @@ admin.get('/bookings', async (c) => {
           { key: 'type', label: 'Type', render: (r) => r.kind },
           { key: 'seats', label: 'People', render: (r) => r.seats },
           { key: 'status', label: 'Status', render: (r) => <Pill tone={r.status === 'confirmed' ? 'green' : r.status === 'cancelled' ? 'red' : 'amber'}>{r.status}</Pill> },
+          { key: 'act', label: '', render: (r) => (['confirmed', 'waitlist'].includes(r.status) && r.date >= today
+            ? <form method="post" action={`/admin/bookings/${r.id}/cancel`} data-confirm="Cancel this booking and free the seat? (Refunds are done separately in Finance → Payments.)"><button class="wpa-btn-small">Cancel</button></form> : null) },
         ]} empty="No bookings here." />
     </>
-  ));
+  ), { flash: FLASH[c.req.query('done') ?? ''], actions: <AddNew href="/admin/bookings/new" label="Add booking" /> });
 });
 
 // ------------------------------------------------------------------ messages (contact, feedback, glaze lab)
@@ -613,6 +616,7 @@ admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
 });
 
 // ------------------------------------------------------------------ generic sections
+registerExtra(admin as any);
 for (const r of RESOURCES) register(admin as any, r as any);
 
 export default admin;

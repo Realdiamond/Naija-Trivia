@@ -246,3 +246,11 @@ tr:hover .row-actions, .row-actions:focus-within { visibility: visible; }
 .wpa-photo img, .wpa-photo-none { display: grid; place-items: center; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; border: 3px solid transparent; font-size: 11px; color: var(--muted); background: #f6f7f7; }
 .wpa-photo input:checked + img, .wpa-photo input:checked + .wpa-photo-none { border-color: var(--accent); }
 .wpa-photo input:focus-visible + img { outline: 2px solid var(--accent); }
+.wpa-upload { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wpa-upload input[name=alt] { flex: 1; min-width: 220px; min-height: 30px; border: 1px solid #8c8f94; border-radius: 4px; padding: 0 8px; }
+.wpa-media { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.wpa-media li { background: #fff; border: 1px solid var(--border); padding: 6px; display: grid; gap: 6px; }
+.wpa-media img { width: 100%; aspect-ratio: 1; object-fit: cover; background: #f0f0f1; }
+.wpa-media form { display: flex; gap: 4px; }
+.wpa-media input { flex: 1; min-width: 0; min-height: 26px; border: 1px solid #c3c4c7; border-radius: 3px; padding: 0 6px; font-size: 12px; }
+.wpa-media-meta { font-size: 11px; color: var(--muted); }
