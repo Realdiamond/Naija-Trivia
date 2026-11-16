@@ -122,37 +122,37 @@ small { font-size: .75em; font-weight: 500; color: var(--umber); }
 .section-intro { color: var(--umber); }
 .section-foot { margin: 28px 0 0; }
 
-/* hero */
-.hero { padding: clamp(40px, 6vw, 88px) 0 clamp(56px, 7vw, 96px); overflow: hidden; }
-.hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(32px, 6vw, 80px); align-items: center; }
+/* hero — the brand vase photo is the background: it fills the right side and fades into cream behind the text */
+.hero { position: relative; overflow: hidden; background: var(--cream); }
+.hero-media { position: absolute; top: 0; right: 0; bottom: 0; width: 60%;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 40%); mask-image: linear-gradient(to right, transparent 0%, #000 40%); }
+.hero-media img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 52%; }
+/* warm the neutral grey studio backdrop towards the brand palette */
+.hero-media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, #E9C9B2, #FFF3EA 75%); mix-blend-mode: multiply; opacity: .5; pointer-events: none; }
+.hero-inner { position: relative; z-index: 1; display: flex; align-items: center; min-height: clamp(560px, 80vh, 760px); padding-top: clamp(48px, 7vw, 96px); padding-bottom: clamp(48px, 7vw, 96px); }
+.hero-copy { max-width: 540px; }
 .hero-copy h1 { max-width: 11ch; margin-bottom: 1.4rem; }
 .hero-copy h1::after { content: ''; display: block; width: 72px; height: 3px; background: var(--clay); margin-top: 1.6rem; border-radius: 2px; }
 .facts { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 2.2rem; padding-top: 1.4rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--umber); }
 .facts li { display: flex; align-items: center; gap: 8px; }
 .facts li::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--clay); }
-.hero-art { position: relative; justify-self: end; width: min(100%, 470px); }
-.arch { border-radius: 999px 999px var(--radius) var(--radius); overflow: hidden; background: var(--bisque); }
-.arch img { width: 100%; height: 100%; object-fit: cover; }
-.arch-hero { aspect-ratio: 4 / 5; box-shadow: var(--shadow); }
-.arch-hero { position: relative; }
-.arch-hero img { object-position: 50% 60%; transform: scale(1.12); }
-/* warm the neutral grey product-photo backdrop towards the brand palette */
-.arch-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, #E9C9B2, #FFF3EA 70%); mix-blend-mode: multiply; opacity: .55; pointer-events: none; z-index: 1; }
-.hero-inset { position: absolute; left: -14%; bottom: -6%; width: 44%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 6px solid var(--cream); box-shadow: var(--shadow); }
-.hero-inset img { width: 100%; height: 100%; object-fit: cover; }
-.hero-stamp { position: absolute; right: -18px; top: 8%; width: 120px; height: 120px; display: grid; place-items: center; background: var(--clay); color: #fff; border-radius: 50%; box-shadow: var(--shadow); }
+.hero-stamp { position: absolute; z-index: 2; right: clamp(16px, 6vw, 96px); top: 10%; width: 120px; height: 120px; display: grid; place-items: center; background: var(--clay); color: #fff; border-radius: 50%; box-shadow: var(--shadow); }
 .hero-stamp svg { animation: spin 28s linear infinite; }
 .hero-stamp text { font: 600 10.5px var(--font-sans); letter-spacing: .2em; fill: currentColor; }
 .hero-stamp::after { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--cream); }
 @keyframes spin { to { transform: rotate(360deg); } }
+.arch { border-radius: 999px 999px var(--radius) var(--radius); overflow: hidden; background: var(--bisque); }
+.arch img { width: 100%; height: 100%; object-fit: cover; }
 
+/* phones and small tablets: the vase comes first, full width, fading into the text below */
 @media (max-width: 860px) {
-  .hero-grid { grid-template-columns: 1fr; }
+  .hero-media { position: relative; width: 100%; height: min(100vw, 62vh);
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+  .hero-media img { object-position: 50% 45%; }
+  .hero-inner { min-height: 0; margin-top: -48px; padding-top: 0; }
   .hero-copy h1 { max-width: 13ch; }
-  .hero-art { justify-self: center; width: min(76%, 380px); margin-top: 12px; }
-  .hero-inset { left: -10%; }
-  .hero-stamp { right: -8px; width: 96px; height: 96px; }
-  .hero-stamp svg { width: 96px; height: 96px; }
+  .hero-stamp { width: 92px; height: 92px; top: 16px; right: 16px; }
+  .hero-stamp svg { width: 92px; height: 92px; }
 }
 
 /* marquee */

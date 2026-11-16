@@ -39,7 +39,16 @@ const Eyebrow = ({ children }: { children: any }) => <p class="eyebrow">{childre
 function Hero({ d, ctx }: { d: any; ctx: Ctx }) {
   return (
     <section class="hero">
-      <div class="wrap hero-grid">
+      <div class="hero-media">
+        <Img m={ctx.media.get(d.image_id)} eager sizes="(min-width: 861px) 60vw, 100vw" />
+      </div>
+      <span class="hero-stamp" aria-hidden="true">
+        <svg viewBox="0 0 120 120" width="120" height="120">
+          <defs><path id="stamp-circle" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
+          <text><textPath href="#stamp-circle">HANDMADE IN WINNIPEG · SINCE 2021 ·</textPath></text>
+        </svg>
+      </span>
+      <div class="wrap hero-inner">
         <div class="hero-copy">
           <Eyebrow>{d.eyebrow}</Eyebrow>
           <h1>{d.title}</h1>
@@ -51,20 +60,6 @@ function Hero({ d, ctx }: { d: any; ctx: Ctx }) {
           <ul class="facts">
             {(d.facts as string[]).map((f) => <li>{f}</li>)}
           </ul>
-        </div>
-        <div class="hero-art">
-          <div class="arch arch-hero">
-            <Img m={ctx.media.get(d.image_id)} eager sizes="(min-width: 960px) 40vw, 90vw" />
-          </div>
-          <div class="hero-inset">
-            <Img m={ctx.media.get(d.inset_image_id)} eager sizes="200px" />
-          </div>
-          <span class="hero-stamp" aria-hidden="true">
-            <svg viewBox="0 0 120 120" width="120" height="120">
-              <defs><path id="stamp-circle" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
-              <text><textPath href="#stamp-circle">HANDMADE IN WINNIPEG · SINCE 2021 ·</textPath></text>
-            </svg>
-          </span>
         </div>
       </div>
     </section>
