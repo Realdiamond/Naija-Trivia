@@ -26,7 +26,7 @@
         { "binding": "DB", "database_name": "potterybytolu-preview", "database_id": "4eefbc5f-61e0-4f47-a1c1-0dc480b8cddf", "migrations_dir": "migrations" }
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
-      "vars": { "SITE_URL": "https://potterybytolu-preview.akinsanmiayomide06.workers.dev", "TIMEZONE": "America/Winnipeg", "ENVIRONMENT": "preview" }
+      "vars": { "SITE_URL": "https://potterybytolu-preview.potterybytolu.workers.dev", "TIMEZONE": "America/Winnipeg", "ENVIRONMENT": "preview" }
     }
   }
   // Durable Objects (seat holds) and Cron (reminders, code expiry) are added with the booking engine.

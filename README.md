@@ -24,7 +24,7 @@ npm test           # unit tests
 It is for local preview only and must never be run against the production database.
 
 ## Preview site (client's Cloudflare account)
-https://potterybytolu-preview.akinsanmiayomide06.workers.dev — hidden from search engines, uses sample start dates.
+https://potterybytolu-preview.potterybytolu.workers.dev — hidden from search engines, uses sample start dates.
 ```bash
 npx wrangler d1 migrations apply DB --remote --env preview
 npm run deploy:preview
