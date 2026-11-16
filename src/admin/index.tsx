@@ -1,0 +1,554 @@
+// Studio admin (WordPress-style). Auth, dashboard, calendar, bookings, messages, settings, booking shortcuts
+// + the generic sections in resources.tsx.
+import { Hono } from 'hono';
+import type { Env } from '../env';
+import {
+  currentAdmin, endSession, hashPassword, loginLocked, passwordProblem, recordLogin, sha256Hex, startSession, type AdminUser,
+} from '../lib/auth';
+import {
+  deleteShortcut, getShortcut, linkChoices, listShortcuts, moveShortcut, saveShortcut, shortcutStatus, validateShortcut,
+  type Shortcut, type ShortcutInput,
+} from '../db/shortcuts';
+import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
+import { AddNew, Box, ListTable, LoginShell, Pill, Shell } from './shell';
+import { audit, FormTable, register, type Field } from './crud';
+import { RESOURCES } from './resources';
+
+type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
+const admin = new Hono<Ctx>();
+const html = (c: any, node: any, status = 200) => c.html('<!doctype html>' + node, status);
+const FLASH: Record<string, string> = { saved: 'Saved. The website shows the change straight away.', deleted: 'Deleted.', created: 'Added.', password: 'Password set — welcome!', read: 'Marked as read.' };
+
+// ------------------------------------------------------------------ same-site forms only, never cached
+admin.use('*', async (c, next) => {
+  if (c.req.method === 'POST') {
+    const origin = c.req.header('Origin');
+    if (!origin || new URL(origin).host !== new URL(c.req.url).host) return c.text('Forbidden', 403);
+  }
+  c.header('Cache-Control', 'no-store');
+  c.header('X-Robots-Tag', 'noindex, nofollow');
+  await next();
+});
+
+// ------------------------------------------------------------------ set password (one-time link) & log in
+async function validSetup(env: Env, token: string) {
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  return env.DB.prepare('SELECT email, name FROM admin_setup_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
+    .bind(await sha256Hex(token), new Date().toISOString()).first<{ email: string; name: string }>();
+}
+const SetupForm = ({ token, email, error }: { token: string; email: string; error?: string }) => (
+  <LoginShell title="Choose your password">
+    {error && <div class="wpa-login-msg is-error">{error}</div>}
+    <form class="wpa-login-form" method="post" action="/admin/setup">
+      <p class="wpa-login-intro">Choose a password for <strong>{email}</strong>.</p>
+      <input type="hidden" name="token" value={token} />
+      <label>New password<input type="password" name="password" autocomplete="new-password" minlength={10} required /></label>
+      <p class="description">At least 10 characters.</p>
+      <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength={10} required /></label>
+      <button class="wpa-btn-primary wpa-btn-block">Save password and log in</button>
+    </form>
+  </LoginShell>
+);
+admin.get('/setup', async (c) => {
+  const token = c.req.query('token') ?? '';
+  const row = await validSetup(c.env, token);
+  if (!row) return html(c, <LoginShell title="Link expired"><div class="wpa-login-msg is-error">This link has expired or was already used.</div><p class="wpa-login-alt"><a href="/admin/login">Log in</a></p></LoginShell>, 410);
+  return html(c, <SetupForm token={token} email={row.email} />);
+});
+admin.post('/setup', async (c) => {
+  const f = await c.req.parseBody();
+  const token = String(f.token ?? '');
+  const row = await validSetup(c.env, token);
+  if (!row) return c.redirect('/admin/setup');
+  const pw = String(f.password ?? '');
+  const problem = passwordProblem(pw) ?? (pw !== String(f.confirm ?? '') ? 'The two passwords don’t match.' : null);
+  if (problem) return html(c, <SetupForm token={token} email={row.email} error={problem} />, 400);
+  const user = await c.env.DB.prepare(
+    `INSERT INTO admin_users (email, name, password_hash, role) VALUES (?, ?, ?, 'owner')
+     ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash RETURNING id`,
+  ).bind(row.email, row.name, await hashPassword(pw)).first<{ id: number }>();
+  await c.env.DB.prepare("UPDATE admin_setup_tokens SET used_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE token_hash = ?").bind(await sha256Hex(token)).run();
+  await startSession(c, user!.id);
+  return c.redirect('/admin?done=password');
+});
+
+const LoginForm = ({ error, email }: { error?: string; email?: string }) => (
+  <LoginShell title="Log in">
+    {error && <div class="wpa-login-msg is-error">{error}</div>}
+    <form class="wpa-login-form" method="post" action="/admin/login">
+      <label>Email address<input type="email" name="email" autocomplete="username" value={email ?? ''} required /></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required /></label>
+      <button class="wpa-btn-primary wpa-btn-block">Log In</button>
+    </form>
+  </LoginShell>
+);
+admin.get('/login', (c) => html(c, <LoginForm />));
+admin.post('/login', async (c) => {
+  const f = await c.req.parseBody();
+  const email = String(f.email ?? '').trim().toLowerCase();
+  if (await loginLocked(c.env, email)) return html(c, <LoginForm email={email} error="Too many tries. Wait 15 minutes and try again." />, 429);
+  const user = await c.env.DB.prepare('SELECT id, password_hash FROM admin_users WHERE email = ?').bind(email).first<{ id: number; password_hash: string }>();
+  const { verifyPassword } = await import('../lib/auth');
+  const ok = !!user && (await verifyPassword(String(f.password ?? ''), user.password_hash));
+  await recordLogin(c.env, email, ok);
+  if (!ok) return html(c, <LoginForm email={email} error="The email address or password is incorrect." />, 401);
+  await startSession(c, user!.id);
+  return c.redirect('/admin');
+});
+admin.post('/logout', async (c) => { await endSession(c); return c.redirect('/admin/login'); });
+
+// ------------------------------------------------------------------ everything below needs a logged-in admin
+admin.use('*', async (c, next) => {
+  const user = await currentAdmin(c);
+  if (!user) return c.redirect('/admin/login');
+  c.set('admin', user);
+  await next();
+});
+
+const unread = async (env: Env) => (await env.DB.prepare('SELECT COUNT(*) n FROM messages WHERE read_at IS NULL').first<{ n: number }>())?.n ?? 0;
+async function page(c: any, title: string, active: string, body: any, opts: { flash?: string; actions?: any } = {}, status = 200) {
+  return html(c, <Shell title={title} user={c.get('admin')} active={active} flash={opts.flash} actions={opts.actions} badges={{ messages: await unread(c.env) }}>{body}</Shell>, status);
+}
+
+// ------------------------------------------------------------------ dashboard
+admin.get('/', async (c) => {
+  const env = c.env;
+  const today = todayIn(env.TIMEZONE);
+  const in30 = addDays(today, 30);
+  const month = today.slice(0, 7);
+  const q = <T,>(sql: string, ...b: unknown[]): Promise<T | null> => env.DB.prepare(sql).bind(...b).first<T>();
+  const [bk, seats, rev, msgs, gifts, cust] = await Promise.all([
+    q<{ n: number }>("SELECT COUNT(*) n FROM bookings WHERE date BETWEEN ? AND ? AND status IN ('confirmed','held')", today, in30),
+    q<{ booked: number; cap: number }>(`SELECT COALESCE(SUM((SELECT COALESCE(SUM(seats),0) FROM bookings b WHERE b.cohort_id = c.id AND b.status IN ('held','confirmed','attended'))),0) booked, COALESCE(SUM(capacity),0) cap FROM cohorts c WHERE start_date >= ? AND status <> 'cancelled'`, today),
+    q<{ s: number }>("SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE status IN ('completed','part_refunded') AND substr(created_at,1,7) = ?", month),
+    unread(env),
+    q<{ n: number }>("SELECT COUNT(*) n FROM gift_cards WHERE status = 'active'"),
+    q<{ n: number }>('SELECT COUNT(*) n FROM customers'),
+  ]);
+  const upcoming = (await env.DB.prepare(`SELECT c.id, s.name, c.start_date, c.start_time, c.capacity,
+      COALESCE((SELECT SUM(seats) FROM bookings b WHERE b.cohort_id = c.id AND b.status IN ('held','confirmed','attended')),0) booked
+      FROM cohorts c JOIN services s ON s.id = c.service_id WHERE c.start_date >= ? AND c.status <> 'cancelled' ORDER BY c.start_date, c.start_time LIMIT 6`).bind(today)
+    .all<{ id: number; name: string; start_date: string; start_time: string; capacity: number; booked: number }>()).results;
+  const nextBookings = (await env.DB.prepare(`SELECT b.id, b.date, b.start_time, cu.name customer, COALESCE(s.name, e.name) what, b.seats, b.status
+      FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id
+      LEFT JOIN event_occurrences o ON o.id = b.event_occurrence_id LEFT JOIN events e ON e.id = o.event_id
+      WHERE b.date >= ? AND b.status IN ('confirmed','held') ORDER BY b.date, b.start_time LIMIT 8`).bind(today)
+    .all<{ id: number; date: string; start_time: string; customer: string; what: string; seats: number; status: string }>()).results;
+  const latest = (await env.DB.prepare('SELECT id, form, name, body, created_at, read_at FROM messages ORDER BY created_at DESC LIMIT 5')
+    .all<{ id: number; form: string; name: string | null; body: string; created_at: string; read_at: string | null }>()).results;
+  const shortcuts = await listShortcuts(env);
+  const user = c.get('admin');
+
+  return page(c, 'Dashboard', 'dashboard', (
+    <>
+      <div class="wpa-notice is-info"><p><strong>Online booking and card payments are not switched on yet.</strong> Everything else here works with the website now — changes show on the site straight away.</p></div>
+      <p class="wpa-welcome">Welcome back, {user.name.split(' ')[0]}. Here’s the studio at a glance.</p>
+      <div class="wpa-kpis">
+        <a class="wpa-kpi" href="/admin/bookings"><span>Bookings · next 30 days</span><strong>{bk?.n ?? 0}</strong></a>
+        <a class="wpa-kpi" href="/admin/cohorts"><span>Seats booked in upcoming classes</span><strong>{seats?.booked ?? 0}<small> / {seats?.cap ?? 0}</small></strong></a>
+        <a class="wpa-kpi" href="/admin/payments"><span>Revenue this month</span><strong>{money(rev?.s ?? 0)}</strong></a>
+        <a class="wpa-kpi" href="/admin/messages"><span>New messages</span><strong>{msgs}</strong></a>
+        <a class="wpa-kpi" href="/admin/gift-cards"><span>Active gift cards</span><strong>{gifts?.n ?? 0}</strong></a>
+        <a class="wpa-kpi" href="/admin/customers"><span>Customers</span><strong>{cust?.n ?? 0}</strong></a>
+      </div>
+      <div class="wpa-dash">
+        <Box title="Upcoming class start dates">
+          {upcoming.length === 0 ? <p class="wpa-muted">No start dates yet. <a href="/admin/cohorts/new">Add one</a>.</p> : (
+            <table class="wpa-mini"><tbody>
+              {upcoming.map((u) => <tr><td><a href={`/admin/cohorts/${u.id}`}>{u.name}</a></td><td>{formatDate(u.start_date, { weekday: 'short', month: 'short', day: 'numeric' })}, {formatTime(u.start_time)}</td><td class="num">{u.booked}/{u.capacity}</td></tr>)}
+            </tbody></table>
+          )}
+          <p class="wpa-box-foot"><a href="/admin/cohorts">All start dates</a> · <a href="/admin/cohorts/new">Add start date</a></p>
+        </Box>
+        <Box title="Next bookings">
+          {nextBookings.length === 0 ? <p class="wpa-muted">No upcoming bookings.</p> : (
+            <table class="wpa-mini"><tbody>
+              {nextBookings.map((b) => <tr><td>{formatDate(b.date, { weekday: 'short', month: 'short', day: 'numeric' })} {formatTime(b.start_time)}</td><td>{b.customer}</td><td>{b.what}{b.seats > 1 ? ` ×${b.seats}` : ''}</td></tr>)}
+            </tbody></table>
+          )}
+          <p class="wpa-box-foot"><a href="/admin/bookings">All bookings</a> · <a href="/admin/calendar">Calendar</a></p>
+        </Box>
+        <Box title="Latest messages">
+          {latest.length === 0 ? <p class="wpa-muted">No messages yet.</p> : (
+            <ul class="wpa-msgs">{latest.map((m) => <li class={m.read_at ? '' : 'is-unread'}><a href={`/admin/messages/${m.id}`}><strong>{m.name ?? FORM_LABEL[m.form]}</strong> <span class="wpa-muted">· {FORM_LABEL[m.form]}</span><br /><span class="wpa-muted">{m.body.slice(0, 90)}</span></a></li>)}</ul>
+          )}
+          <p class="wpa-box-foot"><a href="/admin/messages">All messages</a></p>
+        </Box>
+        <Box title="Booking shortcuts & ads">
+          <table class="wpa-mini"><tbody>
+            {shortcuts.map((s) => <tr><td><a href={`/admin/shortcuts/${s.id}`}>{s.heading}</a></td><td class="num">{s.ad_visits} visits</td><td class="num">{s.book_clicks} taps</td></tr>)}
+          </tbody></table>
+          <p class="wpa-box-foot"><a href="/admin/shortcuts">Manage shortcuts</a></p>
+        </Box>
+      </div>
+    </>
+  ), { flash: FLASH[c.req.query('done') ?? ''] });
+});
+
+// ------------------------------------------------------------------ calendar (month view)
+type CalItem = { date: string; time: string; label: string; href: string; kind: 'class' | 'event' | 'series' | 'booking' };
+admin.get('/calendar', async (c) => {
+  const env = c.env;
+  const today = todayIn(env.TIMEZONE);
+  const m = /^\d{4}-\d{2}$/.test(c.req.query('month') ?? '') ? c.req.query('month')! : today.slice(0, 7);
+  const first = `${m}-01`;
+  const startDow = new Date(`${first}T12:00:00Z`).getUTCDay();
+  const gridStart = addDays(first, -((startDow + 6) % 7)); // weeks start Monday
+  const gridEnd = addDays(gridStart, 41);
+  const items: CalItem[] = [];
+  const cohorts = (await env.DB.prepare(`SELECT c.id, s.name, c.start_date, c.start_time, c.weeks FROM cohorts c JOIN services s ON s.id = c.service_id
+      WHERE c.status <> 'cancelled' AND c.start_date <= ? AND date(c.start_date, '+' || ((c.weeks - 1) * 7) || ' days') >= ?`).bind(gridEnd, gridStart)
+    .all<{ id: number; name: string; start_date: string; start_time: string; weeks: number }>()).results;
+  for (const co of cohorts) for (let w = 0; w < co.weeks; w++) {
+    const dte = addDays(co.start_date, 7 * w);
+    if (dte >= gridStart && dte <= gridEnd) items.push({ date: dte, time: co.start_time, label: `${co.name.replace('Wheel Throwing – ', 'Wheel – ')} (wk ${w + 1})`, href: `/admin/cohorts/${co.id}`, kind: 'class' });
+  }
+  const occ = (await env.DB.prepare('SELECT o.id, e.name, o.date, o.start_time FROM event_occurrences o JOIN events e ON e.id = o.event_id WHERE o.date BETWEEN ? AND ? AND o.status <> \'cancelled\'').bind(gridStart, gridEnd)
+    .all<{ id: number; name: string; date: string; start_time: string }>()).results;
+  for (const o of occ) items.push({ date: o.date, time: o.start_time, label: o.name, href: `/admin/occurrences/${o.id}`, kind: 'event' });
+  const series = (await env.DB.prepare("SELECT id, name, recurrence_weekday wd, recurrence_time t FROM events WHERE live = 1 AND recurrence = 'weekly' AND recurrence_weekday IS NOT NULL").all<{ id: number; name: string; wd: number; t: string }>()).results;
+  for (let i = 0; i < 42; i++) {
+    const dte = addDays(gridStart, i);
+    const dow = new Date(`${dte}T12:00:00Z`).getUTCDay();
+    if (dte < today) continue;
+    for (const s of series) if (s.wd === dow && !occ.some((o) => o.date === dte && o.name === s.name)) items.push({ date: dte, time: s.t ?? '', label: s.name.replace('Birthday Party — ', 'Birthday – '), href: `/admin/events/${s.id}`, kind: 'series' });
+  }
+  const bks = (await env.DB.prepare(`SELECT b.id, b.date, b.start_time, s.name, cu.name customer FROM bookings b JOIN services s ON s.id = b.service_id JOIN customers cu ON cu.id = b.customer_id
+      WHERE b.cohort_id IS NULL AND b.date BETWEEN ? AND ? AND b.status IN ('confirmed','held')`).bind(gridStart, gridEnd).all<{ id: number; date: string; start_time: string; name: string; customer: string }>()).results;
+  for (const b of bks) items.push({ date: b.date, time: b.start_time, label: `${b.name} · ${b.customer}`, href: '/admin/bookings', kind: 'booking' });
+  items.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+
+  const prev = addDays(first, -1).slice(0, 7);
+  const next = addDays(first, 40).slice(0, 7);
+  const title = formatDate(first, { month: 'long', year: 'numeric' });
+  return page(c, 'Calendar', 'calendar', (
+    <>
+      <div class="wpa-cal-bar">
+        <a class="wpa-btn-secondary" href={`/admin/calendar?month=${today.slice(0, 7)}`}>Today</a>
+        <a class="wpa-btn-icon" href={`/admin/calendar?month=${prev}`} aria-label="Previous month">‹</a>
+        <a class="wpa-btn-icon" href={`/admin/calendar?month=${next}`} aria-label="Next month">›</a>
+        <h2>{title}</h2>
+        <span class="wpa-legend"><i class="k-class" />Classes <i class="k-event" />Event dates <i class="k-series" />Weekly events (open) <i class="k-booking" />Bookings</span>
+      </div>
+      <div class="wpa-cal">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x) => <div class="wpa-cal-h">{x}</div>)}
+        {Array.from({ length: 42 }, (_, i) => {
+          const dte = addDays(gridStart, i);
+          const list = items.filter((x) => x.date === dte);
+          return (
+            <div class={`wpa-cal-d${dte.slice(0, 7) !== m ? ' is-out' : ''}${dte === today ? ' is-today' : ''}`}>
+              <span class="wpa-cal-n">{Number(dte.slice(8))}</span>
+              {list.slice(0, 4).map((x) => <a class={`wpa-chip k-${x.kind}`} href={x.href} title={`${formatTime(x.time)} ${x.label}`}><b>{x.time ? formatTime(x.time) : ''}</b> {x.label}</a>)}
+              {list.length > 4 && <span class="wpa-more">+{list.length - 4} more</span>}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  ), { actions: <><AddNew href="/admin/cohorts/new" label="Add start date" /> <AddNew href="/admin/occurrences/new" label="Add event date" /></> });
+});
+
+// ------------------------------------------------------------------ bookings
+type BookingRow = { id: number; date: string; start_time: string; customer: string; email: string; what: string; seats: number; status: string; kind: string };
+admin.get('/bookings', async (c) => {
+  const env = c.env;
+  const today = todayIn(env.TIMEZONE);
+  const filter = c.req.query('filter') ?? '';
+  const qs = (c.req.query('s') ?? '').trim();
+  const pageN = Math.max(1, Number(c.req.query('paged') ?? 1) || 1);
+  const where = filter === 'past' ? "b.date < ? AND b.status <> 'cancelled'" : filter === 'cancelled' ? "b.status = 'cancelled' AND ? = ?" : "b.date >= ? AND b.status <> 'cancelled'";
+  const binds = filter === 'cancelled' ? [1, 1] : [today];
+  const from = `FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id
+    LEFT JOIN event_occurrences o ON o.id = b.event_occurrence_id LEFT JOIN events e ON e.id = o.event_id
+    WHERE ${where} AND (cu.name LIKE ? OR cu.email LIKE ?)`;
+  const all = [...binds, `%${qs}%`, `%${qs}%`];
+  const total = (await env.DB.prepare(`SELECT COUNT(*) n ${from}`).bind(...all).first<{ n: number }>())?.n ?? 0;
+  const rows = (await env.DB.prepare(`SELECT b.id, b.date, b.start_time, cu.name customer, cu.email, COALESCE(s.name, e.name, 'Booking') what, b.seats, b.status,
+      CASE WHEN b.cohort_id IS NOT NULL THEN 'Class' WHEN b.event_occurrence_id IS NOT NULL THEN 'Event' WHEN b.customer_package_id IS NOT NULL THEN 'Package' ELSE 'Single' END kind
+      ${from} ORDER BY b.date ${filter === 'past' ? 'DESC' : 'ASC'}, b.start_time LIMIT 20 OFFSET ?`).bind(...all, (pageN - 1) * 20).all<BookingRow>()).results;
+  const cnt = async (w: string, ...b: unknown[]) => (await env.DB.prepare(`SELECT COUNT(*) n FROM bookings b WHERE ${w}`).bind(...b).first<{ n: number }>())?.n ?? 0;
+  return page(c, 'Bookings', 'bookings', (
+    <>
+      <div class="wpa-intro"><p>Every class seat, open studio session and event booking. Adding bookings by hand, cancelling and refunds arrive with online booking.</p></div>
+      <ListTable rows={rows} total={total} page={pageN} perPage={20} baseHref={`/admin/bookings${filter ? `?filter=${filter}` : ''}`}
+        search={{ name: 's', value: qs, placeholder: 'Search customer' }}
+        filters={[
+          { label: 'Upcoming', href: '/admin/bookings', count: await cnt("b.date >= ? AND b.status <> 'cancelled'", today), current: !filter },
+          { label: 'Past', href: '/admin/bookings?filter=past', count: await cnt("b.date < ? AND b.status <> 'cancelled'", today), current: filter === 'past' },
+          { label: 'Cancelled', href: '/admin/bookings?filter=cancelled', count: await cnt("b.status = 'cancelled'"), current: filter === 'cancelled' },
+        ]}
+        columns={[
+          { key: 'id', label: 'ID', width: '60px', render: (r) => `#${r.id}` },
+          { key: 'date', label: 'Date', primary: true, render: (r) => formatDate(r.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) },
+          { key: 'time', label: 'Time', render: (r) => formatTime(r.start_time) },
+          { key: 'customer', label: 'Customer', render: (r) => <>{r.customer}<br /><small class="wpa-muted">{r.email}</small></> },
+          { key: 'what', label: 'Service', render: (r) => r.what },
+          { key: 'type', label: 'Type', render: (r) => r.kind },
+          { key: 'seats', label: 'People', render: (r) => r.seats },
+          { key: 'status', label: 'Status', render: (r) => <Pill tone={r.status === 'confirmed' ? 'green' : r.status === 'cancelled' ? 'red' : 'amber'}>{r.status}</Pill> },
+        ]} empty="No bookings here." />
+    </>
+  ));
+});
+
+// ------------------------------------------------------------------ messages (contact, feedback, glaze lab)
+const FORM_LABEL: Record<string, string> = { contact: 'Contact form', feedback: 'Anonymous feedback', glaze_lab: 'Glaze Lab sign-up', mentorship: 'Mentorship waiting list' };
+type MsgRow = { id: number; form: string; name: string | null; email: string | null; phone: string | null; body: string; read_at: string | null; created_at: string };
+admin.get('/messages', async (c) => {
+  const env = c.env;
+  const filter = c.req.query('filter') ?? '';
+  const pageN = Math.max(1, Number(c.req.query('paged') ?? 1) || 1);
+  const where = filter ? 'WHERE form = ?' : '';
+  const b = filter ? [filter] : [];
+  const total = (await env.DB.prepare(`SELECT COUNT(*) n FROM messages ${where}`).bind(...b).first<{ n: number }>())?.n ?? 0;
+  const rows = (await env.DB.prepare(`SELECT * FROM messages ${where} ORDER BY created_at DESC LIMIT 20 OFFSET ?`).bind(...b, (pageN - 1) * 20).all<MsgRow>()).results;
+  const counts = (await env.DB.prepare('SELECT form, COUNT(*) n FROM messages GROUP BY form').all<{ form: string; n: number }>()).results;
+  return page(c, 'Messages', 'messages', (
+    <ListTable rows={rows} total={total} page={pageN} perPage={20} baseHref={`/admin/messages${filter ? `?filter=${filter}` : ''}`}
+      filters={[{ label: 'All', href: '/admin/messages', count: counts.reduce((a, x) => a + x.n, 0), current: !filter },
+        ...Object.entries(FORM_LABEL).filter(([k]) => k !== 'mentorship').map(([k, v]) => ({ label: v, href: `/admin/messages?filter=${k}`, count: counts.find((x) => x.form === k)?.n ?? 0, current: filter === k }))]}
+      editHref={(r) => `/admin/messages/${r.id}`} deleteAction={(r) => `/admin/messages/${r.id}/delete`}
+      columns={[
+        { key: 'from', label: 'From', primary: true, render: (r) => <span class={r.read_at ? '' : 'wpa-unread'}>{r.name ?? 'Anonymous'}</span> },
+        { key: 'form', label: 'Form', render: (r) => FORM_LABEL[r.form] ?? r.form },
+        { key: 'msg', label: 'Message', render: (r) => <span class="wpa-muted">{r.body.slice(0, 120)}{r.body.length > 120 ? '…' : ''}</span> },
+        { key: 'date', label: 'Received', render: (r) => r.created_at.replace('T', ' ').slice(0, 16) },
+        { key: 'read', label: 'Status', render: (r) => <Pill tone={r.read_at ? 'grey' : 'blue'}>{r.read_at ? 'Read' : 'New'}</Pill> },
+      ]} empty="No messages yet." />
+  ), { flash: FLASH[c.req.query('done') ?? ''] });
+});
+admin.get('/messages/:id{[0-9]+}', async (c) => {
+  const id = Number(c.req.param('id'));
+  const m = await c.env.DB.prepare('SELECT * FROM messages WHERE id = ?').bind(id).first<MsgRow>();
+  if (!m) return c.redirect('/admin/messages');
+  if (!m.read_at) await c.env.DB.prepare("UPDATE messages SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?").bind(id).run();
+  return page(c, FORM_LABEL[m.form] ?? 'Message', 'messages', (
+    <>
+      <p class="wpa-back"><a href="/admin/messages">← Back to messages</a></p>
+      <div class="wpa-edit">
+        <div class="wpa-edit-main">
+          <Box title={`From ${m.name ?? 'Anonymous'}`}>
+            <p class="wpa-message">{m.body}</p>
+          </Box>
+        </div>
+        <aside class="wpa-edit-side">
+          <Box title="Details">
+            <p><strong>Received:</strong> {m.created_at.replace('T', ' ').slice(0, 16)} UTC</p>
+            {m.email && <p><strong>Email:</strong> <a href={`mailto:${m.email}`}>{m.email}</a></p>}
+            {m.phone && <p><strong>Phone:</strong> <a href={`tel:${m.phone}`}>{m.phone}</a></p>}
+            {m.email && <p><a class="wpa-btn-primary" href={`mailto:${m.email}?subject=${encodeURIComponent('Re: your message to Pottery by Tolu')}`}>Reply by email</a></p>}
+            <form method="post" action={`/admin/messages/${m.id}/delete`} data-confirm="Delete this message?"><button class="wpa-btn-danger">Delete</button></form>
+          </Box>
+        </aside>
+      </div>
+    </>
+  ));
+});
+admin.post('/messages/:id{[0-9]+}/delete', async (c) => {
+  await c.env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(Number(c.req.param('id'))).run();
+  return c.redirect('/admin/messages?done=deleted');
+});
+
+// ------------------------------------------------------------------ settings
+type SettingField = Field & { path: string };
+const SETTINGS: { key: string; title: string; intro?: string; fields: SettingField[] }[] = [
+  { key: 'studio', title: 'Studio details', fields: [
+    { path: 'name', name: 'name', label: 'Studio name', type: 'text', required: true },
+    { path: 'short_name', name: 'short_name', label: 'Short name', type: 'text', required: true },
+    { path: 'email', name: 'email', label: 'Email', type: 'email', required: true },
+    { path: 'phone', name: 'phone', label: 'Phone', type: 'text', required: true },
+    { path: 'address.line1', name: 'line1', label: 'Street address', type: 'text', required: true },
+    { path: 'address.city', name: 'city', label: 'City', type: 'text', required: true },
+    { path: 'address.region', name: 'region', label: 'Province', type: 'text', required: true },
+    { path: 'maps_url', name: 'maps_url', label: 'Google Maps link', type: 'url' },
+    { path: 'tagline', name: 'tagline', label: 'Short description (for Google)', type: 'textarea', rows: 2 },
+  ] },
+  { key: 'banner', title: 'Website banner', intro: 'The thin dark bar at the very top of every page.', fields: [
+    { path: 'enabled', name: 'enabled', label: 'Show banner', type: 'checkbox', help: 'Show the banner' },
+    { path: 'text', name: 'text', label: 'Text', type: 'text' },
+    { path: 'link_label', name: 'link_label', label: 'Link text', type: 'text' },
+    { path: 'href', name: 'href', label: 'Link goes to', type: 'text', help: 'A page like /classes or /#upcoming.' },
+  ] },
+  { key: 'social', title: 'Social media', intro: 'Leave empty to hide an icon.', fields: [
+    { path: 'instagram', name: 'instagram', label: 'Instagram', type: 'url' },
+    { path: 'facebook', name: 'facebook', label: 'Facebook', type: 'url' },
+    { path: 'x', name: 'x', label: 'X (Twitter)', type: 'url' },
+    { path: 'youtube', name: 'youtube', label: 'YouTube', type: 'url' },
+  ] },
+  { key: 'tax', title: 'Tax', fields: [
+    { path: 'name', name: 'name', label: 'Tax name', type: 'text', required: true },
+    { path: 'percent', name: 'percent', label: 'Rate (%)', type: 'percent', required: true },
+  ] },
+  { key: 'booking_rules', title: 'Booking rules', fields: [
+    { path: 'open_studio_min_hours_ahead', name: 'open_studio_min_hours_ahead', label: 'Open studio: book at least (hours ahead)', type: 'number', min: 0, max: 720, required: true },
+    { path: 'full_refund_days_before', name: 'full_refund_days_before', label: 'Full refund if cancelled (days before)', type: 'number', min: 0, max: 365, required: true },
+  ] },
+  { key: 'reward_codes', title: '6-week class free open studio codes', intro: 'Sent in the 6-week class confirmation email.', fields: [
+    { path: 'morning_codes', name: 'morning_codes', label: 'Morning codes', type: 'number', min: 0, max: 10, required: true },
+    { path: 'evening_codes', name: 'evening_codes', label: 'Evening codes', type: 'number', min: 0, max: 10, required: true },
+    { path: 'expires_days_after_first_class', name: 'expires_days_after_first_class', label: 'Codes expire (days after first class)', type: 'number', min: 1, max: 365, required: true },
+  ] },
+];
+const getPath = (o: any, p: string): unknown => p.split('.').reduce((a: any, k) => (a == null ? a : a[k]), o);
+const setPath = (o: any, p: string, v: unknown) => { const ks = p.split('.'); let t = o; ks.slice(0, -1).forEach((k) => (t = t[k] ??= {})); t[ks[ks.length - 1]] = v; };
+
+admin.get('/settings', async (c) => {
+  const tab = SETTINGS.find((s) => s.key === c.req.query('tab')) ?? SETTINGS[0];
+  return settingsPage(c, tab, null, {});
+});
+async function settingsPage(c: any, tab: (typeof SETTINGS)[number], values: Record<string, unknown> | null, errors: Record<string, string>, status = 200) {
+  const row = (await (c.env as Env).DB.prepare('SELECT value FROM settings WHERE key = ?').bind(tab.key).first()) as { value: string } | null;
+  const current = row ? JSON.parse(row.value) : {};
+  const vals = values ?? Object.fromEntries(tab.fields.map((f) => [f.name, getPath(current, f.path)]));
+  return page(c, 'Settings', 'settings', (
+    <>
+      <nav class="wpa-tabs">{SETTINGS.map((s) => <a href={`/admin/settings?tab=${s.key}`} class={s.key === tab.key ? 'is-active' : ''}>{s.title}</a>)}</nav>
+      {Object.keys(errors).length > 0 && <div class="wpa-notice is-error"><p>Please fix the highlighted fields.</p></div>}
+      {tab.intro && <p class="wpa-intro">{tab.intro}</p>}
+      <form method="post" action={`/admin/settings?tab=${tab.key}`} novalidate>
+        <div class="wpa-box"><div class="wpa-box-in">{await FormTable({ env: c.env, fields: tab.fields, values: vals, errors })}</div></div>
+        <p><button class="wpa-btn-primary">Save Changes</button></p>
+      </form>
+    </>
+  ), { flash: FLASH[c.req.query('done') ?? ''] }, status);
+}
+admin.post('/settings', async (c) => {
+  const tab = SETTINGS.find((s) => s.key === c.req.query('tab')) ?? SETTINGS[0];
+  const body = await c.req.parseBody();
+  const vals: Record<string, unknown> = {};
+  const errors: Record<string, string> = {};
+  for (const f of tab.fields) {
+    const raw = typeof body[f.name] === 'string' ? (body[f.name] as string).trim() : '';
+    if (f.type === 'checkbox') { vals[f.name] = body[f.name] === 'on'; continue; }
+    if (!raw && f.required) { errors[f.name] = 'Required.'; vals[f.name] = raw; continue; }
+    if (f.type === 'number' || f.type === 'percent') {
+      const n = Number(raw);
+      if (raw && (!Number.isFinite(n) || (f.min != null && n < f.min) || (f.max != null && n > f.max))) errors[f.name] = `Enter a number${f.min != null ? ` from ${f.min}` : ''}${f.max != null ? ` to ${f.max}` : ''}.`;
+      vals[f.name] = raw ? n : null;
+    } else if (f.type === 'email' && raw && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) { errors[f.name] = 'Enter a valid email.'; vals[f.name] = raw; }
+    else if (f.type === 'url' && raw && !/^https:\/\/\S+$/.test(raw)) { errors[f.name] = 'Use a full link starting with https://'; vals[f.name] = raw; }
+    else vals[f.name] = raw.slice(0, 500);
+  }
+  if (Object.keys(errors).length) return settingsPage(c, tab, vals, errors, 400);
+  const row = await c.env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(tab.key).first<{ value: string }>();
+  const current = row ? JSON.parse(row.value) : {};
+  for (const f of tab.fields) setPath(current, f.path, vals[f.name]);
+  await c.env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')")
+    .bind(tab.key, JSON.stringify(current)).run();
+  await audit(c, 'update', 'settings', tab.key, vals);
+  return c.redirect(`/admin/settings?tab=${tab.key}&done=saved`);
+});
+
+// ------------------------------------------------------------------ booking shortcuts
+const SC_STATUS = { showing: ['Showing now', 'green'], scheduled: ['Scheduled', 'amber'], ended: ['Ended', 'grey'], hidden: ['Hidden', 'grey'] } as const;
+function dateWindow(s: Shortcut) {
+  const f = (x: string) => formatDate(x, { month: 'short', day: 'numeric', year: 'numeric' });
+  if (s.starts_on && s.ends_on) return `${f(s.starts_on)} – ${f(s.ends_on)}`;
+  if (s.starts_on) return `From ${f(s.starts_on)}`;
+  if (s.ends_on) return `Until ${f(s.ends_on)}`;
+  return 'Always';
+}
+admin.get('/shortcuts', async (c) => {
+  const list = await listShortcuts(c.env);
+  const today = todayIn(c.env.TIMEZONE);
+  const site = c.env.PUBLIC_URL || new URL(c.req.url).origin;
+  return page(c, 'Booking shortcuts', 'shortcuts', (
+    <>
+      <div class="wpa-intro"><p>The “Book now” boxes at the top of the homepage. Each has its own <strong>ad link</strong>: put it in a Facebook or Instagram ad and people who tap the ad see that box first.</p></div>
+      <ListTable rows={list} total={list.length} page={1} perPage={100} baseHref="/admin/shortcuts"
+        editHref={(s) => `/admin/shortcuts/${s.id}`} deleteAction={(s) => `/admin/shortcuts/${s.id}/delete`}
+        columns={[
+          { key: 'heading', label: 'Shortcut', primary: true, render: (s) => s.heading },
+          { key: 'goes', label: 'Button goes to', render: (s) => <><span>{s.button_label}</span> → <code>{s.target_url}</code></> },
+          { key: 'when', label: 'Shows', render: (s) => dateWindow(s) },
+          { key: 'ad', label: 'Ad link', render: (s) => <span class="wpa-copy"><code>{`${site}/go/${s.slug}`.replace(/^https?:\/\//, '')}</code> <button type="button" class="wpa-btn-small" data-copy={`${site}/go/${s.slug}`}>Copy</button></span> },
+          { key: 'stats', label: 'Visits / taps', render: (s) => `${s.ad_visits} / ${s.book_clicks}` },
+          { key: 'status', label: 'Status', render: (s) => { const [l, t] = SC_STATUS[shortcutStatus(s, today)]; return <Pill tone={t}>{l}</Pill>; } },
+          { key: 'order', label: 'Order', width: '90px', render: (s) => (
+            <span class="wpa-order">
+              <form method="post" action={`/admin/shortcuts/${s.id}/move`}><input type="hidden" name="dir" value="up" /><button class="wpa-btn-small" aria-label="Move up" disabled={list[0]?.id === s.id}>↑</button></form>
+              <form method="post" action={`/admin/shortcuts/${s.id}/move`}><input type="hidden" name="dir" value="down" /><button class="wpa-btn-small" aria-label="Move down" disabled={list[list.length - 1]?.id === s.id}>↓</button></form>
+            </span>
+          ) },
+        ]} empty="No shortcuts yet." />
+    </>
+  ), { flash: FLASH[c.req.query('done') ?? ''], actions: <AddNew href="/admin/shortcuts/new" /> });
+});
+
+async function shortcutForm(c: any, id: number | null, v: ShortcutInput, errors: Record<string, string> = {}, status = 200) {
+  const choices = await linkChoices(c.env);
+  const known = choices.some((ch) => ch.url === v.target_url);
+  const err = (k: string) => errors[k] && <p class="wpa-field-error">{errors[k]}</p>;
+  return page(c, id ? 'Edit shortcut' : 'Add shortcut', 'shortcuts', (
+    <>
+      <p class="wpa-back"><a href="/admin/shortcuts">← Back to booking shortcuts</a></p>
+      {Object.keys(errors).length > 0 && <div class="wpa-notice is-error"><p>Please fix the highlighted fields.</p></div>}
+      <div class="wpa-edit">
+        <form class="wpa-edit-main" method="post" action={id ? `/admin/shortcuts/${id}` : '/admin/shortcuts/new'} novalidate>
+          <div class="wpa-box"><div class="wpa-box-in">
+            <table class="wpa-form-table"><tbody>
+              <tr><th><label for="h">Main text *</label></th><td><input id="h" name="heading" value={v.heading} maxlength={80} data-preview="heading" />{err('heading')}<p class="description">e.g. “Book 6 Weeks Class below”</p></td></tr>
+              <tr><th><label for="dt">Small text</label></th><td><input id="dt" name="detail" value={v.detail} maxlength={140} data-preview="detail" />{err('detail')}<p class="description">Optional — dates, price or who it’s for.</p></td></tr>
+              <tr><th><label for="bl">Button text *</label></th><td><input id="bl" name="button_label" value={v.button_label} maxlength={30} data-preview="button" />{err('button_label')}</td></tr>
+              <tr><th><label for="target-pick">Button goes to *</label></th><td>
+                <select id="target-pick">{choices.map((ch) => <option value={ch.url} selected={ch.url === v.target_url}>{ch.label}</option>)}<option value="" selected={!known}>Another link…</option></select>
+                <input name="target_url" id="target-url" value={v.target_url} placeholder="/classes/hand-building or https://…" />{err('target_url')}
+              </td></tr>
+              <tr><th><label for="so">Show from</label></th><td><input type="date" id="so" name="starts_on" value={v.starts_on ?? ''} />{err('starts_on')}</td></tr>
+              <tr><th><label for="eo">Show until</label></th><td><input type="date" id="eo" name="ends_on" value={v.ends_on ?? ''} />{err('ends_on')}<p class="description">Leave both dates empty to show it every day.</p></td></tr>
+              <tr><th><label for="sl">Ad link name *</label></th><td><input id="sl" name="slug" value={v.slug} />{err('slug')}<p class="description">Your ad link ends in /go/<b>this-name</b>.</p></td></tr>
+              <tr><th>Visibility</th><td><label class="wpa-check"><input type="checkbox" name="visible" checked={!!v.visible} /> Show on the website</label></td></tr>
+            </tbody></table>
+          </div></div>
+          <p><button class="wpa-btn-primary">{id ? 'Update' : 'Add shortcut'}</button></p>
+        </form>
+        <aside class="wpa-edit-side">
+          <Box title="Preview">
+            <div class="sc-preview"><strong data-out="heading">{v.heading || 'Your text here'}</strong><span data-out="detail">{v.detail}</span><em data-out="button">{v.button_label || 'Book now'}</em></div>
+          </Box>
+          {id && <Box title="Delete"><form method="post" action={`/admin/shortcuts/${id}/delete`} data-confirm="Delete this shortcut? Ads using its link will open the homepage instead."><button class="wpa-btn-danger">Delete shortcut</button></form></Box>}
+        </aside>
+      </div>
+      <script dangerouslySetInnerHTML={{ __html: `
+        const pick=document.getElementById('target-pick'),url=document.getElementById('target-url');
+        const sync=()=>{url.hidden=pick.value!=='';if(pick.value)url.value=pick.value;};
+        pick.addEventListener('change',()=>{sync();if(!pick.value){url.value='';url.focus();}});sync();
+        document.querySelectorAll('[data-preview]').forEach(i=>i.addEventListener('input',()=>{const o=document.querySelector('[data-out="'+i.dataset.preview+'"]');o.textContent=i.value||(i.dataset.preview==='heading'?'Your text here':i.dataset.preview==='button'?'Book now':'');}));
+        const h=document.querySelector('[name=heading]'),s=document.querySelector('[name=slug]');
+        if(!s.value)h.addEventListener('input',()=>{if(!s.dataset.touched)s.value=h.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)});
+        s.addEventListener('input',()=>s.dataset.touched=1);` }} />
+    </>
+  ), {}, status);
+}
+const EMPTY: ShortcutInput = { slug: '', heading: '', detail: '', button_label: 'Book now', target_url: '/classes/wheel-throwing', starts_on: null, ends_on: null, visible: 1 };
+admin.get('/shortcuts/new', (c) => shortcutForm(c, null, EMPTY));
+admin.get('/shortcuts/:id{[0-9]+}', async (c) => {
+  const s = await getShortcut(c.env, Number(c.req.param('id')));
+  return s ? shortcutForm(c, s.id, s) : c.redirect('/admin/shortcuts');
+});
+async function saveSc(c: any, id: number | null) {
+  const { value, errors } = validateShortcut(await c.req.parseBody());
+  if (Object.keys(errors).length) return shortcutForm(c, id, value, errors, 400);
+  const res = await saveShortcut(c.env, id, value);
+  if ('slugTaken' in res) return shortcutForm(c, id, value, { slug: 'Another shortcut already uses this ad link name.' }, 400);
+  await audit(c, id ? 'update' : 'create', 'shortcut', res.id, value);
+  return c.redirect('/admin/shortcuts?done=saved');
+}
+admin.post('/shortcuts/new', (c) => saveSc(c, null));
+admin.post('/shortcuts/:id{[0-9]+}', (c) => saveSc(c, Number(c.req.param('id'))));
+admin.post('/shortcuts/:id{[0-9]+}/delete', async (c) => {
+  const id = Number(c.req.param('id'));
+  await deleteShortcut(c.env, id);
+  await audit(c, 'delete', 'shortcut', id, {});
+  return c.redirect('/admin/shortcuts?done=deleted');
+});
+admin.post('/shortcuts/:id{[0-9]+}/move', async (c) => {
+  const f = await c.req.parseBody();
+  await moveShortcut(c.env, Number(c.req.param('id')), f.dir === 'up' ? 'up' : 'down');
+  return c.redirect('/admin/shortcuts');
+});
+
+// ------------------------------------------------------------------ generic sections
+for (const r of RESOURCES) register(admin as any, r as any);
+
+export default admin;

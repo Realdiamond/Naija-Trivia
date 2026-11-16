@@ -1,0 +1,219 @@
+// Generic list / add / edit / delete screens for admin sections, driven by a small field definition.
+import type { Hono } from 'hono';
+import type { Child } from 'hono/jsx';
+import type { Env } from '../env';
+import type { AdminUser } from '../lib/auth';
+import { AddNew, ListTable, Shell, type Column } from './shell';
+
+export type Option = { value: string | number; label: string };
+export type Field = {
+  name: string; label: string;
+  type: 'text' | 'textarea' | 'number' | 'money' | 'percent' | 'date' | 'time' | 'select' | 'checkbox' | 'email' | 'url';
+  options?: Option[] | ((env: Env) => Promise<Option[]>);
+  required?: boolean; help?: string; min?: number; max?: number; nullable?: boolean; rows?: number;
+};
+export type ListResult<T> = { rows: T[]; total: number };
+export type Resource<T extends { id: number }> = {
+  key: string; path: string; title: string; singular: string; table: string;
+  list: (env: Env, o: { q: string; filter: string; limit: number; offset: number }) => Promise<ListResult<T>>;
+  filters?: (env: Env, current: string) => Promise<{ label: string; key: string; count?: number }[]>;
+  columns: Column<T>[];
+  fields?: Field[];
+  canCreate?: boolean; canDelete?: boolean; searchPlaceholder?: string; intro?: Child; empty?: string;
+  defaults?: Record<string, unknown>;
+  /** extra columns written on insert (e.g. slug) */
+  onInsert?: (v: Record<string, unknown>) => Record<string, unknown>;
+  validate?: (v: Record<string, unknown>) => Record<string, string>;
+};
+
+type Ctx = { Bindings: Env; Variables: { admin: AdminUser } };
+const PER_PAGE = 20;
+
+const html = (c: any, node: any, status = 200) => c.html('<!doctype html>' + node, status);
+const FLASH: Record<string, string> = { saved: 'Saved.', created: 'Added.', deleted: 'Deleted.' };
+
+async function opts(env: Env, f: Field): Promise<Option[]> {
+  if (!f.options) return [];
+  return typeof f.options === 'function' ? f.options(env) : f.options;
+}
+
+/** Turns the posted form into column values (money in dollars → cents, checkboxes → 0/1). */
+function readForm(fields: Field[], body: Record<string, unknown>) {
+  const v: Record<string, unknown> = {};
+  const errors: Record<string, string> = {};
+  for (const f of fields) {
+    const raw = typeof body[f.name] === 'string' ? (body[f.name] as string).trim() : '';
+    if (f.type === 'checkbox') { v[f.name] = body[f.name] === 'on' ? 1 : 0; continue; }
+    if (!raw) {
+      if (f.required) errors[f.name] = 'Required.';
+      v[f.name] = f.type === 'text' || f.type === 'textarea' || f.type === 'email' || f.type === 'url' ? (f.nullable ? null : '') : null;
+      continue;
+    }
+    if (f.type === 'money') {
+      const n = Number(raw.replace(/[$,\s]/g, ''));
+      if (!Number.isFinite(n) || n < 0) errors[f.name] = 'Enter an amount like 350 or 49.50.';
+      else v[f.name] = Math.round(n * 100);
+    } else if (f.type === 'number' || f.type === 'percent') {
+      const n = Number(raw);
+      if (!Number.isInteger(n)) errors[f.name] = 'Enter a whole number.';
+      else if (f.min != null && n < f.min) errors[f.name] = `At least ${f.min}.`;
+      else if (f.max != null && n > f.max) errors[f.name] = `At most ${f.max}.`;
+      else if (f.type === 'percent' && (n < 0 || n > 100)) errors[f.name] = 'Between 0 and 100.';
+      else v[f.name] = n;
+    } else if (f.type === 'date') {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) errors[f.name] = 'Pick a date.'; else v[f.name] = raw;
+    } else if (f.type === 'time') {
+      if (!/^\d{2}:\d{2}$/.test(raw)) errors[f.name] = 'Pick a time.'; else v[f.name] = raw;
+    } else if (f.type === 'email') {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) errors[f.name] = 'Enter a valid email.'; else v[f.name] = raw.toLowerCase();
+    } else if (f.type === 'select') {
+      v[f.name] = /^-?\d+$/.test(raw) ? Number(raw) : raw;
+    } else {
+      v[f.name] = raw.slice(0, f.type === 'textarea' ? 20000 : 300);
+    }
+  }
+  return { v, errors };
+}
+
+function FieldInput({ f, value, options, error }: { f: Field; value: unknown; options: Option[]; error?: string }) {
+  const id = `f_${f.name}`;
+  const display = f.type === 'money' && value != null && value !== '' ? (Number(value) / 100).toFixed(2).replace(/\.00$/, '') : value ?? '';
+  let input: Child;
+  if (f.type === 'textarea') input = <textarea id={id} name={f.name} rows={f.rows ?? 5}>{String(display)}</textarea>;
+  else if (f.type === 'checkbox') input = <label class="wpa-check"><input type="checkbox" id={id} name={f.name} checked={!!value} /> {f.help ?? 'Yes'}</label>;
+  else if (f.type === 'select') input = (
+    <select id={id} name={f.name}>
+      {!f.required && <option value="">— None —</option>}
+      {options.map((o) => <option value={String(o.value)} selected={String(o.value) === String(value ?? '')}>{o.label}</option>)}
+    </select>
+  );
+  else {
+    const type = f.type === 'money' || f.type === 'percent' ? 'text' : f.type;
+    input = (
+      <span class={f.type === 'money' ? 'wpa-money' : f.type === 'percent' ? 'wpa-percent' : ''}>
+        <input id={id} name={f.name} type={type} value={String(display)} inputmode={f.type === 'money' ? 'decimal' : f.type === 'number' || f.type === 'percent' ? 'numeric' : undefined} min={f.min} max={f.max} />
+      </span>
+    );
+  }
+  return (
+    <tr class={error ? 'has-error' : ''}>
+      <th scope="row"><label for={id}>{f.label}{f.required && <span class="req"> *</span>}</label></th>
+      <td>{input}{error && <p class="wpa-field-error">{error}</p>}{f.help && f.type !== 'checkbox' && <p class="description">{f.help}</p>}</td>
+    </tr>
+  );
+}
+
+export async function FormTable({ env, fields, values, errors }: { env: Env; fields: Field[]; values: Record<string, unknown>; errors: Record<string, string> }) {
+  const options = await Promise.all(fields.map((f) => opts(env, f)));
+  return <table class="wpa-form-table"><tbody>{fields.map((f, i) => <FieldInput f={f} value={values[f.name]} options={options[i]} error={errors[f.name]} />)}</tbody></table>;
+}
+
+export function register<T extends { id: number }>(app: Hono<Ctx>, r: Resource<T>) {
+  const base = `/${r.path}`;
+
+  app.get(base, async (c) => {
+    const page = Math.max(1, Number(c.req.query('paged') ?? 1) || 1);
+    const q = (c.req.query('s') ?? '').trim().slice(0, 100);
+    const filter = c.req.query('filter') ?? '';
+    const { rows, total } = await r.list(c.env, { q, filter, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
+    const filters = r.filters ? (await r.filters(c.env, filter)).map((f) => ({ label: f.label, count: f.count, href: `/admin${base}${f.key ? `?filter=${f.key}` : ''}`, current: f.key === filter })) : undefined;
+    return html(c, (
+      <Shell title={r.title} user={c.get('admin')} active={r.key} flash={FLASH[c.req.query('done') ?? '']}
+        actions={r.canCreate && r.fields ? <AddNew href={`/admin${base}/new`} /> : undefined}>
+        {r.intro && <div class="wpa-intro">{r.intro}</div>}
+        <ListTable rows={rows} columns={r.columns} total={total} page={page} perPage={PER_PAGE} baseHref={`/admin${base}${filter ? `?filter=${filter}` : ''}`}
+          filters={filters} search={r.searchPlaceholder ? { name: 's', value: q, placeholder: r.searchPlaceholder } : undefined}
+          editHref={r.fields ? (x) => `/admin${base}/${x.id}` : undefined} deleteAction={r.canDelete ? (x) => `/admin${base}/${x.id}/delete` : undefined} empty={r.empty} />
+      </Shell>
+    ));
+  });
+
+  if (!r.fields) return;
+  const fields = r.fields;
+
+  const form = async (c: any, id: number | null, values: Record<string, unknown>, errors: Record<string, string> = {}, status = 200) =>
+    html(c, (
+      <Shell title={id ? `Edit ${r.singular}` : `Add ${r.singular}`} user={c.get('admin')} active={r.key}
+        actions={id && r.canCreate ? <AddNew href={`/admin${base}/new`} /> : undefined}>
+        <p class="wpa-back"><a href={`/admin${base}`}>← Back to {r.title.toLowerCase()}</a></p>
+        {Object.keys(errors).length > 0 && <div class="wpa-notice is-error" role="alert"><p>{errors._ ?? 'Please fix the highlighted fields.'}</p></div>}
+        <div class="wpa-edit">
+          <form method="post" action={id ? `/admin${base}/${id}` : `/admin${base}/new`} class="wpa-edit-main" novalidate>
+            <div class="wpa-box"><div class="wpa-box-in">{await FormTable({ env: c.env, fields, values, errors })}</div></div>
+            <p><button class="wpa-btn-primary">{id ? 'Update' : `Add ${r.singular}`}</button></p>
+          </form>
+          {id && r.canDelete && (
+            <aside class="wpa-edit-side">
+              <div class="wpa-box"><h2 class="wpa-box-h">Delete</h2><div class="wpa-box-in">
+                <form method="post" action={`/admin${base}/${id}/delete`} data-confirm={`Delete this ${r.singular}? This can’t be undone.`}><button class="wpa-btn-danger">Delete {r.singular}</button></form>
+              </div></div>
+            </aside>
+          )}
+        </div>
+      </Shell>
+    ), status);
+
+  if (r.canCreate) {
+    app.get(`${base}/new`, (c) => form(c, null, { ...(r.defaults ?? {}) }));
+    app.post(`${base}/new`, async (c) => {
+      const { v, errors } = readForm(fields, await c.req.parseBody());
+      Object.assign(errors, r.validate?.(v) ?? {});
+      if (Object.keys(errors).length) return form(c, null, v, errors, 400);
+      const row = { ...v, ...(r.onInsert?.(v) ?? {}) };
+      const cols = Object.keys(row);
+      try {
+        const res = await c.env.DB.prepare(`INSERT INTO ${r.table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) RETURNING id`).bind(...cols.map((k) => row[k])).first<{ id: number }>();
+        await audit(c, 'create', r.table, res?.id, v);
+      } catch (e) { return form(c, null, v, { _: friendly(e) }, 400); }
+      return c.redirect(`/admin${base}?done=created`);
+    });
+  }
+
+  app.get(`${base}/:id{[0-9]+}`, async (c) => {
+    const row = await c.env.DB.prepare(`SELECT * FROM ${r.table} WHERE id = ?`).bind(Number(c.req.param('id'))).first<Record<string, unknown>>();
+    if (!row) return c.redirect(`/admin${base}`);
+    return form(c, Number(c.req.param('id')), row);
+  });
+  app.post(`${base}/:id{[0-9]+}`, async (c) => {
+    const id = Number(c.req.param('id'));
+    const { v, errors } = readForm(fields, await c.req.parseBody());
+    Object.assign(errors, r.validate?.(v) ?? {});
+    if (Object.keys(errors).length) return form(c, id, v, errors, 400);
+    const cols = Object.keys(v);
+    try {
+      await c.env.DB.prepare(`UPDATE ${r.table} SET ${cols.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...cols.map((k) => v[k]), id).run();
+      await audit(c, 'update', r.table, id, v);
+    } catch (e) { return form(c, id, v, { _: friendly(e) }, 400); }
+    return c.redirect(`/admin${base}?done=saved`);
+  });
+  if (r.canDelete) {
+    app.post(`${base}/:id{[0-9]+}/delete`, async (c) => {
+      const id = Number(c.req.param('id'));
+      try {
+        await c.env.DB.prepare(`DELETE FROM ${r.table} WHERE id = ?`).bind(id).run();
+        await audit(c, 'delete', r.table, id, {});
+      } catch (e) {
+        return html(c, <Shell title={r.title} user={c.get('admin')} active={r.key}>
+          <div class="wpa-notice is-error"><p>This {r.singular} can’t be deleted because bookings or other records use it. Hide it or close it instead.</p></div>
+          <p><a href={`/admin${base}/${id}`}>← Back</a></p>
+        </Shell>, 409);
+      }
+      return c.redirect(`/admin${base}?done=deleted`);
+    });
+  }
+}
+
+function friendly(e: unknown) {
+  const m = String((e as Error)?.message ?? e);
+  if (/UNIQUE/i.test(m)) return 'Something with the same name, code or date already exists.';
+  if (/CHECK/i.test(m)) return 'One of the values isn’t allowed — please check the fields.';
+  if (/FOREIGN KEY/i.test(m)) return 'This is linked to other records and can’t be changed that way.';
+  return 'Couldn’t save. Please try again.';
+}
+
+export async function audit(c: any, action: string, entity: string, id: unknown, detail: object) {
+  await c.env.DB.prepare('INSERT INTO audit_log (actor, action, entity, entity_id, detail) VALUES (?, ?, ?, ?, ?)')
+    .bind(c.get('admin').email, action, entity, String(id ?? ''), JSON.stringify(detail)).run();
+}
+
+export const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'item';

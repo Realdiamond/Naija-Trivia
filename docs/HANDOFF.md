@@ -59,6 +59,13 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
 - [x] Live-site findings applied (see `docs/LIVE-SITE-WALKTHROUGH.md`): accent-word headings (`*word*` in any heading),
       dark page bands, "— eyebrow" rules, About menu, course details + refund policy on 6-week pages, Pass details,
       open studio details + booking policy, pricing block + dark Book band on detail pages, Saturday party at 6 pm.
+- [x] Admin rebuilt to look and work like the WordPress/Amelia admin the owner uses (top bar, dark icon sidebar,
+      list tables with search/filters/row actions/paging, edit screens, tabs, WP-style login). Sections with real data:
+      Dashboard, Calendar (month), Bookings, Class start dates, Classes & services, Weekly times, Open studio packages,
+      Events, Event dates, Customers, Payments, Gift cards, Coupons, Messages (form entries), Booking shortcuts,
+      Marquee, Portfolio, Staff, Notifications (email templates), Settings (studio, banner, social, tax, booking rules,
+      6-week reward codes). Code: `src/admin/` (generic CRUD in `crud.tsx`, sections in `resources.tsx`).
+      Still to come: page text & homepage section editor, media upload, manual bookings/cancel/refund (with booking engine).
 - [ ] Durable Objects (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps
