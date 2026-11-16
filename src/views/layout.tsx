@@ -111,6 +111,7 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
           </div>
         </header>
         <main id="main">{children}</main>
+        <script dangerouslySetInnerHTML={{ __html: `document.querySelectorAll('.mobile-nav').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){const h=d.closest('.header-inner').getBoundingClientRect();document.documentElement.style.setProperty('--menu-top',Math.max(56,Math.round(h.bottom))+'px')}}));` }} />
         <footer class="site-footer">
           <div class="wrap footer-grid">
             <div class="footer-brand">

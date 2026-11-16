@@ -840,3 +840,22 @@ h3, .sc-title, .lp-title, .bk-sum-title, .pack h3, .price, .pcard h2, .dp-about 
 /* brand name stays in the studio's display face */
 .brand-name, .footer-name, .gift-card-studio, .gc2-studio { font-family: var(--font-brand); font-weight: 400; letter-spacing: .01em; }
 .gc2-amount, .gift-card-amount { font-family: var(--font-display); font-weight: 340; }
+
+/* phone menu: full screen under the header, Book a class pinned to the bottom */
+@media (max-width: 1100px) {
+  .mobile-nav nav { position: fixed; left: 0; right: 0; bottom: 0; top: var(--menu-top, 77px); display: flex; flex-direction: column; padding: 8px var(--gutter) calc(20px + env(safe-area-inset-bottom)); background: var(--cream); border-bottom: 0; box-shadow: none; overflow-y: auto; z-index: 70; }
+  .mobile-nav nav ul { display: flex; flex-direction: column; flex: 1; }
+  .mobile-nav nav li:last-child { margin-top: auto; padding-top: 20px; }
+  .mobile-nav nav li a:not(.btn) { padding: 16px 0; font: 400 1.7rem/1.2 var(--font-display); }
+  .mobile-nav .btn { min-height: 56px; font-size: 1.05rem; margin-top: 0; }
+  body:has(.mobile-nav[open]) { overflow: hidden; }
+}
+.site-header:has(.mobile-nav[open]) { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--cream); }
+@media (max-width: 1100px) {
+  body:has(.mobile-nav[open]) { overflow: visible; overflow-x: clip; }
+  .brand, .mobile-nav summary { position: relative; z-index: 80; }
+  .mobile-nav nav { top: 0; padding-top: calc(var(--menu-top, 77px) + 4px); }
+  .mobile-nav nav ul { overflow-y: auto; min-height: 0; }
+  .mobile-nav nav li a:not(.btn) { padding: 13px 0; font-size: 1.4rem; }
+  .mobile-nav nav li:last-child { position: sticky; bottom: 0; background: var(--cream); padding-bottom: 2px; }
+}
