@@ -4,12 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getPlatformProxy } from 'wrangler';
 
-const dir = 'content/media';
 const files = [];
-(function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); fs.statSync(p).isDirectory() ? walk(p) : /\.(webp|mp4)$/.test(f) && files.push(p); } })(dir);
+function walk(d, prefix) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); fs.statSync(p).isDirectory() ? walk(p, prefix) : /\.(webp|mp4)$/.test(f) && files.push([p, prefix]); } }
+walk('content/media', '');
+walk('content/media-800', 'w800/');
 const { env, dispose } = await getPlatformProxy({ persist: true });
-for (const f of files) {
-  const key = path.relative(dir, f).split(path.sep).join('/');
+for (const [f, prefix] of files) {
+  const key = prefix + path.relative(prefix ? 'content/media-800' : 'content/media', f).split(path.sep).join('/');
   await env.MEDIA.put(key, fs.readFileSync(f), { httpMetadata: { contentType: f.endsWith('.mp4') ? 'video/mp4' : 'image/webp' } });
 }
 await dispose();

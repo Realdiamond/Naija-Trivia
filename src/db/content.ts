@@ -1,7 +1,7 @@
 import type { Env } from '../env';
 import { todayIn } from '../lib/format';
 
-export type Media = { id: number; r2_key: string; alt: string; width: number | null; height: number | null };
+export type Media = { id: number; r2_key: string; alt: string; width: number | null; height: number | null; thumb_key?: string | null };
 export type Section = { key: string; kind: string; data: any };
 
 export type StudioSettings = {
@@ -39,7 +39,7 @@ export async function getMediaMap(env: Env, ids: unknown[]): Promise<Map<number,
   const unique = [...new Set(ids.filter((x): x is number => Number.isInteger(x)))];
   if (!unique.length) return new Map();
   const { results } = await env.DB.prepare(
-    `SELECT id, r2_key, alt, width, height FROM media WHERE id IN (${unique.map(() => '?').join(',')})`,
+    `SELECT id, r2_key, alt, width, height, thumb_key FROM media WHERE id IN (${unique.map(() => '?').join(',')})`,
   ).bind(...unique).all<Media>();
   return new Map(results.map((r) => [r.id, r]));
 }

@@ -49,16 +49,28 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       (D1 `potterybytolu-preview`, R2 `potterybytolu-media` with all media, noindex). Production D1 not created yet.
       Note: this cloud environment's proxy replaces the Authorization header on api.cloudflare.com, which breaks the
       Workers *assets* upload (it uses its own JWT) — so static files are bundled into the Worker instead.
+- [x] Homepage approved by the owner (Nov 16).
+- [x] All public pages built from `content/pages/` text (stored in D1 `pages`/`page_sections`, editable later):
+      Classes + 8 class pages, Events + 5 event pages, Open studio (packages, morning/evening, 7/9-day rules from D1),
+      Glaze Research Lab (sign-up form), Gift cards (amounts, how it works, FAQ), About, Portfolio, Contact, Feedback,
+      Refund policy. Forms save to `messages` (spam trap + same-origin check). Old WordPress URLs 301 to the new ones.
+      Large images have 800px copies (`content/media-800/`, R2 `w800/…`, `media.thumb_key`).
+      Book buttons point at `/book/...` — still a placeholder until the booking engine + Square are built.
 - [ ] Durable Objects (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps
 1. ~~Scaffold the project~~ (done).
-2. Homepage design → owner approval (in review).
+2. ~~Homepage design → owner approval~~ (approved). ~~Public pages~~ (done).
 3. Public pages, booking engine, Square, admin, emails, calendar, gift cards.
 4. Launch plan: freeze old bookings, migrate customers/future bookings/gift card and package balances, switch DNS
    (DNS is at Hostinger), keep WordPress as backup for a few weeks.
 
 ## Open items
+- Gift card FAQ answers written from the decided rules (no expiry; balance carries over; non-refundable). "Can I buy a
+  physical gift card?" was left out — no answer in the export.
+- `/classes/pottery-beginner/` duplicated the 6-week page; it now redirects to `/classes/wheel-throwing`. The "Mentorship
+  class" card was not rebuilt (no page or price in the export; its form was never public).
+- Privacy policy page still to be written (none exists on the live site).
 - Gift cards: `/gift-cards/` says "Expires after 1 year"; the refund policy and the decided rule say purchased cards never expire.
   New homepage says "Never expires" — confirm.
 - Tolu's timeline conflicts: About page says throwing since 2011, "20 years of practice", studio opened 2019; staff bio says

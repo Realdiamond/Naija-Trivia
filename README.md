@@ -11,7 +11,7 @@ Custom website, booking system and admin dashboard for Pottery by Tolu Studios (
 - Google Calendar sync via a service account
 
 ## Status
-Phase 1 — project set up; new homepage built and waiting for the owner's approval. Other pages are placeholders.
+Phase 2 — homepage approved; all public pages built. Next: booking engine + Square, then the admin dashboard sections.
 
 ## Run it locally
 ```bash
@@ -19,6 +19,7 @@ npm install
 npm run setup      # create the local D1 database, seed it, load media into local R2
 npm run dev        # http://localhost:8787
 npm test           # unit tests
+npm run db:reseed  # rebuild content from content/export without touching admin users, shortcuts or messages
 ```
 `seed/preview-sample.sql` adds sample 6-week start dates and fake bookings so the homepage can be reviewed.
 It is for local preview only and must never be run against the production database.

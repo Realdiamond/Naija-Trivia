@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "deploy": "wrangler deploy",
-    "deploy:preview": "wrangler deploy --env preview"
+    "deploy:preview": "wrangler deploy --env preview",
+    "db:reseed": "node scripts/build-seed.mjs && wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file seed/reset-content.sql && wrangler d1 execute DB --local --file seed/seed.sql && wrangler d1 execute DB --local --file seed/preview-sample.sql"
   },
   "dependencies": {
     "hono": "^4.13.19"

@@ -4,6 +4,7 @@ import { getFromPrices, getMarquee, getMediaMap, getPage, getSettings, getUpcomi
 import { Layout, NAV } from './views/layout';
 import { ComingSoon, HomePage } from './views/home';
 import admin from './admin';
+import site from './public';
 import { serveStatic } from './static';
 import { activeShortcuts, countVisit, getShortcutBySlug } from './db/shortcuts';
 
@@ -82,16 +83,15 @@ app.get('/media/*', async (c) => {
   return new Response(obj.body, { headers });
 });
 
+app.route('/', site);
+
 app.get('/healthz', async (c) => {
   const row = await c.env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>();
   return c.json({ ok: row?.ok === 1 });
 });
 
 // Placeholders until each page is built (after homepage approval).
-const PLACEHOLDERS: Record<string, string> = Object.fromEntries([
-  ...NAV.map((n) => [n.href, n.label]),
-  ['/portfolio', 'Portfolio'], ['/feedback', 'Feedback'], ['/refund-policy', 'Refund policy'], ['/privacy', 'Privacy policy'],
-]);
+const PLACEHOLDERS: Record<string, string> = { '/privacy': 'Privacy policy' };
 app.get('*', async (c) => {
   const path = c.req.path.replace(/\/+$/, '') || '/';
   const base = '/' + (path.split('/')[1] ?? '');

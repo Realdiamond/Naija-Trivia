@@ -3,6 +3,7 @@
 // Only live services/packages/events are imported (decision: drop what isn't live).
 import fs from 'node:fs';
 import path from 'node:path';
+import { DETAIL_PAGES, LIST_PAGES, SIMPLE_PAGES } from './page-content.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
@@ -70,6 +71,7 @@ mediaFiles.forEach((key, i) => {
   insert('media', {
     id, r2_key: q(key), alt: q(ALT[key] ?? ''), width: q(w), height: q(h),
     bytes: q(fs.statSync(file).size), content_type: q(key.endsWith('.mp4') ? 'video/mp4' : 'image/webp'),
+    thumb_key: q(fs.existsSync(path.join(root, 'content/media-800', key)) ? `w800/${key}` : null),
   });
 });
 const m = (key) => {
@@ -110,7 +112,7 @@ const SERVICE_META = {
   20: { slug: 'couples-date-night', kind: 'private', level: 'All levels', page: 'classes/private-class' },
   21: { slug: 'private-class-for-two', kind: 'private', level: 'All levels', page: 'classes/private-class' },
   27: { slug: 'private-class-for-one', kind: 'private', level: 'All levels', page: 'classes/private-class' },
-  7: { slug: 'open-studio-pass', kind: 'pass', level: 'Independent', page: 'open-studio' },
+  7: { slug: 'open-studio-pass', kind: 'pass', level: 'Independent', page: 'classes/open-studio-pass' },
   11: { slug: 'open-studio-evening', kind: 'open_studio_session', level: '', page: null },
   26: { slug: 'open-studio-morning', kind: 'open_studio_session', level: '', page: null },
   28: { slug: 'open-studio-access-morning', kind: 'open_studio_session', level: '', page: null },
@@ -265,13 +267,39 @@ const settings = {
 for (const [k, v] of Object.entries(settings)) insert('settings', { key: q(k), value: j(v) });
 
 // ------------------------------------------------------------------ pages + homepage sections
-const PAGES = [
-  ['home', 'Pottery by Tolu — Pottery classes and open studio in Winnipeg', 'Wheel throwing and hand-building classes, pottery parties, workshops and open studio time at a ceramic arts studio in Winnipeg, MB.'],
-  ['classes', 'Pottery classes', ''], ['events', 'Events & workshops', ''], ['open-studio', 'Open studio', ''],
-  ['glaze-lab', 'Glaze Research Lab', ''], ['gift-cards', 'Gift cards', ''], ['about', 'About Tolu', ''],
-  ['portfolio', 'Portfolio', ''], ['contact', 'Contact', ''], ['feedback', 'Feedback', ''], ['refund-policy', 'Refund policy', ''],
-];
-for (const [slug, title, meta] of PAGES) insert('pages', { slug: q(slug), title: q(title), meta_description: q(meta), published: 1 });
+// Every public page gets a row (title + meta description) and one or more editable sections.
+const pageRow = (slug, title, meta) => insert('pages', { slug: q(slug), title: q(title), meta_description: q(meta), published: 1 });
+const section = (slug, key, kind, data, sort = 0) => insert('page_sections', { page_slug: q(slug), key: q(key), kind: q(kind), sort, visible: 1, data: j(data) });
+const withImages = (o) => {
+  const out = { ...o };
+  if (out.image) { out.image_id = m(out.image); delete out.image; }
+  if (out.images) { out.image_ids = out.images.map(m); delete out.images; }
+  return out;
+};
+pageRow('home', 'Pottery by Tolu — Pottery classes and open studio in Winnipeg', 'Wheel throwing and hand-building classes, pottery parties, workshops and open studio time at a ceramic arts studio in Winnipeg, MB.');
+const LIST_IMAGES = {
+  'classes/wheel-throwing': '2026/04/wheel-throwing.webp', 'classes/hand-building': '2026/03/exp-hand-building.webp',
+  'classes/drop-in': '2026/04/drop-in.webp', 'classes/kids-pottery': '2026/03/exp-family-class.webp', 'classes/paint': '2026/03/exp-paint-throwing.webp',
+  'classes/private-class': '2026/03/exp-private-class.webp', 'classes/open-studio-pass': '2026/04/self-guided.webp',
+  'classes/wheel-throwing-intermediate': '2025/09/20231119_204059-scaled-1.webp', 'events/birthday-party': '2026/04/birthday-pottery.webp',
+  'events/private-group-events': '2026/03/exp-group-events.webp', 'events/hand-building-workshop': '2026/04/hand-building-workshop.webp',
+  'events/nerikomi-workshop': '2026/03/exp-nerikomi.webp', 'events/advanced-throwing': '2026/04/Advanced-throwing.webp',
+};
+for (const [slug, p] of Object.entries(LIST_PAGES)) {
+  pageRow(slug, p.title, p.meta);
+  section(slug, 'header', 'band', { eyebrow: p.eyebrow, heading: p.heading, intro: p.intro });
+  section(slug, 'cards', 'list', { cards: p.cards.map(([label, title, chips, href]) => ({ label, title, chips, href: '/' + href, image_id: m(LIST_IMAGES[href]) })) }, 1);
+}
+for (const p of DETAIL_PAGES) {
+  const { slug, title, meta, parent, ...data } = p;
+  pageRow(slug, title, meta);
+  section(slug, 'content', 'detail', withImages({ ...data, parent }));
+}
+for (const [slug, p] of Object.entries(SIMPLE_PAGES)) {
+  const { title, meta, ...data } = p;
+  pageRow(slug, title, meta);
+  section(slug, 'content', slug, withImages(data));
+}
 
 const HOME = [
   ['hero', 'hero', {

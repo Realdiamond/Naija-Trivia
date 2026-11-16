@@ -15,7 +15,8 @@ export function Img({ m, sizes, class: cls, eager }: { m?: Media; sizes?: string
   if (!m) return null;
   return (
     <img
-      src={`/media/${m.r2_key}`}
+      src={`/media/${m.thumb_key ?? m.r2_key}`}
+      srcset={m.thumb_key && m.width ? `/media/${m.thumb_key} 800w, /media/${m.r2_key} ${m.width}w` : undefined}
       alt={m.alt}
       width={m.width ?? undefined}
       height={m.height ?? undefined}
@@ -28,13 +29,13 @@ export function Img({ m, sizes, class: cls, eager }: { m?: Media; sizes?: string
   );
 }
 
-const Arrow = () => (
+export const Arrow = () => (
   <svg class="arrow" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
     <path d="M4 10h11m-4-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
   </svg>
 );
 
-const Eyebrow = ({ children }: { children: any }) => <p class="eyebrow">{children}</p>;
+export const Eyebrow = ({ children }: { children: any }) => <p class="eyebrow">{children}</p>;
 
 function Hero({ d, ctx }: { d: any; ctx: Ctx }) {
   return (
@@ -81,30 +82,16 @@ function Marquee({ items }: { items: Ctx['marquee'] }) {
   );
 }
 
-function seatsLabel(left: number, full: boolean) {
+export function seatsLabel(left: number, full: boolean) {
   if (full || left <= 0) return 'Class full';
   if (left === 1) return 'Last spot';
   if (left <= 3) return `Only ${left} spots left`;
   return `${left} spots left`;
 }
 
-function Cohorts({ d, ctx }: { d: any; ctx: Ctx }) {
-  const cohorts = ctx.cohorts;
+/** Rows of upcoming 6-week (or dated) classes with seats left and a Book button. Used on the homepage and class pages. */
+export function CohortList({ cohorts, taxName }: { cohorts: CohortCard[]; taxName: string }) {
   return (
-    <section class="section cohorts" id="upcoming" aria-labelledby="upcoming-h">
-      <div class="wrap">
-        <div class="section-head split">
-          <div>
-            <Eyebrow>{d.eyebrow}</Eyebrow>
-            <h2 id="upcoming-h">{d.title}</h2>
-          </div>
-          <p class="section-intro">{d.intro}</p>
-        </div>
-        {cohorts.length === 0 ? (
-          <div class="empty">
-            <p>New start dates are being scheduled. <a href="/contact">Ask to be told first</a> when the next 6-week classes open.</p>
-          </div>
-        ) : (
           <ol class="cohort-list">
             {cohorts.map((c) => {
               const left = c.capacity - c.booked;
@@ -131,7 +118,7 @@ function Cohorts({ d, ctx }: { d: any; ctx: Ctx }) {
                     <span class="seat-label">{seatsLabel(left, full)}</span>
                   </div>
                   <div class="cohort-buy">
-                    <span class="price">{money(c.price_cents)} <small>+{ctx.settings.tax.name}</small></span>
+                    <span class="price">{money(c.price_cents)} <small>+{taxName}</small></span>
                     {full ? (
                       <a class="btn btn-ghost" href={`/book/cohort/${c.id}?waitlist=1`}>Join waitlist</a>
                     ) : (
@@ -142,6 +129,27 @@ function Cohorts({ d, ctx }: { d: any; ctx: Ctx }) {
               );
             })}
           </ol>
+  );
+}
+
+function Cohorts({ d, ctx }: { d: any; ctx: Ctx }) {
+  const cohorts = ctx.cohorts;
+  return (
+    <section class="section cohorts" id="upcoming" aria-labelledby="upcoming-h">
+      <div class="wrap">
+        <div class="section-head split">
+          <div>
+            <Eyebrow>{d.eyebrow}</Eyebrow>
+            <h2 id="upcoming-h">{d.title}</h2>
+          </div>
+          <p class="section-intro">{d.intro}</p>
+        </div>
+        {cohorts.length === 0 ? (
+          <div class="empty">
+            <p>New start dates are being scheduled. <a href="/contact">Ask to be told first</a> when the next 6-week classes open.</p>
+          </div>
+        ) : (
+          <CohortList cohorts={cohorts} taxName={ctx.settings.tax.name} />
         )}
         <p class="section-foot"><a class="link" href="/classes/wheel-throwing">What you’ll learn in six weeks <Arrow /></a></p>
       </div>
