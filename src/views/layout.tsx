@@ -57,7 +57,7 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
         <meta property="og:url" content={canonical} />
         <meta name="theme-color" content="#2C2520" />
         <link rel="icon" href="/brand/logo.webp" type="image/webp" />
-        <link rel="preload" href="/fonts/italiana-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin="" />
+        <link rel="preload" href="/fonts/fraunces-latin-full-normal.woff2" as="font" type="font/woff2" crossorigin="" />
         <link rel="preload" href="/fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin="" />
         <link rel="stylesheet" href="/styles.css" />
         <script type="application/ld+json">{raw(JSON.stringify(jsonLd).replace(/</g, '\\u003c'))}</script>

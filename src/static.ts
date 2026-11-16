@@ -3,6 +3,8 @@
 import siteCss from '../public/styles.css';
 import adminCss from '../public/admin.css';
 import logo from '../public/brand/logo.webp';
+import fraunces from '../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2';
+import frauncesItalic from '../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-italic.woff2';
 import italiana from '../node_modules/@fontsource/italiana/files/italiana-latin-400-normal.woff2';
 import cormorant500 from '../node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2';
 import cormorant500i from '../node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-italic.woff2';
@@ -18,6 +20,8 @@ export const STATIC: Record<string, File> = {
   '/styles.css': { body: siteCss, type: 'text/css; charset=utf-8', immutable: false },
   '/admin.css': { body: adminCss, type: 'text/css; charset=utf-8', immutable: false },
   '/brand/logo.webp': { body: logo, type: 'image/webp', immutable: false },
+  '/fonts/fraunces-latin-full-normal.woff2': { body: fraunces, type: 'font/woff2', immutable: true },
+  '/fonts/fraunces-latin-full-italic.woff2': { body: frauncesItalic, type: 'font/woff2', immutable: true },
   '/fonts/italiana-latin-400-normal.woff2': { body: italiana, type: 'font/woff2', immutable: true },
   '/fonts/cormorant-garamond-latin-500-normal.woff2': { body: cormorant500, type: 'font/woff2', immutable: true },
   '/fonts/cormorant-garamond-latin-500-italic.woff2': { body: cormorant500i, type: 'font/woff2', immutable: true },

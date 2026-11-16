@@ -39,7 +39,9 @@ The new build should avoid or fix each of these. Items marked **(live issue)** a
 - Snippet `15_ON` writes a debug log to `wp-content/my-debug.log`.
 
 ## Brand (for the new design)
-- Fonts: **Italiana** (display headings), **Cormorant Garamond** and **Playfair Display** (serif text/headings).
+- Fonts on the old site: **Italiana** (display headings), **Cormorant Garamond** and **Playfair Display** (serif text/headings).
+  New site (Nov 16): **Fraunces** for headings, prices and dates (Italiana writes 1 as I, e.g. "$IOO", "Jan II"),
+  **Italiana** kept for the "Pottery by Tolu" name only, **DM Sans** for text.
 - Colours: terracotta **#C1714F** (primary), hover **#A85A3A / #A95F40**, espresso **#2C2520** (text/dark),
   warm grey **#6B5B52**, cream **#FFFAF7**; card accents sage #7C8B6C, gold #B98B3E, dusty blue #5F7A8C, plum #8C6B8A.
 - Logo: circular "Pottery by Tolu" vase mark (in `content/media`). Hero image: brown vase with colourful band.
