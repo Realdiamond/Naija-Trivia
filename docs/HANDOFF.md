@@ -59,9 +59,6 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
    (DNS is at Hostinger), keep WordPress as backup for a few weeks.
 
 ## Open items
-- Open studio windows: pop-ups say Practice 2nd session within 7 days and Create trim within 4 days, but the decided
-  rules are 9 and 7 days. Confirm which is right.
-- Customer-facing email: Amelia shows potterybytolu@gmail.com, the site shows tolu@potterybytolu.com.
 - Gift cards: `/gift-cards/` says "Expires after 1 year"; the refund policy and the decided rule say purchased cards never expire.
   New homepage says "Never expires" — confirm.
 - Tolu's timeline conflicts: About page says throwing since 2011, "20 years of practice", studio opened 2019; staff bio says
@@ -69,7 +66,8 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
 - Studio hours on the Contact page (Mon–Fri 6–9 pm, Sat 10–7, drop-in 5–6 pm) don't match the booking hours in Amelia
   (open studio from 10–11 am Mon/Tue/Thu/Fri, drop-in Mon & Fri 4:30–6 pm, kids Sat noon). Homepage shows the Contact-page hours.
 - Social media links: no URLs in the export; the footer hides them until they're entered in Settings.
-- Birthday sessions (from the live pop-up): Sat 2 pm, Sat 6 pm, Sun 2 pm — seeded that way.
+- Birthday party sessions in Amelia move from 2 pm to 3 pm (and 5 → 6 pm) after Nov 1 — looks like a daylight-saving bug.
+  Seeded at 2 pm / 5 pm; confirm.
 - Next 6-week start dates are unknown; the preview uses sample dates (Jan 11–15, 2027).
 - Two "Wheel Throwing – Thursday (Intermediate)" services (#19, #25): ask owner whether to merge.
 - "Wheel Throwing Beginner" page books service #2 (Tuesday *Intermediate*) — likely a mix-up; confirm.
