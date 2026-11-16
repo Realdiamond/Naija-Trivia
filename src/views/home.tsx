@@ -41,13 +41,13 @@ function Hero({ d, ctx }: { d: any; ctx: Ctx }) {
     <section class="hero">
       <div class="hero-media">
         <Img m={ctx.media.get(d.image_id)} eager sizes="(min-width: 861px) 60vw, 100vw" />
+        <span class="hero-stamp" aria-hidden="true">
+          <svg viewBox="0 0 120 120" width="120" height="120">
+            <defs><path id="stamp-circle" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
+            <text><textPath href="#stamp-circle">HANDMADE IN WINNIPEG · SINCE 2021 ·</textPath></text>
+          </svg>
+        </span>
       </div>
-      <span class="hero-stamp" aria-hidden="true">
-        <svg viewBox="0 0 120 120" width="120" height="120">
-          <defs><path id="stamp-circle" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
-          <text><textPath href="#stamp-circle">HANDMADE IN WINNIPEG · SINCE 2021 ·</textPath></text>
-        </svg>
-      </span>
       <div class="wrap hero-inner">
         <div class="hero-copy">
           {/* keep each "·" with the word before it, so a wrapped line never starts with a dot */}
