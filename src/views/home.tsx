@@ -50,7 +50,8 @@ function Hero({ d, ctx }: { d: any; ctx: Ctx }) {
       </span>
       <div class="wrap hero-inner">
         <div class="hero-copy">
-          <Eyebrow>{d.eyebrow}</Eyebrow>
+          {/* keep each "·" with the word before it, so a wrapped line never starts with a dot */}
+          <Eyebrow>{String(d.eyebrow).replace(/ · /g, '\u00a0· ')}</Eyebrow>
           <h1>{d.title}</h1>
           <p class="lead">{d.lead}</p>
           <div class="actions">
