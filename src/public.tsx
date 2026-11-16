@@ -7,8 +7,10 @@ import {
 } from './db/catalog';
 import { Layout } from './views/layout';
 import { DetailPage } from './views/detail';
+import { GiftCardsPage2, ListPage2, OpenStudioPage2 } from './views/booking-pages';
+import { formatDate, formatTime, todayIn } from './lib/format';
 import {
-  AboutPage, ContactPage, FeedbackPage, GiftCardsPage, GlazeLabPage, ListPage, OpenStudioPage, PolicyPage, PortfolioPage,
+  AboutPage, ContactPage, FeedbackPage, GlazeLabPage, PolicyPage, PortfolioPage,
   type DetailBooking, type DetailData, type ListCard,
 } from './views/pages';
 
@@ -66,9 +68,37 @@ for (const slug of ['classes', 'events'] as const) {
     const band = page.sections.find((s) => s.kind === 'band')?.data ?? {};
     const cards: ListCard[] = page.sections.find((s) => s.kind === 'list')?.data.cards ?? [];
     const prices = await fromPricesByPage(c.env);
-    const media = await getMediaMap(c.env, cards.map((x) => x.image_id));
-    return <ListPage band={band} cards={cards.map((x) => ({ ...x, from: prices.get(x.href.slice(1)) ?? null }))} media={media} settings={settings} />;
+    const [media, next] = await Promise.all([getMediaMap(c.env, cards.map((x) => x.image_id)), nextByPage(c.env)]);
+    return <ListPage2 band={band} cards={cards.map((x) => ({ ...x, from: prices.get(x.href.slice(1)) ?? null, next: next.get(x.href.slice(1)) ?? null }))} media={media} settings={settings} />;
   }));
+}
+
+/** A short "when" line per page: next class start, weekly event days, or weekly drop-in times. */
+async function nextByPage(env: Env): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const today = todayIn(env.TIMEZONE);
+  const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const { results: co } = await env.DB.prepare(
+    `SELECT s.page_slug p, MIN(c.start_date) d FROM cohorts c JOIN services s ON s.id = c.service_id
+      WHERE s.live = 1 AND c.status = 'open' AND c.start_date >= ? AND s.page_slug IS NOT NULL GROUP BY s.page_slug`,
+  ).bind(today).all<{ p: string; d: string }>();
+  for (const r of co) out.set(r.p, `Next start ${formatDate(r.d, { weekday: 'short', month: 'short', day: 'numeric' })}`);
+  const { results: ev } = await env.DB.prepare(
+    `SELECT page_slug p, recurrence r, recurrence_weekday w, recurrence_time t FROM events WHERE live = 1 AND page_slug IS NOT NULL`,
+  ).all<{ p: string; r: string | null; w: number | null; t: string | null }>();
+  const days = new Map<string, Set<number>>();
+  for (const e of ev) {
+    if (e.r === 'weekly' && e.w != null) days.set(e.p, (days.get(e.p) ?? new Set()).add(e.w));
+    else if (e.r === 'monthly' && !out.has(e.p)) out.set(e.p, `Monthly${e.t ? ` · ${formatTime(e.t)}` : ''}`);
+  }
+  for (const [p, ds] of days) if (!out.has(p)) out.set(p, `Every ${[...ds].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => SHORT[d]).join(' & ')}`);
+  const { results: av } = await env.DB.prepare(
+    `SELECT s.page_slug p, a.weekday w FROM availability a JOIN services s ON s.id = a.service_id WHERE s.live = 1 AND s.page_slug IS NOT NULL AND s.kind IN ('drop_in','private')`,
+  ).all<{ p: string; w: number }>();
+  const ad = new Map<string, Set<number>>();
+  for (const a of av) ad.set(a.p, (ad.get(a.p) ?? new Set()).add(a.w));
+  for (const [p, ds] of ad) if (!out.has(p)) out.set(p, `${[...ds].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => SHORT[d]).join(', ')}`);
+  return out;
 }
 
 /** Lowest live price per page slug, from services and events that point at that page. */
@@ -127,13 +157,13 @@ site.get('/open-studio', (c) => render(c, 'open-studio', async (page, settings) 
   const id = (slug: string) => services.find((s) => s.slug === slug)?.id ?? -1;
   const windows = await windowsFor(c.env, services.map((s) => s.id));
   const of = (slug: string) => windows.filter((w) => w.service_id === id(slug));
-  return <OpenStudioPage c={first(page)} packages={packages} settings={settings} minHours={rules?.open_studio_min_hours_ahead ?? 48}
+  return <OpenStudioPage2 c={first(page)} packages={packages} settings={settings} minHours={rules?.open_studio_min_hours_ahead ?? 48}
     windows={{ morning: of('open-studio-morning'), evening: of('open-studio-evening'), access: of('open-studio-access-morning') }}
     pass={services.find((s) => s.slug === 'open-studio-pass') ?? null} />;
 }));
 
 // ------------------------------------------------------------------ simple pages
-site.get('/gift-cards', (c) => render(c, 'gift-cards', (page, settings) => <GiftCardsPage c={first(page)} settings={settings} />));
+site.get('/gift-cards', (c) => render(c, 'gift-cards', (page, settings) => <GiftCardsPage2 c={first(page)} settings={settings} />));
 site.get('/about', (c) => render(c, 'about', async (page) => {
   const d = first(page);
   return <AboutPage c={d} media={await getMediaMap(c.env, d.image_ids ?? [])} />;
