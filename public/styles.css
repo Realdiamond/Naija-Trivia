@@ -554,3 +554,24 @@ h1 .accent, h2 .accent { font-size: 1.04em; }
 .os-policy a { color: #F2C3A9; }
 @media (max-width: 800px) { .os-policy dl { grid-template-columns: 1fr; } }
 .pack-grid { align-items: start; }
+
+/* class & event pages on phones: name first, then dates & booking, then the details. No big photo. */
+.price-top { display: none; }
+@media (max-width: 860px) {
+  .detail-flow { display: flex; flex-direction: column; }
+  .detail-hero, .detail-grid, .detail-col { display: contents; }
+  .detail-top { order: 1; padding: 22px var(--gutter) 6px; }
+  .detail-top .crumb { margin-bottom: 10px; }
+  .detail-top h1 { font-size: clamp(2.1rem, 9vw, 2.8rem); margin-bottom: .5rem; }
+  .detail-top .detail-sub { margin: 0 0 .4rem; }
+  .price-top { display: block; margin: 0; color: var(--umber); }
+  .price-top strong { font: 600 1.25rem var(--font-serif); color: var(--espresso); }
+  .detail-book { order: 2; padding: 22px 0 32px; }
+  .detail-book .section-head { margin-bottom: 16px; }
+  .detail-book .section-head h2 { font-size: 1.7rem; }
+  .detail-book .section-head .section-intro { display: none; }
+  .detail-body { order: 3; padding: 32px var(--gutter) 8px; }
+  .detail-body .actions { display: none; }
+  .detail-image { display: none; }
+  .detail-rest { order: 4; padding-top: 24px; }
+}

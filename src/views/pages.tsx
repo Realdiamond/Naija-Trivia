@@ -73,14 +73,19 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
 }) {
   const parent = d.parent === 'classes' ? { href: '/classes', label: 'All classes' } : { href: '/events', label: 'Events & workshops' };
   return (
-    <>
+    // On phones the order becomes: name → dates & booking → overview → the rest (image hidden). See .detail-flow in styles.css.
+    <div class="detail-flow">
       <section class="detail-hero">
         <div class="wrap detail-grid">
-          <div>
-            <p class="crumb"><a href={parent.href}>← {parent.label}</a></p>
-            <Eyebrow>What to expect</Eyebrow>
-            <h1><Accent text={d.heading} /></h1>
-            <p class="detail-sub">{d.subheading}</p>
+          <div class="detail-col">
+            <div class="detail-top">
+              <p class="crumb"><a href={parent.href}>← {parent.label}</a></p>
+              <Eyebrow>What to expect</Eyebrow>
+              <h1><Accent text={d.heading} /></h1>
+              <p class="detail-sub">{d.subheading}</p>
+              {fromPrice != null && <p class="price-top">From <strong>{money(fromPrice)}</strong> {plus(settings)}</p>}
+            </div>
+            <div class="detail-body">
             {d.overview.map((p) => <p class="detail-text">{p}</p>)}
             {d.details && (
               <details class="more">
@@ -97,12 +102,13 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
               <a class="btn btn-primary btn-lg" href="#book">{booking.type === 'enquiry' ? 'Plan your event' : 'See dates & book'} <Arrow /></a>
               {fromPrice != null && <p class="price-inline">From <strong>{money(fromPrice)}</strong> {plus(settings)}</p>}
             </div>
+            </div>
           </div>
           <div class="arch detail-image"><Img m={d.image_id ? media.get(d.image_id) : undefined} eager sizes="(min-width: 900px) 40vw, 90vw" /></div>
         </div>
       </section>
 
-      <section class="section section-sand" id="book" aria-labelledby="book-h">
+      <section class="section section-sand detail-book" id="book" aria-labelledby="book-h">
         <div class="wrap">
           <div class="section-head split">
             <div>
@@ -115,7 +121,7 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
         </div>
       </section>
 
-      <section class="section">
+      <section class="section detail-rest">
         <div class="wrap two-col">
           <div class="panel">
             <h2 class="h3">{d.includedTitle}</h2>
@@ -154,7 +160,7 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
