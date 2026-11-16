@@ -190,7 +190,7 @@ for (const p of packages) {
 // ------------------------------------------------------------------ events (series; dated occurrences are created in admin)
 const EVENTS = [
   { amelia: 5, slug: 'birthday-party-saturday-afternoon', name: 'Birthday Party — Saturday Afternoon', family: 'birthday', wd: 6, time: '14:00', page: 'events/birthday-party' },
-  { amelia: 124, slug: 'birthday-party-saturday-evening', name: 'Birthday Party — Saturday Evening', family: 'birthday', wd: 6, time: '17:00', page: 'events/birthday-party' },
+  { amelia: 124, slug: 'birthday-party-saturday-evening', name: 'Birthday Party — Saturday Evening', family: 'birthday', wd: 6, time: '18:00', page: 'events/birthday-party' },
   { amelia: 212, slug: 'birthday-party-sunday-afternoon', name: 'Birthday Party — Sunday Afternoon', family: 'birthday', wd: 0, time: '14:00', page: 'events/birthday-party' },
   { amelia: 160, slug: 'nerikomi-workshop', name: 'Nerikomi Workshop', family: 'workshop', recurrence: 'monthly', time: '14:00', page: 'events/nerikomi-workshop', price: rules.decisions.nerikomiPrice, deposit: rules.decisions.eventDepositPercent },
   { amelia: 7, slug: 'advanced-throwing-workshop', name: 'Advanced Throwing Workshop', family: 'workshop', time: '11:00', page: 'events/advanced-throwing', price: rules.decisions.advancedThrowingPrice, deposit: rules.decisions.eventDepositPercent },
