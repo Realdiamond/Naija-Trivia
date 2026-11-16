@@ -3,13 +3,51 @@ import type { Env } from './env';
 import { getFromPrices, getMarquee, getMediaMap, getPage, getSettings, getUpcomingCohorts } from './db/content';
 import { Layout, NAV } from './views/layout';
 import { ComingSoon, HomePage } from './views/home';
+import admin from './admin';
+import { serveStatic } from './static';
+import { activeShortcuts, countVisit, getShortcutBySlug } from './db/shortcuts';
 
 const app = new Hono<{ Bindings: Env }>();
 
+// The preview site must not compete with potterybytolu.com in search results.
+app.use('*', async (c, next) => {
+  await next();
+  if (c.env.ENVIRONMENT === 'preview') c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+});
+app.get('/robots.txt', (c) =>
+  c.text(c.env.ENVIRONMENT === 'preview' ? 'User-agent: *\nDisallow: /\n' : 'User-agent: *\nDisallow: /admin\n'));
+
+app.get('/styles.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
+app.get('/admin.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
+app.get('/fonts/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
+app.get('/brand/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
+
+app.route('/admin', admin);
+
+// Ad links: /go/<name> counts the visit and opens the homepage with that shortcut first.
+// Tracking parameters from the ad (utm_*, fbclid, gclid) are passed through.
+app.get('/go/:slug{[A-Za-z0-9-]{1,40}}', async (c) => {
+  const s = await getShortcutBySlug(c.env, c.req.param('slug').toLowerCase());
+  const url = new URL('/', c.req.url);
+  for (const [k, v] of new URL(c.req.url).searchParams) url.searchParams.set(k, v);
+  if (s) {
+    c.executionCtx.waitUntil(countVisit(c.env, s.id, 'ad_visits'));
+    url.searchParams.set('shortcut', s.slug);
+  }
+  return c.redirect(url.pathname + url.search + url.hash, 302);
+});
+// The "Book now" button of a shortcut: counts the tap, then goes to the booking page.
+app.get('/go/:slug{[A-Za-z0-9-]{1,40}}/book', async (c) => {
+  const s = await getShortcutBySlug(c.env, c.req.param('slug').toLowerCase());
+  if (!s) return c.redirect('/', 302);
+  c.executionCtx.waitUntil(countVisit(c.env, s.id, 'book_clicks'));
+  return c.redirect(s.target_url, 302);
+});
+
 app.get('/', async (c) => {
   const env = c.env;
-  const [settings, page, marquee, fromPrices] = await Promise.all([
-    getSettings(env), getPage(env, 'home'), getMarquee(env), getFromPrices(env),
+  const [settings, page, marquee, fromPrices, shortcuts] = await Promise.all([
+    getSettings(env), getPage(env, 'home'), getMarquee(env), getFromPrices(env), activeShortcuts(env, c.req.query('shortcut')),
   ]);
   if (!page) return c.notFound();
   const cohortSection = page.sections.find((s) => s.kind === 'cohorts');
@@ -18,12 +56,13 @@ app.get('/', async (c) => {
   const mediaIds = page.sections.flatMap((s) => [s.data.image_id, s.data.inset_image_id, ...(s.data.media_ids ?? []), ...(s.data.cards ?? []).map((x: any) => x.image_id)]);
   const media = await getMediaMap(env, mediaIds);
 
-  c.header('Cache-Control', 'public, max-age=60');
+  // Always fresh, so changes made in the admin show immediately.
+  c.header('Cache-Control', 'no-cache');
   return c.html(
     '<!doctype html>' +
       (
-        <Layout settings={settings} title={page.title} description={page.meta_description} path="/" siteUrl={env.SITE_URL}>
-          <HomePage sections={page.sections} ctx={{ settings, media, marquee, cohorts, fromPrices }} />
+        <Layout settings={settings} title={page.title} description={page.meta_description} path="/" siteUrl={siteUrl(c)} noindex={env.ENVIRONMENT === 'preview'}>
+          <HomePage sections={page.sections} ctx={{ settings, media, marquee, cohorts, fromPrices, shortcuts }} />
         </Layout>
       ),
   );
@@ -61,10 +100,14 @@ app.get('*', async (c) => {
   const settings = await getSettings(c.env);
   c.status(200);
   return c.html('<!doctype html>' + (
-    <Layout settings={settings} title={`${title} — ${settings.studio.short_name}`} path={path} siteUrl={c.env.SITE_URL}>
+    <Layout settings={settings} title={`${title} — ${settings.studio.short_name}`} path={path} siteUrl={siteUrl(c)} noindex={c.env.ENVIRONMENT === 'preview'}>
       <ComingSoon title={title} />
     </Layout>
   ));
 });
+
+function siteUrl(c: { env: Env; req: { url: string } }) {
+  return c.env.PUBLIC_URL || new URL(c.req.url).origin;
+}
 
 export default app;

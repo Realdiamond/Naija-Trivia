@@ -42,6 +42,13 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
 - [x] Project scaffolded: Workers + Hono (server-rendered JSX), D1 schema (`migrations/0001_init.sql`), R2 media route,
       seed built from the exports (live items only; Amelia's seven "Tolu" employees merged into one staff member).
 - [x] Homepage built from editable D1 content — **waiting for owner approval** before building other pages.
+- [x] Booking shortcuts + admin sign-in: replaces the "Book 6 Weeks Class below / Book now" boxes the owner uses for ads.
+      Each shortcut has text, button, target page, optional date window, order, show/hide, and an ad link `/go/<name>`
+      that opens the homepage with that shortcut first (counts ad visits and Book taps; keeps utm/fbclid).
+- [x] Preview deployed to the client's Cloudflare account: https://potterybytolu-preview.akinsanmiayomide06.workers.dev
+      (D1 `potterybytolu-preview`, R2 `potterybytolu-media` with all media, noindex). Production D1 not created yet.
+      Note: this cloud environment's proxy replaces the Authorization header on api.cloudflare.com, which breaks the
+      Workers *assets* upload (it uses its own JWT) — so static files are bundled into the Worker instead.
 - [ ] Durable Objects (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps

@@ -1,5 +1,6 @@
 import type { CohortCard, Media, Section, SiteSettings } from '../db/content';
 import { addDays, addMinutes, formatDate, formatTime, money } from '../lib/format';
+import type { Shortcut } from '../db/shortcuts';
 
 type Ctx = {
   settings: SiteSettings;
@@ -7,6 +8,7 @@ type Ctx = {
   marquee: { text: string; href: string | null }[];
   cohorts: CohortCard[];
   fromPrices: Record<string, number | null>;
+  shortcuts: { list: Shortcut[]; pinned: string | null };
 };
 
 export function Img({ m, sizes, class: cls, eager }: { m?: Media; sizes?: string; class?: string; eager?: boolean }) {
@@ -293,8 +295,31 @@ const RENDER: Record<string, (p: { d: any; ctx: Ctx }) => any> = {
   visit: Visit,
 };
 
+/** Booking shortcuts edited in the admin ("Book 6 Weeks Class below — Book now"). Ad visitors see theirs first. */
+function Shortcuts({ ctx }: { ctx: Ctx }) {
+  const { list, pinned } = ctx.shortcuts;
+  if (!list.length) return null;
+  return (
+    <section class="shortcuts" id="shortcuts" aria-label="Book now">
+      <div class="wrap">
+        <ul class={`shortcut-list count-${Math.min(list.length, 3)}`}>
+          {list.map((s) => (
+            <li class={`shortcut${s.slug === pinned ? ' is-pinned' : ''}`}>
+              <div class="shortcut-text">
+                <p class="shortcut-heading">{s.heading}</p>
+                {s.detail && <p class="shortcut-detail">{s.detail}</p>}
+              </div>
+              <a class="btn btn-primary" href={`/go/${s.slug}/book`}>{s.button_label} <Arrow /></a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 export function HomePage({ sections, ctx }: { sections: Section[]; ctx: Ctx }) {
-  return <>{sections.map((s) => RENDER[s.kind]?.({ d: s.data, ctx }) ?? null)}</>;
+  return <><Shortcuts ctx={ctx} />{sections.map((s) => RENDER[s.kind]?.({ d: s.data, ctx }) ?? null)}</>;
 }
 
 export function ComingSoon({ title }: { title: string }) {

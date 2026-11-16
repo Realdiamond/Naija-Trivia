@@ -16,12 +16,25 @@ Phase 1 — project set up; new homepage built and waiting for the owner's appro
 ## Run it locally
 ```bash
 npm install
-npm run setup      # copy fonts, create the local D1 database, seed it, load media into local R2
+npm run setup      # create the local D1 database, seed it, load media into local R2
 npm run dev        # http://localhost:8787
 npm test           # unit tests
 ```
 `seed/preview-sample.sql` adds sample 6-week start dates and fake bookings so the homepage can be reviewed.
 It is for local preview only and must never be run against the production database.
+
+## Preview site (client's Cloudflare account)
+https://potterybytolu-preview.akinsanmiayomide06.workers.dev — hidden from search engines, uses sample start dates.
+```bash
+npx wrangler d1 migrations apply DB --remote --env preview
+npm run deploy:preview
+node scripts/admin-invite.mjs --email <email> --name <name> --site <preview url> --env preview --remote   # one-time password link
+```
+Stylesheets, fonts and the logo are bundled into the Worker (`src/static.ts`) rather than uploaded as Workers assets.
+
+## Admin
+`/admin` — sign in with email and password. New users get a one-time set-up link (7 days) from `scripts/admin-invite.mjs`.
+Ready now: **Booking shortcuts** (the "Book now" boxes at the top of the homepage, with an ad link `/go/<name>` each).
 
 ## Layout
 - `src/index.tsx` — Worker routes (Hono). `src/views/` — server-rendered pages. `src/db/` — D1 queries.

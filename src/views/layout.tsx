@@ -18,10 +18,11 @@ type Props = {
   description?: string;
   path: string;
   siteUrl: string;
+  noindex?: boolean;
   children: Child;
 };
 
-export function Layout({ settings, title, description, path, siteUrl, children }: Props) {
+export function Layout({ settings, title, description, path, siteUrl, noindex, children }: Props) {
   const { studio, banner, social } = settings;
   const canonical = new URL(path, siteUrl).toString();
   const jsonLd = {
@@ -48,6 +49,7 @@ export function Layout({ settings, title, description, path, siteUrl, children }
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title}</title>
         {description && <meta name="description" content={description} />}
+        {noindex && <meta name="robots" content="noindex, nofollow" />}
         <link rel="canonical" href={canonical} />
         <meta property="og:type" content="website" />
         <meta property="og:title" content={title} />

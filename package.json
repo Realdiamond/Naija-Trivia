@@ -4,15 +4,15 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "setup": "npm run fonts && npm run db:reset && npm run media:seed",
-    "fonts": "node scripts/copy-fonts.mjs",
+    "setup": "npm run db:reset && npm run media:seed",
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "db:seed": "node scripts/build-seed.mjs && wrangler d1 execute DB --local --file seed/seed.sql && wrangler d1 execute DB --local --file seed/preview-sample.sql",
     "db:reset": "rm -rf .wrangler/state/v3/d1 && npm run db:migrate && npm run db:seed",
     "media:seed": "node scripts/seed-media.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "deploy:preview": "wrangler deploy --env preview"
   },
   "dependencies": {
     "hono": "^4.13.19"
