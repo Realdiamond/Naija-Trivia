@@ -30,6 +30,9 @@ const REDIRECTS: Record<string, string> = {
   '/giftcards': '/gift-cards',
   '/aboutme': '/about',
   '/refund_returns': '/refund-policy',
+  '/refund_return': '/refund-policy',
+  '/glaze-club': '/glaze-lab',
+  '/events-workshop': '/events',
   '/shop': '/gift-cards',
 };
 site.use('*', async (c, next) => {

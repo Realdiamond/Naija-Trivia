@@ -1,7 +1,8 @@
 # Live-site walkthrough (held back)
 
 Recorded Nov 16 2026 from a read-only visit to potterybytolu.com and the earlier chat.
-**Not used for the build yet, on purpose** — the build follows `docs/` and `content/export/` only.
+**Applied to the build on Nov 16** (accent headings, dark bands, eyebrows, detail-page layout, pop-up policies, 6 pm
+Saturday party, About menu, extra redirects). Points that conflict with decided rules are listed at the end.
 
 ## Findings
 Look & feel to keep: cream pages, dark espresso header band on list pages, serif headings with **one word in
@@ -41,3 +42,9 @@ Policy text found only in pop-ups (must be carried over):
 
 Broken/odd on the live site: `/aboutme/` 404 (About menu items link to `#`), `/events-workshop/` and `/glaze-club/` exist
 besides the real pages, `/refund_return/` and `/refund_returns/` both exist.
+
+## Applied, and still to confirm with the owner
+- Open studio windows: the pop-ups say Practice 2nd session within **7** days and Create trim within **4** days; the
+  decided rules (and the site, from D1) say **9** and **7**. The new pop-up text avoids numbers and points to the card.
+- Customer email: Amelia shows potterybytolu@gmail.com; the new site uses tolu@potterybytolu.com everywhere.
+- Gift card expiry: old gift card page said 1 year; the new site follows the decided rule (no expiry).

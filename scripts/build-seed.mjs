@@ -192,7 +192,7 @@ for (const p of packages) {
 // ------------------------------------------------------------------ events (series; dated occurrences are created in admin)
 const EVENTS = [
   { amelia: 5, slug: 'birthday-party-saturday-afternoon', name: 'Birthday Party — Saturday Afternoon', family: 'birthday', wd: 6, time: '14:00', page: 'events/birthday-party' },
-  { amelia: 124, slug: 'birthday-party-saturday-evening', name: 'Birthday Party — Saturday Evening', family: 'birthday', wd: 6, time: '17:00', page: 'events/birthday-party' },
+  { amelia: 124, slug: 'birthday-party-saturday-evening', name: 'Birthday Party — Saturday Evening', family: 'birthday', wd: 6, time: '18:00', page: 'events/birthday-party' },
   { amelia: 212, slug: 'birthday-party-sunday-afternoon', name: 'Birthday Party — Sunday Afternoon', family: 'birthday', wd: 0, time: '14:00', page: 'events/birthday-party' },
   { amelia: 160, slug: 'nerikomi-workshop', name: 'Nerikomi Workshop', family: 'workshop', recurrence: 'monthly', time: '14:00', page: 'events/nerikomi-workshop', price: rules.decisions.nerikomiPrice, deposit: rules.decisions.eventDepositPercent },
   { amelia: 7, slug: 'advanced-throwing-workshop', name: 'Advanced Throwing Workshop', family: 'workshop', time: '11:00', page: 'events/advanced-throwing', price: rules.decisions.advancedThrowingPrice, deposit: rules.decisions.eventDepositPercent },
@@ -304,7 +304,7 @@ for (const [slug, p] of Object.entries(SIMPLE_PAGES)) {
 const HOME = [
   ['hero', 'hero', {
     eyebrow: 'Ceramic arts studio · Winnipeg · Est. 2021',
-    title: 'Where creativity meets skilled guidance',
+    title: 'Where creativity meets *skilled guidance*',
     lead: 'Hands-on wheel and hand-building classes, workshops, parties and open studio time — a welcoming place to grow from your first pot to your best work.',
     primary: { label: 'Explore classes', href: '/classes' },
     secondary: { label: 'Book open studio', href: '/open-studio' },
@@ -315,13 +315,13 @@ const HOME = [
   ['marquee', 'marquee', {}],
   ['upcoming', 'cohorts', {
     eyebrow: 'Next start dates',
-    title: '6-week wheel throwing',
+    title: '6-week *wheel throwing*',
     intro: 'One session a week for six weeks. Learn centring, opening, pulling and shaping with structured weekly progress — plus 6 hours of open studio time for practice and trimming.',
     limit: 6,
   }],
   ['ways', 'cards', {
     eyebrow: 'Four ways to make',
-    title: 'Learn, gather, practise, explore',
+    title: 'Four ways to *engage, learn and create*',
     intro: 'Learn through classes, celebrate with friends, practise in open studio and explore glaze development — all in one studio.',
     cards: [
       { label: 'Weekly learning', title: 'Classes', text: 'Six-week wheel courses, hand building, drop-in and private lessons.', chips: ['Wheel', 'Hand building', 'Kids'], href: '/classes', image_id: m('2026/04/wheel-throwing.webp'), price_from: 'classes', accent: 'clay' },
@@ -339,7 +339,7 @@ const HOME = [
   }],
   ['gallery', 'gallery', {
     eyebrow: 'From the kiln',
-    title: 'Recent work',
+    title: 'Recent *work*',
     cta: { label: 'View the portfolio', href: '/portfolio' },
     media_ids: [
       '2024/11/Potterybytolu_20251120_002127_0000.webp', '2024/11/20240605_224600.webp', '2024/11/Potterybytolu_20251120_001932_0000.webp',
@@ -348,12 +348,12 @@ const HOME = [
   }],
   ['gift', 'giftcard', {
     eyebrow: 'Gift cards',
-    title: 'Give the gift of creativity',
+    title: 'Give the gift of *creativity*',
     body: 'Experience gift cards for any class, workshop or open studio session — delivered by email, instantly or on the date you choose.',
     points: ['Never expires', 'Use across several bookings', 'Delivered by email'],
     cta: { label: 'Choose a gift card', href: '/gift-cards' },
   }],
-  ['visit', 'visit', { eyebrow: 'Visit the studio', title: 'Come and make something', body: 'Questions about a class, a private booking or a group event? Send us a message — we reply within one business day.', cta: { label: 'Contact us', href: '/contact' } }],
+  ['visit', 'visit', { eyebrow: 'Visit the studio', title: 'Come and *make something*', body: 'Questions about a class, a private booking or a group event? Send us a message — we reply within one business day.', cta: { label: 'Contact us', href: '/contact' } }],
 ];
 HOME.forEach(([key, kind, data], i) => insert('page_sections', { page_slug: q('home'), key: q(key), kind: q(kind), sort: i, visible: 1, data: j(data) }));
 

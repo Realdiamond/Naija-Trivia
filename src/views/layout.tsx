@@ -8,9 +8,9 @@ export const NAV = [
   { href: '/open-studio', label: 'Open Studio' },
   { href: '/glaze-lab', label: 'Glaze Lab' },
   { href: '/gift-cards', label: 'Gift Cards' },
-  { href: '/about', label: 'About' },
+  { href: '/about', label: 'About', sub: [{ href: '/about', label: 'About Tolu' }, { href: '/portfolio', label: 'Portfolio' }, { href: '/feedback', label: 'Feedback' }] },
   { href: '/contact', label: 'Contact' },
-];
+] as { href: string; label: string; sub?: { href: string; label: string }[] }[];
 
 type Props = {
   settings: SiteSettings;
@@ -83,9 +83,17 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
             </a>
             <nav class="nav" aria-label="Main">
               <ul>
-                {NAV.map((n) => (
-                  <li><a href={n.href} aria-current={path.startsWith(n.href) ? 'page' : undefined}>{n.label}</a></li>
-                ))}
+                {NAV.map((n) => {
+                  const current = [n.href, ...(n.sub ?? []).map((x) => x.href)].some((h) => path.startsWith(h));
+                  return n.sub ? (
+                    <li class="has-sub">
+                      <a href={n.href} aria-current={current ? 'page' : undefined} aria-haspopup="true">{n.label} <span class="caret" aria-hidden="true">▾</span></a>
+                      <ul class="sub">{n.sub.map((x) => <li><a href={x.href}>{x.label}</a></li>)}</ul>
+                    </li>
+                  ) : (
+                    <li><a href={n.href} aria-current={current ? 'page' : undefined}>{n.label}</a></li>
+                  );
+                })}
               </ul>
             </nav>
             <a class="btn btn-primary header-cta" href="/classes">Book a class</a>
@@ -95,7 +103,7 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
               </summary>
               <nav aria-label="Mobile">
                 <ul>
-                  {NAV.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
+                  {NAV.flatMap((n) => (n.sub ?? [n])).map((n) => <li><a href={n.href}>{n.label}</a></li>)}
                   <li><a class="btn btn-primary" href="/classes">Book a class</a></li>
                 </ul>
               </nav>

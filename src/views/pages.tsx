@@ -2,7 +2,7 @@ import type { Child } from 'hono/jsx';
 import type { CohortCard, Media, SiteSettings } from '../db/content';
 import type { EventRow, Occurrence, PackageRow, ServiceRow, StaffRow, Window } from '../db/catalog';
 import { addMinutes, formatDate, formatTime, money } from '../lib/format';
-import { Arrow, CohortList, Eyebrow, Img } from './home';
+import { Accent, Arrow, CohortList, Eyebrow, Img } from './home';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -16,7 +16,7 @@ export function PageBand({ eyebrow, heading, intro, crumb }: { eyebrow?: string;
       <div class="wrap band-inner">
         {crumb && <p class="crumb"><a href={crumb.href}>← {crumb.label}</a></p>}
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-        <h1>{heading}</h1>
+        <h1><Accent text={heading} /></h1>
         {intro && <p class="lead">{intro}</p>}
       </div>
     </section>
@@ -60,6 +60,7 @@ export function ListPage({ band, cards, media, settings }: { band: any; cards: L
 export type DetailData = {
   heading: string; subheading: string; overview: string[]; facts: [string, string][]; includedTitle: string; included: string[];
   note: string; priceNote: string; parent: 'classes' | 'events'; image_id?: number; book: any;
+  details?: { title: string; summary?: string; paragraphs: string[]; policyTitle?: string; policy?: string[] };
 };
 export type DetailBooking =
   | { type: 'cohorts'; cohorts: CohortCard[] }
@@ -77,9 +78,20 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
         <div class="wrap detail-grid">
           <div>
             <p class="crumb"><a href={parent.href}>← {parent.label}</a></p>
-            <Eyebrow>{d.subheading}</Eyebrow>
-            <h1>{d.heading}</h1>
+            <Eyebrow>What to expect</Eyebrow>
+            <h1><Accent text={d.heading} /></h1>
+            <p class="detail-sub">{d.subheading}</p>
             {d.overview.map((p) => <p class="detail-text">{p}</p>)}
+            {d.details && (
+              <details class="more">
+                <summary>View full {d.parent === 'classes' ? 'course' : 'event'} details</summary>
+                <div class="more-body">
+                  <p class="more-title">{d.details.title}{d.details.summary && <span> · {d.details.summary}</span>}</p>
+                  {d.details.paragraphs.map((p) => <p>{p}</p>)}
+                  {d.details.policyTitle && <><p class="more-title">{d.details.policyTitle}</p>{d.details.policy?.map((p) => <p>{p}</p>)}</>}
+                </div>
+              </details>
+            )}
             <dl class="facts-row">{d.facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             <div class="actions">
               <a class="btn btn-primary btn-lg" href="#book">{booking.type === 'enquiry' ? 'Plan your event' : 'See dates & book'} <Arrow /></a>
@@ -108,7 +120,6 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
           <div class="panel">
             <h2 class="h3">{d.includedTitle}</h2>
             <ul class="ticklist">{d.included.map((x) => <li>{x}</li>)}</ul>
-            {d.note && <p class="panel-note">{d.note}</p>}
           </div>
           {staff.length > 0 && (
             <div class="panel">
@@ -124,9 +135,23 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
             </div>
           )}
         </div>
-        <div class="wrap detail-foot">
-          <a class="btn btn-ghost" href={parent.href}>← {parent.label}</a>
-          <a class="btn btn-ghost" href="/contact">Questions? Contact us</a>
+        <div class="wrap">
+          <div class="pricing">
+            <Eyebrow>Pricing</Eyebrow>
+            <div class="pricing-box">
+              <p class="pricing-label">Starting price</p>
+              <p class="pricing-value">{fromPrice != null ? <>From <span>{money(fromPrice)}</span> {plus(settings)}</> : 'Ask us for a quote'}</p>
+              <p class="pricing-note">{d.priceNote}</p>
+            </div>
+          </div>
+          <div class="cta-band">
+            {d.note && <p>{d.note}</p>}
+            <div class="cta-actions">
+              <a class="btn btn-sand" href="#book">{booking.type === 'enquiry' ? 'Plan your event' : 'Book now'} <Arrow /></a>
+              <a class="btn btn-outline-light" href={parent.href}>Back to {parent.label.toLowerCase()}</a>
+              <a class="btn btn-outline-light" href="/contact">Contact us</a>
+            </div>
+          </div>
         </div>
       </section>
     </>
@@ -164,6 +189,7 @@ function Booking({ booking, settings, slug }: { booking: DetailBooking; settings
   if (booking.type === 'events') {
     if (!booking.events.length) return <Empty>No sessions are scheduled right now. <a href="/contact">Contact us</a> to hear about the next one.</Empty>;
     return (
+      <>
       <ul class="session-list">
         {booking.events.map((e) => {
           const occ = booking.occurrences.filter((o) => o.event_id === e.id).slice(0, 4);
@@ -183,6 +209,8 @@ function Booking({ booking, settings, slug }: { booking: DetailBooking; settings
           );
         })}
       </ul>
+      <p class="other-days">Prefer other days? <a href="/contact">Contact us</a> to discuss events and activities for your preferred day.</p>
+      </>
     );
   }
   return (
@@ -271,16 +299,18 @@ export function OpenStudioPage({ c, packages, windows, pass, minHours, settings 
           {(['practice', 'create'] as const).map((l) => (
             <div class="os-line">
               <div class="os-line-head">
-                <h2>{c.lines[l].title}</h2>
+                <h2><Accent text={c.lines[l].title} /></h2>
                 <p>{c.lines[l].text}</p>
+                {c.lines[l].more && <MoreDetails items={c.lines[l].more} />}
               </div>
               <ul class="pack-grid">{variants(l).map((g) => <PackCard group={g} />)}</ul>
             </div>
           ))}
           <div class="os-line">
             <div class="os-line-head">
-              <h2>{c.lines.access.title}</h2>
+              <h2><Accent text={c.lines.access.title} /></h2>
               <p>{c.lines.access.text}</p>
+              {c.lines.access.more && <MoreDetails items={c.lines.access.more} />}
               {windows.access.length > 0 && <WeekTimes windows={windows.access} />}
             </div>
             <ul class="pack-grid">
@@ -304,11 +334,25 @@ export function OpenStudioPage({ c, packages, windows, pass, minHours, settings 
               )}
             </ul>
           </div>
+          {c.policy && (
+            <div class="os-policy">
+              <h2><Accent text={c.policy.title} /></h2>
+              <p class="os-policy-lead">{c.policy.lead}</p>
+              <dl>{c.policy.items.map(([k, v]: [string, string]) => <div><dt>{k}</dt><dd>{v}{k === 'How to reschedule' && <> — <a href={`mailto:${settings.studio.email}`}>{settings.studio.email}</a></>}</dd></div>)}</dl>
+            </div>
+          )}
         </div>
       </section>
     </>
   );
 }
+
+const MoreDetails = ({ items }: { items: string[] }) => (
+  <details class="more">
+    <summary>View open studio details</summary>
+    <div class="more-body">{items.map((p) => <p>{p}</p>)}</div>
+  </details>
+);
 
 // ------------------------------------------------------------------ Glaze Research Lab
 export function GlazeLabPage({ c, media, sent, errors, values }: { c: any; media: Map<number, Media>; sent: boolean; errors: Record<string, string>; values: Record<string, string> }) {
@@ -318,7 +362,7 @@ export function GlazeLabPage({ c, media, sent, errors, values }: { c: any; media
       <section class="section section-tight">
         <div class="wrap two-col two-col-wide">
           <div>
-            <h2>{c.projectTitle}</h2>
+            <h2><Accent text={c.projectTitle} /></h2>
             {c.project.map((p: string) => <p class="detail-text">{p}</p>)}
             <div class="panel">
               <h3>{c.howTitle}</h3>
@@ -355,7 +399,7 @@ export function GiftCardsPage({ c, settings }: { c: any; settings: SiteSettings 
             <p class="gift-card-studio">{settings.studio.short_name}</p>
           </div>
           <div>
-            <h2>Choose an amount</h2>
+            <h2>Choose an <em class="accent">amount</em></h2>
             <p class="section-intro">Gift cards can be used toward any class, workshop or open studio session. Gift cards don’t have GST added.</p>
             <ul class="amounts amounts-light">
               {amounts.map((a) => <li><a href={`/book/gift-card?amount=${a}`}>${a}</a></li>)}
@@ -366,13 +410,13 @@ export function GiftCardsPage({ c, settings }: { c: any; settings: SiteSettings 
       </section>
       <section class="section section-sand">
         <div class="wrap">
-          <div class="section-head center"><Eyebrow>Simple & thoughtful</Eyebrow><h2>How gift cards work</h2></div>
+          <div class="section-head center"><Eyebrow>Simple & thoughtful</Eyebrow><h2>How gift cards <em class="accent">work</em></h2></div>
           <ol class="steps">{c.steps.map(([t, x]: [string, string], i: number) => <li><span class="step-n">{String(i + 1).padStart(2, '0')}</span><h3>{t}</h3><p>{x}</p></li>)}</ol>
         </div>
       </section>
       <section class="section">
         <div class="wrap narrow">
-          <div class="section-head"><Eyebrow>Questions</Eyebrow><h2>Gift card FAQs</h2></div>
+          <div class="section-head"><Eyebrow>Questions</Eyebrow><h2>Gift card <em class="accent">FAQs</em></h2></div>
           <div class="faq">{c.faq.map(([q, a]: [string, string]) => <details><summary>{q}</summary><p>{a}</p></details>)}</div>
         </div>
       </section>
@@ -390,14 +434,14 @@ export function AboutPage({ c, media }: { c: any; media: Map<number, Media> }) {
           <div class="arch arch-about"><Img m={media.get(c.image_ids?.[0])} eager sizes="(min-width: 960px) 36vw, 90vw" /></div>
           <div class="about-copy">
             <Eyebrow>The artist</Eyebrow>
-            <h2>{c.artistTitle}</h2>
+            <h2><Accent text={c.artistTitle} /></h2>
             {c.story.map((p: string) => <p class="detail-text">{p}</p>)}
           </div>
         </div>
       </section>
       <section class="section section-sand">
         <div class="wrap">
-          <div class="section-head center"><Eyebrow>How I work</Eyebrow><h2>{c.principlesTitle}</h2></div>
+          <div class="section-head center"><Eyebrow>How I work</Eyebrow><h2><Accent text={c.principlesTitle} /></h2></div>
           <ul class="principles">{c.principles.map(([t, x]: [string, string]) => <li class="panel"><h3>{t}</h3><p>{x}</p></li>)}</ul>
           <blockquote class="big-quote"><p>“{c.quote}”</p><footer>— Tolu</footer></blockquote>
         </div>
@@ -405,7 +449,7 @@ export function AboutPage({ c, media }: { c: any; media: Map<number, Media> }) {
       <section class="section">
         <div class="wrap narrow center-text">
           <Eyebrow>Come & make</Eyebrow>
-          <h2>{c.closingTitle}</h2>
+          <h2><Accent text={c.closingTitle} /></h2>
           <p class="lead center-lead">{c.closing}</p>
           <div class="actions center-actions">
             <a class="btn btn-primary btn-lg" href="/classes">Browse classes <Arrow /></a>

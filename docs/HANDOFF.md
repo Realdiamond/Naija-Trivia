@@ -56,6 +56,9 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       Refund policy. Forms save to `messages` (spam trap + same-origin check). Old WordPress URLs 301 to the new ones.
       Large images have 800px copies (`content/media-800/`, R2 `w800/…`, `media.thumb_key`).
       Book buttons point at `/book/...` — still a placeholder until the booking engine + Square are built.
+- [x] Live-site findings applied (see `docs/LIVE-SITE-WALKTHROUGH.md`): accent-word headings (`*word*` in any heading),
+      dark page bands, "— eyebrow" rules, About menu, course details + refund policy on 6-week pages, Pass details,
+      open studio details + booking policy, pricing block + dark Book band on detail pages, Saturday party at 6 pm.
 - [ ] Durable Objects (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps
@@ -78,8 +81,7 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
 - Studio hours on the Contact page (Mon–Fri 6–9 pm, Sat 10–7, drop-in 5–6 pm) don't match the booking hours in Amelia
   (open studio from 10–11 am Mon/Tue/Thu/Fri, drop-in Mon & Fri 4:30–6 pm, kids Sat noon). Homepage shows the Contact-page hours.
 - Social media links: no URLs in the export; the footer hides them until they're entered in Settings.
-- Birthday party sessions in Amelia move from 2 pm to 3 pm (and 5 → 6 pm) after Nov 1 — looks like a daylight-saving bug.
-  Seeded at 2 pm / 5 pm; confirm.
+- Birthday sessions follow the live booking pop-up: Sat 2 pm, Sat 6 pm, Sun 2 pm.
 - Next 6-week start dates are unknown; the preview uses sample dates (Jan 11–15, 2027).
 - Two "Wheel Throwing – Thursday (Intermediate)" services (#19, #25): ask owner whether to merge.
 - "Wheel Throwing Beginner" page books service #2 (Tuesday *Intermediate*) — likely a mix-up; confirm.

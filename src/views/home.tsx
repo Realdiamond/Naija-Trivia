@@ -29,6 +29,12 @@ export function Img({ m, sizes, class: cls, eager }: { m?: Media; sizes?: string
   );
 }
 
+/** Headings can mark one word or phrase with *asterisks* to show it in terracotta italic (the studio's heading style). */
+export function Accent({ text }: { text: string }) {
+  const parts = String(text ?? '').split(/\*([^*]+)\*/);
+  return <>{parts.map((p, i) => (i % 2 ? <em class="accent">{p}</em> : p))}</>;
+}
+
 export const Arrow = () => (
   <svg class="arrow" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
     <path d="M4 10h11m-4-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -53,7 +59,7 @@ function Hero({ d, ctx }: { d: any; ctx: Ctx }) {
         <div class="hero-copy">
           {/* keep each "·" with the word before it, so a wrapped line never starts with a dot */}
           <Eyebrow>{String(d.eyebrow).replace(/ · /g, '\u00a0· ')}</Eyebrow>
-          <h1>{d.title}</h1>
+          <h1><Accent text={d.title} /></h1>
           <p class="lead">{d.lead}</p>
           <div class="actions">
             <a class="btn btn-primary btn-lg" href={d.primary.href}>{d.primary.label} <Arrow /></a>
@@ -140,7 +146,7 @@ function Cohorts({ d, ctx }: { d: any; ctx: Ctx }) {
         <div class="section-head split">
           <div>
             <Eyebrow>{d.eyebrow}</Eyebrow>
-            <h2 id="upcoming-h">{d.title}</h2>
+            <h2 id="upcoming-h"><Accent text={d.title} /></h2>
           </div>
           <p class="section-intro">{d.intro}</p>
         </div>
@@ -163,7 +169,7 @@ function Ways({ d, ctx }: { d: any; ctx: Ctx }) {
       <div class="wrap">
         <div class="section-head center">
           <Eyebrow>{d.eyebrow}</Eyebrow>
-          <h2 id="ways-h">{d.title}</h2>
+          <h2 id="ways-h"><Accent text={d.title} /></h2>
           <p class="section-intro">{d.intro}</p>
         </div>
         <ul class="way-grid">
@@ -216,7 +222,7 @@ function Gallery({ d, ctx }: { d: any; ctx: Ctx }) {
         <div class="section-head split">
           <div>
             <Eyebrow>{d.eyebrow}</Eyebrow>
-            <h2 id="gallery-h">{d.title}</h2>
+            <h2 id="gallery-h"><Accent text={d.title} /></h2>
           </div>
           <a class="link" href={d.cta.href}>{d.cta.label} <Arrow /></a>
         </div>
@@ -243,7 +249,7 @@ function Gift({ d, ctx }: { d: any; ctx: Ctx }) {
         </div>
         <div class="gift-copy">
           <Eyebrow>{d.eyebrow}</Eyebrow>
-          <h2 id="gift-h">{d.title}</h2>
+          <h2 id="gift-h"><Accent text={d.title} /></h2>
           <p>{d.body}</p>
           <ul class="ticks">{(d.points as string[]).map((p) => <li>{p}</li>)}</ul>
           <ul class="amounts" aria-label="Choose an amount">
@@ -264,7 +270,7 @@ function Visit({ d, ctx }: { d: any; ctx: Ctx }) {
       <div class="wrap visit-grid">
         <div>
           <Eyebrow>{d.eyebrow}</Eyebrow>
-          <h2 id="visit-h">{d.title}</h2>
+          <h2 id="visit-h"><Accent text={d.title} /></h2>
           <p>{d.body}</p>
           <div class="actions">
             <a class="btn btn-primary" href={d.cta.href}>{d.cta.label} <Arrow /></a>
