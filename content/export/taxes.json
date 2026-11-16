@@ -1,0 +1,18 @@
+[
+ {
+  "id": 1,
+  "name": "GST",
+  "amount": 5,
+  "type": "percentage",
+  "status": "visible",
+  "excluded": null,
+  "allServices": true,
+  "allEvents": true,
+  "allPackages": true,
+  "allExtras": true,
+  "serviceList": [],
+  "eventList": [],
+  "packageList": [],
+  "extraList": []
+ }
+]

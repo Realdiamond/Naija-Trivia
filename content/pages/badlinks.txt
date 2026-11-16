@@ -1,0 +1,3 @@
+404	https://potterybytolu.com/?page_id=99	"Services"	from /
+404	https://potterybytolu.com/event-workshop/paint/	""	from /events-workshops/
+502	http://mug/	"Mug"	from /portfolio/

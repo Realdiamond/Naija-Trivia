@@ -1,0 +1,491 @@
+[
+ {
+  "id": 98,
+  "name": "Eric AU",
+  "bio": "",
+  "serviceIds": [
+   22
+  ],
+  "weeklyHours": [],
+  "specialDays": []
+ },
+ {
+  "id": 43,
+  "name": "Heidi Marx-wolf",
+  "bio": "Heidi is a part time potter who has been working in clay since 2020. Her speciality is nerikomi ceramics, but she also enjoys throwing, handbuilding, and slip casting.",
+  "serviceIds": [],
+  "weeklyHours": [],
+  "specialDays": []
+ },
+ {
+  "id": 234,
+  "name": "Sonia Rothenmund",
+  "bio": "",
+  "serviceIds": [
+   6
+  ],
+  "weeklyHours": [],
+  "specialDays": [
+   {
+    "start": "2026-11-18",
+    "end": "2026-11-18",
+    "periods": [
+     {
+      "start": "18:00:00",
+      "end": "20:30:00",
+      "serviceIds": [
+       6
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 29,
+  "name": "Toludare (birthday events & group events)",
+  "bio": "Tolu is a ceramic artist and researcher who has been working with clay since 2005. Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment. Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay.",
+  "serviceIds": [],
+  "weeklyHours": [
+   {
+    "day": 1,
+    "periods": [
+     {
+      "start": "09:00:00",
+      "end": "17:00:00",
+      "serviceIds": []
+     }
+    ]
+   },
+   {
+    "day": 2,
+    "periods": [
+     {
+      "start": "09:00:00",
+      "end": "17:00:00",
+      "serviceIds": []
+     }
+    ]
+   },
+   {
+    "day": 3,
+    "periods": [
+     {
+      "start": "09:00:00",
+      "end": "17:00:00",
+      "serviceIds": []
+     }
+    ]
+   },
+   {
+    "day": 4,
+    "periods": [
+     {
+      "start": "09:00:00",
+      "end": "17:00:00",
+      "serviceIds": []
+     }
+    ]
+   },
+   {
+    "day": 5,
+    "periods": [
+     {
+      "start": "09:00:00",
+      "end": "17:00:00",
+      "serviceIds": []
+     }
+    ]
+   }
+  ],
+  "specialDays": []
+ },
+ {
+  "id": 1,
+  "name": "Toluwalope Toludare",
+  "bio": "Tolu is a ceramic artist and researcher who has been working with clay since 2005. Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment. Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay.",
+  "serviceIds": [
+   1,
+   2,
+   3,
+   9,
+   20,
+   21,
+   18,
+   19,
+   24,
+   25,
+   27,
+   17
+  ],
+  "weeklyHours": [
+   {
+    "day": 1,
+    "periods": [
+     {
+      "start": "13:00:00",
+      "end": "15:30:00",
+      "serviceIds": [
+       27
+      ]
+     }
+    ]
+   },
+   {
+    "day": 2,
+    "periods": [
+     {
+      "start": "17:00:00",
+      "end": "18:30:00",
+      "serviceIds": [
+       24
+      ]
+     },
+     {
+      "start": "19:00:00",
+      "end": "20:30:00",
+      "serviceIds": [
+       24
+      ]
+     }
+    ]
+   },
+   {
+    "day": 3,
+    "periods": [
+     {
+      "start": "17:00:00",
+      "end": "18:30:00",
+      "serviceIds": [
+       24
+      ]
+     },
+     {
+      "start": "19:00:00",
+      "end": "20:30:00",
+      "serviceIds": [
+       24
+      ]
+     }
+    ]
+   },
+   {
+    "day": 4,
+    "periods": [
+     {
+      "start": "13:00:00",
+      "end": "15:30:00",
+      "serviceIds": [
+       27
+      ]
+     }
+    ]
+   },
+   {
+    "day": 6,
+    "periods": [
+     {
+      "start": "18:00:00",
+      "end": "20:30:00",
+      "serviceIds": [
+       21,
+       20
+      ]
+     }
+    ]
+   }
+  ],
+  "specialDays": []
+ },
+ {
+  "id": 6,
+  "name": "Toluwalope Toludare",
+  "bio": "Tolu is a ceramic artist and researcher who has been working with clay since 2005. Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment. Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay.",
+  "serviceIds": [
+   7,
+   5,
+   30
+  ],
+  "weeklyHours": [
+   {
+    "day": 1,
+    "periods": [
+     {
+      "start": "16:30:00",
+      "end": "18:00:00",
+      "serviceIds": [
+       5
+      ]
+     }
+    ]
+   },
+   {
+    "day": 5,
+    "periods": [
+     {
+      "start": "16:30:00",
+      "end": "18:00:00",
+      "serviceIds": [
+       5
+      ]
+     }
+    ]
+   }
+  ],
+  "specialDays": [
+   {
+    "start": "2026-12-02",
+    "end": "2026-12-02",
+    "periods": [
+     {
+      "start": "18:00:00",
+      "end": "20:30:00",
+      "serviceIds": [
+       7
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 63,
+  "name": "Toluwalope Toludare (Kids class)",
+  "bio": "",
+  "serviceIds": [
+   23
+  ],
+  "weeklyHours": [
+   {
+    "day": 6,
+    "periods": [
+     {
+      "start": "12:00:00",
+      "end": "14:00:00",
+      "serviceIds": [
+       23
+      ]
+     }
+    ]
+   }
+  ],
+  "specialDays": []
+ },
+ {
+  "id": 47,
+  "name": "Toluwalope Toludare (Open Studio Access)",
+  "bio": "Tolu is a ceramic artist and researcher who has been working with clay since 2005. Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment. Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay.",
+  "serviceIds": [
+   28
+  ],
+  "weeklyHours": [
+   {
+    "day": 1,
+    "periods": [
+     {
+      "start": "10:00:00",
+      "end": "14:00:00",
+      "serviceIds": [
+       28
+      ]
+     }
+    ]
+   },
+   {
+    "day": 2,
+    "periods": [
+     {
+      "start": "10:00:00",
+      "end": "14:00:00",
+      "serviceIds": [
+       28
+      ]
+     }
+    ]
+   },
+   {
+    "day": 4,
+    "periods": [
+     {
+      "start": "10:00:00",
+      "end": "14:00:00",
+      "serviceIds": [
+       28
+      ]
+     }
+    ]
+   },
+   {
+    "day": 5,
+    "periods": [
+     {
+      "start": "10:00:00",
+      "end": "14:00:00",
+      "serviceIds": [
+       28
+      ]
+     }
+    ]
+   }
+  ],
+  "specialDays": []
+ },
+ {
+  "id": 5,
+  "name": "Toluwalope Toludare (Open Studio)",
+  "bio": "Tolu is a ceramic artist and researcher who has been working with clay since 2005. Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment. Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay.",
+  "serviceIds": [
+   11,
+   26
+  ],
+  "weeklyHours": [
+   {
+    "day": 1,
+    "periods": [
+     {
+      "start": "11:00:00",
+      "end": "13:00:00",
+      "serviceIds": [
+       26
+      ]
+     },
+     {
+      "start": "13:00:00",
+      "end": "15:00:00",
+      "serviceIds": [
+       26
+      ]
+     },
+     {
+      "start": "18:00:00",
+      "end": "20:00:00",
+      "serviceIds": [
+       11
+      ]
+     }
+    ]
+   },
+   {
+    "day": 2,
+    "periods": [
+     {
+      "start": "11:00:00",
+      "end": "13:00:00",
+      "serviceIds": [
+       26
+      ]
+     },
+     {
+      "start": "13:00:00",
+      "end": "15:00:00",
+      "serviceIds": [
+       26
+      ]
+     },
+     {
+      "start": "18:00:00",
+      "end": "20:00:00",
+      "serviceIds": [
+       11
+      ]
+     }
+    ]
+   },
+   {
+    "day": 4,
+    "periods": [
+     {
+      "start": "11:00:00",
+      "end": "13:00:00",
+      "serviceIds": [
+       26
+      ]
+     },
+     {
+      "start": "13:00:00",
+      "end": "15:00:00",
+      "serviceIds": [
+       26
+      ]
+     },
+     {
+      "start": "18:00:00",
+      "end": "20:00:00",
+      "serviceIds": [
+       11
+      ]
+     }
+    ]
+   },
+   {
+    "day": 5,
+    "periods": [
+     {
+      "start": "11:00:00",
+      "end": "13:00:00",
+      "serviceIds": [
+       26
+      ]
+     },
+     {
+      "start": "13:00:00",
+      "end": "15:00:00",
+      "serviceIds": [
+       26
+      ]
+     },
+     {
+      "start": "18:00:00",
+      "end": "20:00:00",
+      "serviceIds": [
+       11
+      ]
+     }
+    ]
+   },
+   {
+    "day": 6,
+    "periods": [
+     {
+      "start": "10:00:00",
+      "end": "12:00:00",
+      "serviceIds": [
+       26
+      ]
+     },
+     {
+      "start": "12:00:00",
+      "end": "14:00:00",
+      "serviceIds": [
+       26
+      ]
+     }
+    ]
+   }
+  ],
+  "specialDays": []
+ },
+ {
+  "id": 74,
+  "name": "Toluwalope Toludare (Temp)",
+  "bio": "",
+  "serviceIds": [
+   29
+  ],
+  "weeklyHours": [
+   {
+    "day": 3,
+    "periods": [
+     {
+      "start": "16:30:00",
+      "end": "18:30:00",
+      "serviceIds": [
+       29
+      ]
+     }
+    ]
+   }
+  ],
+  "specialDays": []
+ }
+]

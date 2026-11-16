@@ -1,0 +1,240 @@
+[
+ {
+  "id": 1,
+  "name": "Open Studio Practice - 2hrs",
+  "price": 25,
+  "expiresAfter": {
+   "count": null,
+   "unit": null
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Evening",
+    "serviceId": 11,
+    "quantity": 1
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 2,
+  "name": "Open Studio Practice - 4 hrs",
+  "price": 40,
+  "expiresAfter": {
+   "count": 7,
+   "unit": "day"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Evening",
+    "serviceId": 11,
+    "quantity": 2
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 3,
+  "name": "Open Studio Practice - 10 hrs",
+  "price": 0,
+  "expiresAfter": {
+   "count": 2,
+   "unit": "month"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Evening",
+    "serviceId": 11,
+    "quantity": 1
+   }
+  ],
+  "live": false
+ },
+ {
+  "id": 4,
+  "name": "Open Studio Create - 2hrs",
+  "price": 35,
+  "expiresAfter": {
+   "count": 4,
+   "unit": "day"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Evening",
+    "serviceId": 11,
+    "quantity": 1
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 5,
+  "name": "Open Studio Create - 4hrs",
+  "price": 50,
+  "expiresAfter": {
+   "count": 7,
+   "unit": "day"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Evening",
+    "serviceId": 11,
+    "quantity": 2
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 6,
+  "name": "Open Studio Create - 10hrs",
+  "price": 0,
+  "expiresAfter": {
+   "count": 2,
+   "unit": "month"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Evening",
+    "serviceId": 11,
+    "quantity": 1
+   }
+  ],
+  "live": false
+ },
+ {
+  "id": 7,
+  "name": "Open Studio Practice Day - 2hrs",
+  "price": 25,
+  "expiresAfter": {
+   "count": null,
+   "unit": null
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Morning",
+    "serviceId": 26,
+    "quantity": 1
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 8,
+  "name": "Open Studio Practice Day - 4hrs",
+  "price": 40,
+  "expiresAfter": {
+   "count": null,
+   "unit": null
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Morning",
+    "serviceId": 26,
+    "quantity": 2
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 9,
+  "name": "Open Studio Create Day - 2hrs",
+  "price": 35,
+  "expiresAfter": {
+   "count": 4,
+   "unit": "day"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Morning",
+    "serviceId": 26,
+    "quantity": 1
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 10,
+  "name": "Open Studio Create Day - 4hrs",
+  "price": 50,
+  "expiresAfter": {
+   "count": 7,
+   "unit": "day"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Morning",
+    "serviceId": 26,
+    "quantity": 2
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 11,
+  "name": "Open Studio Access 2 days",
+  "price": 70,
+  "expiresAfter": {
+   "count": 1,
+   "unit": "month"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Access Morning",
+    "serviceId": 28,
+    "quantity": 2
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 12,
+  "name": "Open Studio Access 5 days",
+  "price": 160,
+  "expiresAfter": {
+   "count": 1,
+   "unit": "month"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Access Morning",
+    "serviceId": 28,
+    "quantity": 5
+   }
+  ],
+  "live": true
+ },
+ {
+  "id": 13,
+  "name": "Open Studio Access 10 days",
+  "price": 200,
+  "expiresAfter": {
+   "count": 1,
+   "unit": "month"
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Access Morning",
+    "serviceId": 28,
+    "quantity": 10
+   }
+  ],
+  "live": false
+ },
+ {
+  "id": 14,
+  "name": "Temp open studio",
+  "price": 35,
+  "expiresAfter": {
+   "count": null,
+   "unit": null
+  },
+  "sessions": [
+   {
+    "service": "Open Studio Temp",
+    "serviceId": 29,
+    "quantity": 1
+   }
+  ],
+  "live": false
+ }
+]

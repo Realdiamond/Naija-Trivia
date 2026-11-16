@@ -1,0 +1,92 @@
+{
+ "refundPolicyPage": "/refund_returns/",
+ "tax": {
+  "name": "GST",
+  "percent": 5,
+  "appliesTo": "all services, events, packages",
+  "display": "price shown as \"CA$X +GST\" (added on top)",
+  "giftCardsTaxed": false
+ },
+ "sixWeekClasses": {
+  "serviceIds": [
+   1,
+   2,
+   17,
+   18,
+   19,
+   22,
+   25
+  ],
+  "model": "one booking on the week-1 date; weeks 2-6 implied (start + 7*n days)",
+  "capacityPerCohort": 7,
+  "rewardCodes": {
+   "morningCodes": 2,
+   "eveningCodes": 1,
+   "eachWorthPackageIds": {
+    "morning": [
+     7,
+     8
+    ],
+    "evening": [
+     1,
+     2
+    ]
+   },
+   "validFrom": "immediately on booking",
+   "expiresDaysAfterFirstSession": 16,
+   "editable": true,
+   "note": "Max one evening session with free codes; codes only for practice/trimming."
+  }
+ },
+ "openStudio": {
+  "practice4h": {
+   "secondSessionWithinDays": 9,
+   "appliesTo": [
+    "morning",
+    "evening"
+   ],
+   "editable": true
+  },
+  "create4h": {
+   "secondSessionWithinDays": 7,
+   "shelfDaysAfterLastSession": 3,
+   "appliesTo": [
+    "morning",
+    "evening"
+   ],
+   "editable": true
+  },
+  "create2h": {
+   "shelfDaysAfterSession": 3
+  },
+  "bookingAtLeastHoursAhead": 48
+ },
+ "giftCards": {
+  "amounts": [
+   50,
+   75,
+   100,
+   150,
+   200
+  ],
+  "purchasedCardsExpire": false,
+  "codeFormat": "PBT-GIFT-XXXXXX",
+  "redeemableOn": "any booking (applied as coupon)",
+  "paymentMethod": "Square"
+ },
+ "decisions": {
+  "openStudioPassPrice": 180,
+  "nerikomiPrice": 120,
+  "advancedThrowingPrice": 300,
+  "eventDepositPercent": 40,
+  "rewardCodeExpiryDays": 16,
+  "dropNonLive": [
+   "Family Pottery Class",
+   "Paint Your Own Throwing",
+   "Open Studio Temp",
+   "Drop-In Class Wednesday",
+   "Temp open studio package",
+   "Open Studio Access 10 days package"
+  ]
+ }
+}

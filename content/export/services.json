@@ -1,0 +1,376 @@
+[
+ {
+  "id": 1,
+  "name": "Wheel Throwing – Monday (Beginner/Intermediate)",
+  "category": "Wheel Throwing - Beginners",
+  "price": 350,
+  "durationMinutes": 150,
+  "minCapacity": 7,
+  "maxCapacity": 7,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "This class is meant just for you. (Beginner or Intermediate)",
+  "live": true,
+  "sixWeekProgram": true
+ },
+ {
+  "id": 2,
+  "name": "Wheel Throwing – Tuesday (Intermediate)",
+  "category": "Default",
+  "price": 350,
+  "durationMinutes": 150,
+  "minCapacity": 7,
+  "maxCapacity": 7,
+  "bringingAnyone": false,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "Ideal for couples",
+  "live": true,
+  "sixWeekProgram": true
+ },
+ {
+  "id": 3,
+  "name": "Family Pottery Class",
+  "category": "Pottery Class",
+  "price": 170,
+  "durationMinutes": 150,
+  "minCapacity": 1,
+  "maxCapacity": 1,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "Ideal for friends and family members. To make enquiry about booking, tolu@potterybytolu.com 204-506-0437",
+  "live": false,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 5,
+  "name": "Drop-In Class",
+  "category": "Pottery Class",
+  "price": 70,
+  "durationMinutes": 90,
+  "minCapacity": 3,
+  "maxCapacity": 3,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 6,
+  "name": "Hand Building Class",
+  "category": "Pottery Class",
+  "price": 200,
+  "durationMinutes": 150,
+  "minCapacity": 8,
+  "maxCapacity": 8,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 7,
+  "name": "Open Studio Pass",
+  "category": "Self Guided Class",
+  "price": 180,
+  "durationMinutes": 150,
+  "minCapacity": 1,
+  "maxCapacity": 8,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 9,
+  "name": "Paint Your Own Throwing",
+  "category": "Pottery Class",
+  "price": 150,
+  "durationMinutes": 120,
+  "minCapacity": 1,
+  "maxCapacity": 1,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": false,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 11,
+  "name": "Open Studio Evening",
+  "category": "Open Studio",
+  "price": 0,
+  "durationMinutes": 120,
+  "minCapacity": 1,
+  "maxCapacity": 2,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 17,
+  "name": "Wheel Throwing – Tuesday (Beginner)",
+  "category": "Wheel Throwing - Beginners",
+  "price": 350,
+  "durationMinutes": 150,
+  "minCapacity": 7,
+  "maxCapacity": 7,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "This class is meant just for you. (Beginner or Intermediate)",
+  "live": true,
+  "sixWeekProgram": true
+ },
+ {
+  "id": 18,
+  "name": "Wheel Throwing – Friday (Beginner)",
+  "category": "Wheel Throwing - Beginners",
+  "price": 350,
+  "durationMinutes": 150,
+  "minCapacity": 7,
+  "maxCapacity": 7,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "This class is meant just for you. (Beginner or Intermediate)",
+  "live": true,
+  "sixWeekProgram": true
+ },
+ {
+  "id": 19,
+  "name": "Wheel Throwing – Thursday (Intermediate)",
+  "category": "Wheel Throwing - Intermediate",
+  "price": 350,
+  "durationMinutes": 150,
+  "minCapacity": 1,
+  "maxCapacity": 7,
+  "bringingAnyone": false,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "Ideal for couples",
+  "live": true,
+  "sixWeekProgram": true
+ },
+ {
+  "id": 20,
+  "name": "Couples Date Night Pottery Class",
+  "category": "Private Class",
+  "price": 170,
+  "durationMinutes": 150,
+  "minCapacity": 1,
+  "maxCapacity": 1,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "Ideal for couples",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 21,
+  "name": "1 Class for 2 individuals",
+  "category": "Private Class",
+  "price": 170,
+  "durationMinutes": 150,
+  "minCapacity": 1,
+  "maxCapacity": 1,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "Ideal for friends and family members. To make enquiry about booking, tolu@potterybytolu.com 204-506-0437Ideal for couples",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 22,
+  "name": "Wheel Throwing – Wednesday Pottery Class",
+  "category": "Wheel Throwing - Beginners",
+  "price": 350,
+  "durationMinutes": 150,
+  "minCapacity": 7,
+  "maxCapacity": 7,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "This class is meant just for you. (Beginner or Intermediate)",
+  "live": true,
+  "sixWeekProgram": true
+ },
+ {
+  "id": 23,
+  "name": "Kids drop-in class",
+  "category": "Default",
+  "price": 55,
+  "durationMinutes": 120,
+  "minCapacity": 1,
+  "maxCapacity": 10,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "Let your child explore their creativity with our fun, hands-on pottery class designed for children ages 7–14. In this one-time session, kids will create their own unique pottery piece using hand-building techniques, making it a fun and engaging way to learn, imagine, and express their creativity through clay. You can bring your child whenever it best fits your schedule during our available class hours. Please note: This class is a hand-building pottery session. If you're interested in a pottery wheel (wheel throwing) experience for your child, please reach out to us through our Contact Us page. We'd be happy to help you arrange a wheel-throwing session.",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 24,
+  "name": "Paint your own pottery",
+  "category": "Default",
+  "price": 50,
+  "durationMinutes": 90,
+  "minCapacity": 1,
+  "maxCapacity": 5,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 25,
+  "name": "Wheel Throwing – Thursday (Intermediate)",
+  "category": "Wheel Throwing - Beginners",
+  "price": 350,
+  "durationMinutes": 150,
+  "minCapacity": 7,
+  "maxCapacity": 7,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "This class is meant just for you. (Beginner or Intermediate)",
+  "live": true,
+  "sixWeekProgram": true
+ },
+ {
+  "id": 26,
+  "name": "Open Studio Morning",
+  "category": "Open Studio",
+  "price": 0,
+  "durationMinutes": 120,
+  "minCapacity": 1,
+  "maxCapacity": 9,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 27,
+  "name": "1 Class for 1 individual",
+  "category": "Private Class",
+  "price": 120,
+  "durationMinutes": 150,
+  "minCapacity": 1,
+  "maxCapacity": 1,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "Ideal for individuals To make enquiry about booking, tolu@potterybytolu.com 204-506-0437Ideal for couples",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 28,
+  "name": "Open Studio Access Morning",
+  "category": "Open Studio",
+  "price": 0,
+  "durationMinutes": 240,
+  "minCapacity": 1,
+  "maxCapacity": 3,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": true,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 29,
+  "name": "Open Studio Temp",
+  "category": "Open Studio",
+  "price": 0,
+  "durationMinutes": 90,
+  "minCapacity": 1,
+  "maxCapacity": 2,
+  "bringingAnyone": true,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": false,
+  "sixWeekProgram": false
+ },
+ {
+  "id": 30,
+  "name": "Drop-In Class Wednesday",
+  "category": "Pottery Class",
+  "price": 70,
+  "durationMinutes": 90,
+  "minCapacity": 1,
+  "maxCapacity": 3,
+  "bringingAnyone": false,
+  "deposit": {
+   "type": "disabled",
+   "amount": 0
+  },
+  "description": "",
+  "live": false,
+  "sixWeekProgram": false
+ }
+]

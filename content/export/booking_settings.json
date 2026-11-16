@@ -1,0 +1,21 @@
+{
+ "general": {
+  "timeSlotLength": 1800,
+  "minimumTimeRequirementPriorToBooking": 0,
+  "minimumTimeRequirementPriorToCanceling": 0,
+  "minimumTimeRequirementPriorToRescheduling": 0,
+  "numberOfDaysAvailableForBooking": 365,
+  "defaultAppointmentStatus": "approved",
+  "requiredPhoneNumberField": false,
+  "requiredEmailField": true
+ },
+ "company": {
+  "name": "Potterybytolu Studios",
+  "address": "1325 Markham road (Unit 14). Winnipeg, Manitoba.",
+  "website": "potterybytolu.com"
+ },
+ "currency": "CAD",
+ "payOnSiteAllowed": true,
+ "daysOff": [],
+ "notificationSender": "Pottery by Tolu"
+}
