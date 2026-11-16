@@ -144,17 +144,21 @@ small { font-size: .75em; font-weight: 500; color: var(--umber); }
 .arch { border-radius: 999px 999px var(--radius) var(--radius); overflow: hidden; background: var(--bisque); }
 .arch img { width: 100%; height: 100%; object-fit: cover; }
 
-/* phones and small tablets: text first at the top (as before), the vase photo underneath */
+/* phones and small tablets: the vase photo is the background of the whole hero, text on top of it */
 @media (max-width: 860px) {
-  .hero { display: flex; flex-direction: column; }
-  .hero-inner { order: 1; min-height: 0; padding-top: 40px; padding-bottom: 8px; }
-  .hero-copy h1 { max-width: 13ch; }
-  .hero-media { order: 2; position: relative; width: 100%; height: min(86vw, 480px);
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 90%, transparent);
-    mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 90%, transparent); }
-  .hero-media img { object-position: 50% 78%; }
-  .hero-stamp { width: 92px; height: 92px; top: 18%; right: 16px; }
-  .hero-stamp svg { width: 92px; height: 92px; }
+  .hero-media { width: 100%; -webkit-mask-image: none; mask-image: none; }
+  .hero-media img { object-position: 50% 70%; }
+  /* darken the photo so the light text stays readable */
+  .hero-media::after { background: linear-gradient(180deg, rgb(28 22 19 / .72) 0%, rgb(28 22 19 / .55) 55%, rgb(28 22 19 / .7) 100%); mix-blend-mode: normal; opacity: 1; }
+  .hero-inner { min-height: 0; padding-top: 40px; padding-bottom: 48px; }
+  .hero-copy h1 { max-width: 13ch; color: #fff; }
+  .hero-copy .eyebrow { color: #F6C9AE; }
+  .hero-copy .lead { color: #F3E9E2; }
+  .hero-copy .btn-ghost { color: #fff; border-color: rgb(255 255 255 / .85); }
+  .hero-copy .btn-ghost:hover { background: #fff; color: var(--espresso); }
+  .hero .facts { color: #F3E9E2; border-top-color: rgb(255 255 255 / .25); }
+  .hero .facts li::before { background: #F6C9AE; }
+  .hero-stamp { display: none; }
 }
 
 /* marquee */
