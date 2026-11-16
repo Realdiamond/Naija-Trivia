@@ -1,6 +1,17 @@
 # Hand-off for the next session
 
 Read `docs/CURRENT-SITE.md` first — it explains how the live site works and lists every decided business rule.
+Then `docs/AUDIT-FINDINGS.md` — every problem found on the live site, brand fonts/colours, and the incident log.
+
+## What the previous session had that this one does NOT
+- **No WordPress login.** The temporary admin user `reals` was used for the audit; its password is not stored anywhere.
+  Ask the owner for a temporary login only if wp-admin must be read again (e.g. launch-day migration).
+- **No Hostinger API token** (DNS for potterybytolu.com is managed at Hostinger; domain is registered elsewhere).
+- **No Cloudflare token yet.** Ask the owner to add the *client's* token with the secure credential form when deploying
+  (permissions: Workers Scripts/Routes edit, D1 edit, Workers R2 Storage edit, Account Settings read; Zone DNS edit later).
+- **No raw Amelia/WooCommerce dumps or customer data** — only the cleaned exports in `content/export/`.
+- Original full-size media are not in git (optimised WebP copies are, with `content/media/_map.json` mapping
+  original upload paths → WebP). Originals remain on the live site under `/wp-content/uploads/`.
 
 ## Ground rules
 - Work only on branch `potterybytolu-rebuild` (unrelated history). **Never merge into `main`, never open a PR to `main`.**
