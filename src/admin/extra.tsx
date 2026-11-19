@@ -104,98 +104,6 @@ export function registerExtra(admin: Hono<Ctx>) {
     return c.redirect('/admin/bookings?done=saved');
   });
 
-  // ================================================================ pages & text
-  const LIST_KEYS = new Set(['overview', 'included', 'paragraphs', 'policy', 'how', 'focus', 'story', 'chips', 'points', 'facts_text', 'more', 'lines', 'images']);
-  type Leaf = { path: (string | number)[]; label: string; value: string; long: boolean; list: boolean };
-  function leaves(data: any, path: (string | number)[] = [], out: Leaf[] = []): Leaf[] {
-    if (typeof data === 'string') {
-      out.push({ path, label: path.join(' › '), value: data, long: data.length > 90, list: false });
-    } else if (Array.isArray(data)) {
-      const key = String(path[path.length - 1] ?? '');
-      if (data.every((x) => typeof x === 'string') && (LIST_KEYS.has(key) || data.length > 2)) {
-        out.push({ path, label: path.join(' › '), value: data.join('\n'), long: true, list: true });
-      } else data.forEach((x, i) => leaves(x, [...path, i], out));
-    } else if (data && typeof data === 'object') {
-      for (const [k, v] of Object.entries(data)) if (!/(_id|_ids|href|book|slug|kind|accent|price_from)$/.test(k) && k !== 'book') leaves(v, [...path, k], out);
-    }
-    return out;
-  }
-  const setAt = (obj: any, path: (string | number)[], value: unknown) => { let t = obj; for (const k of path.slice(0, -1)) t = t[k]; t[path[path.length - 1]] = value; };
-  const pretty = (p: (string | number)[]) => p.map((x) => (typeof x === 'number' ? `#${x + 1}` : String(x).replace(/_/g, ' '))).join(' › ');
-
-  admin.get('/pages', async (c) => {
-    const { results } = await c.env.DB.prepare('SELECT p.slug, p.title, (SELECT COUNT(*) FROM page_sections s WHERE s.page_slug = p.slug) n FROM pages p ORDER BY CASE p.slug WHEN \'home\' THEN 0 ELSE 1 END, p.slug').all<{ slug: string; title: string; n: number }>();
-    return html(c, (
-      <Shell title="Pages" user={c.get('admin')} active="pages" flash={c.req.query('done') === 'saved' ? 'Saved. The website shows the change straight away.' : undefined}>
-        <p class="wpa-intro">Edit the words on every page. Put a word between *asterisks* in a heading to show it in terracotta italic.</p>
-        <div class="wpa-table-wrap"><table class="wpa-table"><thead><tr><th class="primary">Page</th><th>Address</th><th>Sections</th></tr></thead><tbody>
-          {results.map((p) => <tr><td class="primary"><strong><a class="row-title" href={`/admin/pages/${encodeURIComponent(p.slug)}`}>{p.title}</a></strong></td><td><a href={`/${p.slug === 'home' ? '' : p.slug}`} target="_blank" rel="noopener">/{p.slug === 'home' ? '' : p.slug}</a></td><td>{p.n}</td></tr>)}
-        </tbody></table></div>
-      </Shell>
-    ));
-  });
-  const pageEditor = async (c: any, slug: string, error?: string, status = 200) => {
-    const env = c.env as Env;
-    const page = await env.DB.prepare('SELECT slug, title, meta_description FROM pages WHERE slug = ?').bind(slug).first<{ slug: string; title: string; meta_description: string }>();
-    if (!page) return c.redirect('/admin/pages');
-    const { results } = await env.DB.prepare('SELECT id, key, kind, visible, data FROM page_sections WHERE page_slug = ? ORDER BY sort').bind(slug).all<{ id: number; key: string; kind: string; visible: number; data: string }>();
-    return html(c, (
-      <Shell title={`Edit page: ${page.title}`} user={c.get('admin')} active="pages">
-        <p class="wpa-back"><a href="/admin/pages">← All pages</a> · <a href={`/${slug === 'home' ? '' : slug}`} target="_blank" rel="noopener">View page ↗</a></p>
-        {error && <div class="wpa-notice is-error"><p>{error}</p></div>}
-        <form method="post" action={`/admin/pages/${encodeURIComponent(slug)}`} class="wpa-edit-main">
-          <input type="hidden" name="vis.sent" value="1" />
-          <Box title="Page">
-            <table class="wpa-form-table"><tbody>
-              <tr><th><label for="pt">Browser title</label></th><td><input id="pt" name="page.title" value={page.title} maxlength={120} /></td></tr>
-              <tr><th><label for="pm">Google description</label></th><td><textarea id="pm" name="page.meta" rows={2} maxlength={300}>{page.meta_description}</textarea><p class="description">About 150 characters, shown under the link in Google.</p></td></tr>
-            </tbody></table>
-          </Box>
-          {results.map((s) => (
-            <Box title={`${s.key.replace(/[-_]/g, ' ')} section`}>
-              {slug === 'home' && <p><label class="wpa-check"><input type="checkbox" name={`vis.${s.id}`} checked={!!s.visible} /> Show this section</label></p>}
-              <table class="wpa-form-table"><tbody>
-                {leaves(JSON.parse(s.data)).map((l) => (
-                  <tr><th><label>{pretty(l.path)}</label></th><td>
-                    {l.long ? <textarea name={`f.${s.id}.${JSON.stringify(l.path)}`} rows={l.list ? Math.min(12, l.value.split('\n').length + 1) : 3} maxlength={8000}>{l.value}</textarea>
-                      : <input name={`f.${s.id}.${JSON.stringify(l.path)}`} value={l.value} maxlength={300} />}
-                    {l.list && <p class="description">One item per line.</p>}
-                  </td></tr>
-                ))}
-              </tbody></table>
-            </Box>
-          ))}
-          <p><button class="wpa-btn-primary">Save changes</button></p>
-        </form>
-      </Shell>
-    ), status);
-  };
-  admin.get('/pages/:slug{[a-z0-9/-]+}', (c) => pageEditor(c, c.req.param('slug')));
-  admin.post('/pages/:slug{[a-z0-9/-]+}', async (c) => {
-    const slug = c.req.param('slug');
-    const b = await c.req.parseBody();
-    const { results } = await c.env.DB.prepare('SELECT id, data FROM page_sections WHERE page_slug = ?').bind(slug).all<{ id: number; data: string }>();
-    const stmts: D1PreparedStatement[] = [];
-    for (const s of results) {
-      const data = JSON.parse(s.data);
-      // Only fields that already exist can change (no new keys, no ids/links): safe against crafted form fields.
-      for (const l of leaves(data)) {
-        const raw = b[`f.${s.id}.${JSON.stringify(l.path)}`];
-        if (typeof raw !== 'string') continue;
-        const v = raw.replace(/\r/g, '').slice(0, 8000);
-        setAt(data, l.path, l.list ? v.split('\n').map((x) => x.trim()).filter(Boolean) : v.trim());
-      }
-      stmts.push(c.env.DB.prepare('UPDATE page_sections SET data = ?, visible = CASE WHEN ? THEN ? ELSE visible END WHERE id = ?')
-        .bind(JSON.stringify(data), slug === 'home' && b['vis.sent'] === '1' ? 1 : 0, b[`vis.${s.id}`] === 'on' ? 1 : 0, s.id));
-    }
-    const title = String(b['page.title'] ?? '').trim().slice(0, 120);
-    if (!title) return pageEditor(c, slug, 'The browser title can’t be empty.', 400);
-    stmts.push(c.env.DB.prepare("UPDATE pages SET title = ?, meta_description = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE slug = ?").bind(title, String(b['page.meta'] ?? '').trim().slice(0, 300), slug));
-    await c.env.DB.batch(stmts);
-    await audit(c, 'update', 'page', slug, {});
-    return c.redirect('/admin/pages?done=saved');
-  });
-
   // ================================================================ email preview (sample data)
   admin.get('/notifications/:id{[0-9]+}/preview', async (c) => {
     const t = await c.env.DB.prepare('SELECT subject, html FROM email_templates WHERE id = ?').bind(Number(c.req.param('id'))).first<{ subject: string; html: string }>();
@@ -271,12 +179,22 @@ export function registerExtra(admin: Hono<Ctx>) {
                 <button class="wpa-btn-small">Save</button>
               </form>
               <span class="wpa-media-meta">{m.width && m.height ? `${m.width}×${m.height}` : ''} · #{m.id}</span>
+              <form method="post" action={`/admin/media/${m.id}/portfolio`}><button class="wpa-btn-small">Add to portfolio</button></form>
             </li>
           ))}
         </ul>
         <p class="wpa-tablenav">{pageN > 1 && <a href={`/admin/media?paged=${pageN - 1}&s=${encodeURIComponent(q)}`}>‹ Newer</a>} {results.length === 60 && <a href={`/admin/media?paged=${pageN + 1}&s=${encodeURIComponent(q)}`}>Older ›</a>}</p>
       </Shell>
     ));
+  });
+  admin.post('/media/:id{[0-9]+}/portfolio', async (c) => {
+    const id = Number(c.req.param('id'));
+    const m = await c.env.DB.prepare('SELECT id, alt FROM media WHERE id = ?').bind(id).first<{ id: number; alt: string }>();
+    if (m && !(await c.env.DB.prepare('SELECT 1 FROM portfolio_items WHERE media_id = ?').bind(id).first())) {
+      await c.env.DB.prepare('INSERT INTO portfolio_items (media_id, title, sort, visible) VALUES (?, ?, COALESCE((SELECT MIN(sort) FROM portfolio_items), 1) - 1, 1)').bind(id, m.alt.slice(0, 80)).run();
+      await audit(c, 'create', 'portfolio', id, {});
+    }
+    return c.redirect('/admin/portfolio?done=created');
   });
   admin.post('/media/upload', async (c) => {
     const len = Number(c.req.header('content-length') ?? 0);

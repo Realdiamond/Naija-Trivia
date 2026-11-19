@@ -75,8 +75,10 @@ export async function eventDates(env: Env, eventId: number): Promise<{ date: str
   }
   const { results: occ } = await env.DB.prepare('SELECT date, start_time, capacity, status FROM event_occurrences WHERE event_id = ? AND date > ?').bind(eventId, today).all<{ date: string; start_time: string; capacity: number; status: string }>();
   for (const o of occ) map.set(`${o.date} ${o.start_time}`, { date: o.date, time: o.start_time, cap: o.capacity, status: o.status });
+  // whole-studio closed days (Classes → Closed days) take those dates off the list
+  const shut = new Set((await env.DB.prepare('SELECT date FROM availability_exceptions WHERE closed = 1 AND service_id IS NULL AND date > ?').bind(today).all<{ date: string }>()).results.map((r) => r.date));
   const out = [];
-  for (const v of [...map.values()].filter((x) => x.status === 'open').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 12)) {
+  for (const v of [...map.values()].filter((x) => x.status === 'open' && !shut.has(x.date)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 12)) {
     const taken = await env.DB.prepare(
       `SELECT COALESCE(SUM(b.seats),0) n FROM bookings b JOIN event_occurrences o ON o.id = b.event_occurrence_id
         WHERE o.event_id = ? AND o.date = ? AND o.start_time = ? AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))`,

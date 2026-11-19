@@ -126,7 +126,7 @@ async function build(env: Env, payload: any): Promise<Built> {
   const trigger = ({ 'cohort.confirmed': 'booking.confirmed', 'service.confirmed': 'booking.confirmed', 'event.confirmed': 'event.confirmed', 'package.confirmed': 'package.purchased' } as Record<string, string>)[T] ?? T;
   const mails: Mail[] = [];
   const cust = await template(env, ctx.isEvent && trigger.startsWith('booking.') ? trigger.replace('booking.', 'event.') : trigger, 'customer', ctx.serviceId);
-  const ics = trigger.endsWith('.confirmed') || trigger === 'package.purchased' || trigger === 'booking.reminder'
+  const ics = trigger.endsWith('.confirmed') || trigger.endsWith('.rescheduled') || trigger === 'package.purchased' || trigger === 'booking.reminder'
     ? { filename: 'pottery-booking.ics', content: buildIcs({ uid: `booking-${ctx.bookingId}@potterybytolu`, title: `${ctx.what} — ${st.short_name}`, date: ctx.date, start: ctx.start, end: ctx.end, tz: env.TIMEZONE, location: `${st.address.line1}, ${st.address.city}, ${st.address.region}`, description: `Booking details: ${vars.booking_link}`, weeks: ctx.weeks }) }
     : undefined;
   let html = cust ? fill(cust.html, vars) : `<p>Dear ${vars.customer_full_name},</p><p>${esc(trigger.includes('cancel') ? 'Your booking has been cancelled' : 'Your booking is confirmed')}: <strong>${vars.service_name}</strong>, ${vars.appointment_date_time}.</p>`;

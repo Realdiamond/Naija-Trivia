@@ -125,12 +125,13 @@ site.get('/:section{classes|events}/:slug{[a-z0-9-]+}', async (c) => {
     let eventStaff: number[] = [];
     let prices: number[] = [];
     if (spec.type === 'cohorts') {
-      const [cohorts, services] = await Promise.all([cohortsFor(c.env, spec), servicesBy(c.env, spec)]);
+      const by = Array.isArray(spec.serviceSlugs) ? { slugs: spec.serviceSlugs as string[] } : spec; // chosen in the admin, or the older rule
+      const [cohorts, services] = await Promise.all([cohortsFor(c.env, by), servicesBy(c.env, by)]);
       booking = { type: 'cohorts', cohorts };
       serviceIds = services.map((s) => s.id);
       prices = services.map((s) => s.price_cents);
     } else if (spec.type === 'times') {
-      const services = await servicesBy(c.env, { slugs: spec.serviceSlugs });
+      const services = await servicesBy(c.env, { slugs: spec.serviceSlugs ?? [] });
       serviceIds = services.map((s) => s.id);
       booking = { type: 'times', services, windows: await windowsFor(c.env, serviceIds) };
       prices = services.map((s) => s.price_cents);

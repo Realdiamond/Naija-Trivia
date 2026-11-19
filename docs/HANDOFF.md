@@ -121,6 +121,15 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       - Production: D1 `potterybytolu` created with schema + real content (no sample data); `env.production` in
         `wrangler.jsonc` (routes commented out until launch day). **The production Worker has not been deployed yet** —
         it needs the developer's go-ahead (`npm run deploy`), then a real Turnstile widget + secret, then the owner's invite.
+- [x] Admin coverage pass (Nov 19): Website → Pages now edits words, **photos** (shared photo window), **links** and
+      **lists** (add/remove cards, FAQ items…), chooses **what each class/event page sells**, and can **add or remove a
+      class/event page** (copy of an existing one; also adds/removes its card on the list page). Classes → **Closed days**.
+      Bookings → open a booking: notes, attendance (came / did not come), **move to another date** (emails the customer,
+      updates the calendar). Settings → **Download spreadsheets** (bookings, customers, payments, gift cards; owner only).
+      Media library → "Add to portfolio". Not editable in the admin: the top menu and footer links, colours/fonts/layout,
+      the order of homepage sections, deleting photos.
+- [x] UX pass on phones (Nov 19): all labels ≥ 12 px, larger tap areas for footer/breadcrumb/back links, instructors
+      without a bio get a label. Could not run Lighthouse in this environment; real iPhone/Android testing still to do.
 - [ ] Durable Objects (not needed for seat holds — the conditional INSERT is enough; keep for later only if load requires) (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps

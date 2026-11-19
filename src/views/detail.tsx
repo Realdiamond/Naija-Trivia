@@ -178,7 +178,7 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
                       {staff.map((s) => (
                         <li>
                           {s.photo_key ? <img src={`/media/${s.photo_key}`} alt="" width="56" height="56" loading="lazy" /> : <span class="dp-avatar" aria-hidden="true">{s.name[0]}</span>}
-                          <div><p class="dp-staff-name">{s.name}</p>{s.bio && <p class="dp-staff-bio">{s.bio}</p>}</div>
+                          <div class={s.bio ? '' : 'dp-staff-solo'}><p class="dp-staff-name">{s.name}</p>{s.bio ? <p class="dp-staff-bio">{s.bio}</p> : <p class="dp-staff-bio">Instructor</p>}</div>
                         </li>
                       ))}
                     </ul>

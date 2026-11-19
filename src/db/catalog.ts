@@ -25,10 +25,12 @@ const SERVICE_COLS = 'id, slug, name, kind, level, price_cents, deposit_percent,
 const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(',');
 
 /** Upcoming cohorts filtered by service kind or by level text. */
-export async function cohortsFor(env: Env, opts: { kinds?: string[]; levelLike?: string }): Promise<CohortCard[]> {
+export async function cohortsFor(env: Env, opts: { kinds?: string[]; levelLike?: string; slugs?: string[] }): Promise<CohortCard[]> {
+  if (opts.slugs && !opts.slugs.length) return [];
   const today = todayIn(env.TIMEZONE);
   const where: string[] = ['c.start_date >= ?', "c.status IN ('open','closed')", 's.live = 1'];
   const binds: unknown[] = [today];
+  if (opts.slugs?.length) { where.push(`s.slug IN (${placeholders(opts.slugs.length)})`); binds.push(...opts.slugs); }
   if (opts.kinds?.length) { where.push(`s.kind IN (${placeholders(opts.kinds.length)})`); binds.push(...opts.kinds); }
   if (opts.levelLike) { where.push('s.level LIKE ?'); binds.push(`%${opts.levelLike}%`); }
   const { results } = await env.DB.prepare(
@@ -42,6 +44,7 @@ export async function cohortsFor(env: Env, opts: { kinds?: string[]; levelLike?:
 }
 
 export async function servicesBy(env: Env, opts: { slugs?: string[]; kinds?: string[]; levelLike?: string }): Promise<ServiceRow[]> {
+  if (opts.slugs && !opts.slugs.length) return []; // an explicit empty list means nothing, not everything
   const where = ['live = 1'];
   const binds: unknown[] = [];
   if (opts.slugs?.length) { where.push(`slug IN (${placeholders(opts.slugs.length)})`); binds.push(...opts.slugs); }
@@ -74,6 +77,7 @@ export async function staffFor(env: Env, serviceIds: number[], eventStaffIds: nu
 }
 
 export async function eventsBy(env: Env, opts: { family?: string; slugs?: string[] }): Promise<(EventRow & { staff_id: number | null })[]> {
+  if (opts.slugs && !opts.slugs.length) return [];
   const where = ['live = 1'];
   const binds: unknown[] = [];
   if (opts.family) { where.push('family = ?'); binds.push(opts.family); }

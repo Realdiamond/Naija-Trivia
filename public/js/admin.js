@@ -28,3 +28,21 @@ document.querySelectorAll('[data-confirm-click]').forEach((b) => b.addEventListe
     intro.textContent = 'Choose a password for ' + j.email + '.';
   }).catch(() => {});
 })();
+
+// page editor: one shared "choose a photo" window
+(() => {
+  const dlg = document.getElementById('photo-dialog'); if (!dlg) return;
+  let field = null;
+  document.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-pick-photo]');
+    if (open) { field = open.closest('[data-photo-field]'); dlg.showModal(); return; }
+    if (e.target.closest('[data-close-dialog]')) return dlg.close();
+    const ph = e.target.closest('#photo-dialog [data-photo-id]');
+    if (ph && field) {
+      field.querySelector('input[type=hidden]').value = ph.dataset.photoId;
+      const img = field.querySelector('img'); const src = ph.querySelector('img');
+      img.hidden = !src; if (src) img.src = src.src;
+      dlg.close();
+    }
+  });
+})();

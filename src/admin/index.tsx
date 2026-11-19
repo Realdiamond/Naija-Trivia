@@ -16,6 +16,8 @@ import { audit, FormTable, register, type Field } from './crud';
 import { RESOURCES } from './resources';
 import { registerExtra } from './extra';
 import { registerLaunch } from './launch';
+import { registerPages } from './pages';
+import { registerOps } from './ops';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
 const admin = new Hono<Ctx>();
@@ -301,13 +303,13 @@ admin.get('/bookings', async (c) => {
         ]}
         columns={[
           { key: 'id', label: 'ID', width: '60px', render: (r) => `#${r.id}` },
-          { key: 'date', label: 'Date', primary: true, render: (r) => formatDate(r.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) },
+          { key: 'date', label: 'Date', primary: true, render: (r) => <strong><a class="row-title" href={`/admin/bookings/${r.id}`}>{formatDate(r.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</a></strong> },
           { key: 'time', label: 'Time', render: (r) => formatTime(r.start_time) },
           { key: 'customer', label: 'Customer', render: (r) => <>{r.customer}<br /><small class="wpa-muted">{r.email}</small></> },
           { key: 'what', label: 'Service', render: (r) => r.what },
           { key: 'type', label: 'Type', render: (r) => r.kind },
           { key: 'seats', label: 'People', render: (r) => r.seats },
-          { key: 'status', label: 'Status', render: (r) => <Pill tone={r.status === 'confirmed' ? 'green' : r.status === 'cancelled' ? 'red' : 'amber'}>{r.status}</Pill> },
+          { key: 'status', label: 'Status', render: (r) => <Pill tone={r.status === 'confirmed' || r.status === 'attended' ? 'green' : r.status === 'cancelled' || r.status === 'no_show' ? 'red' : 'amber'}>{r.status.replace('_', ' ')}</Pill> },
           { key: 'act', label: '', render: (r) => (['confirmed', 'waitlist'].includes(r.status) && r.date >= today
             ? <form method="post" action={`/admin/bookings/${r.id}/cancel`} data-confirm="Cancel this booking and free the seat? (Refunds are done separately in Finance → Payments.)"><button class="wpa-btn-small">Cancel</button></form> : null) },
         ]} empty="No bookings here." />
@@ -646,6 +648,8 @@ admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
 // ------------------------------------------------------------------ generic sections
 registerExtra(admin as any);
 registerLaunch(admin as any);
+registerPages(admin as any);
+registerOps(admin as any);
 for (const r of RESOURCES) register(admin as any, r as any);
 
 export default admin;
