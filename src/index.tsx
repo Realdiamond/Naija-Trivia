@@ -15,6 +15,13 @@ import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/
 const app = new Hono<{ Bindings: Env }>();
 app.use('*', securityHeaders);
 
+// www.potterybytolu.com → potterybytolu.com (one address for visitors and search engines)
+app.use('*', async (c, next) => {
+  const u = new URL(c.req.url);
+  if (u.hostname.startsWith('www.') && (c.req.method === 'GET' || c.req.method === 'HEAD')) { u.hostname = u.hostname.slice(4); return c.redirect(u.toString(), 301); }
+  await next();
+});
+
 // The preview site must not compete with potterybytolu.com in search results.
 app.use('*', async (c, next) => {
   await next();

@@ -11,7 +11,7 @@
     "media:seed": "node scripts/seed-media.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy --env production",
     "deploy:preview": "wrangler deploy --env preview",
     "db:reseed": "node scripts/build-seed.mjs && wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file seed/reset-content.sql && wrangler d1 execute DB --local --file seed/seed.sql && wrangler d1 execute DB --local --file seed/preview-sample.sql"
   },

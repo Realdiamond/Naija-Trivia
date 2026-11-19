@@ -105,6 +105,22 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       Google side: Cloud console → new project → enable Google Calendar API → IAM → Service accounts → create → Keys →
       add JSON key. Then in Google Calendar → the studio calendar → Settings → Share with specific people → add the service
       account email with "Make changes to events"; the calendar ID is under "Integrate calendar".
+- [x] Launch readiness (Nov 19) — see **`docs/GO-LIVE.md`** for the step-by-step checklist:
+      - Security review done and fixed: order finalising is one transaction; coupon uses / gift money / free codes are taken
+        once per order and given back when a checkout is abandoned (`orders.code_redeemed`); webhook handles first and records
+        after; late or duplicate card charges are refunded automatically and the studio is emailed; Square-dashboard refunds
+        sync; 10-character codes, one message for unknown/used codes, guess limit; sign-in limits per address and email;
+        one-time links carry the code in the URL #fragment and sign out old sessions; forms need a same-site Origin and are
+        rate-limited; order links are not logged; CSP per environment; optional Cloudflare Turnstile on booking forms
+        (`TURNSTILE_SITE_KEY` var + `TURNSTILE_SECRET` secret — the preview uses Cloudflare's always-pass test keys).
+      - Admin → Settings → Admin users (owner / staff roles, invite and reset links) and → Import (customers, upcoming
+        bookings, gift cards from CSV, with a check of every row before anything is saved).
+      - Emails added: waiting list joined / spot opened (re-armed each time the class fills again), follow-up the morning
+        after the last session, studio email for every website message, "ACTION NEEDED" alerts.
+      - Pages: `/privacy` (draft for the owner to confirm), `/sitemap.xml`, friendly 404 and error pages, www → apex redirect.
+      - Production: D1 `potterybytolu` created with schema + real content (no sample data); `env.production` in
+        `wrangler.jsonc` (routes commented out until launch day). **The production Worker has not been deployed yet** —
+        it needs the developer's go-ahead (`npm run deploy`), then a real Turnstile widget + secret, then the owner's invite.
 - [ ] Durable Objects (not needed for seat holds — the conditional INSERT is enough; keep for later only if load requires) (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps
@@ -119,7 +135,7 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
   physical gift card?" was left out — no answer in the export.
 - `/classes/pottery-beginner/` duplicated the 6-week page; it now redirects to `/classes/wheel-throwing`. The "Mentorship
   class" card was not rebuilt (no page or price in the export; its form was never public).
-- Privacy policy page still to be written (none exists on the live site).
+- Privacy policy page is a plain-language draft at `/privacy` (editable under Website → Pages & text); owner to confirm.
 - Gift cards: `/gift-cards/` says "Expires after 1 year"; the refund policy and the decided rule say purchased cards never expire.
   New homepage says "Never expires" — confirm.
 - Tolu's timeline conflicts: About page says throwing since 2011, "20 years of practice", studio opened 2019; staff bio says

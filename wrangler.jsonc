@@ -1,7 +1,7 @@
 {
   // Pottery by Tolu — deploys to the CLIENT's Cloudflare account only.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "potterybytolu",
+  "name": "potterybytolu-dev",
   "main": "src/index.tsx",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -10,15 +10,37 @@
     { "type": "Text", "globs": ["**/*.css", "**/public/js/*.js"], "fallthrough": true },
     { "type": "Data", "globs": ["**/*.woff2", "**/*.webp"], "fallthrough": true }
   ],
+  // Top level = local development only (npm run dev). Real deployments use --env preview or --env production.
   "d1_databases": [
-    // database_id is filled in when the client's database is created (wrangler d1 create potterybytolu)
-    { "binding": "DB", "database_name": "potterybytolu", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "potterybytolu-local", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
   "vars": { "SITE_URL": "http://localhost:8787", "TIMEZONE": "America/Winnipeg" },
   "observability": { "enabled": true },
+  // Text variables added in the Cloudflare dashboard (mail user, calendar ID…) survive each deploy.
+  "keep_vars": true,
   "triggers": { "crons": ["*/5 * * * *"] },
   "env": {
+    // PRODUCTION — the real site. Until the domain is switched it answers on
+    // https://potterybytolu.potterybytolu.workers.dev (hidden from search engines).
+    // On launch day: uncomment "routes" (the domain must already be on this Cloudflare account) and deploy.
+    "production": {
+      "name": "potterybytolu",
+      "workers_dev": true,
+      // "routes": [
+      //   { "pattern": "potterybytolu.com", "custom_domain": true },
+      //   { "pattern": "www.potterybytolu.com", "custom_domain": true }
+      // ],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "potterybytolu", "database_id": "7275a3f3-d1b7-42bb-a8ce-ac9b2b0ce62a", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
+      "vars": {
+        "SITE_URL": "https://potterybytolu.com", "PUBLIC_URL": "https://potterybytolu.com", "TIMEZONE": "America/Winnipeg",
+        "ENVIRONMENT": "production", "SQUARE_ENV": "production"
+      },
+      "triggers": { "crons": ["*/5 * * * *"] }
+    },
     // Preview on the client's workers.dev address. Hidden from search engines; sample data allowed.
     "preview": {
       "name": "potterybytolu-preview",
@@ -27,9 +49,10 @@
         { "binding": "DB", "database_name": "potterybytolu-preview", "database_id": "4eefbc5f-61e0-4f47-a1c1-0dc480b8cddf", "migrations_dir": "migrations" }
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
-      "vars": { "SITE_URL": "https://potterybytolu-preview.potterybytolu.workers.dev", "TIMEZONE": "America/Winnipeg", "ENVIRONMENT": "preview", "SQUARE_ENV": "sandbox" },
+      "vars": { "SITE_URL": "https://potterybytolu-preview.potterybytolu.workers.dev", "TIMEZONE": "America/Winnipeg", "ENVIRONMENT": "preview", "SQUARE_ENV": "sandbox",
+        // Cloudflare's public "always passes" test key: the preview shows the same human check as production will
+        "TURNSTILE_SITE_KEY": "1x00000000000000000000AA" },
       "triggers": { "crons": ["*/5 * * * *"] }
     }
   }
-  // Durable Objects (seat holds) and Cron (reminders, code expiry) are added with the booking engine.
 }

@@ -475,8 +475,12 @@ book.post('/api/orders/:id/pay', async (c) => {
 // ------------------------------------------------------------------ Square webhook (payment updates, refunds)
 book.post('/api/square/webhook', async (c) => {
   const raw = await c.req.text();
-  const url = `${c.env.PUBLIC_URL || new URL(c.req.url).origin}/api/square/webhook`;
-  if (!(await verifyWebhook(c.env, url, raw, c.req.header('x-square-hmacsha256-signature')))) {
+  // Square signs with the exact address it was told to call: the real domain, or (before launch) the workers.dev address.
+  const sig = c.req.header('x-square-hmacsha256-signature');
+  const urls = [...new Set([c.env.PUBLIC_URL, new URL(c.req.url).origin].filter(Boolean))].map((o) => `${o}/api/square/webhook`);
+  let valid = false;
+  for (const u of urls) valid = valid || (await verifyWebhook(c.env, u, raw, sig));
+  if (!valid) {
     console.log(JSON.stringify({ event: 'webhook_rejected' }));
     return c.text('invalid signature', 401);
   }
