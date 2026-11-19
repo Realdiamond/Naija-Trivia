@@ -25,4 +25,6 @@ export type Env = {
   /** Cloudflare Turnstile on booking forms (optional). The secret is a Worker secret. */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;
+  /** "off" holds back reminders, follow-ups and waiting-list emails (used on production until launch day). */
+  AUTO_EMAILS?: string;
 };

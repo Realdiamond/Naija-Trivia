@@ -37,7 +37,9 @@
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
       "vars": {
         "SITE_URL": "https://potterybytolu.com", "PUBLIC_URL": "https://potterybytolu.com", "TIMEZONE": "America/Winnipeg",
-        "ENVIRONMENT": "production", "SQUARE_ENV": "production"
+        "ENVIRONMENT": "production", "SQUARE_ENV": "production",
+        // Until launch day the OLD site still sends reminders for the copied bookings. Change to "on" when going live.
+        "AUTO_EMAILS": "off"
       },
       "triggers": { "crons": ["*/5 * * * *"] }
     },

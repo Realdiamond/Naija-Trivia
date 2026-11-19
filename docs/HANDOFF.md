@@ -130,6 +130,13 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       the order of homepage sections, deleting photos.
 - [x] UX pass on phones (Nov 19): all labels ≥ 12 px, larger tap areas for footer/breadcrumb/back links, instructors
       without a bio get a label. Could not run Lighthouse in this environment; real iPhone/Android testing still to do.
+- [x] First copy of the live data (Nov 19), read-only on the old site (`scripts/live-sync/`, re-runnable): production D1
+      now holds 186 customers, 9 real class start dates (6 running since November + Jan 11/12/13), 76 upcoming bookings
+      (84 people), 7 gift cards with $945 left and 14 unused free studio codes. Seat counts match the old site's class
+      cards. Production has `AUTO_EMAILS=off` so it does not send reminders while the old site still does. To be repeated
+      on launch day. Not copied: 82 "active" open-studio package purchases (their booked sessions are copied as bookings;
+      sessions not yet booked must be added by hand), payment records, test coupons.
+      **Still blocked:** `npm run deploy` for production needs the developer's explicit go-ahead in the session.
 - [ ] Durable Objects (not needed for seat holds — the conditional INSERT is enough; keep for later only if load requires) (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps

@@ -1,0 +1,7 @@
+# Everything read from the old site contains customers' personal details: never commit it.
+.cred
+state.json
+nonce.json
+*.json
+*.html
+import.sql

@@ -76,13 +76,15 @@ DNS is at Hostinger today. A Worker can only answer on a domain whose DNS is on 
 1. [ ] **Owner** closes bookings on the old site (Amelia: switch services off or put up a notice) so nothing new arrives mid-move.
 2. [ ] **Owner** exports from the old admin, as CSV: Amelia → Customers; Amelia → Appointments (upcoming); Amelia → Events
        attendees (upcoming); the gift cards list with remaining balances (WooCommerce gift cards / coupons).
-3. [ ] Production admin → Settings → **Import**, in this order: Customers, Upcoming bookings, Gift cards & codes.
+3. [ ] Easiest: re-run the copy in `scripts/live-sync/` (see its README) — it reads the old site without changing it,
+       adds anything new and cancels bookings that were cancelled there. Or do it by hand: Production admin → Settings → **Import**, in this order: Customers, Upcoming bookings, Gift cards & codes.
        Each import shows a check of every row first; nothing is saved until "Import" is pressed; loading a file twice is safe.
        Rows it cannot match are listed with the reason — fix the name/date in the spreadsheet or add those few by hand
        (Bookings → Add booking).
 4. [ ] Open studio packages bought on the old site with a session still to come: add the remaining session by hand
        (Bookings → Add booking → the open studio service, date and time, paid = 0).
-5. [ ] In `wrangler.jsonc`, uncomment the two `routes` lines under `production`, then `npm run deploy`.
+5. [ ] In `wrangler.jsonc`, uncomment the two `routes` lines under `production`, set `"AUTO_EMAILS": "on"` (reminders,
+       follow-ups and waiting-list emails start coming from the new site), then `npm run deploy`.
        Cloudflare points potterybytolu.com and www at the new site within a minute.
 6. [ ] Smoke test on the real domain with a real card: book the cheapest item, check the email and calendar, then refund it
        from Finance → Payments. In Square Developer → Webhooks the delivery log should show `200`.

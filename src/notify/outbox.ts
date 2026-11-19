@@ -122,6 +122,10 @@ async function build(env: Env, payload: any): Promise<Built> {
     if (!still) return { mails: [] };
   }
   if (typeof payload.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.date)) { ctx.date = payload.date; ctx.weeks = 1; } // reminder for week 2–6
+  // An email that waited too long (mail was down, or switched on late) is dropped rather than sent out of date.
+  const todayNow = todayIn(env.TIMEZONE);
+  if (T === 'booking.reminder' && ctx.date < todayNow) return { mails: [] };
+  if (T === 'booking.follow_up' && addDays(ctx.date, 7 * (ctx.weeks - 1) + 4) < todayNow) return { mails: [] };
   const vars = placeholders(ctx, st, env);
   const trigger = ({ 'cohort.confirmed': 'booking.confirmed', 'service.confirmed': 'booking.confirmed', 'event.confirmed': 'event.confirmed', 'package.confirmed': 'package.purchased' } as Record<string, string>)[T] ?? T;
   const mails: Mail[] = [];
@@ -200,8 +204,16 @@ export async function processOutbox(env: Env, limit = 15) {
   }
 }
 
+/**
+ * Reminders, follow-ups and waiting-list emails are sent automatically by the timer. Before launch day the new site
+ * already holds the bookings copied from the old site — which still sends its own reminders — so these stay off
+ * until AUTO_EMAILS is set to "on" (see docs/GO-LIVE.md). Emails for bookings made on the new site are never held back.
+ */
+const autoEmails = (env: Env) => env.AUTO_EMAILS !== 'off';
+
 /** Waiting list: when a full class gets a free seat, email everyone waiting (once per opening). */
 export async function notifyWaitlist(env: Env) {
+  if (!autoEmails(env)) return;
   const today = todayIn(env.TIMEZONE);
   const FREE = `c.capacity - COALESCE((SELECT SUM(seats) FROM bookings b WHERE b.cohort_id = c.id AND b.status IN ('held','confirmed','attended')), 0)`;
   // class is full again → the next opening sends a fresh email
@@ -219,6 +231,7 @@ export async function notifyWaitlist(env: Env) {
 
 /** Thank-you email the morning after the last session (10–10:30 am studio time, once per booking). */
 export async function enqueueFollowUps(env: Env) {
+  if (!autoEmails(env)) return;
   const hm = new Intl.DateTimeFormat('en-CA', { timeZone: env.TIMEZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
   if (hm < '10:00' || hm > '10:30') return;
   const yesterday = addDays(todayIn(env.TIMEZONE), -1);
@@ -232,6 +245,7 @@ export async function enqueueFollowUps(env: Env) {
 
 /** Day-before reminders at 5 pm studio time (once per booking, thanks to the dedupe key). */
 export async function enqueueReminders(env: Env) {
+  if (!autoEmails(env)) return;
   const hm = new Intl.DateTimeFormat('en-CA', { timeZone: env.TIMEZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
   if (hm < '17:00' || hm > '17:30') return;
   const tomorrow = addDays(todayIn(env.TIMEZONE), 1);
