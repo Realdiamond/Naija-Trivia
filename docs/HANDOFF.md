@@ -136,7 +136,14 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       cards. Production has `AUTO_EMAILS=off` so it does not send reminders while the old site still does. To be repeated
       on launch day. Not copied: 82 "active" open-studio package purchases (their booked sessions are copied as bookings;
       sessions not yet booked must be added by hand), payment records, test coupons.
-      **Still blocked:** `npm run deploy` for production needs the developer's explicit go-ahead in the session.
+      Second run the same day wrote 0 rows (repeat-safe). All 82 active open-studio package purchases were already
+      fully booked, so nothing is left to add by hand.
+- [x] Production Worker deployed (Nov 19): https://potterybytolu.potterybytolu.workers.dev (hidden from search engines,
+      shows the real January start dates and seat counts). Still to do there: first owner account (needs the email
+      address to invite), Square live keys, SMTP + Google secrets, a Turnstile widget (the API token cannot create one —
+      make it in the Cloudflare dashboard: Turnstile → Add widget → domains potterybytolu.com, www.potterybytolu.com,
+      potterybytolu.potterybytolu.workers.dev; site key → `TURNSTILE_SITE_KEY` in wrangler.jsonc, secret → Worker secret
+      `TURNSTILE_SECRET`), then on launch day the custom domain + `AUTO_EMAILS: on`.
 - [ ] Durable Objects (not needed for seat holds — the conditional INSERT is enough; keep for later only if load requires) (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
 ## Next steps

@@ -37,6 +37,11 @@ Square webhook subscriptions (event `payment.updated`):
 
 Google Calendar: share the studio calendar with the service account email, permission "Make changes to events".
 
+Human check (Turnstile) for production: Cloudflare dashboard → Turnstile → Add widget → domains `potterybytolu.com`,
+`www.potterybytolu.com`, `potterybytolu.potterybytolu.workers.dev`, mode Managed. Put the **site key** in
+`wrangler.jsonc` (`TURNSTILE_SITE_KEY` under production vars) and the **secret key** as Worker secret `TURNSTILE_SECRET`
+on `potterybytolu`. Until both are set the booking forms work without the check.
+
 ## 2. Test on the preview (once the sandbox keys are in)
 
 - [ ] Book a 6-week class with a Square sandbox test card (4111 1111 1111 1111, any future date, any CVV).
