@@ -341,14 +341,17 @@ export function HomePage({ sections, ctx }: { sections: Section[]; ctx: Ctx }) {
   return <><Shortcuts ctx={ctx} />{sections.map((s) => RENDER[s.kind]?.({ d: s.data, ctx }) ?? null)}</>;
 }
 
-export function ComingSoon({ title }: { title: string }) {
+export function NotFound() {
   return (
     <section class="section">
       <div class="wrap narrow">
-        <p class="eyebrow">Being rebuilt</p>
-        <h1>{title}</h1>
-        <p class="lead">This page is part of the new site and will be built after the homepage design is approved.</p>
-        <a class="btn btn-primary" href="/">Back to the homepage</a>
+        <p class="eyebrow">Page not found</p>
+        <h1>We couldn’t find that <em class="accent">page</em></h1>
+        <p class="lead">It may have moved when we rebuilt the website. These are the places most people are looking for:</p>
+        <p class="nf-links">
+          <a class="btn btn-primary" href="/classes">Classes</a> <a class="btn btn-ghost" href="/events">Events & workshops</a>{' '}
+          <a class="btn btn-ghost" href="/open-studio">Open studio</a> <a class="btn btn-ghost" href="/contact">Contact us</a>
+        </p>
       </div>
     </section>
   );

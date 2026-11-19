@@ -26,8 +26,8 @@ export async function getSettings(env: Env): Promise<SiteSettings> {
 }
 
 export async function getPage(env: Env, slug: string) {
-  const page = await env.DB.prepare('SELECT slug, title, meta_description FROM pages WHERE slug = ? AND published = 1')
-    .bind(slug).first<{ slug: string; title: string; meta_description: string }>();
+  const page = await env.DB.prepare('SELECT slug, title, meta_description, updated_at FROM pages WHERE slug = ? AND published = 1')
+    .bind(slug).first<{ slug: string; title: string; meta_description: string; updated_at: string }>();
   if (!page) return null;
   const { results } = await env.DB.prepare(
     'SELECT key, kind, data FROM page_sections WHERE page_slug = ? AND visible = 1 ORDER BY sort',

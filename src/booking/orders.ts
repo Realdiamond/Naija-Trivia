@@ -93,26 +93,29 @@ export type AppliedCode =
   | { type: 'gift'; id: number; balance: number; code: string }
   | { type: 'reward'; id: number; code: string };
 
+/** One message for unknown, used and expired codes, so guessing never reveals which codes exist. */
+const BAD_CODE = 'That code isn’t valid, or it has already been used.';
+
 export async function lookupCode(env: Env, raw: string, ctx: { kind: string; packageLine?: string; packageHours?: number; tod?: string }): Promise<AppliedCode> {
   const code = raw.trim().toUpperCase().replace(/\s+/g, '');
   if (!code) return { type: 'none' };
-  if (!/^[A-Z0-9-]{3,32}$/.test(code)) throw new CheckoutError('code_invalid', 'That code isn’t valid.');
+  if (!/^[A-Z0-9-]{3,32}$/.test(code)) throw new CheckoutError('code_invalid', BAD_CODE);
   const now = new Date().toISOString();
   const gc = await env.DB.prepare('SELECT id, kind, balance_cents b, reward_time_of_day tod, status, expires_at FROM gift_cards WHERE code = ?').bind(code).first<{ id: number; kind: string; b: number; tod: string | null; status: string; expires_at: string | null }>();
   if (gc) {
-    if (gc.status !== 'active' || (gc.expires_at && gc.expires_at < now)) throw new CheckoutError('code_used', 'That code has already been used or has expired.');
+    if (gc.status !== 'active' || (gc.expires_at && gc.expires_at < now)) throw new CheckoutError('code_invalid', BAD_CODE);
     if (ctx.kind === 'gift_card') throw new CheckoutError('code_scope', 'Gift cards can’t be used to buy another gift card.');
     if (gc.kind === 'reward') {
       if (ctx.kind !== 'package' || ctx.packageLine !== 'practice' || ctx.packageHours !== 2) throw new CheckoutError('code_scope', 'This free open studio code works for a 2-hour Open Studio Practice session.');
       if (gc.tod && ctx.tod && gc.tod !== ctx.tod) throw new CheckoutError('code_scope', `This code is for a ${gc.tod} session.`);
       return { type: 'reward', id: gc.id, code };
     }
-    if (gc.b <= 0) throw new CheckoutError('code_used', 'That gift card has no balance left.');
+    if (gc.b <= 0) throw new CheckoutError('code_invalid', BAD_CODE);
     return { type: 'gift', id: gc.id, balance: gc.b, code };
   }
   const cp = await env.DB.prepare('SELECT id, percent_off p, amount_off_cents a, max_uses m, used u, starts_at s, expires_at e, active FROM coupons WHERE code = ?').bind(code).first<{ id: number; p: number | null; a: number | null; m: number | null; u: number; s: string | null; e: string | null; active: number }>();
   const today = todayIn(env.TIMEZONE);
-  if (!cp || !cp.active || (cp.s && cp.s > today) || (cp.e && cp.e < today) || (cp.m != null && cp.u >= cp.m)) throw new CheckoutError('code_invalid', 'That code isn’t valid.');
+  if (!cp || !cp.active || (cp.s && cp.s > today) || (cp.e && cp.e < today) || (cp.m != null && cp.u >= cp.m)) throw new CheckoutError('code_invalid', BAD_CODE);
   if (ctx.kind === 'gift_card') throw new CheckoutError('code_scope', 'Coupons can’t be used on gift cards.');
   return { type: 'coupon', id: cp.id, percent: cp.p, amountCents: cp.a, code };
 }
@@ -251,7 +254,7 @@ export async function getOrder(env: Env, publicId: string) {
 }
 
 const codeChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const newCode = (prefix: string) => prefix + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => codeChars[b % codeChars.length]).join('');
+export const newCode = (prefix: string) => prefix + Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => codeChars[b % codeChars.length]).join('');
 
 /**
  * Marks an order paid exactly once and creates everything that follows (confirmed bookings, package,
@@ -259,76 +262,137 @@ export const newCode = (prefix: string) => prefix + Array.from(crypto.getRandomV
  */
 export async function finalizeOrder(env: Env, orderId: number, payment: { provider: string; ref: string | null; amount: number }): Promise<boolean> {
   const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first<OrderRow>();
-  if (!o) return false;
+  if (!o || o.status !== 'pending') return false;
   const paid = o.gift_applied_cents + payment.amount;
   const status = paid >= o.total_cents ? 'paid' : 'part_paid';
-  const won = await env.DB.prepare(
-    "UPDATE orders SET status = ?, paid_cents = ?, paid_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'), pay_lock_until = NULL WHERE id = ? AND status = 'pending' RETURNING id",
-  ).bind(status, paid, orderId).first();
-  if (!won) return false; // already finalised
-
   const item = JSON.parse(o.item);
+  // Everything below runs as ONE database transaction. Each statement only acts while the order is still
+  // 'pending'; the last statement flips it. So either all of it happens exactly once, or none of it does.
+  const G = "EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'pending')";
   const stmts: D1PreparedStatement[] = [
-    env.DB.prepare("UPDATE bookings SET status = 'confirmed', hold_expires_at = NULL WHERE order_id = ? AND status = 'held'").bind(orderId),
+    env.DB.prepare(`UPDATE bookings SET status = 'confirmed', hold_expires_at = NULL WHERE order_id = ? AND status = 'held' AND ${G}`).bind(orderId, orderId),
   ];
-  if (payment.amount > 0) stmts.push(env.DB.prepare("INSERT INTO payments (order_id, provider, provider_ref, amount_cents, status) VALUES (?, ?, ?, ?, 'completed')").bind(orderId, payment.provider, payment.ref, payment.amount));
-  if (o.gift_applied_cents > 0) stmts.push(env.DB.prepare("INSERT INTO payments (order_id, provider, amount_cents, status) VALUES (?, 'gift_card', ?, 'completed')").bind(orderId, o.gift_applied_cents));
-  if (o.coupon_id) stmts.push(env.DB.prepare('UPDATE coupons SET used = used + 1 WHERE id = ?').bind(o.coupon_id));
+  if (payment.amount > 0) stmts.push(env.DB.prepare(`INSERT OR IGNORE INTO payments (order_id, provider, provider_ref, amount_cents, status) SELECT ?, ?, ?, ?, 'completed' WHERE ${G}`).bind(orderId, payment.provider, payment.ref, payment.amount, orderId));
+  if (o.gift_applied_cents > 0) stmts.push(env.DB.prepare(`INSERT INTO payments (order_id, provider, amount_cents, status) SELECT ?, 'gift_card', ?, 'completed' WHERE ${G}`).bind(orderId, o.gift_applied_cents, orderId));
+  // booked a class they were waiting for → leave the waiting list
+  if (o.kind === 'cohort') stmts.push(env.DB.prepare(`UPDATE bookings SET status = 'cancelled' WHERE status = 'waitlist' AND customer_id = ? AND cohort_id = (SELECT cohort_id FROM bookings WHERE order_id = ? LIMIT 1) AND ${G}`).bind(o.customer_id, orderId, orderId));
   if (o.kind === 'package') {
     stmts.push(env.DB.prepare(
       `INSERT INTO customer_packages (customer_id, package_id, order_id, sessions_total, first_session_date, expires_at)
        SELECT ?, p.id, ?, p.sessions, ?, CASE WHEN p.sessions_within_days IS NOT NULL THEN date(?, '+' || p.sessions_within_days || ' days')
                                              WHEN p.expires_after_days IS NOT NULL THEN date('now', '+' || p.expires_after_days || ' days') END
-         FROM packages p WHERE p.id = ? ON CONFLICT DO NOTHING`,
-    ).bind(o.customer_id, orderId, item.date, item.date, item.packageId));
+         FROM packages p WHERE p.id = ? AND ${G} ON CONFLICT DO NOTHING`,
+    ).bind(o.customer_id, orderId, item.date, item.date, item.packageId, orderId));
+    stmts.push(env.DB.prepare(`UPDATE bookings SET customer_package_id = (SELECT id FROM customer_packages WHERE order_id = ?) WHERE order_id = ? AND ${G}`).bind(orderId, orderId, orderId));
   }
   if (o.kind === 'gift_card') {
     stmts.push(env.DB.prepare(
       `INSERT INTO gift_cards (code, kind, initial_cents, balance_cents, purchaser_customer_id, recipient_name, recipient_email, message, deliver_on, order_id)
-       VALUES (?, 'purchased', ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-    ).bind(newCode('PBT-GIFT-'), o.subtotal_cents, o.subtotal_cents, o.customer_id, item.recipientName || null, item.recipientEmail || null, item.message || null, item.deliverOn || null, orderId));
+       SELECT ?, 'purchased', ?, ?, ?, ?, ?, ?, ?, ? WHERE ${G} ON CONFLICT DO NOTHING`,
+    ).bind(newCode('PBT-GIFT-'), o.subtotal_cents, o.subtotal_cents, o.customer_id, item.recipientName || null, item.recipientEmail || null, item.message || null, item.deliverOn || null, orderId, orderId));
   }
-  stmts.push(env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`order-confirmed:${orderId}`, JSON.stringify({ template: `${o.kind}.confirmed`, orderId })));
-  stmts.push(env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('gcal_upsert', ?, ?)").bind(`gcal:${orderId}`, JSON.stringify({ orderId })));
-  await env.DB.batch(stmts);
-  if (o.kind === 'package') {
-    await env.DB.prepare('UPDATE bookings SET customer_package_id = (SELECT id FROM customer_packages WHERE order_id = ?) WHERE order_id = ?').bind(orderId, orderId).run();
-  }
-  if (o.kind === 'cohort') await issueRewardCodes(env, o);
-  console.log(JSON.stringify({ event: 'order_paid', order: o.public_id, kind: o.kind, amount: payment.amount, status }));
-  return true;
+  if (o.kind === 'cohort') stmts.push(...(await rewardCodeStatements(env, o, G)));
+  stmts.push(env.DB.prepare(`INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'email', ?, ? WHERE ${G}`).bind(`order-confirmed:${orderId}`, JSON.stringify({ template: `${o.kind}.confirmed`, orderId }), orderId));
+  stmts.push(env.DB.prepare(`INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'gcal_upsert', ?, ? WHERE ${G}`).bind(`gcal:${orderId}`, JSON.stringify({ orderId }), orderId));
+  stmts.push(env.DB.prepare(
+    "UPDATE orders SET status = ?, paid_cents = ?, paid_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'), pay_lock_until = NULL WHERE id = ? AND status = 'pending' RETURNING id",
+  ).bind(status, paid, orderId));
+  const res = await env.DB.batch(stmts);
+  const won = (res[res.length - 1].results ?? []).length > 0;
+  if (won) console.log(JSON.stringify({ event: 'order_paid', kind: o.kind, amount: payment.amount, status }));
+  return won;
 }
 
 /** Free open-studio codes for 6-week classes: valid immediately, expire N days after the first class. */
-async function issueRewardCodes(env: Env, o: OrderRow) {
+async function rewardCodeStatements(env: Env, o: OrderRow, guard: string): Promise<D1PreparedStatement[]> {
   const cfg = (await settings(env)).reward;
   const b = await env.DB.prepare('SELECT b.id, b.service_id, b.date, b.seats FROM bookings b WHERE b.order_id = ? AND b.cohort_id IS NOT NULL').bind(o.id).first<{ id: number; service_id: number; date: string; seats: number }>();
-  if (!b || !(cfg.six_week_service_ids ?? []).includes(b.service_id)) return;
+  if (!b || !(cfg.six_week_service_ids ?? []).includes(b.service_id)) return [];
   const expires = `${addDays(b.date, Number(cfg.expires_days_after_first_class ?? 16))}T23:59:59Z`;
   const stmts: D1PreparedStatement[] = [];
   for (let s = 0; s < b.seats; s++) {
     for (const [tod, n] of [['morning', cfg.morning_codes], ['evening', cfg.evening_codes]] as const) {
       for (let i = 0; i < Number(n ?? 0); i++) {
-        stmts.push(env.DB.prepare("INSERT INTO gift_cards (code, kind, reward_time_of_day, reward_source_booking_id, purchaser_customer_id, expires_at) VALUES (?, 'reward', ?, ?, ?, ?)")
-          .bind(newCode('PBT-OS-'), tod, b.id, o.customer_id, expires));
+        stmts.push(env.DB.prepare(`INSERT INTO gift_cards (code, kind, reward_time_of_day, reward_source_booking_id, purchaser_customer_id, expires_at) SELECT ?, 'reward', ?, ?, ?, ? WHERE ${guard}`)
+          .bind(newCode('PBT-OS-'), tod, b.id, o.customer_id, expires, o.id));
       }
     }
   }
-  if (stmts.length) await env.DB.batch(stmts);
+  return stmts;
+}
+
+// ------------------------------------------------------------------ taking and giving back codes
+/**
+ * Takes what the order's code is worth (one coupon use, the gift card amount, or the free studio code) — at most once
+ * per order, and only if it is still available. False means someone else used it first.
+ */
+export async function redeemCode(env: Env, o: OrderRow): Promise<boolean> {
+  if (!o.gift_card_id && !o.coupon_id) return true;
+  const claim = await env.DB.prepare('UPDATE orders SET code_redeemed = 1 WHERE id = ? AND code_redeemed = 0 RETURNING id').bind(o.id).first();
+  if (!claim) return true; // already taken for this order by an earlier attempt
+  const now = new Date().toISOString();
+  const item = JSON.parse(o.item);
+  let ok = true;
+  if (o.coupon_id) {
+    ok = !!(await env.DB.prepare('UPDATE coupons SET used = used + 1 WHERE id = ? AND active = 1 AND (max_uses IS NULL OR used < max_uses) AND (expires_at IS NULL OR expires_at >= ?) RETURNING id')
+      .bind(o.coupon_id, todayIn(env.TIMEZONE)).first());
+  } else if (item.code?.type === 'reward') {
+    ok = !!(await env.DB.prepare("UPDATE gift_cards SET status = 'used' WHERE id = ? AND status = 'active' AND kind = 'reward' AND (expires_at IS NULL OR expires_at > ?) RETURNING id").bind(o.gift_card_id, now).first());
+    if (ok) await env.DB.prepare("INSERT INTO gift_card_ledger (gift_card_id, order_id, delta_cents, reason) VALUES (?, ?, 0, 'reward redeemed')").bind(o.gift_card_id, o.id).run();
+  } else if (o.gift_applied_cents > 0) {
+    ok = !!(await env.DB.prepare(
+      `UPDATE gift_cards SET balance_cents = balance_cents - ?, status = CASE WHEN balance_cents - ? = 0 THEN 'used' ELSE status END
+        WHERE id = ? AND status = 'active' AND balance_cents >= ? AND (expires_at IS NULL OR expires_at > ?) RETURNING id`,
+    ).bind(o.gift_applied_cents, o.gift_applied_cents, o.gift_card_id, o.gift_applied_cents, now).first());
+    if (ok) await env.DB.prepare("INSERT INTO gift_card_ledger (gift_card_id, order_id, delta_cents, reason) VALUES (?, ?, ?, 'redeemed')").bind(o.gift_card_id, o.id, -o.gift_applied_cents).run();
+  }
+  if (!ok) await env.DB.prepare('UPDATE orders SET code_redeemed = 0 WHERE id = ?').bind(o.id).run();
+  return ok;
+}
+
+/** Gives the code back after a failed or abandoned payment — at most once per order. */
+export async function restoreCode(env: Env, o: OrderRow) {
+  if (!o.gift_card_id && !o.coupon_id) return;
+  const claim = await env.DB.prepare('UPDATE orders SET code_redeemed = 0 WHERE id = ? AND code_redeemed = 1 RETURNING id').bind(o.id).first();
+  if (!claim) return;
+  const item = JSON.parse(o.item);
+  if (o.coupon_id) { await env.DB.prepare('UPDATE coupons SET used = MAX(0, used - 1) WHERE id = ?').bind(o.coupon_id).run(); return; }
+  if (item.code?.type === 'reward') { await env.DB.prepare("UPDATE gift_cards SET status = 'active' WHERE id = ? AND status = 'used'").bind(o.gift_card_id).run(); return; }
+  if (o.gift_applied_cents <= 0) return;
+  await env.DB.batch([
+    env.DB.prepare("UPDATE gift_cards SET balance_cents = balance_cents + ?, status = 'active' WHERE id = ?").bind(o.gift_applied_cents, o.gift_card_id),
+    env.DB.prepare("INSERT INTO gift_card_ledger (gift_card_id, order_id, delta_cents, reason) VALUES (?, ?, ?, 'payment failed — restored')").bind(o.gift_card_id, o.id, o.gift_applied_cents),
+  ]);
+}
+
+/** Drops an unpaid order straight away and frees its seats (used when a checkout cannot continue). */
+export async function abandonOrder(env: Env, o: OrderRow) {
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE order_id = ? AND status = 'held' AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'pending')").bind(now, o.id, o.id),
+    env.DB.prepare("UPDATE orders SET status = 'expired' WHERE id = ? AND status = 'pending'").bind(o.id),
+  ]);
+  await restoreCode(env, o);
 }
 
 /** Releases seats from checkouts that were never paid. Run by the scheduled job. */
 export async function expireHolds(env: Env) {
   const now = new Date().toISOString();
   const res = await env.DB.batch([
-    // never release a seat while that order's payment is in progress
+    // only unpaid checkouts, and never while that order's payment is in progress
     env.DB.prepare(`UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE status = 'held' AND hold_expires_at < ?
-      AND order_id NOT IN (SELECT id FROM orders WHERE pay_lock_until > ?)`).bind(now, now, now),
+      AND order_id IN (SELECT id FROM orders WHERE status IN ('pending','expired') AND (pay_lock_until IS NULL OR pay_lock_until < ?))`).bind(now, now, now),
     env.DB.prepare("UPDATE orders SET status = 'expired' WHERE status = 'pending' AND hold_expires_at < ? AND (pay_lock_until IS NULL OR pay_lock_until < ?)").bind(now, now),
     env.DB.prepare('DELETE FROM rate_limits WHERE window < ?').bind(Math.floor(Date.now() / 60000) - 1440),
+    env.DB.prepare('DELETE FROM login_attempts WHERE created_at < ?').bind(new Date(Date.now() - 30 * 86400_000).toISOString()),
+    env.DB.prepare('DELETE FROM admin_sessions WHERE expires_at < ?').bind(now),
+    env.DB.prepare('DELETE FROM admin_setup_tokens WHERE expires_at < ?').bind(new Date(Date.now() - 7 * 86400_000).toISOString()),
   ]);
   const n = res[0].meta.changes ?? 0;
   if (n) console.log(JSON.stringify({ event: 'holds_expired', bookings: n }));
+  // give back gift card money / coupon uses / free codes taken by checkouts that were never paid
+  const { results } = await env.DB.prepare("SELECT * FROM orders WHERE status = 'expired' AND code_redeemed = 1 LIMIT 50").all<OrderRow>();
+  for (const o of results) await restoreCode(env, o);
 }
 
 // ------------------------------------------------------------------ open studio packages: remaining sessions

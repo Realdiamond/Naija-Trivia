@@ -3,30 +3,45 @@ import type { MiddlewareHandler } from 'hono';
 import type { Env } from '../env';
 
 // Square's Web Payments SDK is the only third-party script; it loads its own card iframe.
-const SQUARE = 'https://sandbox.web.squarecdn.com https://web.squarecdn.com https://*.squarecdn.com https://*.squareup.com https://*.squareupsandbox.com https://*.sentry.io https://o160250.ingest.sentry.io';
+// Cloudflare Turnstile (the "are you human" check) is allowed only for its own script and frame.
+const SQUARE_LIVE = 'https://web.squarecdn.com https://*.squarecdn.com https://*.squareup.com';
+const SQUARE_TEST = 'https://sandbox.web.squarecdn.com https://*.squareupsandbox.com';
+const TURNSTILE = 'https://challenges.cloudflare.com';
 
-export const CSP = [
-  "default-src 'self'",
-  `script-src 'self' ${SQUARE}`,
-  `style-src 'self' 'unsafe-inline' ${SQUARE}`, // Square injects inline styles for the card field
-  `img-src 'self' data: ${SQUARE}`,
-  `font-src 'self' ${SQUARE}`,
-  `connect-src 'self' ${SQUARE} https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com`,
-  `frame-src 'self' ${SQUARE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com https://centinelapistag.cardinalcommerce.com`,
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  'upgrade-insecure-requests',
-].join('; ');
+const cspCache = new Map<boolean, string>();
+export function csp(env: Env): string {
+  const live = env.SQUARE_ENV === 'production';
+  const hit = cspCache.get(live);
+  if (hit) return hit;
+  const SQ = live ? SQUARE_LIVE : `${SQUARE_LIVE} ${SQUARE_TEST}`;
+  const out = [
+    "default-src 'self'",
+    `script-src 'self' ${SQ} ${TURNSTILE}`,
+    `style-src 'self' 'unsafe-inline' ${SQ}`, // Square injects inline styles for the card field
+    `img-src 'self' data: ${SQ}`,
+    `font-src 'self' ${SQ}`,
+    `connect-src 'self' ${SQ} https://pci-connect.squareup.com${live ? '' : ' https://pci-connect.squareupsandbox.com'} https://*.sentry.io`,
+    `frame-src 'self' ${SQ} ${TURNSTILE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com${live ? '' : ' https://centinelapistag.cardinalcommerce.com'}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    'upgrade-insecure-requests',
+  ].join('; ');
+  cspCache.set(live, out);
+  return out;
+}
+
+/** Paths that work like passwords (order links) are never written to the logs. */
+const logPath = (path: string) => path.replace(/^\/order\/[^/]+/, '/order/:id').replace(/^\/api\/orders\/[^/]+/, '/api/orders/:id');
 
 export const securityHeaders: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   const started = Date.now();
   const rid = c.req.header('cf-ray') ?? crypto.randomUUID();
   await next();
   const h = c.res.headers;
-  h.set('Content-Security-Policy', CSP);
-  h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  h.set('Content-Security-Policy', csp(c.env));
+  h.set('Strict-Transport-Security', 'max-age=31536000');
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('X-Frame-Options', 'DENY');
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -36,7 +51,7 @@ export const securityHeaders: MiddlewareHandler<{ Bindings: Env }> = async (c, n
   const path = new URL(c.req.url).pathname;
   if (!path.startsWith('/media/') && !path.startsWith('/fonts/')) {
     // One structured line per request (no query strings, bodies or personal data).
-    console.log(JSON.stringify({ rid, method: c.req.method, path, status: c.res.status, ms: Date.now() - started }));
+    console.log(JSON.stringify({ rid, method: c.req.method, path: logPath(path), status: c.res.status, ms: Date.now() - started }));
   }
 };
 
@@ -52,3 +67,37 @@ export async function rateLimited(env: Env, key: string, limit: number, windowSe
 }
 
 export const clientIp = (req: Request) => req.headers.get('cf-connecting-ip') ?? 'local';
+
+
+/** Read-only check: is this key already over its limit in the current window? (Does not count as a hit.) */
+export async function overLimit(env: Env, key: string, limit: number, windowSeconds: number): Promise<boolean> {
+  const window = Math.floor(Date.now() / 1000 / windowSeconds) * Math.max(1, Math.round(windowSeconds / 60));
+  const row = await env.DB.prepare('SELECT count FROM rate_limits WHERE key = ? AND window = ?').bind(key, window).first<{ count: number }>();
+  return (row?.count ?? 0) >= limit;
+}
+
+/**
+ * True only when a form was posted from this website itself. Browsers always send Origin on POST;
+ * if it is missing we accept Sec-Fetch-Site: same-origin and nothing else.
+ */
+export function sameOrigin(req: Request): boolean {
+  const origin = req.headers.get('Origin');
+  if (!origin) return req.headers.get('Sec-Fetch-Site') === 'same-origin';
+  try { return new URL(origin).host === new URL(req.url).host; } catch { return false; }
+}
+
+/** Cloudflare Turnstile ("are you human"). Switched on by setting TURNSTILE_SITE_KEY and TURNSTILE_SECRET. */
+export const turnstileOn = (env: Env) => !!(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET);
+export async function turnstileOk(env: Env, token: unknown, ip: string): Promise<boolean> {
+  if (!turnstileOn(env)) return true;
+  if (typeof token !== 'string' || !token || token.length > 2048) return false;
+  try {
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: env.TURNSTILE_SECRET, response: token, remoteip: ip }), signal: AbortSignal.timeout(8000),
+    });
+    const json: any = await res.json();
+    return json.success === true;
+  } catch {
+    return false; // fail closed: a visitor can simply try again
+  }
+}

@@ -1,15 +1,15 @@
 import { Hono } from 'hono';
 import type { Env } from './env';
 import { getFromPrices, getMarquee, getMediaMap, getPage, getSettings, getUpcomingCohorts } from './db/content';
-import { Layout, NAV } from './views/layout';
-import { ComingSoon, HomePage } from './views/home';
+import { Layout } from './views/layout';
+import { HomePage, NotFound } from './views/home';
 import admin from './admin';
 import site from './public';
 import book from './booking/routes';
 import { expireHolds } from './booking/orders';
-import { enqueueReminders, processOutbox } from './notify/outbox';
+import { enqueueFollowUps, enqueueReminders, notifyWaitlist, processOutbox } from './notify/outbox';
 import { serveStatic } from './static';
-import { securityHeaders } from './lib/security';
+import { clientIp, rateLimited, securityHeaders } from './lib/security';
 import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/shortcuts';
 
 const app = new Hono<{ Bindings: Env }>();
@@ -18,10 +18,10 @@ app.use('*', securityHeaders);
 // The preview site must not compete with potterybytolu.com in search results.
 app.use('*', async (c, next) => {
   await next();
-  if (c.env.ENVIRONMENT === 'preview') c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  if (hidden(c)) c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
 });
 app.get('/robots.txt', (c) =>
-  c.text(c.env.ENVIRONMENT === 'preview' ? 'User-agent: *\nDisallow: /\n' : 'User-agent: *\nDisallow: /admin\n'));
+  c.text(hidden(c) ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /admin\nDisallow: /book/\nDisallow: /order/\nDisallow: /api/\n\nSitemap: ${siteUrl(c).replace(/\/$/, '')}/sitemap.xml\n`));
 
 app.get('/styles.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/admin.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
@@ -38,7 +38,7 @@ app.get('/go/:slug{[A-Za-z0-9-]{1,40}}', async (c) => {
   const url = new URL('/', c.req.url);
   for (const [k, v] of new URL(c.req.url).searchParams) url.searchParams.set(k, v);
   if (s) {
-    c.executionCtx.waitUntil(countVisit(c.env, s.id, 'ad_visits'));
+    if (!(await rateLimited(c.env, `go:${clientIp(c.req.raw)}`, 30, 600))) c.executionCtx.waitUntil(countVisit(c.env, s.id, 'ad_visits'));
     url.searchParams.set('shortcut', s.slug);
   }
   return c.redirect(url.pathname + url.search + url.hash, 302);
@@ -47,7 +47,7 @@ app.get('/go/:slug{[A-Za-z0-9-]{1,40}}', async (c) => {
 app.get('/go/:slug{[A-Za-z0-9-]{1,40}}/book', async (c) => {
   const s = await getShortcutBySlug(c.env, c.req.param('slug').toLowerCase());
   if (!s) return c.redirect('/', 302);
-  c.executionCtx.waitUntil(countVisit(c.env, s.id, 'book_clicks'));
+  if (!(await rateLimited(c.env, `go:${clientIp(c.req.raw)}`, 30, 600))) c.executionCtx.waitUntil(countVisit(c.env, s.id, 'book_clicks'));
   return c.redirect(s.target_url, 302);
 });
 
@@ -77,7 +77,8 @@ app.get('/', async (c) => {
 
 // Media from R2 (keys mirror the old /wp-content/uploads/ structure).
 app.get('/media/*', async (c) => {
-  const key = decodeURIComponent(c.req.path.slice('/media/'.length));
+  let key = '';
+  try { key = decodeURIComponent(c.req.path.slice('/media/'.length)); } catch { return c.notFound(); }
   if (!key || key.includes('..')) return c.notFound();
   const obj = await c.env.MEDIA.get(key, { onlyIf: c.req.raw.headers });
   if (!obj) return c.notFound();
@@ -97,22 +98,34 @@ app.get('/healthz', async (c) => {
   return c.json({ ok: row?.ok === 1 });
 });
 
-// Placeholders until each page is built (after homepage approval).
-const PLACEHOLDERS: Record<string, string> = { '/privacy': 'Privacy policy' };
-app.get('*', async (c) => {
-  const path = c.req.path.replace(/\/+$/, '') || '/';
-  const base = '/' + (path.split('/')[1] ?? '');
-  const title = PLACEHOLDERS[path] ?? PLACEHOLDERS[base];
-  if (!title) return c.notFound();
-  const settings = await getSettings(c.env);
-  c.status(200);
-  return c.html('<!doctype html>' + (
-    <Layout settings={settings} title={`${title} — ${settings.studio.short_name}`} path={path} siteUrl={siteUrl(c)} noindex={c.env.ENVIRONMENT === 'preview'}>
-      <ComingSoon title={title} />
-    </Layout>
-  ));
+// Sitemap for search engines: every published page.
+app.get('/sitemap.xml', async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT slug, updated_at FROM pages WHERE published = 1 ORDER BY slug").all<{ slug: string; updated_at: string }>();
+  const base = siteUrl(c).replace(/\/$/, '');
+  const urls = results.map((p) => `<url><loc>${base}${p.slug === 'home' ? '/' : '/' + p.slug}</loc><lastmod>${p.updated_at.slice(0, 10)}</lastmod></url>`).join('');
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`, 200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
 });
 
+// Friendly "page not found" and error pages.
+app.notFound(async (c) => {
+  if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/media/')) return c.text('Not found', 404);
+  const settings = await getSettings(c.env);
+  return c.html('<!doctype html>' + (
+    <Layout settings={settings} title={`Page not found — ${settings.studio.short_name}`} path={c.req.path} siteUrl={siteUrl(c)} noindex>
+      <NotFound />
+    </Layout>
+  ), 404);
+});
+app.onError((err, c) => {
+  console.log(JSON.stringify({ event: 'unhandled_error', path: c.req.path, method: c.req.method, error: String((err as Error)?.message ?? err).slice(0, 300) }));
+  if (c.req.path.startsWith('/api/')) return c.json({ error: 'Something went wrong. Please try again.' }, 500);
+  return c.html('<!doctype html><html lang="en-CA"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Something went wrong</title><link rel="stylesheet" href="/styles.css"><body><section class="section"><div class="wrap narrow"><p class="eyebrow">Sorry</p><h1>Something went wrong</h1><p class="lead">Please try again in a moment. If you were paying, check your email before trying again — you will not be charged twice.</p><a class="btn btn-primary" href="/">Back to the homepage</a></div></section></body></html>', 500);
+});
+
+/** Hidden from search engines: the preview, and any *.workers.dev address (only the real domain is indexed). */
+function hidden(c: { env: Env; req: { url: string } }) {
+  return c.env.ENVIRONMENT === 'preview' || new URL(c.req.url).hostname.endsWith('.workers.dev');
+}
 function siteUrl(c: { env: Env; req: { url: string } }) {
   return c.env.PUBLIC_URL || new URL(c.req.url).origin;
 }
@@ -123,7 +136,7 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
       // each step isolated: one failing never stops the others
-      for (const step of [expireHolds, enqueueReminders, processOutbox]) {
+      for (const step of [expireHolds, notifyWaitlist, enqueueReminders, enqueueFollowUps, processOutbox]) {
         try { await step(env); } catch (e) { console.log(JSON.stringify({ event: 'cron_step_failed', step: step.name, error: String(e).slice(0, 300) })); }
       }
     })());

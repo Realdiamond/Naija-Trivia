@@ -61,7 +61,11 @@ export const MENU: MenuItem[] = [
     { key: 'notifications', label: 'Email texts', href: '/admin/notifications' },
     { key: 'deliveries', label: 'Delivery log', href: '/admin/deliveries' },
   ] },
-  { key: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings' },
+  { key: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings', sub: [
+    { key: 'settings', label: 'Studio settings', href: '/admin/settings' },
+    { key: 'users', label: 'Admin users', href: '/admin/users' },
+    { key: 'import', label: 'Import', href: '/admin/import' },
+  ] },
 ];
 
 export function Shell({ title, user, active, children, flash, actions, badges }: {

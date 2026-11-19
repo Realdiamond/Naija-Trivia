@@ -22,4 +22,7 @@ export type Env = {
   GOOGLE_SA_EMAIL?: string;
   GOOGLE_SA_KEY?: string;
   GCAL_ID?: string;
+  /** Cloudflare Turnstile on booking forms (optional). The secret is a Worker secret. */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
 };

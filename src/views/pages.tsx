@@ -402,13 +402,14 @@ export function FeedbackPage({ c, sent, errors, values }: { c: any; sent: boolea
   );
 }
 
-export function PolicyPage({ c }: { c: any }) {
+export function PolicyPage({ c, updated }: { c: any; updated?: string }) {
   return (
     <>
       <PageBand eyebrow={c.eyebrow} heading={c.heading} intro={c.intro || undefined} />
       <section class="section section-tight">
         <div class="wrap narrow prose">
           {c.sections.map(([h, ps]: [string, string[]]) => <><h2 class="h3">{h}</h2>{ps.map((p) => <p>{p}</p>)}</>)}
+          {updated && <p class="muted">Last updated {new Date(updated).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })}.</p>}
         </div>
       </section>
     </>

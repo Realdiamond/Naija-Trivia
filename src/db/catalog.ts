@@ -118,6 +118,8 @@ export async function portfolio(env: Env) {
 }
 
 export async function saveMessage(env: Env, form: 'contact' | 'feedback' | 'glaze_lab', v: { name?: string; email?: string; phone?: string; body: string }) {
-  await env.DB.prepare('INSERT INTO messages (form, name, email, phone, body) VALUES (?, ?, ?, ?, ?)')
-    .bind(form, v.name ?? null, v.email ?? null, v.phone ?? null, v.body).run();
+  const row = await env.DB.prepare('INSERT INTO messages (form, name, email, phone, body) VALUES (?, ?, ?, ?, ?) RETURNING id')
+    .bind(form, v.name ?? null, v.email ?? null, v.phone ?? null, v.body).first<{ id: number }>();
+  // the studio gets an email for every message (sent by the outbox, so a mail problem never loses the message)
+  if (row) await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`message:${row.id}`, JSON.stringify({ template: 'message.received', messageId: row.id })).run();
 }

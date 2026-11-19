@@ -1,5 +1,6 @@
 // Studio admin (WordPress-style). Auth, dashboard, calendar, bookings, messages, settings, booking shortcuts
 // + the generic sections in resources.tsx.
+import { clientIp, rateLimited, sameOrigin } from '../lib/security';
 import { Hono } from 'hono';
 import type { Env } from '../env';
 import {
@@ -14,6 +15,7 @@ import { AddNew, Box, ListTable, LoginShell, Pill, Shell } from './shell';
 import { audit, FormTable, register, type Field } from './crud';
 import { RESOURCES } from './resources';
 import { registerExtra } from './extra';
+import { registerLaunch } from './launch';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
 const admin = new Hono<Ctx>();
@@ -23,8 +25,7 @@ const FLASH: Record<string, string> = { saved: 'Saved. The website shows the cha
 // ------------------------------------------------------------------ same-site forms only, never cached
 admin.use('*', async (c, next) => {
   if (c.req.method === 'POST') {
-    const origin = c.req.header('Origin');
-    if (!origin || new URL(origin).host !== new URL(c.req.url).host) return c.text('Forbidden', 403);
+    if (!sameOrigin(c.req.raw)) return c.text('Forbidden', 403);
   }
   c.header('Cache-Control', 'no-store');
   c.header('X-Robots-Tag', 'noindex, nofollow');
@@ -32,43 +33,54 @@ admin.use('*', async (c, next) => {
 });
 
 // ------------------------------------------------------------------ set password (one-time link) & log in
+// The one-time code travels in the link's #fragment, which browsers never send to servers — so it cannot end up
+// in logs. A small script moves it into the form, and it only reaches us in the POST body.
 async function validSetup(env: Env, token: string) {
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
   return env.DB.prepare('SELECT email, name FROM admin_setup_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
     .bind(await sha256Hex(token), new Date().toISOString()).first<{ email: string; name: string }>();
 }
-const SetupForm = ({ token, email, error }: { token: string; email: string; error?: string }) => (
+const SetupForm = ({ token, error }: { token?: string; error?: string }) => (
   <LoginShell title="Choose your password">
     {error && <div class="wpa-login-msg is-error">{error}</div>}
-    <form class="wpa-login-form" method="post" action="/admin/setup">
-      <p class="wpa-login-intro">Choose a password for <strong>{email}</strong>.</p>
-      <input type="hidden" name="token" value={token} />
+    <form class="wpa-login-form" method="post" action="/admin/setup" data-setup>
+      <p class="wpa-login-intro" data-setup-intro>Choose a password for your studio admin account.</p>
+      <input type="hidden" name="token" value={token ?? ''} />
       <label>New password<input type="password" name="password" autocomplete="new-password" minlength={10} required /></label>
-      <p class="description">At least 10 characters.</p>
+      <p class="description">At least 10 characters. A few random words work well.</p>
       <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength={10} required /></label>
       <button class="wpa-btn-primary wpa-btn-block">Save password and log in</button>
     </form>
+    <script src="/js/admin.js" defer></script>
   </LoginShell>
 );
-admin.get('/setup', async (c) => {
-  const token = c.req.query('token') ?? '';
-  const row = await validSetup(c.env, token);
-  if (!row) return html(c, <LoginShell title="Link expired"><div class="wpa-login-msg is-error">This link has expired or was already used.</div><p class="wpa-login-alt"><a href="/admin/login">Log in</a></p></LoginShell>, 410);
-  return html(c, <SetupForm token={token} email={row.email} />);
+const SetupExpired = () => <LoginShell title="Link expired"><div class="wpa-login-msg is-error">This link has expired or was already used. Ask the studio owner for a new one.</div><p class="wpa-login-alt"><a href="/admin/login">Log in</a></p></LoginShell>;
+admin.get('/setup', (c) => html(c, <SetupForm />));
+admin.post('/setup/check', async (c) => {
+  if (await rateLimited(c.env, `setup:${clientIp(c.req.raw)}`, 20, 600)) return c.json({ ok: false }, 429);
+  const f = await c.req.parseBody();
+  const row = await validSetup(c.env, String(f.token ?? ''));
+  return c.json(row ? { ok: true, email: row.email } : { ok: false });
 });
 admin.post('/setup', async (c) => {
+  if (await rateLimited(c.env, `setup:${clientIp(c.req.raw)}`, 20, 600)) return c.text('Too many tries. Please wait a few minutes.', 429);
   const f = await c.req.parseBody();
   const token = String(f.token ?? '');
-  const row = await validSetup(c.env, token);
-  if (!row) return c.redirect('/admin/setup');
+  if (!(await validSetup(c.env, token))) return html(c, <SetupExpired />, 410);
   const pw = String(f.password ?? '');
   const problem = passwordProblem(pw) ?? (pw !== String(f.confirm ?? '') ? 'The two passwords don’t match.' : null);
-  if (problem) return html(c, <SetupForm token={token} email={row.email} error={problem} />, 400);
+  if (problem) return html(c, <SetupForm token={token} error={problem} />, 400);
+  const hash = await hashPassword(pw);
+  // Use up the link first (only one request can win), then set the password.
+  const row = await c.env.DB.prepare("UPDATE admin_setup_tokens SET used_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? RETURNING email, name, role")
+    .bind(await sha256Hex(token), new Date().toISOString()).first<{ email: string; name: string; role: string }>();
+  if (!row) return html(c, <SetupExpired />, 410);
   const user = await c.env.DB.prepare(
-    `INSERT INTO admin_users (email, name, password_hash, role) VALUES (?, ?, ?, 'owner')
+    `INSERT INTO admin_users (email, name, password_hash, role) VALUES (?, ?, ?, ?)
      ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash RETURNING id`,
-  ).bind(row.email, row.name, await hashPassword(pw)).first<{ id: number }>();
-  await c.env.DB.prepare("UPDATE admin_setup_tokens SET used_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE token_hash = ?").bind(await sha256Hex(token)).run();
+  ).bind(row.email, row.name, hash, row.role === 'staff' ? 'staff' : 'owner').first<{ id: number }>();
+  // a new password signs out every device that was logged in with the old one
+  await c.env.DB.prepare('DELETE FROM admin_sessions WHERE user_id = ?').bind(user!.id).run();
   await startSession(c, user!.id);
   return c.redirect('/admin?done=password');
 });
@@ -77,22 +89,31 @@ const LoginForm = ({ error, email }: { error?: string; email?: string }) => (
   <LoginShell title="Log in">
     {error && <div class="wpa-login-msg is-error">{error}</div>}
     <form class="wpa-login-form" method="post" action="/admin/login">
-      <label>Email address<input type="email" name="email" autocomplete="username" value={email ?? ''} required /></label>
-      <label>Password<input type="password" name="password" autocomplete="current-password" required /></label>
+      <label>Email address<input type="email" name="email" autocomplete="username" value={email ?? ''} maxlength={254} required /></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" maxlength={200} required /></label>
       <button class="wpa-btn-primary wpa-btn-block">Log In</button>
     </form>
+    <p class="wpa-login-alt">Forgot your password? Ask the studio owner for a reset link.</p>
   </LoginShell>
 );
+// Used to spend the same time on unknown emails as on real ones (so timing never reveals which emails exist).
+const DUMMY_HASH = 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 admin.get('/login', (c) => html(c, <LoginForm />));
 admin.post('/login', async (c) => {
   const f = await c.req.parseBody();
-  const email = String(f.email ?? '').trim().toLowerCase();
-  if (await loginLocked(c.env, email)) return html(c, <LoginForm email={email} error="Too many tries. Wait 15 minutes and try again." />, 429);
+  const email = String(f.email ?? '').trim().toLowerCase().slice(0, 254);
+  const password = String(f.password ?? '').slice(0, 200);
+  const ip = clientIp(c.req.raw);
+  const tooMany = () => html(c, <LoginForm email={email} error="Too many tries. Wait 15 minutes and try again." />, 429);
+  if (await rateLimited(c.env, `login:${ip}`, 15, 900)) return tooMany();
+  // Record the attempt BEFORE checking the password, so a burst of parallel guesses all count.
+  const attempt = await recordLogin(c.env, email, ip);
+  if (await loginLocked(c.env, email, ip)) return tooMany();
   const user = await c.env.DB.prepare('SELECT id, password_hash FROM admin_users WHERE email = ?').bind(email).first<{ id: number; password_hash: string }>();
   const { verifyPassword } = await import('../lib/auth');
-  const ok = !!user && (await verifyPassword(String(f.password ?? ''), user.password_hash));
-  await recordLogin(c.env, email, ok);
+  const ok = (await verifyPassword(password, user?.password_hash ?? DUMMY_HASH)) && !!user;
   if (!ok) return html(c, <LoginForm email={email} error="The email address or password is incorrect." />, 401);
+  await c.env.DB.prepare('UPDATE login_attempts SET ok = 1 WHERE id = ?').bind(attempt).run();
   await startSession(c, user!.id);
   return c.redirect('/admin');
 });
@@ -416,6 +437,7 @@ async function settingsPage(c: any, tab: (typeof SETTINGS)[number], values: Reco
   ), { flash: FLASH[c.req.query('done') ?? ''] }, status);
 }
 admin.post('/settings', async (c) => {
+  if (c.get('admin').role !== 'owner') return c.text('Only the studio owner can change settings.', 403);
   const tab = SETTINGS.find((s) => s.key === c.req.query('tab')) ?? SETTINGS[0];
   const body = await c.req.parseBody();
   const vals: Record<string, unknown> = {};
@@ -599,7 +621,13 @@ admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
   const reserved = await c.env.DB.prepare('UPDATE payments SET refunded_cents = refunded_cents + ? WHERE id = ? AND refunded_cents + ? <= amount_cents RETURNING refunded_cents')
     .bind(amount, p.id, amount).first<{ refunded_cents: number }>();
   if (!reserved) return refundForm(c, p, 'That is more than is left to refund.', 400);
-  const res = await refundPayment(c.env, { idempotencyKey: `refund-${p.id}-${reserved.refunded_cents}`, paymentId: p.provider_ref, amountCents: amount, reason });
+  let res: Awaited<ReturnType<typeof refundPayment>>;
+  try {
+    res = await refundPayment(c.env, { idempotencyKey: `refund-${p.id}-${reserved.refunded_cents}`, paymentId: p.provider_ref, amountCents: amount, reason });
+  } catch {
+    // Square could not be reached. Release the amount; trying again with the same amount can never refund twice.
+    res = { ok: false, message: 'Square could not be reached. Check Square to see whether the refund went through before trying again.' } as any;
+  }
   if (!res.ok) {
     await c.env.DB.prepare('UPDATE payments SET refunded_cents = refunded_cents - ? WHERE id = ?').bind(amount, p.id).run();
     return refundForm(c, (await payRow(c.env, p.id))!, `Square refused the refund: ${res.message}`, 502);
@@ -617,6 +645,7 @@ admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
 
 // ------------------------------------------------------------------ generic sections
 registerExtra(admin as any);
+registerLaunch(admin as any);
 for (const r of RESOURCES) register(admin as any, r as any);
 
 export default admin;

@@ -1,4 +1,5 @@
 // Public inner pages: classes, events, open studio, glaze lab, gift cards, about, portfolio, contact, feedback, refund policy.
+import { isEmail } from './notify/mime';
 import { Hono, type Context } from 'hono';
 import type { Env } from './env';
 import { getMediaMap, getPage, getSettings, type SiteSettings } from './db/content';
@@ -9,6 +10,7 @@ import { Layout } from './views/layout';
 import { DetailPage } from './views/detail';
 import { GiftCardsPage2, ListPage2, OpenStudioPage2 } from './views/booking-pages';
 import { formatDate, formatTime, todayIn } from './lib/format';
+import { clientIp, rateLimited, sameOrigin } from './lib/security';
 import {
   AboutPage, ContactPage, FeedbackPage, GlazeLabPage, PolicyPage, PortfolioPage,
   type DetailBooking, type DetailData, type ListCard,
@@ -170,6 +172,8 @@ site.get('/about', (c) => render(c, 'about', async (page) => {
 }));
 site.get('/portfolio', (c) => render(c, 'portfolio', async (page) => <PortfolioPage c={first(page)} items={await portfolio(c.env)} />));
 site.get('/refund-policy', (c) => render(c, 'refund-policy', (page) => <PolicyPage c={first(page)} />));
+site.get('/privacy', (c) => render(c, 'privacy', (page) => <PolicyPage c={first(page)} updated={page.updated_at} />));
+site.get('/privacy-policy', (c) => c.redirect('/privacy', 301));
 
 // ------------------------------------------------------------------ forms (contact, feedback, glaze lab)
 type FormSpec = { fields: [string, boolean, number][]; form: 'contact' | 'feedback' | 'glaze_lab' };
@@ -178,7 +182,7 @@ const FORMS: Record<string, FormSpec> = {
   feedback: { form: 'feedback', fields: [['message', true, 4000]] },
   'glaze-lab': { form: 'glaze_lab', fields: [['name', true, 120], ['email', true, 200], ['phone', true, 40]] },
 };
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = { test: isEmail };
 
 function validate(spec: FormSpec, body: Record<string, unknown>) {
   const values: Record<string, string> = {};
@@ -210,8 +214,8 @@ for (const slug of Object.keys(FORMS)) {
     return pageFor(slug, c, { sent: c.req.query('sent') === '1', errors: {}, values });
   });
   site.post(`/${slug}`, async (c) => {
-    const origin = c.req.header('Origin');
-    if (origin && new URL(origin).host !== new URL(c.req.url).host) return c.text('Forbidden', 403);
+    if (!sameOrigin(c.req.raw)) return c.text('Forbidden', 403);
+    if (await rateLimited(c.env, `form:${clientIp(c.req.raw)}`, 6, 600)) return c.text('Too many messages. Please wait a few minutes and try again.', 429);
     const body = await c.req.parseBody();
     if (typeof body.website === 'string' && body.website.trim()) return c.redirect(`/${slug}?sent=1#form`, 303); // bot filled the trap
     const spec = FORMS[slug];

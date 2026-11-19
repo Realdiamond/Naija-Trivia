@@ -74,14 +74,21 @@ export async function endSession(c: Context<{ Bindings: Env; Variables: any }>) 
   deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true });
 }
 
-/** Too many failed logins for this email in the last 15 minutes? */
-export async function loginLocked(env: Env, email: string): Promise<boolean> {
+/**
+ * Too many failed sign-ins in the last 15 minutes? Counted per email AND address (5), with a higher cap per email
+ * alone (25) — so a stranger cannot easily lock the owner out, and one address cannot keep guessing.
+ * The attempt being made right now is already recorded, hence ">" rather than ">=".
+ */
+export async function loginLocked(env: Env, email: string, ip: string): Promise<boolean> {
   const since = new Date(Date.now() - 15 * 60_000).toISOString();
-  const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND ok = 0 AND created_at > ?')
-    .bind(email, since).first<{ n: number }>();
-  return (row?.n ?? 0) >= 5;
+  const row = await env.DB.prepare(
+    'SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN ip = ? THEN 1 ELSE 0 END), 0) AS mine FROM login_attempts WHERE email = ? AND ok = 0 AND created_at > ?',
+  ).bind(ip, email, since).first<{ n: number; mine: number }>();
+  return (row?.mine ?? 0) > 5 || (row?.n ?? 0) > 25;
 }
 
-export async function recordLogin(env: Env, email: string, ok: boolean) {
-  await env.DB.prepare('INSERT INTO login_attempts (email, ok) VALUES (?, ?)').bind(email, ok ? 1 : 0).run();
+/** Records a sign-in attempt as failed; the caller flips it to ok after the password checks out. */
+export async function recordLogin(env: Env, email: string, ip: string): Promise<number> {
+  const row = await env.DB.prepare('INSERT INTO login_attempts (email, ok, ip) VALUES (?, 0, ?) RETURNING id').bind(email, ip).first<{ id: number }>();
+  return row!.id;
 }

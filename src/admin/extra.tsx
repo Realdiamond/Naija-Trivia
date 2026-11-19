@@ -1,17 +1,18 @@
 // Admin: add/cancel bookings by hand, page text editor, media library (upload + alt text).
+import { isEmail } from '../notify/mime';
 import type { Hono } from 'hono';
 import type { Child } from 'hono/jsx';
 import type { Env } from '../env';
 import type { AdminUser } from '../lib/auth';
 import { formatDate, formatTime, money, todayIn } from '../lib/format';
-import { CheckoutError, createOrder, finalizeOrder, getOrder, type ItemInput } from '../booking/orders';
+import { CheckoutError, abandonOrder, createOrder, finalizeOrder, getOrder, redeemCode, type ItemInput } from '../booking/orders';
 import { audit } from './crud';
 import { _test as mailTest } from '../notify/outbox';
 import { Box, Shell } from './shell';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser } };
 const html = (c: any, node: any, status = 200) => c.html('<!doctype html>' + node, status);
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = { test: isEmail };
 
 export function registerExtra(admin: Hono<Ctx>) {
   // ================================================================ add booking by hand
@@ -72,12 +73,14 @@ export function registerExtra(admin: Hono<Ctx>) {
     if (!Number.isFinite(paid) || paid < 0) return bookingForm(c, values, 'Enter the amount paid, e.g. 350 or 367.50.', 400);
     try {
       const { publicId, price } = await createOrder(c.env, input, { name: values.name, email: values.email.toLowerCase(), phone: values.phone ?? '' }, values.code ?? '');
-      if (paid > price.total) throw new CheckoutError('paid', `That is more than the total (${money(price.total)}).`);
       const o = (await getOrder(c.env, publicId))!;
+      if (paid > price.total) { await abandonOrder(c.env, o); throw new CheckoutError('paid', `That is more than the total (${money(price.total)}).`); }
+      // take the coupon use / gift card money / free code exactly as the website checkout does
+      if (!(await redeemCode(c.env, o))) { await abandonOrder(c.env, o); throw new CheckoutError('code_invalid', 'That code was just used by someone else.'); }
       // Admin bookings are confirmed even when unpaid; the balance shows on the booking.
       await c.env.DB.prepare('UPDATE orders SET due_now_cents = ? WHERE id = ?').bind(paid, o.id).run();
       await finalizeOrder(c.env, o.id, { provider: 'cash', ref: null, amount: paid });
-      if (paid < price.total) await c.env.DB.prepare("UPDATE orders SET status = 'part_paid' WHERE id = ?").bind(o.id).run();
+      if (o.gift_applied_cents + paid < price.total) await c.env.DB.prepare("UPDATE orders SET status = 'part_paid' WHERE id = ?").bind(o.id).run();
       await audit(c, 'create', 'booking', publicId, { what: values.what, date: values.date, time: values.time, seats, paid });
       return c.redirect('/admin/bookings?done=created');
     } catch (e) {
@@ -141,6 +144,7 @@ export function registerExtra(admin: Hono<Ctx>) {
         <p class="wpa-back"><a href="/admin/pages">← All pages</a> · <a href={`/${slug === 'home' ? '' : slug}`} target="_blank" rel="noopener">View page ↗</a></p>
         {error && <div class="wpa-notice is-error"><p>{error}</p></div>}
         <form method="post" action={`/admin/pages/${encodeURIComponent(slug)}`} class="wpa-edit-main">
+          <input type="hidden" name="vis.sent" value="1" />
           <Box title="Page">
             <table class="wpa-form-table"><tbody>
               <tr><th><label for="pt">Browser title</label></th><td><input id="pt" name="page.title" value={page.title} maxlength={120} /></td></tr>
@@ -182,7 +186,7 @@ export function registerExtra(admin: Hono<Ctx>) {
         setAt(data, l.path, l.list ? v.split('\n').map((x) => x.trim()).filter(Boolean) : v.trim());
       }
       stmts.push(c.env.DB.prepare('UPDATE page_sections SET data = ?, visible = CASE WHEN ? THEN ? ELSE visible END WHERE id = ?')
-        .bind(JSON.stringify(data), slug === 'home' ? 1 : 0, b[`vis.${s.id}`] === 'on' ? 1 : 0, s.id));
+        .bind(JSON.stringify(data), slug === 'home' && b['vis.sent'] === '1' ? 1 : 0, b[`vis.${s.id}`] === 'on' ? 1 : 0, s.id));
     }
     const title = String(b['page.title'] ?? '').trim().slice(0, 120);
     if (!title) return pageEditor(c, slug, 'The browser title can’t be empty.', 400);
@@ -197,7 +201,7 @@ export function registerExtra(admin: Hono<Ctx>) {
     const t = await c.env.DB.prepare('SELECT subject, html FROM email_templates WHERE id = ?').bind(Number(c.req.param('id'))).first<{ subject: string; html: string }>();
     if (!t) return c.notFound();
     const st = JSON.parse((await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'studio'").first<{ value: string }>())!.value);
-    const vars = mailTest.placeholders({ bookingId: 0, orderPublic: 'sample', customer: { name: 'Ana Sample', email: 'ana@example.com' }, what: 'Wheel Throwing – Monday (Beginner/Intermediate)', isEvent: false,
+    const vars = mailTest.placeholders({ bookingId: 0, orderPublic: 'sample', customer: { name: 'Ana Sample', email: 'ana@example.com' }, what: 'Wheel Throwing – Monday (Beginner/Intermediate)', isEvent: false, cohortId: 1,
       serviceId: 1, date: '2027-01-11', start: '18:00', end: '20:30', weeks: 6, seats: 1, staff: 'Tolu', total: 36750, paid: 36750, packageName: null,
       codes: [{ code: 'PBT-OS-AB12CD', tod: 'morning', expires_at: '2027-01-27T23:59:59Z' }, { code: 'PBT-OS-EF34GH', tod: 'morning', expires_at: '2027-01-27T23:59:59Z' }, { code: 'PBT-OS-JK56LM', tod: 'evening', expires_at: '2027-01-27T23:59:59Z' }] }, st, c.env);
     // Rendered inside a sandboxed iframe (no scripts) so template HTML can't affect the admin.

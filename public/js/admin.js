@@ -14,3 +14,17 @@
         s.addEventListener('input',()=>s.dataset.touched=1);})();
 // confirm before money-moving buttons
 document.querySelectorAll('[data-confirm-click]').forEach((b) => b.addEventListener('click', (e) => { if (!confirm(b.dataset.confirmClick)) e.preventDefault(); }));
+
+// choose-password page: the one-time code is in the link's #fragment (never sent to the server in the address)
+(() => {
+  const f = document.querySelector('form[data-setup]'); if (!f) return;
+  const t = f.querySelector('[name=token]');
+  if (!t.value && /^#[0-9a-f]{64}$/.test(location.hash)) { t.value = location.hash.slice(1); history.replaceState(null, '', location.pathname); }
+  const intro = f.querySelector('[data-setup-intro]');
+  const dead = () => { intro.textContent = 'This link has expired or was already used. Ask the studio owner for a new one.'; f.querySelectorAll('input,button').forEach((x) => (x.disabled = true)); };
+  if (!t.value) return dead();
+  fetch('/admin/setup/check', { method: 'POST', body: new URLSearchParams({ token: t.value }) }).then((r) => r.json()).then((j) => {
+    if (!j.ok) return dead();
+    intro.textContent = 'Choose a password for ' + j.email + '.';
+  }).catch(() => {});
+})();

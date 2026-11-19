@@ -254,3 +254,18 @@ tr:hover .row-actions, .row-actions:focus-within { visibility: visible; }
 .wpa-media form { display: flex; gap: 4px; }
 .wpa-media input { flex: 1; min-width: 0; min-height: 26px; border: 1px solid #c3c4c7; border-radius: 3px; padding: 0 6px; font-size: 12px; }
 .wpa-media-meta { font-size: 11px; color: var(--muted); }
+
+/* admin users + launch import */
+.link-plain { background: none; border: 0; padding: 0; color: var(--link, #2271b1); font: inherit; cursor: pointer; }
+.link-plain:hover { text-decoration: underline; }
+.wpa-h2 { font-size: 1.15rem; margin: 26px 0 10px; }
+.wpa-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 14px 0; max-width: 900px; }
+.wpa-card { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1px solid var(--border-soft); border-radius: 4px; padding: 16px; text-decoration: none; color: inherit; box-shadow: 0 1px 1px rgb(0 0 0 / .04); }
+.wpa-card:hover { border-color: var(--accent); }
+.wpa-card strong { font-size: 1.05rem; color: var(--link, #2271b1); }
+.wpa-card span { font-size: 13px; color: var(--muted); }
+.wpa-card-n { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !important; }
+.wpa-lines { list-style: none; margin: 0 0 14px; padding: 0; max-height: 320px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 4px; }
+.wpa-lines li { padding: 6px 10px; border-bottom: 1px solid var(--border-soft); font-size: 13px; }
+.wpa-lines li:last-child { border-bottom: 0; }
+.wpa-notice code { word-break: break-all; }

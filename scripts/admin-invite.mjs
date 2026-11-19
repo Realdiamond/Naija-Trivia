@@ -19,4 +19,4 @@ const sql = `INSERT INTO admin_setup_tokens (token_hash, email, name, expires_at
 const wranglerArgs = ['wrangler', 'd1', 'execute', 'DB', '--command', sql, args.remote ? '--remote' : '--local'];
 if (args.env) wranglerArgs.push('--env', args.env);
 execFileSync('npx', wranglerArgs, { stdio: ['ignore', 'ignore', 'inherit'] });
-console.log(`${args.site.replace(/\/$/, '')}/admin/setup?token=${token}`);
+console.log(`${args.site.replace(/\/$/, '')}/admin/setup#${token}`);

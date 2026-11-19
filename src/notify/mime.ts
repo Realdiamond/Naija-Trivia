@@ -29,8 +29,10 @@ export function htmlToText(html: string): string {
     .replace(/\n{3,}/g, '\n\n').trim();
 }
 
+/** The one email-address rule used by every form and by the mailer (so an address accepted at checkout can always be emailed). */
+export const isEmail = (a: string) => a.length <= 254 && /^[^\s@<>",;:\\()\[\]]+@[^\s@<>",;:\\()\[\]]+\.[^\s@<>",;:\\()\[\]]{2,}$/.test(a);
+
 export function buildMime(m: Mail, opts: { messageId: string; date?: Date }): string {
-  const isEmail = (a: string) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(a);
   if (!isEmail(m.to) || !isEmail(m.from.address) || (m.replyTo && !isEmail(m.replyTo))) throw new Error('bad address');
   const boundary = `b_${crypto.randomUUID().replace(/-/g, '')}`;
   const alt = `a_${crypto.randomUUID().replace(/-/g, '')}`;

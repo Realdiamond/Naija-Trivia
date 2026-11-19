@@ -1,4 +1,5 @@
 // Public checkout: /book/... (choose → details → hold), /order/:id (pay or confirmation), /api/orders/:id/pay, Square webhook.
+import { isEmail } from '../notify/mime';
 import { Hono, type Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import type { Env } from '../env';
@@ -6,17 +7,17 @@ import { getSettings } from '../db/content';
 import { Layout } from '../views/layout';
 import { Arrow } from '../views/home';
 import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
-import { clientIp, rateLimited } from '../lib/security';
+import { clientIp, overLimit, rateLimited, sameOrigin as sameOriginReq, turnstileOk, turnstileOn } from '../lib/security';
 import {
-  CheckoutError, bookPackageSession, createOrder, eventDates, finalizeOrder, getOrder, packageState, slotsFor, type Contact, type ItemInput, type OrderRow,
+  CheckoutError, bookPackageSession, createOrder, eventDates, finalizeOrder, getOrder, packageState, redeemCode, restoreCode, slotsFor, type Contact, type ItemInput, type OrderRow,
 } from './orders';
-import { createPayment, sdkUrl, squareReady, verifyWebhook } from './square';
+import { createPayment, refundPayment, sdkUrl, squareReady, verifyWebhook } from './square';
 
 type C = Context<{ Bindings: Env }>;
 const book = new Hono<{ Bindings: Env }>();
 
-const sameOrigin = (c: C) => { const o = c.req.header('Origin'); return !!o && new URL(o).host === new URL(c.req.url).host; };
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const sameOrigin = (c: C) => sameOriginReq(c.req.raw);
+const EMAIL = { test: isEmail };
 const fd = (d: string) => formatDate(d, { weekday: 'short', month: 'short', day: 'numeric' });
 
 async function page(c: C, title: string, body: Child, status = 200, extraHead?: Child) {
@@ -111,7 +112,7 @@ function Pick({ p }: { p: NonNullable<Ctx['pick']> }) {
   );
 }
 
-function CheckoutForm({ ctx, action, values, errors, settings }: { ctx: Ctx; action: string; values: Record<string, string>; errors: Record<string, string>; settings: { tax: { name: string } } }) {
+function CheckoutForm({ ctx, action, values, errors, settings, siteKey }: { ctx: Ctx; action: string; values: Record<string, string>; errors: Record<string, string>; settings: { tax: { name: string } }; siteKey?: string }) {
   const err = (k: string) => errors[k] && <span class="field-error">{errors[k]}</span>;
   const gift = ctx.kind === 'gift_card';
   return (
@@ -134,7 +135,8 @@ function CheckoutForm({ ctx, action, values, errors, settings }: { ctx: Ctx; act
           <select name="seats">{Array.from({ length: ctx.maxSeats }, (_, i) => i + 1).map((n) => <option value={String(n)} selected={String(n) === (values.seats ?? '1')}>{n}</option>)}</select>{err('seats')}</label>
       )}
       <label><span>Gift card, coupon or free studio code <span class="opt">(optional)</span></span><input name="code" value={values.code ?? ''} maxlength={32} autocomplete="off" />{err('code')}</label>
-      <label class="co-check"><input type="checkbox" name="agree" checked={values.agree === 'on'} /> <span>I agree to the <a href="/refund-policy" target="_blank" rel="noopener">refund policy</a>.</span></label>{err('agree')}
+      <label class="co-check"><input type="checkbox" name="agree" checked={values.agree === 'on'} /> <span>I agree to the <a href="/refund-policy" target="_blank" rel="noopener">refund policy</a> and <a href="/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>{err('agree')}
+      {siteKey && <><div class="cf-turnstile" data-sitekey={siteKey} data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></>}
       <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex={-1} autocomplete="off" /></label></div>
       <button class="bk-cta" type="submit"><span>Continue to payment</span><Arrow /></button>
       <p class="co-note">Your spot is held for 15 minutes while you pay. Prices before {settings.tax.name}; {settings.tax.name} is added on the next step{gift ? ' (gift cards have no GST)' : ''}.</p>
@@ -168,7 +170,7 @@ async function bookPage(c: C, kind: string, ref: string, values: Record<string, 
       <Summary ctx={ctx} settings={settings} />
       <div class="co-main">
         {ctx.pick && <><p class="co-step">1 · When</p><Pick p={ctx.pick} />{ctx.pick2 && <Pick p={ctx.pick2} />}</>}
-        {ctx.ready ? <CheckoutForm ctx={ctx} action={action} values={values} errors={errors} settings={settings} />
+        {ctx.ready ? <CheckoutForm siteKey={turnstileOn(c.env) ? c.env.TURNSTILE_SITE_KEY : undefined} ctx={ctx} action={action} values={values} errors={errors} settings={settings} />
           : <p class="co-hint">{ctx.pick?.options.length ? 'Choose a date' + (ctx.pick2 ? ' and time' : '') + ' to continue.' : ''}</p>}
       </div>
     </>
@@ -222,6 +224,10 @@ async function handleBook(c: C, kind: string, ref: string) {
   if (v.agree !== 'on') e.agree = 'Please agree to the refund policy.';
   if (gift) { if (!v.recipientName) e.recipientName = 'Who is it for?'; if (!EMAIL.test(v.recipientEmail)) e.recipientEmail = 'Please enter the recipient’s email.'; }
   if (Object.keys(e).length) return bookPage(c, kind, ref, v, e, 400);
+  const ip = clientIp(c.req.raw);
+  if (!(await turnstileOk(c.env, b['cf-turnstile-response'], ip))) return bookPage(c, kind, ref, v, { _: 'Please complete the “I’m human” check and try again.' }, 400);
+  // guessing codes: a few wrong tries per address, then a pause
+  if (v.code && (await overLimit(c.env, `codefail:${ip}`, 6, 900))) return bookPage(c, kind, ref, v, { code: 'Too many wrong codes. Please wait 15 minutes, or contact the studio.' }, 429);
   const str = (k: string) => (typeof b[k] === 'string' ? (b[k] as string) : '');
   const seats = Number(v.seats);
   let input: ItemInput;
@@ -236,6 +242,7 @@ async function handleBook(c: C, kind: string, ref: string) {
     return c.redirect(`/order/${publicId}`, 303);
   } catch (err) {
     if (err instanceof CheckoutError) {
+      if (err.code === 'code_invalid') await rateLimited(c.env, `codefail:${ip}`, 6, 900);
       const field = err.code.startsWith('code') ? 'code' : err.code === 'seats' ? 'seats' : err.code === 'deliver_on' ? 'deliverOn' : '_';
       return bookPage(c, kind, ref, v, { [field]: err.message }, err.status);
     }
@@ -253,7 +260,7 @@ book.post('/book/cohort/:ref{[0-9]{1,9}}/waitlist', async (c) => {
   const { v, e } = readContact(b, true);
   const ref = c.req.param('ref');
   if (Object.keys(e).length) return bookPage(c, 'cohort', ref, v, e, 400);
-  const co = await c.env.DB.prepare('SELECT c.id, c.service_id, c.start_date, c.start_time FROM cohorts c WHERE c.id = ?').bind(Number(ref)).first<{ id: number; service_id: number; start_date: string; start_time: string }>();
+  const co = await c.env.DB.prepare("SELECT c.id, c.service_id, c.start_date, c.start_time FROM cohorts c WHERE c.id = ? AND c.status = 'open' AND c.start_date >= ?").bind(Number(ref), todayIn(c.env.TIMEZONE)).first<{ id: number; service_id: number; start_date: string; start_time: string }>();
   if (!co) return c.notFound();
   await c.env.DB.prepare('INSERT INTO customers (name, email, phone) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(v.name, v.email, v.phone).run();
   const cu = await c.env.DB.prepare('SELECT id FROM customers WHERE email = ?').bind(v.email).first<{ id: number }>();
@@ -261,6 +268,8 @@ book.post('/book/cohort/:ref{[0-9]{1,9}}/waitlist', async (c) => {
   if (!exists) {
     await c.env.DB.prepare("INSERT INTO bookings (public_id, customer_id, service_id, cohort_id, date, start_time, end_time, seats, status) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'waitlist')")
       .bind(crypto.randomUUID(), cu!.id, co.service_id, co.id, co.start_date, co.start_time, co.start_time).run();
+    const w = await c.env.DB.prepare("SELECT id FROM bookings WHERE customer_id = ? AND cohort_id = ? AND status = 'waitlist'").bind(cu!.id, co.id).first<{ id: number }>();
+    if (w) await c.env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`waitlist-joined:${w.id}`, JSON.stringify({ template: 'booking.waitlist_joined', bookingId: w.id })).run();
   }
   return page(c, 'You’re on the waiting list', <div class="co-msg"><h1>You’re on the waiting list</h1><p>We’ll email <b>{v.email}</b> if a spot opens in this class.</p><a class="bk-cta" href="/classes"><span>See other classes</span><Arrow /></a></div>);
 });
@@ -284,16 +293,17 @@ book.get('/order/:id', async (c) => {
       {o.status === 'pending' && <div class="is-total"><dt>To pay now</dt><dd>{money(Math.max(0, charge))}</dd></div>}
     </dl>
   );
-  if (o.status === 'paid' || o.status === 'part_paid') {
-    const pkg = o.kind === 'package' ? await PackageSessions({ c, o }) : null;
+  const refunded = o.status === 'refunded' || o.status === 'part_refunded';
+  if (o.status === 'paid' || o.status === 'part_paid' || refunded) {
+    const pkg = o.kind === 'package' && o.status !== 'refunded' ? await PackageSessions({ c, o }) : null;
     const codes = o.kind === 'cohort' ? (await c.env.DB.prepare("SELECT g.code, g.reward_time_of_day tod, g.expires_at FROM gift_cards g JOIN bookings b ON b.id = g.reward_source_booking_id WHERE b.order_id = ? AND g.kind = 'reward'").bind(o.id).all<{ code: string; tod: string; expires_at: string }>()).results : [];
     return page(c, 'Booking confirmed', (
       <div class="co-done">
-        <p class="co-done-badge">✓ {o.kind === 'gift_card' ? 'Gift card bought' : 'You’re booked'}</p>
-        <h1>{o.kind === 'gift_card' ? 'Thank you!' : 'See you at the studio'}</h1>
+        <p class="co-done-badge">{o.status === 'refunded' ? 'Refunded' : `✓ ${o.kind === 'gift_card' ? 'Gift card bought' : 'You’re booked'}`}</p>
+        <h1>{o.status === 'refunded' ? 'This order was refunded' : o.kind === 'gift_card' ? 'Thank you!' : 'See you at the studio'}</h1>
         <p class="co-sum-sub">{o.description}</p>
         {lines}
-        <dl class="co-lines"><div class="is-total"><dt>Paid</dt><dd>{money(o.paid_cents)}</dd></div>{o.paid_cents < o.total_cents && <div><dt>Balance to pay before your session</dt><dd>{money(o.total_cents - o.paid_cents)}</dd></div>}</dl>
+        <dl class="co-lines"><div class="is-total"><dt>Paid</dt><dd>{money(o.paid_cents)}</dd></div>{refunded && <div><dt>Refunded</dt><dd>−{money((o as any).refunded_cents ?? 0)}</dd></div>}{!refunded && o.paid_cents < o.total_cents && <div><dt>Balance to pay before your session</dt><dd>{money(o.total_cents - o.paid_cents)}</dd></div>}</dl>
         {codes.length > 0 && (
           <div class="co-codes">
             <p class="co-step">Your free open studio codes</p>
@@ -391,7 +401,7 @@ book.post('/order/:id/session', async (c) => {
   if (!sameOrigin(c)) return c.text('Forbidden', 403);
   if (await rateLimited(c.env, `pkg:${clientIp(c.req.raw)}`, 20, 600)) return c.text('Too many attempts. Please wait a few minutes.', 429);
   const o = await getOrder(c.env, c.req.param('id'));
-  if (!o || o.kind !== 'package' || (o.status !== 'paid' && o.status !== 'part_paid')) return c.notFound();
+  if (!o || o.kind !== 'package' || !['paid', 'part_paid', 'part_refunded'].includes(o.status)) return c.notFound();
   const b = await c.req.parseBody();
   try {
     await bookPackageSession(c.env, o, String(b.date ?? ''), String(b.time ?? ''));
@@ -414,39 +424,12 @@ book.post('/order/:id/confirm', async (c) => {
   return c.redirect(`/order/${o.public_id}`, 303);
 });
 
-/** Takes the gift card amount / marks a reward code used, atomically. False if the balance changed meanwhile. */
-async function redeemCode(env: Env, o: OrderRow): Promise<boolean> {
-  if (!o.gift_card_id) return true;
-  const item = JSON.parse(o.item);
-  if (item.code?.type === 'reward') {
-    const r = await env.DB.prepare("UPDATE gift_cards SET status = 'used' WHERE id = ? AND status = 'active' AND kind = 'reward' AND (expires_at IS NULL OR expires_at > ?) RETURNING id").bind(o.gift_card_id, new Date().toISOString()).first();
-    if (r) await env.DB.prepare("INSERT INTO gift_card_ledger (gift_card_id, order_id, delta_cents, reason) VALUES (?, ?, 0, 'reward redeemed')").bind(o.gift_card_id, o.id).run();
-    return !!r;
-  }
-  if (o.gift_applied_cents <= 0) return true;
-  const r = await env.DB.prepare(
-    `UPDATE gift_cards SET balance_cents = balance_cents - ?, status = CASE WHEN balance_cents - ? = 0 THEN 'used' ELSE status END
-      WHERE id = ? AND status = 'active' AND balance_cents >= ? AND (expires_at IS NULL OR expires_at > ?) RETURNING id`,
-  ).bind(o.gift_applied_cents, o.gift_applied_cents, o.gift_card_id, o.gift_applied_cents, new Date().toISOString()).first();
-  if (r) await env.DB.prepare("INSERT INTO gift_card_ledger (gift_card_id, order_id, delta_cents, reason) VALUES (?, ?, ?, 'redeemed')").bind(o.gift_card_id, o.id, -o.gift_applied_cents).run();
-  return !!r;
-}
-async function restoreCode(env: Env, o: OrderRow) {
-  if (!o.gift_card_id) return;
-  const item = JSON.parse(o.item);
-  if (item.code?.type === 'reward') { await env.DB.prepare("UPDATE gift_cards SET status = 'active' WHERE id = ? AND status = 'used'").bind(o.gift_card_id).run(); return; }
-  if (o.gift_applied_cents <= 0) return;
-  await env.DB.batch([
-    env.DB.prepare("UPDATE gift_cards SET balance_cents = balance_cents + ?, status = 'active' WHERE id = ?").bind(o.gift_applied_cents, o.gift_card_id),
-    env.DB.prepare("INSERT INTO gift_card_ledger (gift_card_id, order_id, delta_cents, reason) VALUES (?, ?, ?, 'payment failed — restored')").bind(o.gift_card_id, o.id, o.gift_applied_cents),
-  ]);
-}
-
 // ------------------------------------------------------------------ pay with Square
 book.post('/api/orders/:id/pay', async (c) => {
   if (!sameOrigin(c)) return c.json({ error: 'Forbidden' }, 403);
   if (!squareReady(c.env)) return c.json({ error: 'Online payment isn’t switched on yet.' }, 503);
   if (await rateLimited(c.env, `pay:${clientIp(c.req.raw)}`, 12, 600)) return c.json({ error: 'Too many attempts. Please wait a few minutes.' }, 429);
+  if (await overLimit(c.env, 'payfail:all', 40, 3600)) return c.json({ error: 'Card payments are paused for a short while. Please try again in an hour, or contact the studio.' }, 503);
   let body: { sourceId?: unknown; verificationToken?: unknown };
   try { body = await c.req.json(); } catch { return c.json({ error: 'Bad request' }, 400); }
   const sourceId = typeof body.sourceId === 'string' && body.sourceId.length < 300 ? body.sourceId : '';
@@ -480,6 +463,8 @@ book.post('/api/orders/:id/pay', async (c) => {
     await finalizeOrder(c.env, o.id, { provider: 'square', ref: res.paymentId, amount: res.amount });
     return c.json({ ok: true, redirect: `/order/${o.public_id}` });
   }
+  // many declines across the whole site in an hour = someone testing stolen cards → pause card payments
+  if (await rateLimited(c.env, 'payfail:all', 40, 3600)) console.log(JSON.stringify({ event: 'card_payments_paused', reason: 'too many declined cards this hour' }));
   if (res.code !== 'NETWORK') {
     await restoreCode(c.env, o);
     await c.env.DB.prepare('UPDATE orders SET pay_lock_until = NULL WHERE id = ?').bind(o.id).run();
@@ -497,19 +482,48 @@ book.post('/api/square/webhook', async (c) => {
   }
   let ev: any;
   try { ev = JSON.parse(raw); } catch { return c.text('bad json', 400); }
-  const first = await c.env.DB.prepare('INSERT INTO webhook_events (id, type) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING id').bind(String(ev.event_id ?? ''), String(ev.type ?? '')).first();
-  if (!first) return c.text('ok'); // already processed
+  const eventId = typeof ev.event_id === 'string' ? ev.event_id.slice(0, 100) : '';
+  if (!eventId) return c.text('missing event id', 400);
+  if (await c.env.DB.prepare('SELECT 1 FROM webhook_events WHERE id = ?').bind(eventId).first()) return c.text('ok'); // already handled
+  // Handle first, record afterwards: if anything below fails, Square sends the event again (every step is safe to repeat).
   const pay = ev.data?.object?.payment;
-  if (ev.type === 'payment.updated' && pay?.status === 'COMPLETED' && pay.reference_id) {
+  if (ev.type === 'payment.updated' && pay?.status === 'COMPLETED' && typeof pay.id === 'string' && pay.reference_id) {
     const o = await getOrder(c.env, String(pay.reference_id));
-    if (o && o.status === 'pending') await finalizeOrder(c.env, o.id, { provider: 'square', ref: pay.id, amount: Number(pay.amount_money?.amount ?? 0) });
+    const amount = Number(pay.amount_money?.amount ?? 0);
+    if (o) {
+      if (o.status === 'pending') await finalizeOrder(c.env, o.id, { provider: 'square', ref: pay.id, amount });
+      const known = await c.env.DB.prepare('SELECT id, order_id FROM payments WHERE provider_ref = ?').bind(pay.id).first<{ id: number; order_id: number }>();
+      if (!known) {
+        // The card was charged but this order can't use the money (checkout expired, or a second charge for an
+        // order that is already paid). Send it straight back and tell the studio.
+        const ins = await c.env.DB.prepare("INSERT OR IGNORE INTO payments (order_id, provider, provider_ref, amount_cents, status) VALUES (?, 'square', ?, ?, 'completed') RETURNING id").bind(o.id, pay.id, amount).first<{ id: number }>();
+        if (ins) {
+          const r = await refundPayment(c.env, { idempotencyKey: `late-${pay.id}`.slice(0, 45), paymentId: pay.id, amountCents: amount, reason: 'Checkout expired before payment completed' }).catch(() => ({ ok: false as const, message: 'unreachable' }));
+          if (r.ok) await c.env.DB.prepare("UPDATE payments SET refunded_cents = amount_cents, status = 'refunded' WHERE id = ?").bind(ins.id).run();
+          console.log(JSON.stringify({ event: 'late_payment', refunded: r.ok, amount }));
+          await c.env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`late-pay:${pay.id}`, JSON.stringify({
+            template: 'admin.alert', subject: r.ok ? 'A late card payment was refunded automatically' : 'ACTION NEEDED: a card payment needs a manual refund',
+            text: `A card payment of ${money(amount)} arrived for "${o.description}" after that checkout had already closed${o.status === 'paid' || o.status === 'part_paid' ? ' (the order was already paid, so this was a second charge)' : ''}. ${r.ok ? 'It was refunded to the card automatically. Nothing else to do — the customer may contact you to book again.' : 'The automatic refund did NOT go through. Please refund it in Square (Finance → Payments shows it).'}`,
+          })).run();
+        }
+      }
+    }
   }
-  const refund = ev.data?.object?.refund;
-  if (ev.type?.startsWith('refund.') && refund?.status === 'COMPLETED' && refund.payment_id) {
-    await c.env.DB.prepare(
-      "UPDATE payments SET refunded_cents = ?, status = CASE WHEN ? >= amount_cents THEN 'refunded' ELSE 'part_refunded' END WHERE provider_ref = ? AND refunded_cents < ?",
-    ).bind(Number(refund.amount_money?.amount ?? 0), Number(refund.amount_money?.amount ?? 0), refund.payment_id, Number(refund.amount_money?.amount ?? 0)).run();
+  // Refunds made in the Square dashboard: keep our records in step (Square reports the running total).
+  if (ev.type === 'payment.updated' && typeof pay?.id === 'string' && pay.refunded_money?.amount != null) {
+    const total = Number(pay.refunded_money.amount);
+    const row = await c.env.DB.prepare(
+      "UPDATE payments SET refunded_cents = MAX(refunded_cents, MIN(?, amount_cents)), status = CASE WHEN MAX(refunded_cents, ?) >= amount_cents THEN 'refunded' ELSE 'part_refunded' END WHERE provider_ref = ? AND ? > 0 RETURNING order_id",
+    ).bind(total, total, pay.id, total).first<{ order_id: number }>();
+    if (row) {
+      await c.env.DB.prepare(
+        `UPDATE orders SET refunded_cents = (SELECT COALESCE(SUM(refunded_cents), 0) FROM payments WHERE order_id = ?1),
+            status = CASE WHEN status IN ('paid','part_paid','part_refunded','refunded') THEN
+              CASE WHEN (SELECT COALESCE(SUM(refunded_cents), 0) FROM payments WHERE order_id = ?1) >= paid_cents THEN 'refunded' ELSE 'part_refunded' END ELSE status END
+          WHERE id = ?1`).bind(row.order_id).run();
+    }
   }
+  await c.env.DB.prepare('INSERT INTO webhook_events (id, type) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(eventId, String(ev.type ?? '').slice(0, 60)).run();
   return c.text('ok');
 });
 

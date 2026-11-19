@@ -13,7 +13,8 @@ class Conn {
     this.reader = sock.readable.getReader();
     this.writer = sock.writable.getWriter();
   }
-  release() { this.reader.releaseLock(); this.writer.releaseLock(); }
+  /** Before switching to TLS nothing may be left unread: leftover plain-text data could be injected by someone on the network. */
+  release() { if (this.buf.length) throw new Error('SMTP unexpected data before TLS'); this.reader.releaseLock(); this.writer.releaseLock(); }
   async reply(): Promise<{ code: number; text: string }> {
     const dec = new TextDecoder();
     for (;;) {

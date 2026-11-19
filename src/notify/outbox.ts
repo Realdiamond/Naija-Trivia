@@ -23,11 +23,11 @@ const site = (env: Env) => env.PUBLIC_URL || env.SITE_URL;
 type BookingCtx = {
   bookingId: number; orderPublic: string | null; customer: { name: string; email: string }; what: string; isEvent: boolean; serviceId: number | null;
   date: string; start: string; end: string; weeks: number; seats: number; staff: string | null; total: number | null; paid: number | null;
-  codes: { code: string; tod: string; expires_at: string }[]; packageName: string | null;
+  codes: { code: string; tod: string; expires_at: string }[]; packageName: string | null; cohortId: number | null;
 };
 async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }): Promise<BookingCtx | null> {
   const b = await env.DB.prepare(
-    `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.service_id, b.order_id, c.weeks, cu.name, cu.email, st.name staff,
+    `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.service_id, b.order_id, b.cohort_id, c.weeks, cu.name, cu.email, st.name staff,
             COALESCE(s.name, e.name) what, e.id event_id, o.public_id, o.total_cents, o.paid_cents, p.name package_name
        FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id LEFT JOIN cohorts c ON c.id = b.cohort_id
        LEFT JOIN event_occurrences eo ON eo.id = b.event_occurrence_id LEFT JOIN events e ON e.id = eo.event_id LEFT JOIN staff st ON st.id = b.staff_id
@@ -39,7 +39,7 @@ async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }
   return {
     bookingId: b.id, orderPublic: b.public_id, customer: { name: b.name, email: b.email }, what: b.package_name ? `${b.package_name} — session` : b.what, isEvent: !!b.event_id,
     serviceId: b.service_id, date: b.date, start: b.start_time, end: b.end_time, weeks: b.weeks ?? 1, seats: b.seats, staff: b.staff,
-    total: b.total_cents, paid: b.paid_cents, codes, packageName: b.package_name,
+    total: b.total_cents, paid: b.paid_cents, codes, packageName: b.package_name, cohortId: b.cohort_id,
   };
 }
 
@@ -57,8 +57,13 @@ function placeholders(ctx: BookingCtx, st: Studio, env: Env): Record<string, str
     booked_persons: String(ctx.seats), appointment_price: ctx.total != null ? esc(money(ctx.total)) : '', booking_price: ctx.total != null ? esc(money(ctx.total)) : '',
     giftcodes_morning: list('morning'), giftcodes_evening: list('evening'), giftcodes_expiry: esc(expires),
     booking_link: ctx.orderPublic ? `${site(env)}/order/${ctx.orderPublic}` : site(env),
+    location_name: esc(st.name), event_start_date_time: esc(`${d}, ${formatTime(ctx.start)}`),
+    appointment_approve_url: ctx.cohortId ? `${site(env)}/book/cohort/${ctx.cohortId}` : `${site(env)}/classes`,
+    package_appointments_details: `<strong>${esc(d)}, ${esc(formatTime(ctx.start))}</strong>`,
   };
 }
+/** Subjects are plain text: fill, strip tags, then turn the HTML escapes back into characters. */
+const subjectOf = (tpl: string, vars: Record<string, string>) => fill(tpl, vars).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/%([a-z_]+)%/g, (m, k) => (k in vars ? vars[k] : ''));
 
 async function template(env: Env, trigger: string, audience: 'customer' | 'staff', serviceId: number | null) {
@@ -95,8 +100,27 @@ async function build(env: Env, payload: any): Promise<Built> {
       then: [{ dedupe: `gift-deliver:${payload.orderId}`, payload: { template: 'gift_card.deliver', orderId: payload.orderId }, at }],
     };
   }
+  if (T === 'admin.alert') {
+    if (!st.email) return { mails: [] };
+    return { mails: [{ from, to: st.email, subject: String(payload.subject ?? 'Website notice').slice(0, 150), html: wrap(`<p>${esc(payload.text)}</p><p><a href="${site(env)}/admin">Open the admin</a></p>`, st, env) }] };
+  }
+  if (T === 'message.received') {
+    const m = await env.DB.prepare('SELECT form, name, email, phone, body FROM messages WHERE id = ?').bind(payload.messageId).first<{ form: string; name: string | null; email: string | null; phone: string | null; body: string }>();
+    if (!m || !st.email) return { mails: [] };
+    const label = ({ contact: 'Contact form', feedback: 'Anonymous feedback', glaze_lab: 'Glaze Lab sign-up' } as Record<string, string>)[m.form] ?? 'Website form';
+    const okReply = m.email && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(m.email) ? m.email : undefined;
+    return { mails: [{ from, to: st.email, replyTo: okReply, subject: `${label}${m.name ? ` — ${m.name}` : ''}`, html: wrap(
+      `<p><strong>${esc(label)}</strong> from the website.</p>${m.name ? `<p>Name: ${esc(m.name)}</p>` : ''}${m.email ? `<p>Email: ${esc(m.email)}</p>` : ''}${m.phone ? `<p>Phone: ${esc(m.phone)}</p>` : ''}<p style="white-space:pre-wrap">${esc(m.body)}</p><p><a href="${site(env)}/admin/messages">Open in the admin</a></p>`, st, env) }] };
+  }
   const ctx = await bookingCtx(env, payload.bookingId ? { bookingId: payload.bookingId } : { orderId: payload.orderId });
   if (!ctx) return { mails: [] };
+  // a spot-opened email is pointless if the person already left the list or the class filled again
+  if (T === 'booking.waitlist_spot_open') {
+    const still = await env.DB.prepare(
+      `SELECT 1 FROM bookings w JOIN cohorts c ON c.id = w.cohort_id WHERE w.id = ? AND w.status = 'waitlist' AND c.status = 'open'
+          AND c.capacity > COALESCE((SELECT SUM(seats) FROM bookings b WHERE b.cohort_id = c.id AND b.status IN ('held','confirmed','attended')), 0)`).bind(ctx.bookingId).first();
+    if (!still) return { mails: [] };
+  }
   if (typeof payload.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.date)) { ctx.date = payload.date; ctx.weeks = 1; } // reminder for week 2–6
   const vars = placeholders(ctx, st, env);
   const trigger = ({ 'cohort.confirmed': 'booking.confirmed', 'service.confirmed': 'booking.confirmed', 'event.confirmed': 'event.confirmed', 'package.confirmed': 'package.purchased' } as Record<string, string>)[T] ?? T;
@@ -109,10 +133,11 @@ async function build(env: Env, payload: any): Promise<Built> {
   if (ctx.codes.length && !/giftcodes_/.test(cust?.html ?? '') && trigger === 'booking.confirmed') {
     html += `<p><strong>Your free open studio codes</strong> (2-hour Practice sessions, valid until ${vars.giftcodes_expiry}):<br>Morning: ${vars.giftcodes_morning}<br>Evening: ${vars.giftcodes_evening}</p>`;
   }
-  if (ctx.orderPublic) html += `<p><a href="${vars.booking_link}">View your booking</a></p>`;
-  mails.push({ from, to: ctx.customer.email, replyTo: st.email, subject: fill(cust?.subject ?? `${vars.service_name} — ${trigger.includes('cancel') ? 'cancelled' : 'confirmed'}`, vars).replace(/<[^>]+>/g, ''), html: wrap(html, st, env), ics });
+  if (ctx.orderPublic && !trigger.includes('waitlist') && !trigger.includes('follow_up')) html += `<p><a href="${vars.booking_link}">View your booking</a></p>`;
+  // only confirmations and cancellations have a built-in fallback text; other emails need their template switched on
+  if (cust || /\.(confirmed|cancelled|purchased)$/.test(trigger)) mails.push({ from, to: ctx.customer.email, replyTo: st.email, subject: subjectOf(cust?.subject ?? `%service_name% — ${trigger.includes('cancel') ? 'cancelled' : 'confirmed'}`, vars), html: wrap(html, st, env), ics });
   const staff = await template(env, trigger, 'staff', ctx.serviceId);
-  if (staff && st.email) mails.push({ from, to: st.email, subject: fill(staff.subject, vars).replace(/<[^>]+>/g, ''), html: wrap(fill(staff.html, vars), st, env) });
+  if (staff && st.email) mails.push({ from, to: st.email, subject: subjectOf(staff.subject, vars), html: wrap(fill(staff.html, vars), st, env) });
   return { mails };
 }
 
@@ -172,6 +197,36 @@ export async function processOutbox(env: Env, limit = 15) {
         .bind(attempts, msg, attempts >= 8 ? 'failed' : 'pending', new Date(Date.now() + wait).toISOString(), row.id).run();
       console.log(JSON.stringify({ event: 'outbox_failed', id: row.id, kind: row.kind, attempts, error: msg }));
     }
+  }
+}
+
+/** Waiting list: when a full class gets a free seat, email everyone waiting (once per opening). */
+export async function notifyWaitlist(env: Env) {
+  const today = todayIn(env.TIMEZONE);
+  const FREE = `c.capacity - COALESCE((SELECT SUM(seats) FROM bookings b WHERE b.cohort_id = c.id AND b.status IN ('held','confirmed','attended')), 0)`;
+  // class is full again → the next opening sends a fresh email
+  await env.DB.prepare(`UPDATE bookings SET waitlist_notified_at = NULL WHERE status = 'waitlist' AND waitlist_notified_at IS NOT NULL
+      AND cohort_id IN (SELECT c.id FROM cohorts c WHERE ${FREE} <= 0)`).run();
+  const { results } = await env.DB.prepare(
+    `SELECT w.id FROM bookings w JOIN cohorts c ON c.id = w.cohort_id
+      WHERE w.status = 'waitlist' AND w.waitlist_notified_at IS NULL AND c.status = 'open' AND c.start_date >= ? AND ${FREE} > 0 ORDER BY w.id LIMIT 50`).bind(today).all<{ id: number }>();
+  for (const r of results) {
+    const now = new Date().toISOString();
+    const claimed = await env.DB.prepare("UPDATE bookings SET waitlist_notified_at = ? WHERE id = ? AND status = 'waitlist' AND waitlist_notified_at IS NULL RETURNING id").bind(now, r.id).first();
+    if (claimed) await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`waitlist-open:${r.id}:${now}`, JSON.stringify({ template: 'booking.waitlist_spot_open', bookingId: r.id })).run();
+  }
+}
+
+/** Thank-you email the morning after the last session (10–10:30 am studio time, once per booking). */
+export async function enqueueFollowUps(env: Env) {
+  const hm = new Intl.DateTimeFormat('en-CA', { timeZone: env.TIMEZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  if (hm < '10:00' || hm > '10:30') return;
+  const yesterday = addDays(todayIn(env.TIMEZONE), -1);
+  const { results } = await env.DB.prepare(
+    `SELECT b.id FROM bookings b LEFT JOIN cohorts c ON c.id = b.cohort_id
+      WHERE b.status IN ('confirmed','attended') AND date(b.date, '+' || (7 * (COALESCE(c.weeks, 1) - 1)) || ' days') = ?`).bind(yesterday).all<{ id: number }>();
+  for (const r of results) {
+    await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`follow-up:${r.id}`, JSON.stringify({ template: 'booking.follow_up', bookingId: r.id })).run();
   }
 }
 

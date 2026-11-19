@@ -295,6 +295,8 @@ for (const p of DETAIL_PAGES) {
   pageRow(slug, title, meta);
   section(slug, 'content', 'detail', withImages({ ...data, parent }));
 }
+// the privacy page is also created by migration 0007 (for databases that already exist)
+out.push("DELETE FROM page_sections WHERE page_slug = 'privacy';", "DELETE FROM pages WHERE slug = 'privacy';");
 for (const [slug, p] of Object.entries(SIMPLE_PAGES)) {
   const { title, meta, ...data } = p;
   pageRow(slug, title, meta);
