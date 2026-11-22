@@ -208,7 +208,7 @@ export function GiftCardsPage2({ c, settings }: { c: any; settings: SiteSettings
                 </ul>
               </div>
               <button class="bk-cta" type="submit"><span>Buy gift card</span><span class="bk-cta-price" data-total>${first}</span></button>
-              <p class="bk-foot">You’ll add the recipient’s name and a message next.</p>
+              <p class="bk-foot">Next you choose who it’s for — someone else or yourself.</p>
             </form>
           </aside>
         </div>

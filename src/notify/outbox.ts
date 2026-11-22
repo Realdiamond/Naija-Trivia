@@ -89,6 +89,13 @@ async function build(env: Env, payload: any): Promise<Built> {
     ).bind(payload.orderId).first<any>();
     if (!g) return { mails: [] };
     const card = `<div style="background:#c1714f;color:#fff;border-radius:16px;padding:24px;margin:16px 0"><div style="font-size:13px;letter-spacing:2px;text-transform:uppercase">Experience gift card</div><div style="font-size:40px;margin:8px 0">${esc(money(g.initial_cents))}</div><div style="font-size:18px;letter-spacing:1px;font-weight:bold">${esc(g.code)}</div></div>`;
+    // Bought for themselves: one email with the code, nothing to "deliver".
+    const self = String(g.recipient_email ?? '').toLowerCase() === String(g.buyer_email ?? '').toLowerCase();
+    if (self) {
+      if (T === 'gift_card.deliver') return { mails: [] };
+      return { mails: [{ from, to: g.buyer_email, replyTo: st.email, subject: 'Your pottery gift card', html: wrap(
+        `<p>Hi ${esc(g.buyer.split(' ')[0])},</p><p>Thank you! Here is your ${esc(money(g.initial_cents))} gift card for ${esc(st.name)}.</p>${card}<p>Type the code in the gift card box when you book any class, workshop or open studio session at <a href="${site(env)}">${site(env).replace(/^https?:\/\//, '')}</a>. Any amount left stays on the card, and it never expires.</p>`, st, env) }] };
+    }
     if (T === 'gift_card.deliver') {
       return { mails: [{ from, to: g.recipient_email, replyTo: st.email, subject: `${g.buyer} sent you a pottery gift card`, html: wrap(
         `<p>Hi ${esc(g.recipient_name)},</p><p><strong>${esc(g.buyer)}</strong> has given you a gift card for ${esc(st.name)}.</p>${g.message ? `<blockquote style="border-left:3px solid #c1714f;margin:0;padding-left:12px;color:#6b5b52">${esc(g.message)}</blockquote>` : ''}${card}<p>Use the code when you book any class, workshop or open studio session at <a href="${site(env)}">${site(env).replace(/^https?:\/\//, '')}</a>. It never expires.</p>`, st, env) }] };
