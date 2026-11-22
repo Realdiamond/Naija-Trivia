@@ -325,10 +325,10 @@ export const payments: Resource<PaymentRow> = {
   ],
 };
 
-type GiftRow = { id: number; code: string; kind: string; recipient_email: string | null; initial_cents: number; balance_cents: number; status: string; expires_at: string | null; created_at: string };
+type GiftRow = { id: number; code: string; kind: string; recipient_email: string | null; recipient_name: string | null; deliver_on: string | null; message: string | null; buyer: string | null; buyer_email: string | null; initial_cents: number; balance_cents: number; status: string; expires_at: string | null; created_at: string };
 export const giftCards: Resource<GiftRow> = {
   key: 'gift-cards', path: 'gift-cards', title: 'Gift cards', singular: 'gift card', table: 'gift_cards',
-  searchPlaceholder: 'Search code or email', empty: 'No gift cards yet. Existing cards are moved over on launch day.',
+  searchPlaceholder: 'Search code, name or email', empty: 'No gift cards yet. Existing cards are moved over on launch day.',
   filters: async (env) => {
     const by = (await all<{ status: string; n: number }>(env, 'SELECT status, COUNT(*) n FROM gift_cards GROUP BY status'));
     const n = (s: string) => by.find((x) => x.status === s)?.n ?? 0;
@@ -339,17 +339,23 @@ export const giftCards: Resource<GiftRow> = {
     ];
   },
   list: async (env, { q, filter, limit, offset }) => {
-    const w = `WHERE (code LIKE ? OR IFNULL(recipient_email,'') LIKE ?) ${filter ? 'AND status = ?' : ''}`;
-    const b = [like(q), like(q), ...(filter ? [filter] : [])];
+    const w = `WHERE (g.code LIKE ? OR IFNULL(g.recipient_email,'') LIKE ? OR IFNULL(g.recipient_name,'') LIKE ? OR g.purchaser_customer_id IN (SELECT id FROM customers WHERE name LIKE ? OR email LIKE ?)) ${filter ? 'AND g.status = ?' : ''}`;
+    const b = [like(q), like(q), like(q), like(q), like(q), ...(filter ? [filter] : [])];
     return {
-      total: await count(env, `SELECT COUNT(*) n FROM gift_cards ${w}`, ...b),
-      rows: await all<GiftRow>(env, `SELECT id, code, kind, recipient_email, initial_cents, balance_cents, status, expires_at, created_at FROM gift_cards ${w} ORDER BY created_at DESC LIMIT ? OFFSET ?`, ...b, limit, offset),
+      total: await count(env, `SELECT COUNT(*) n FROM gift_cards g ${w}`, ...b),
+      rows: await all<GiftRow>(env, `SELECT g.id, g.code, g.kind, g.recipient_email, g.recipient_name, g.deliver_on, g.message, g.initial_cents, g.balance_cents, g.status, g.expires_at, g.created_at, cu.name buyer, cu.email buyer_email
+        FROM gift_cards g LEFT JOIN customers cu ON cu.id = g.purchaser_customer_id ${w} ORDER BY g.created_at DESC LIMIT ? OFFSET ?`, ...b, limit, offset),
     };
   },
   columns: [
     { key: 'code', label: 'Gift card', primary: true, render: (r) => r.code },
     { key: 'type', label: 'Type', render: (r) => (r.kind === 'reward' ? '6-week reward code' : r.kind === 'purchased' ? 'Purchased' : 'Manual') },
-    { key: 'recipient', label: 'Recipient', render: (r) => r.recipient_email ?? '—' },
+    { key: 'buyer', label: 'Bought by', render: (r) => (r.buyer ? <>{r.buyer}<br /><small class="wpa-muted">{r.buyer_email}</small></> : '—') },
+    { key: 'recipient', label: 'For', render: (r) => {
+      if (!r.recipient_email) return '—';
+      if (r.buyer_email && r.recipient_email.toLowerCase() === r.buyer_email.toLowerCase()) return <Pill tone="blue">Themselves</Pill>;
+      return <>{r.recipient_name ?? 'Someone else'}<br /><small class="wpa-muted">{r.recipient_email}{r.deliver_on ? ` · sends ${r.deliver_on}` : ''}</small>{r.message ? <><br /><small class="wpa-muted">“{r.message.slice(0, 80)}{r.message.length > 80 ? '…' : ''}”</small></> : null}</>;
+    } },
     { key: 'balance', label: 'Balance', render: (r) => <>{money(r.balance_cents)}<br /><small class="wpa-muted">of {money(r.initial_cents)}</small></> },
     { key: 'status', label: 'Status', render: (r) => <Pill tone={r.status === 'active' ? 'green' : r.status === 'used' ? 'grey' : 'red'}>{r.status}</Pill> },
     { key: 'expires', label: 'Expires', render: (r) => (r.expires_at ? r.expires_at.slice(0, 10) : 'Never') },

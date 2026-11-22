@@ -171,7 +171,8 @@ async function bookPage(c: C, kind: string, ref: string, values: Record<string, 
   if (!ctx) return page(c, 'Not available', <div class="co-msg"><h1>This isn’t available any more</h1><p>It may be full or no longer scheduled.</p><a class="bk-cta" href="/classes"><span>See all classes</span><Arrow /></a></div>, 404);
   const settings = await getSettings(c.env);
   if (kind === 'cohort' && (ctx.full || c.req.query('waitlist') === '1')) return waitlistPage(c, ctx, ref, values, errors, status);
-  const action = kind === 'gift-card' ? '/book/gift-card' : `/book/${kind}/${encodeURIComponent(ref)}${c.req.query('date') ? `?date=${encodeURIComponent(c.req.query('date')!)}${c.req.query('time') ? `&time=${encodeURIComponent(c.req.query('time')!)}` : ''}` : ''}`;
+  // The amount travels in the address too, so the form keeps it when it comes back with a mistake to fix.
+  const action = kind === 'gift-card' ? `/book/gift-card?amount=${encodeURIComponent(ctx.hidden.amount ?? '')}` : `/book/${kind}/${encodeURIComponent(ref)}${c.req.query('date') ? `?date=${encodeURIComponent(c.req.query('date')!)}${c.req.query('time') ? `&time=${encodeURIComponent(c.req.query('time')!)}` : ''}` : ''}`;
   return page(c, `Book — ${ctx.title}`, (
     <>
       <Summary ctx={ctx} settings={settings} />
