@@ -927,3 +927,43 @@ h3, .sc-title, .lp-title, .bk-sum-title, .pack h3, .price, .pcard h2, .dp-about 
 .co-self-note { display: none; }
 .co-form:has(input[name="giftFor"][value="me"]:checked) .co-recipient { display: none; }
 .co-form:has(input[name="giftFor"][value="me"]:checked) .co-self-note { display: block; }
+
+/* ---------------------------------------------------------------- homepage: every service, grouped */
+.svc .section-head { margin-bottom: clamp(28px, 4vw, 48px); }
+.svc-group { display: grid; grid-template-columns: minmax(200px, 1fr) 3fr; gap: 20px 28px; padding: clamp(22px, 3vw, 34px) 0; border-top: 1px solid var(--line); }
+.svc-group:first-of-type { border-top: 0; padding-top: 0; }
+.svc-head { display: flex; flex-direction: column; gap: 8px; }
+.svc-num { font-family: var(--font-display); font-size: .95rem; color: var(--clay-ink); letter-spacing: .08em; }
+.svc-head h3 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: clamp(1.45rem, 2.4vw, 1.9rem); line-height: 1.15; }
+.svc-head p { margin: 0; color: var(--umber); font-size: .95rem; }
+.svc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.svc-card a { display: flex; flex-direction: column; height: 100%; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; color: var(--espresso); text-decoration: none; transition: box-shadow .2s, transform .2s; }
+.svc-card a:hover { box-shadow: 0 10px 28px rgb(44 37 32 / .10); transform: translateY(-2px); }
+.svc-card a:focus-visible { outline: 3px solid var(--clay-ink); outline-offset: 3px; }
+.svc-media { display: block; aspect-ratio: 4 / 3; overflow: hidden; background: var(--bisque); }
+.svc-media img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s; }
+.svc-card a:hover .svc-media img { transform: scale(1.04); }
+.svc-body { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 16px 18px 16px; }
+.svc-label { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--clay-ink); }
+.svc-title { font-family: var(--font-display); font-size: 1.22rem; line-height: 1.2; }
+.svc-text { color: var(--umber); font-size: .92rem; }
+.svc-chips { color: var(--umber); font-size: .85rem; }
+.svc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); font-size: .92rem; font-weight: 600; }
+.svc-foot small { font-weight: 500; color: var(--umber); }
+.svc-foot .arrow { color: var(--clay-ink); flex: none; }
+@media (max-width: 1000px) {
+  .svc-group { grid-template-columns: 1fr; }
+  .svc-head { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .svc-head p { flex-basis: 100%; }
+}
+/* phones: compact rows (photo left, words right) so every service fits without endless scrolling */
+@media (max-width: 640px) {
+  .svc-grid { grid-template-columns: 1fr; gap: 10px; }
+  .svc-card a { flex-direction: row; border-radius: 14px; }
+  .svc-media { flex: 0 0 104px; aspect-ratio: auto; min-height: 112px; }
+  .svc-body { padding: 12px 14px; gap: 3px; }
+  .svc-text { display: none; }
+  .svc-title { font-size: 1.08rem; }
+  .svc-chips { font-size: .82rem; }
+  .svc-foot { padding-top: 8px; font-size: .88rem; }
+}

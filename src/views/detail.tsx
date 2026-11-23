@@ -55,7 +55,7 @@ function options(b: DetailBooking, tax: string): Option[] {
   if (b.type === 'times') {
     return b.services.map((s: ServiceRow) => {
       const ws = b.windows.filter((w) => w.service_id === s.id);
-      const short = s.name.replace(/ Pottery Class$| Class$/, '').replace('Private Class for ', 'For ');
+      const short = s.name.replace(/ Pottery Class$| Class$/, '').replace('Private Class for ', 'Private for ');
       return {
         key: `s${s.id}`, pill: { big: short }, title: s.name,
         lines: [`${durationText(s.duration_minutes)} · up to ${s.capacity} ${s.capacity === 1 ? 'booking' : 'people'}`, ...(ws.length ? weekTimes(ws) : ['Pick a time with the studio when you book'])],
@@ -101,8 +101,8 @@ function BookingCard({ d, booking, settings, slug, fromPrice }: { d: DetailData;
     <div class="bk" id="book" data-booking>
       {booking.type === 'enquiry' ? (
         <>
-          <p class="bk-label">Private groups</p>
-          <p class="bk-from">From <strong>{money(booking.fromPrice)}</strong> <small>/ person +{settings.tax.name}</small></p>
+          <p class="bk-label">Private booking</p>
+          {booking.fromPrice ? <p class="bk-from">From <strong>{money(booking.fromPrice)}</strong> <small>/ person +{settings.tax.name}</small></p> : <p class="bk-from">Priced for your group</p>}
           <p class="bk-text">Tell us your date, group size and what you’d like to make — we’ll send a proposal within one business day.</p>
           <a class="bk-cta" href={`/contact?topic=${encodeURIComponent(slug)}#form`}><span>Plan your event</span><Arrow /></a>
         </>

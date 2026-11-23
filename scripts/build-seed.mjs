@@ -3,7 +3,7 @@
 // Only live services/packages/events are imported (decision: drop what isn't live).
 import fs from 'node:fs';
 import path from 'node:path';
-import { DETAIL_PAGES, LIST_PAGES, SIMPLE_PAGES } from './page-content.mjs';
+import { DETAIL_PAGES, GROUP_PAGES, HOME_SERVICES, LIST_PAGES, SIMPLE_PAGES } from './page-content.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
@@ -284,8 +284,9 @@ const LIST_IMAGES = {
   'classes/wheel-throwing-intermediate': '2025/09/20231119_204059-scaled-1.webp', 'events/birthday-party': '2026/04/birthday-pottery.webp',
   'events/private-group-events': '2026/03/exp-group-events.webp', 'events/hand-building-workshop': '2026/04/hand-building-workshop.webp',
   'events/nerikomi-workshop': '2026/03/exp-nerikomi.webp', 'events/advanced-throwing': '2026/04/Advanced-throwing.webp',
+  'events/bachelorette-party': '2026/03/exp-birthday-party.webp', 'classes/drop-in-and-one-off': '2026/04/drop-in.webp',
 };
-for (const [slug, p] of Object.entries(LIST_PAGES)) {
+for (const [slug, p] of [...Object.entries(LIST_PAGES), ...Object.entries(GROUP_PAGES)]) {
   pageRow(slug, p.title, p.meta);
   section(slug, 'header', 'band', { eyebrow: p.eyebrow, heading: p.heading, intro: p.intro });
   section(slug, 'cards', 'list', { cards: p.cards.map(([label, title, chips, href]) => ({ label, title, chips, href: '/' + href, image_id: m(LIST_IMAGES[href]) })) }, 1);
@@ -321,17 +322,7 @@ const HOME = [
     intro: 'One session a week for six weeks. Learn centring, opening, pulling and shaping with structured weekly progress — plus 6 hours of open studio time for practice and trimming.',
     limit: 6,
   }],
-  ['ways', 'cards', {
-    eyebrow: 'Four ways to make',
-    title: 'Four ways to *engage, learn and create*',
-    intro: 'Learn through classes, celebrate with friends, practise in open studio and explore glaze development — all in one studio.',
-    cards: [
-      { label: 'Weekly learning', title: 'Classes', text: 'Six-week wheel courses, hand building, drop-in and private lessons.', chips: ['Wheel', 'Hand building', 'Kids'], href: '/classes', image_id: m('2026/04/wheel-throwing.webp'), price_from: 'classes', accent: 'clay' },
-      { label: 'Group gatherings', title: 'Events & workshops', text: 'Birthday parties, private groups and specialist workshops.', chips: ['Birthdays', 'Groups', 'Nerikomi'], href: '/events', image_id: m('2026/04/birthday-pottery.webp'), price_from: 'events', accent: 'sage' },
-      { label: 'Studio access', title: 'Open studio', text: 'Wheel time on your own schedule — practise, or make and keep.', chips: ['2 or 4 hours', 'Morning / evening'], href: '/open-studio', image_id: m('2026/04/self-guided.webp'), price_from: 'packages', accent: 'gold' },
-      { label: 'Surface design', title: 'Glaze Research Lab', text: 'A collaborative cohort building a library of tested glaze recipes.', chips: ['Twice monthly', 'Sunday evenings'], href: '/glaze-lab', image_id: m('2025/08/glaze-research-1-1.webp'), price_from: null, accent: 'blue' },
-    ],
-  }],
+  ['ways', 'services', { ...HOME_SERVICES, groups: HOME_SERVICES.groups.map((g) => ({ ...g, cards: g.cards.map(({ image, ...c }) => ({ ...c, image_id: m(image) })) })) }],
   ['about', 'about', {
     eyebrow: 'Meet your teacher',
     quote: 'I don’t just teach pottery — I teach students how to communicate with clay.',

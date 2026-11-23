@@ -8,6 +8,8 @@ type Ctx = {
   marquee: { text: string; href: string | null }[];
   cohorts: CohortCard[];
   fromPrices: Record<string, number | null>;
+  /** "From" price per page, for the services section */
+  pagePrices?: Map<string, number | null>;
   shortcuts: { list: Shortcut[]; pinned: string | null; next: Map<number, string>; media: Map<number, Media> };
 };
 
@@ -163,6 +165,53 @@ function Cohorts({ d, ctx }: { d: any; ctx: Ctx }) {
   );
 }
 
+/** Every service, in a few clear groups. Each card opens the page where the customer chooses and books. */
+function Services({ d, ctx }: { d: any; ctx: Ctx }) {
+  const slugOf = (href: string) => String(href ?? '').replace(/^\//, '');
+  return (
+    <section class="section svc" id="services" aria-labelledby="svc-h">
+      <div class="wrap">
+        <div class="section-head center">
+          <Eyebrow>{d.eyebrow}</Eyebrow>
+          <h2 id="svc-h"><Accent text={d.title} /></h2>
+          {d.intro && <p class="section-intro">{d.intro}</p>}
+        </div>
+        {(d.groups as any[] ?? []).map((g, gi) => (
+          <div class="svc-group" aria-labelledby={`svc-g${gi}`}>
+            <div class="svc-head">
+              <span class="svc-num" aria-hidden="true">{String(gi + 1).padStart(2, '0')}</span>
+              <h3 id={`svc-g${gi}`}><Accent text={g.title} /></h3>
+              {g.text && <p>{g.text}</p>}
+            </div>
+            <ul class="svc-grid">
+              {(g.cards as any[] ?? []).map((card) => {
+                const from = ctx.pagePrices?.get(slugOf(card.href)) ?? null;
+                return (
+                  <li class="svc-card">
+                    <a href={card.href}>
+                      <span class="svc-media"><Img m={ctx.media.get(card.image_id)} sizes="(min-width: 960px) 22vw, (min-width: 600px) 30vw, 30vw" /></span>
+                      <span class="svc-body">
+                        {card.label && <span class="svc-label">{card.label}</span>}
+                        <span class="svc-title">{card.title}</span>
+                        {card.text && <span class="svc-text">{card.text}</span>}
+                        {(card.chips as string[] ?? []).length > 0 && <span class="svc-chips">{(card.chips as string[]).join(' · ')}</span>}
+                        <span class="svc-foot">
+                          <span>{from != null ? <>From <b>{money(from)}</b> <small>+{ctx.settings.tax.name}</small></> : card.foot || 'Ask for a quote'}</span>
+                          <Arrow />
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Ways({ d, ctx }: { d: any; ctx: Ctx }) {
   return (
     <section class="section ways" aria-labelledby="ways-h">
@@ -299,6 +348,7 @@ const RENDER: Record<string, (p: { d: any; ctx: Ctx }) => any> = {
   marquee: ({ ctx }) => <Marquee items={ctx.marquee} />,
   cohorts: Cohorts,
   cards: Ways,
+  services: Services,
   about: About,
   gallery: Gallery,
   giftcard: Gift,

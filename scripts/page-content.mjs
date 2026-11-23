@@ -221,6 +221,36 @@ export const DETAIL_PAGES = [
     image: '2026/04/Advanced-throwing.webp',
     book: { type: 'events', slugs: ['advanced-throwing-workshop'] },
   },
+  {
+    slug: 'classes/drop-in-and-one-off', title: 'Drop-In & One-Off Classes', parent: 'classes',
+    meta: 'Try pottery without a course: book a drop-in class, a private one-off class for one or two, or a couples date night.',
+    heading: 'Drop-in & *one-off* classes', subheading: 'Come once · No course to sign up for',
+    overview: [
+      'Not ready for a six-week course? Come for a single session. Join a relaxed drop-in class with a small group, or book the studio just for you — on your own, with a friend, or as a date night for two.',
+      'Choose the option that suits you on the right, then pick a date and time. Everything you need is provided, and your pieces are fired for you.',
+    ],
+    facts: [['Duration', '1½ – 2½ hours'], ['Group size', '1 – 3 people'], ['Format', 'Single session']],
+    includedTitle: 'Included in every option',
+    included: ['Guidance from an instructor throughout', 'Clay, tools and aprons', 'Glazing and firing of your finished pieces', 'Pickup when your pieces are ready'],
+    note: 'Want to keep going after your first session? Our 6-week wheel throwing course is the next step.',
+    image: '2026/04/drop-in.webp',
+    book: { type: 'times', serviceSlugs: ['drop-in-class', 'private-class-for-one', 'private-class-for-two', 'couples-date-night'] },
+  },
+  {
+    slug: 'events/bachelorette-party', title: 'Bachelorette Party', parent: 'events',
+    meta: 'Celebrate the bride-to-be with a private hands-on pottery party in Winnipeg.',
+    heading: 'Bachelorette *Party*', subheading: 'Private celebration · Hand building',
+    overview: [
+      'Celebrate the bride-to-be with something different: a private pottery party where your group makes mugs, bowls or keepsakes together. We close the studio for your party and guide everyone from the first pinch of clay to the finished piece.',
+      'Tell us your date and group size and we’ll plan the session with you. Your pieces are glaze-fired and ready to collect in about two weeks.',
+    ],
+    facts: [['Duration', '2½ hours'], ['Group size', 'Your group'], ['Format', 'Private']],
+    includedTitle: 'Included in the party',
+    included: ['Private studio for your group', 'All clay, tools, aprons and glazes', 'An instructor for the whole party', 'Glaze firing of every finished piece', 'Food and drinks welcome'],
+    note: 'Planning a themed party or a bigger group? Tell us what you have in mind and we’ll tailor the session.',
+    image: '2026/03/exp-birthday-party.webp',
+    book: { type: 'enquiry' },
+  },
 ].map((p) => ({ ...p, instructorBio: TOLU_BIO, priceNote: PRICE_NOTE }));
 
 /** Cards on the Classes and Events list pages. */
@@ -247,11 +277,60 @@ export const LIST_PAGES = {
     cards: [
       ['Celebration', 'Birthday Party', ['Hands-on', 'Weekends'], 'events/birthday-party'],
       ['Group session', 'Private Group Events', ['Custom packages', 'Flexible format'], 'events/private-group-events'],
+      ['Celebration', 'Bachelorette Party', ['Private party', 'Your group'], 'events/bachelorette-party'],
       ['Skill builder', 'Hand Building Workshop', ['Beginners welcome', 'No wheel needed'], 'events/hand-building-workshop'],
       ['Coloured clay', 'Nerikomi Workshop', ['Pattern focused', '3 hours'], 'events/nerikomi-workshop'],
       ['Specialist', 'Advanced Throwing Workshop', ['Wheel experience required', 'Advanced techniques'], 'events/advanced-throwing'],
     ],
   },
+};
+
+/** Group pages: one card on the homepage opens one of these, where the customer picks the exact option. */
+export const GROUP_PAGES = {
+  'events/group-events': {
+    title: 'Group Events', meta: 'Pottery parties for groups in Winnipeg: birthday parties, private group events and bachelorette parties.',
+    eyebrow: 'Celebrate together', heading: 'Group *events*',
+    intro: 'Bring your people to the studio. Choose the kind of celebration and we’ll take care of the clay, the teaching and the firing.',
+    cards: [
+      ['Celebration', 'Birthday Party', ['Saturdays & Sundays', 'Book online'], 'events/birthday-party'],
+      ['Group session', 'Private Group Events', ['Teams, schools, friends', 'Custom packages'], 'events/private-group-events'],
+      ['Celebration', 'Bachelorette Party', ['Private party', 'Your group'], 'events/bachelorette-party'],
+    ],
+  },
+  'events/workshops': {
+    title: 'Pottery Workshops', meta: 'One-time pottery workshops in Winnipeg: hand building, nerikomi coloured clay and advanced wheel throwing.',
+    eyebrow: 'One session, one skill', heading: 'Pottery *workshops*',
+    intro: 'Focused one-time sessions to learn something new — from relaxed hand building to colourful nerikomi and advanced throwing.',
+    cards: [
+      ['Skill builder', 'Hand Building Workshop', ['Beginners welcome', 'No wheel needed'], 'events/hand-building-workshop'],
+      ['Coloured clay', 'Nerikomi Workshop', ['Pattern focused', 'Beginner friendly'], 'events/nerikomi-workshop'],
+      ['Specialist', 'Advanced Throwing Workshop', ['Wheel experience needed', 'One-on-one coaching'], 'events/advanced-throwing'],
+    ],
+  },
+};
+
+/** Homepage "Our services": every service, grouped. Each card opens the page where the customer chooses and books. */
+export const HOME_SERVICES = {
+  eyebrow: 'What we offer',
+  title: 'Everything you can *do* at the studio',
+  intro: 'Learn on the wheel, make in your own time, or bring your people to celebrate. Choose what you’d like to do — you’ll pick the exact option and date on the next page.',
+  groups: [
+    { title: 'Learn pottery', text: 'Lessons with an instructor, from your first time on the wheel.', cards: [
+      { label: '6 weeks', title: '6-Week Wheel Throwing', text: 'One evening a week for six weeks. Beginner and intermediate.', chips: ['Beginner', 'Intermediate'], href: '/classes/wheel-throwing', image: '2026/04/wheel-throwing.webp' },
+      { label: 'No wheel needed', title: 'Hand Building Class', text: 'Pinch, coil and slab-build functional pieces.', chips: ['All levels'], href: '/classes/hand-building', image: '2026/03/exp-hand-building.webp' },
+      { label: 'Come once', title: 'Drop-In & One-Off Classes', text: 'A single session — drop in, or book a private class for one, two or a date night.', chips: ['Drop-in', 'Private 1–2', 'Date night'], href: '/classes/drop-in-and-one-off', image: '2026/04/drop-in.webp' },
+    ] },
+    { title: 'Make at your own pace', text: 'Studio time, painting and classes for children.', cards: [
+      { label: 'Studio rental', title: 'Open Studio', text: 'Wheel time on your own schedule. Mornings or evenings.', chips: ['Practice', 'Create', 'Access', 'Monthly pass'], href: '/open-studio', image: '2026/04/self-guided.webp' },
+      { label: 'All ages', title: 'Paint Your Own Pottery', text: 'Choose a piece, paint it — we glaze and fire it for you.', chips: ['Relaxed', 'We fire it'], href: '/classes/paint', image: '2026/03/exp-paint-throwing.webp' },
+      { label: 'Ages 7–14', title: 'Kids Pottery', text: 'Hands-on clay time for children, on Saturdays.', chips: ['Hand building', 'Saturdays'], href: '/classes/kids-pottery', image: '2026/03/exp-family-class.webp' },
+    ] },
+    { title: 'Celebrate & explore', text: 'Parties, private groups and one-time workshops.', cards: [
+      { label: 'Groups', title: 'Group Events', text: 'Birthday parties, private group events and bachelorette parties.', chips: ['Birthday', 'Private group', 'Bachelorette'], href: '/events/group-events', image: '2026/04/birthday-pottery.webp' },
+      { label: 'One session', title: 'Workshops', text: 'Hand building, nerikomi coloured clay and advanced throwing.', chips: ['Hand building', 'Nerikomi', 'Advanced'], href: '/events/workshops', image: '2026/03/exp-nerikomi.webp' },
+      { label: 'Surface design', title: 'Glaze Research Lab', text: 'A cohort building a library of tested glaze recipes.', chips: ['Twice monthly', 'Sign-up list'], href: '/glaze-lab', image: '2025/08/glaze-research-1-1.webp', foot: 'Join the sign-up list' },
+    ] },
+  ],
 };
 
 export const SIMPLE_PAGES = {

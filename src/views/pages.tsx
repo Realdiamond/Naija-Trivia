@@ -66,7 +66,7 @@ export type DetailBooking =
   | { type: 'cohorts'; cohorts: CohortCard[] }
   | { type: 'times'; services: ServiceRow[]; windows: Window[] }
   | { type: 'events'; events: EventRow[]; occurrences: Occurrence[] }
-  | { type: 'enquiry'; fromPrice: number };
+  | { type: 'enquiry'; fromPrice: number | null };
 
 const Empty = ({ children }: { children: Child }) => <div class="empty"><p>{children}</p></div>;
 

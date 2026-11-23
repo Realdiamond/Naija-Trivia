@@ -7,6 +7,7 @@ import {
   cohortsFor, eventsBy, getSetting, livePackages, occurrencesFor, portfolio, saveMessage, servicesBy, staffFor, windowsFor,
 } from './db/catalog';
 import { Layout } from './views/layout';
+import { pagePrices } from './db/prices';
 import { DetailPage } from './views/detail';
 import { GiftCardsPage2, ListPage2, OpenStudioPage2 } from './views/booking-pages';
 import { formatDate, formatTime, todayIn } from './lib/format';
@@ -64,16 +65,15 @@ async function render(c: Context<{ Bindings: Env }>, slug: string, body: (page: 
 }
 const first = (page: { sections: { data: any }[] }) => page.sections[0]?.data ?? {};
 
-// ------------------------------------------------------------------ list pages
-for (const slug of ['classes', 'events'] as const) {
-  site.get(`/${slug}`, (c) => render(c, slug, async (page, settings) => {
-    const band = page.sections.find((s) => s.kind === 'band')?.data ?? {};
-    const cards: ListCard[] = page.sections.find((s) => s.kind === 'list')?.data.cards ?? [];
-    const prices = await fromPricesByPage(c.env);
-    const [media, next] = await Promise.all([getMediaMap(c.env, cards.map((x) => x.image_id)), nextByPage(c.env)]);
-    return <ListPage2 band={band} cards={cards.map((x) => ({ ...x, from: prices.get(x.href.slice(1)) ?? null, next: next.get(x.href.slice(1)) ?? null }))} media={media} settings={settings} />;
-  }));
+// ------------------------------------------------------------------ list pages (Classes, Events) and group pages (e.g. Group events)
+async function listBody(c: Context<{ Bindings: Env }>, page: NonNullable<Awaited<ReturnType<typeof getPage>>>, settings: SiteSettings) {
+  const band = page.sections.find((s) => s.kind === 'band')?.data ?? {};
+  const cards: ListCard[] = page.sections.find((s) => s.kind === 'list')?.data.cards ?? [];
+  const slugOf = (href: string) => href.replace(/^\//, '');
+  const [prices, media, next] = await Promise.all([pagePrices(c.env, cards.map((x) => slugOf(x.href))), getMediaMap(c.env, cards.map((x) => x.image_id)), nextByPage(c.env)]);
+  return <ListPage2 band={band} cards={cards.map((x) => ({ ...x, from: prices.get(slugOf(x.href)) ?? null, next: next.get(slugOf(x.href)) ?? null }))} media={media} settings={settings} />;
 }
+for (const slug of ['classes', 'events'] as const) site.get(`/${slug}`, (c) => render(c, slug, (page, settings) => listBody(c, page, settings)));
 
 /** A short "when" line per page: next class start, weekly event days, or weekly drop-in times. */
 async function nextByPage(env: Env): Promise<Map<string, string>> {
@@ -103,21 +103,11 @@ async function nextByPage(env: Env): Promise<Map<string, string>> {
   return out;
 }
 
-/** Lowest live price per page slug, from services and events that point at that page. */
-async function fromPricesByPage(env: Env): Promise<Map<string, number>> {
-  const { results } = await env.DB.prepare(
-    `SELECT page_slug, MIN(price_cents) AS p FROM (SELECT page_slug, price_cents FROM services WHERE live = 1
-       UNION ALL SELECT page_slug, price_cents FROM events WHERE live = 1) WHERE page_slug IS NOT NULL GROUP BY page_slug`,
-  ).all<{ page_slug: string; p: number }>();
-  const map = new Map(results.map((r) => [r.page_slug, r.p]));
-  map.set('events/private-group-events', map.get('events/private-group-events') ?? 7500);
-  return map;
-}
-
 // ------------------------------------------------------------------ class & event detail pages
 site.get('/:section{classes|events}/:slug{[a-z0-9-]+}', async (c) => {
   const slug = `${c.req.param('section')}/${c.req.param('slug')}`;
   return render(c, slug, async (page, settings) => {
+    if (page.sections.some((s) => s.kind === 'list')) return listBody(c, page, settings); // a group page
     const d = first(page) as DetailData;
     const spec = d.book ?? {};
     let booking: DetailBooking;
@@ -131,7 +121,8 @@ site.get('/:section{classes|events}/:slug{[a-z0-9-]+}', async (c) => {
       serviceIds = services.map((s) => s.id);
       prices = services.map((s) => s.price_cents);
     } else if (spec.type === 'times') {
-      const services = await servicesBy(c.env, { slugs: spec.serviceSlugs ?? [] });
+      const order: string[] = spec.serviceSlugs ?? [];
+      const services = (await servicesBy(c.env, { slugs: order })).sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug)); // in the order chosen for the page
       serviceIds = services.map((s) => s.id);
       booking = { type: 'times', services, windows: await windowsFor(c.env, serviceIds) };
       prices = services.map((s) => s.price_cents);
@@ -141,8 +132,8 @@ site.get('/:section{classes|events}/:slug{[a-z0-9-]+}', async (c) => {
       eventStaff = events.map((e) => e.staff_id).filter((x): x is number => x != null);
       prices = events.map((e) => e.price_cents);
     } else {
-      booking = { type: 'enquiry', fromPrice: spec.fromPrice ?? 0 };
-      prices = [spec.fromPrice ?? 0];
+      booking = { type: 'enquiry', fromPrice: spec.fromPrice ? Number(spec.fromPrice) : null };
+      prices = spec.fromPrice ? [Number(spec.fromPrice)] : [];
     }
     const [staff, media] = await Promise.all([staffFor(c.env, serviceIds, [...new Set(eventStaff)]), getMediaMap(c.env, [d.image_id])]);
     const fromPrice = prices.length ? Math.min(...prices) : null;

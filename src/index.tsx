@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './env';
 import { getFromPrices, getMarquee, getMediaMap, getPage, getSettings, getUpcomingCohorts } from './db/content';
+import { pagePrices } from './db/prices';
 import { Layout } from './views/layout';
 import { HomePage, NotFound } from './views/home';
 import admin from './admin';
@@ -67,8 +68,10 @@ app.get('/', async (c) => {
   const cohortSection = page.sections.find((s) => s.kind === 'cohorts');
   const cohorts = cohortSection ? await getUpcomingCohorts(env, cohortSection.data.limit ?? 6) : [];
 
-  const mediaIds = page.sections.flatMap((s) => [s.data.image_id, s.data.inset_image_id, ...(s.data.media_ids ?? []), ...(s.data.cards ?? []).map((x: any) => x.image_id)]);
-  const [media, next] = await Promise.all([getMediaMap(env, [...mediaIds, ...shortcuts.list.map((x) => x.image_id)]), nextDates(env, shortcuts.list)]);
+  const svcCards = page.sections.filter((s) => s.kind === 'services').flatMap((s) => (s.data.groups ?? []).flatMap((g: any) => g.cards ?? []));
+  const mediaIds = page.sections.flatMap((s) => [s.data.image_id, s.data.inset_image_id, ...(s.data.media_ids ?? []), ...(s.data.cards ?? []).map((x: any) => x.image_id)]).concat(svcCards.map((x: any) => x.image_id));
+  const [media, next, prices] = await Promise.all([getMediaMap(env, [...mediaIds, ...shortcuts.list.map((x) => x.image_id)]), nextDates(env, shortcuts.list),
+    pagePrices(env, svcCards.map((x: any) => String(x.href ?? '').replace(/^\//, '')))]);
 
   // Always fresh, so changes made in the admin show immediately.
   c.header('Cache-Control', 'no-cache');
@@ -76,7 +79,7 @@ app.get('/', async (c) => {
     '<!doctype html>' +
       (
         <Layout settings={settings} title={page.title} description={page.meta_description} path="/" siteUrl={siteUrl(c)} noindex={env.ENVIRONMENT === 'preview'}>
-          <HomePage sections={page.sections} ctx={{ settings, media, marquee, cohorts, fromPrices, shortcuts: { ...shortcuts, next, media } }} />
+          <HomePage sections={page.sections} ctx={{ settings, media, marquee, cohorts, fromPrices, pagePrices: prices, shortcuts: { ...shortcuts, next, media } }} />
         </Layout>
       ),
   );
