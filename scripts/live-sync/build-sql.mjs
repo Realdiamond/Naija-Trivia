@@ -82,6 +82,15 @@ for (const b of d.eventBookings) {
   FROM customers cu, event_occurrences o WHERE cu.email = ${q(email)} AND o.event_id = ${ev.id} AND o.date = ${q(date)} AND o.start_time = ${q(time)};`);
   report.eventBookings++;
 }
+// scheduled workshop dates on the old site (birthday parties repeat weekly on the new site, so only the one-off workshops)
+for (const e of d.events ?? []) {
+  const start = String(e.periods?.[0]?.periodStart ?? ''); const date = start.slice(0, 10);
+  const ev = evFor(e.name); if (!ev || ev.r === 'weekly' || !date || date < today) continue;
+  const oldTime = start.slice(11, 16); const time = ev.t ?? oldTime;
+  if (oldTime && oldTime !== time) report.timeFixes.push(`${e.name} ${date}: old system says ${oldTime}, the website says ${time} — added as ${time}`);
+  out.push(`INSERT OR IGNORE INTO event_occurrences (event_id, date, start_time, capacity) VALUES (${ev.id}, ${q(date)}, ${q(time)}, ${Number(e.maxCapacity) || ev.c});`);
+  (report.eventDates ??= []).push(`${e.name} — ${date} ${time}`);
+}
 // bookings brought over earlier that no longer exist on the old site (cancelled or moved there since)
 if (keep.length) out.push(`UPDATE bookings SET status = 'cancelled', cancelled_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE imported = 1 AND public_id LIKE 'amelia-%' AND status = 'confirmed' AND date >= ${q(today)} AND public_id NOT IN (${keep.map(q).join(',')});`);
 

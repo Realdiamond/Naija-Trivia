@@ -265,6 +265,11 @@ export const newCode = (prefix: string) => prefix + Array.from(crypto.getRandomV
 export async function finalizeOrder(env: Env, orderId: number, payment: { provider: string; ref: string | null; amount: number }): Promise<boolean> {
   const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first<OrderRow>();
   if (!o || o.status !== 'pending') return false;
+  // Normally the code (gift card money, coupon use, free code) was already taken when payment started.
+  // If a payment is confirmed by any other route, take it now so a gift card balance can never be used twice.
+  if ((o.gift_card_id || o.coupon_id) && !(o as OrderRow & { code_redeemed?: number }).code_redeemed && !(await redeemCode(env, o))) {
+    console.log(JSON.stringify({ event: 'code_unavailable_at_payment', order: o.id }));
+  }
   const paid = o.gift_applied_cents + payment.amount;
   const status = paid >= o.total_cents ? 'paid' : 'part_paid';
   const item = JSON.parse(o.item);

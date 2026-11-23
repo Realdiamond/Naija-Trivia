@@ -4,7 +4,7 @@
 "view" (GET) request to list screens and the booking plugin's data endpoints. Nothing is saved, changed, trashed
 or exported there, and the scripts refuse any address that contains an action.
 
-What is copied: customers; class start dates that are running or upcoming; every upcoming booking (classes,
+What is copied: customers; class start dates that are running or upcoming; scheduled workshop dates (e.g. Nerikomi); every upcoming booking (classes,
 open studio sessions, private classes, drop-ins, events); gift cards that still have money on them; unused free
 open-studio codes. Not copied: finished bookings, used/expired codes, payment records (each booking's note says
 what was paid on the old site), open-studio packages with sessions not yet booked (add those by hand).

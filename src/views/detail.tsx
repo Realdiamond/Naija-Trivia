@@ -67,6 +67,17 @@ function options(b: DetailBooking, tax: string): Option[] {
     return b.events.map((e: EventRow) => {
       const when = e.recurrence === 'weekly' && e.recurrence_weekday != null ? `${SHORT[e.recurrence_weekday]} ${e.recurrence_time ? formatTime(e.recurrence_time) : ''}` : e.recurrence === 'monthly' ? 'Monthly' : e.name;
       const next = b.occurrences.filter((o) => o.event_id === e.id).slice(0, 3);
+      // Weekly events always have dates. Others only when the studio has added one that still has room —
+      // without one, don't offer a Book button that leads nowhere.
+      const bookable = e.recurrence === 'weekly' || b.occurrences.some((o) => o.event_id === e.id && o.status === 'open' && o.booked < o.capacity);
+      if (!bookable) {
+        return {
+          key: `e${e.id}`, pill: { big: when.trim() }, title: e.name,
+          lines: ['New dates are added as they are scheduled', `${durationText(e.duration_minutes)} · up to ${e.capacity} guests`],
+          status: { text: 'No dates scheduled right now', tone: 'full' as const },
+          price: e.price_cents, unit: `/ person +${tax}`, href: `/contact?topic=${encodeURIComponent(`events/${e.slug}`)}#form`, cta: 'Ask about the next date',
+        };
+      }
       return {
         key: `e${e.id}`, pill: { big: when.trim() }, title: e.name,
         lines: [
@@ -196,7 +207,7 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
       {booking.type !== 'enquiry' && fromPrice != null && (
         <div class="dp-bar" data-bar hidden>
           <div><p class="dp-bar-name">{name}</p><p class="dp-bar-price"><span data-f="price">{money(fromPrice)}</span> <small data-f="unit">+{settings.tax.name}</small></p></div>
-          <a class="btn btn-primary" href="#book" data-f="cta">Book <Arrow /></a>
+          <a class="btn btn-primary" href="#book" data-f="cta">{options(booking, settings.tax.name).every((o) => o.cta?.startsWith('Ask')) ? 'Ask' : 'Book'} <Arrow /></a>
         </div>
       )}
     </>
