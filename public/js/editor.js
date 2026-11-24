@@ -627,7 +627,7 @@
     box.className = 've-lib';
     box.innerHTML = `<div class="ve-lib-box" role="dialog" aria-modal="true" aria-labelledby="ve-lib-t"><div class="ve-lib-h"><h2 id="ve-lib-t">Choose a photo</h2>
       <input class="ve-input" type="search" placeholder="Search by name" aria-label="Search photos"><button type="button" class="ve-close" data-x aria-label="Close">${ICON.x}</button></div>
-      <div class="ve-lib-grid">${B.media.map((m) => `<button type="button" data-id="${m.id}" aria-pressed="${String(m.id) === String(current)}" title="${esc(m.alt || m.key)}" data-name="${esc((m.alt + ' ' + m.key).toLowerCase())}"><img src="/media/${esc(encodeURI(m.thumb))}" alt="${esc(m.alt)}" loading="lazy"></button>`).join('')}</div>
+      <div class="ve-lib-scroll"><div class="ve-lib-grid">${B.media.map((m) => `<button type="button" data-id="${m.id}" aria-pressed="${String(m.id) === String(current)}" title="${esc(m.alt || m.key)}" data-name="${esc((m.alt + ' ' + m.key).toLowerCase())}"><img src="/media/${esc(encodeURI(m.thumb))}" alt="${esc(m.alt)}" loading="lazy"></button>`).join('')}</div></div>
       <div class="ve-lib-foot">To add a new photo, upload it under <a href="/admin/media" target="_blank" rel="noopener">Website → Media library ↗</a>, then come back and pick it here.</div></div>`;
     document.body.appendChild(box);
     const close = () => { box.remove(); document.removeEventListener('keydown', onEsc); };
