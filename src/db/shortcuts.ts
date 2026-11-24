@@ -122,7 +122,6 @@ export async function linkChoices(env: Env): Promise<{ label: string; url: strin
     { label: '6-week wheel throwing classes', url: '/classes/wheel-throwing' },
     { label: 'Intermediate wheel throwing', url: '/classes/wheel-throwing-intermediate' },
     { label: 'Hand building class', url: '/classes/hand-building' },
-    { label: 'Homepage — 6-week start dates', url: '/#upcoming' },
     { label: 'All classes', url: '/classes' },
     { label: 'Open studio', url: '/open-studio' },
     { label: 'Events & workshops', url: '/events' },

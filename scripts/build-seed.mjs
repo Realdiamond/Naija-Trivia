@@ -261,7 +261,7 @@ const settings = {
     note: rules.sixWeekClasses.rewardCodes.note,
   },
   gift_cards: { amounts: rules.giftCards.amounts, custom_min: 25, custom_max: 1000, purchased_expire: rules.giftCards.purchasedCardsExpire, code_prefix: 'PBT-GIFT-' },
-  banner: { enabled: true, text: 'New 6-week wheel classes are open for booking', link_label: 'See start dates', href: '/#upcoming' },
+  banner: { enabled: true, text: 'New 6-week wheel classes are open for booking', link_label: 'See start dates', href: '/classes/wheel-throwing' },
   email: { from_name: 'Pottery by Tolu', from_address: 'tolu@potterybytolu.com', smtp_host: 'smtp.hostinger.com', smtp_port: 587 },
 };
 for (const [k, v] of Object.entries(settings)) insert('settings', { key: q(k), value: j(v) });
@@ -352,7 +352,8 @@ const HOME = [
   }],
   ['visit', 'visit', { eyebrow: 'Visit the studio', title: 'Come and *make something*', body: 'Questions about a class, a private booking or a group event? Send us a message — we reply within one business day.', cta: { label: 'Contact us', href: '/contact' } }],
 ];
-HOME.forEach(([key, kind, data], i) => insert('page_sections', { page_slug: q('home'), key: q(key), kind: q(kind), sort: i, visible: 1, data: j(data) }));
+// 'Next start dates' stays in the database but is hidden (client, Nov 24): start dates are on the class page.
+HOME.forEach(([key, kind, data], i) => insert('page_sections', { page_slug: q('home'), key: q(key), kind: q(kind), sort: i, visible: key === 'upcoming' ? 0 : 1, data: j(data) }));
 
 // Marquee (dropped: Family Pottery Class; drop-in times come from availability, not hard-coded)
 ['Wheel throwing', 'Hand building', '6-week pottery classes', 'Drop-in classes', 'Kids pottery', 'Paint your own pottery', 'Birthday parties', 'Nerikomi workshop', 'Open studio', 'Glaze Research Lab']

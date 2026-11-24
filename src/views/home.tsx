@@ -180,12 +180,11 @@ function Services({ d, ctx }: { d: any; ctx: Ctx }) {
           <div class={`svc-group${g.title ? '' : ' is-flat'}`}>
             {g.title && (
               <div class="svc-head">
-                <span class="svc-num" aria-hidden="true">{String(gi + 1).padStart(2, '0')}</span>
                 <h3><Accent text={g.title} /></h3>
                 {g.text && <p>{g.text}</p>}
               </div>
             )}
-            <ul class="svc-grid">
+            <ul class={`svc-grid${(g.cards ?? []).length === 1 ? ' is-one' : ''}`}>
               {(g.cards as any[] ?? []).map((card) => {
                 const from = ctx.pagePrices?.get(slugOf(card.href)) ?? null;
                 return (

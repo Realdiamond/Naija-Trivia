@@ -393,7 +393,7 @@ const SETTINGS: { key: string; title: string; intro?: string; fields: SettingFie
     { path: 'enabled', name: 'enabled', label: 'Show banner', type: 'checkbox', help: 'Show the banner' },
     { path: 'text', name: 'text', label: 'Text', type: 'text' },
     { path: 'link_label', name: 'link_label', label: 'Link text', type: 'text' },
-    { path: 'href', name: 'href', label: 'Link goes to', type: 'text', help: 'A page like /classes or /#upcoming.' },
+    { path: 'href', name: 'href', label: 'Link goes to', type: 'text', help: 'A page like /classes or /classes/wheel-throwing.' },
   ] },
   { key: 'social', title: 'Social media', intro: 'Leave empty to hide an icon.', fields: [
     { path: 'instagram', name: 'instagram', label: 'Instagram', type: 'url' },
