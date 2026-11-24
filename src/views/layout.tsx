@@ -78,7 +78,7 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
               <img src="/brand/logo.webp" alt="" width="44" height="44" />
               <span>
                 <span class="brand-name">{studio.short_name}</span>
-                <span class="brand-sub">Ceramic arts studio</span>
+                <span class="brand-sub">{studio.brand_sub || 'Ceramic arts studio'}</span>
               </span>
             </a>
             <nav class="nav" aria-label="Main">
@@ -117,7 +117,7 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
             <div class="footer-brand">
               <img src="/brand/logo.webp" alt="" width="64" height="64" class="footer-logo" />
               <p class="footer-name">{studio.name}</p>
-              <p>A professional ceramic studio offering immersive pottery experiences, structured learning and a creative community for artists of every level.</p>
+              <p>{studio.footer_text || 'A professional ceramic studio offering immersive pottery experiences, structured learning and a creative community for artists of every level.'}</p>
               {socials.length > 0 && (
                 <ul class="socials">
                   {socials.map(([name, url]) => <li><a href={url} rel="me noopener">{name[0].toUpperCase() + name.slice(1)}</a></li>)}

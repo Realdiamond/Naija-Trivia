@@ -40,10 +40,12 @@ export const securityHeaders: MiddlewareHandler<{ Bindings: Env }> = async (c, n
   const rid = c.req.header('cf-ray') ?? crypto.randomUUID();
   await next();
   const h = c.res.headers;
-  h.set('Content-Security-Policy', csp(c.env));
+  // An admin's draft preview is shown inside the visual editor (same site only); everything else can't be framed.
+  const framed = !!c.env.VE;
+  h.set('Content-Security-Policy', framed ? csp(c.env).replace("frame-ancestors 'none'", "frame-ancestors 'self'") : csp(c.env));
   h.set('Strict-Transport-Security', 'max-age=31536000');
   h.set('X-Content-Type-Options', 'nosniff');
-  h.set('X-Frame-Options', 'DENY');
+  h.set('X-Frame-Options', framed ? 'SAMEORIGIN' : 'DENY');
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self)');
   h.set('Cross-Origin-Opener-Policy', 'same-origin');

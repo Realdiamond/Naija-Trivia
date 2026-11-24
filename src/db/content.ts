@@ -8,6 +8,8 @@ export type StudioSettings = {
   name: string; short_name: string; established: number; email: string; phone: string;
   address: { line1: string; city: string; region: string; country: string };
   maps_url: string; tagline: string; logo_media_id: number;
+  /** Words under the logo and in the footer (editable in the visual editor). */
+  brand_sub?: string; footer_text?: string;
 };
 export type SiteSettings = {
   studio: StudioSettings;
@@ -22,13 +24,28 @@ export async function getSettings(env: Env): Promise<SiteSettings> {
   const { results } = await env.DB.prepare(
     "SELECT key, value FROM settings WHERE key IN ('studio','social','tax','hours','banner','gift_cards')",
   ).all<{ key: string; value: string }>();
-  return Object.fromEntries(results.map((r) => [r.key, JSON.parse(r.value)])) as SiteSettings;
+  const s = Object.fromEntries(results.map((r) => [r.key, JSON.parse(r.value)])) as SiteSettings;
+  const site = env.VE?.site; // an admin previewing unpublished site-wide words
+  if (site) {
+    s.banner = { ...s.banner, text: site.banner_text, link_label: site.banner_link_label };
+    s.studio = { ...s.studio, brand_sub: site.brand_sub, footer_text: site.footer_text };
+  }
+  return s;
 }
 
 export async function getPage(env: Env, slug: string) {
   const page = await env.DB.prepare('SELECT slug, title, meta_description, updated_at FROM pages WHERE slug = ? AND published = 1')
     .bind(slug).first<{ slug: string; title: string; meta_description: string; updated_at: string }>();
   if (!page) return null;
+  const draft = env.VE?.slug === slug ? env.VE.page : null;
+  if (draft) { // an admin previewing unpublished changes from the visual editor
+    const { results } = await env.DB.prepare('SELECT id, key, kind, visible, data FROM page_sections WHERE page_slug = ? ORDER BY sort')
+      .bind(slug).all<{ id: number; key: string; kind: string; visible: number; data: string }>();
+    const sections = results.map((r) => ({ r, d: draft.sections[r.id] }))
+      .filter(({ r, d }) => (d ? d.visible : !!r.visible))
+      .map(({ r, d }) => ({ key: r.key, kind: r.kind, data: d ? d.data : JSON.parse(r.data) }));
+    return { ...page, title: draft.title, meta_description: draft.meta, sections };
+  }
   const { results } = await env.DB.prepare(
     'SELECT key, kind, data FROM page_sections WHERE page_slug = ? AND visible = 1 ORDER BY sort',
   ).bind(slug).all<{ key: string; kind: string; data: string }>();

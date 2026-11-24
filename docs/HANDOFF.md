@@ -66,6 +66,16 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       Marquee, Portfolio, Staff, Notifications (email templates), Settings (studio, banner, social, tax, booking rules,
       6-week reward codes). Code: `src/admin/` (generic CRUD in `crud.tsx`, sections in `resources.tsx`).
       Still to come: page text & homepage section editor, media upload, manual bookings/cancel/refund (with booking engine).
+- [x] Visual page editor (Website → Pages & text → a page): the real page on the left, an editing panel on the right.
+      Click any words or photo on the page to change them; the page updates while typing. Changes are a private
+      draft (`page_drafts`, migration 0013) that only signed-in admins see (`?ve=1` preview, never cached or indexed)
+      until Publish; Discard throws a draft away. Paragraphs, list items and cards can be added, removed and moved;
+      homepage sections can be shown or hidden. The owner can also change the announcement bar, the line under the
+      logo and the footer text (they show on every page). The design, prices, dates, menu and what a page sells
+      can't be changed there (they explain where they are changed instead). Every draft is merged into the live page
+      by `src/lib/pagedraft.ts`, which only lets words, lists, photos, links and visibility change.
+      Code: `src/admin/visual.tsx`, `public/js/editor.js`, `public/editor.css`. Test: `node tests/e2e/visual-editor.cjs`.
+      The old form (now "Form & booking options") stays for choosing what a page sells.
 - [x] Booking engine (milestone 3), `src/booking/`:
       - Checkout `/book/{cohort|event|service|package}/…` and `/book/gift-card` → order page `/order/<random id>` → Square card form.
       - Seat holds 15 min. Capacity enforced by one conditional INSERT per hold (D1 runs writes one at a time) —

@@ -58,11 +58,11 @@ export function registerPages(admin: Hono<Ctx>) {
     return html(c, (
       <Shell title="Pages" user={c.get('admin')} active="pages" actions={<a class="wpa-btn-secondary" href="/admin/pages/new">Add class or event page</a>}
         flash={done === 'saved' ? 'Saved. The website shows the change straight away.' : done === 'deleted' ? 'Page removed.' : undefined}>
-        <p class="wpa-intro">Edit the words, photos and lists on every page. Put a word between *asterisks* in a heading to show it in terracotta italic.</p>
+        <p class="wpa-intro">Click a page to open it in the editor: click any words or photo on the page and change them on the right. Changes stay a private draft until you press Publish.</p>
         <div class="wpa-table-wrap"><table class="wpa-table"><thead><tr><th class="primary">Page</th><th>Address</th></tr></thead><tbody>
           {results.map((p) => (
-            <tr><td class="primary"><strong><a class="row-title" href={`/admin/pages/${p.slug}`}>{p.title}</a></strong>
-              <div class="row-actions"><a href={`/admin/pages/${p.slug}`}>Edit</a> | <a href={`/${p.slug === 'home' ? '' : p.slug}`} target="_blank" rel="noopener">View</a>
+            <tr><td class="primary"><strong><a class="row-title" href={`/admin/pages/${p.slug}/visual`}>{p.title}</a></strong>
+              <div class="row-actions"><a href={`/admin/pages/${p.slug}/visual`}>Edit</a> | <a href={`/admin/pages/${p.slug}`}>Form &amp; booking options</a> | <a href={`/${p.slug === 'home' ? '' : p.slug}`} target="_blank" rel="noopener">View</a>
                 {removable(p.slug) && <> | <form method="post" action={`/admin/pages/${p.slug}/delete`} data-confirm={`Remove the page “${p.title}” from the website? Bookings already made are not affected.`}><button class="link-delete">Remove</button></form></>}</div></td>
             <td>/{p.slug === 'home' ? '' : p.slug}</td></tr>
           ))}
@@ -159,11 +159,13 @@ export function registerPages(admin: Hono<Ctx>) {
       env.DB.prepare('SELECT slug, name FROM events WHERE live = 1 ORDER BY name').all<{ slug: string; name: string }>().then((r) => r.results),
     ]) : [[], []];
     const done = c.req.query('done');
+    const draft = await env.DB.prepare('SELECT updated_at FROM page_drafts WHERE page_slug = ?').bind(slug).first<{ updated_at: string }>();
     const name = (sid: number, kind: string, path: Path) => `${kind}.${sid}.${JSON.stringify(path)}`;
     return html(c, (
       <Shell title={`Edit page: ${page.title}`} user={c.get('admin')} active="pages" flash={done === 'created' ? 'Page created. Change the words and photo below, then choose what can be booked on it.' : done === 'saved' ? 'Saved. The website shows the change straight away.' : undefined}>
-        <p class="wpa-back"><a href="/admin/pages">← All pages</a> · <a href={`/${slug === 'home' ? '' : slug}`} target="_blank" rel="noopener">View page ↗</a></p>
+        <p class="wpa-back"><a href="/admin/pages">← All pages</a> · <a href={`/admin/pages/${slug}/visual`}>Open in the visual editor</a> · <a href={`/${slug === 'home' ? '' : slug}`} target="_blank" rel="noopener">View page ↗</a></p>
         {error && <div class="wpa-notice is-error"><p>{error}</p></div>}
+        {draft && <div class="wpa-notice is-info"><p>This page has unpublished changes in the <a href={`/admin/pages/${slug}/visual`}>visual editor</a>. Publish or discard them there first — when they are published they replace the same words saved here.</p></div>}
         <form method="post" action={`/admin/pages/${slug}`} class="wpa-edit-main">
           <input type="hidden" name="vis.sent" value="1" />
           <Box title="Page">

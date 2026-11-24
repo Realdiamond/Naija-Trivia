@@ -1,0 +1,117 @@
+// Browser test of the visual page editor: click → edit → live preview → draft → publish → put back.
+// Usage: node tests/e2e/visual-editor.cjs   (BASE=http://localhost:8787, ADMIN_EMAIL / ADMIN_PASSWORD, SHOTS=dir for screenshots)
+// It publishes a change to the Paint page and then publishes the original words back.
+const { chromium } = require('playwright');
+const BASE = process.env.BASE || 'http://localhost:8787';
+const EMAIL = process.env.ADMIN_EMAIL || 'owner@example.com', PASS = process.env.ADMIN_PASSWORD || 'clay-and-glaze-2027';
+const SHOTS = process.env.SHOTS;
+let failures = 0;
+const ok = (cond, msg, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} | ${msg}${extra ? ' | ' + extra : ''}`); if (!cond) failures++; };
+const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` }); };
+const text = async (url) => (await (await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } })).text());
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+  await p.goto(BASE + '/admin/login'); await p.fill('input[name=email]', EMAIL); await p.fill('input[name=password]', PASS);
+  await Promise.all([p.waitForNavigation(), p.click('form.wpa-login-form button')]);
+
+  // --- start clean: no drafts left from earlier runs
+  for (const slug of ['classes/paint', 'home']) await p.evaluate((u) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }), `/admin/pages/${slug}/discard`);
+  // --- open the Paint page
+  await p.goto(`${BASE}/admin/pages/classes/paint/visual`);
+  await p.waitForSelector('#ve-loading', { state: 'hidden' });
+  const frame = () => p.frameLocator('.ve-frame.is-on');
+  const settle = () => p.waitForFunction(() => !document.body.dataset.busy && !/Saving/.test(document.querySelector('#ve-status').textContent), null, { timeout: 15000 });
+  ok(await p.locator('.ve-item').count() > 5, 'outline lists what can be edited');
+  await shot(p, '1-outline');
+
+  // --- click the title on the page, type, see it live
+  await frame().locator('h1').first().click();
+  ok((await p.textContent('.ve-title')) === 'Title', 'clicking the title opens it in the panel');
+  ok(await p.evaluate(() => document.activeElement?.classList.contains('ve-input')), 'the box is ready to type in');
+  await p.keyboard.press('End'); await p.keyboard.type(' Night');
+  ok((await frame().locator('h1').first().innerHTML()).endsWith('Pottery</em> Night'), 'the page changes while typing', await frame().locator('h1').first().innerHTML());
+  await shot(p, '2-title');
+
+  // --- the draft is private: visitors still see the live page, the preview shows the draft
+  await p.waitForFunction(() => /Draft saved/.test(document.querySelector('#ve-status').textContent), null, { timeout: 8000 });
+  ok(!(await text(`${BASE}/classes/paint`)).includes('Pottery</em> Night'), 'visitors don’t see the draft');
+  ok(!(await text(`${BASE}/classes/paint?ve=1`)).includes('Pottery</em> Night'), '?ve=1 without signing in shows the live page');
+  const prev = await p.evaluate(async () => (await fetch('/classes/paint?ve=1')).text());
+  ok(prev.includes('Pottery</em> Night'), 'the signed-in preview shows the draft');
+
+  // --- paragraphs: click one, add one, remove it
+  await frame().locator('.dp-about p').nth(1).click();
+  ok((await p.textContent('.ve-title')) === 'About text', 'clicking a paragraph opens the paragraphs');
+  const before = await p.locator('.ve-row').count();
+  await p.click('[data-act="row-add"]'); await p.keyboard.type('A brand new paragraph.');
+  await p.waitForTimeout(2500);
+  ok((await frame().locator('.dp-about > p, .dp-about [data-k] p, .dp-about p').allTextContents()).some((t) => t.includes('A brand new paragraph.')), 'a new paragraph appears on the page after saving');
+  await p.locator('.ve-row').last().locator('[data-act="row-del"]').click();
+  ok((await p.locator('.ve-row').count()) === before, 'removing a paragraph');
+  await shot(p, '3-paragraphs');
+
+  // --- locked things explain themselves
+  await frame().locator('.bk').first().click();
+  ok((await p.textContent('.ve-eyebrow')).includes('Not edited here'), 'the booking box is locked with an explanation');
+
+  // --- photo
+  await p.click('[data-act="close"]');
+  await frame().locator('.dp-photo img').first().click();
+  ok((await p.textContent('.ve-title')) === 'Photo', 'clicking the photo opens the photo');
+  await p.click('[data-act="pick"]');
+  ok(await p.locator('.ve-lib-grid button').count() > 5, 'the media library opens');
+  await shot(p, '4-library');
+  await p.keyboard.press('Escape');
+
+  // --- phone view
+  await p.click('[data-device="phone"]');
+  ok(await p.locator('#ve-sheet.is-phone').count() === 1, 'phone view');
+  await p.waitForTimeout(500); await shot(p, '5-phone');
+  await p.click('[data-device="desktop"]');
+
+  // --- undo the title change
+  while (!(await p.locator('#ve-undo').isDisabled())) await p.click('#ve-undo');
+  await p.waitForTimeout(900); await settle();
+  ok(!(await frame().locator('h1').first().innerHTML()).includes('Night'), 'undo takes every change back');
+  await settle();
+  // --- publish a change, check the live page, then put it back
+  await frame().locator('h1').first().click();
+  await p.fill('.ve-input[data-fp]', 'Paint Your Own *Pottery* Test');
+  await p.waitForTimeout(1200);
+  await p.click('#ve-publish');
+  await p.waitForFunction(() => /up to date/.test(document.querySelector('#ve-status').textContent), null, { timeout: 10000 });
+  ok((await text(`${BASE}/classes/paint`)).includes('Pottery</em> Test'), 'publish puts the change on the website');
+  await settle();
+  await frame().locator('h1').first().click();
+  await p.fill('.ve-input[data-fp]', 'Paint Your Own *Pottery*');
+  await p.waitForTimeout(1200); await p.click('#ve-publish');
+  await p.waitForFunction(() => /up to date/.test(document.querySelector('#ve-status').textContent), null, { timeout: 10000 });
+  ok(!(await text(`${BASE}/classes/paint`)).includes('Pottery</em> Test'), 'the original title is published back');
+
+  await settle();
+  // --- discard
+  await frame().locator('h1').first().click(); await p.keyboard.press('End'); await p.keyboard.type(' X');
+  await p.waitForTimeout(1500); await p.click('#ve-discard'); await shot(p, '6-discard');
+  await Promise.all([p.waitForNavigation(), p.click('.ve-confirm [data-yes]')]);
+  await p.waitForSelector('#ve-loading', { state: 'hidden' });
+  ok(/up to date/.test(await p.textContent('#ve-status')), 'discard throws the draft away');
+
+  // --- the homepage: several sections, cards in groups, hiding a section
+  await p.goto(`${BASE}/admin/pages/home/visual`);
+  await p.waitForSelector('#ve-loading', { state: 'hidden' });
+  ok(await p.locator('.ve-card-h input[type=checkbox]').count() > 2, 'homepage sections can be shown or hidden');
+  await frame().locator('.svc-title, .way h3, .sc-title').first().click().catch(() => {});
+  await shot(p, '7-home');
+  await frame().locator('.banner').first().click();
+  ok((await p.textContent('.ve-eyebrow')).includes('every page'), 'the announcement bar is a site-wide setting');
+  await shot(p, '8-banner');
+
+  ok(!errs.length, 'no script errors', errs.join(' / '));
+  await b.close();
+  console.log(failures ? `${failures} FAILED` : 'ALL PASSED');
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -27,4 +27,6 @@ export type Env = {
   TURNSTILE_SECRET?: string;
   /** "off" holds back reminders, follow-ups and waiting-list emails (used on production until launch day). */
   AUTO_EMAILS?: string;
+  /** Set per request only while a signed-in admin previews unpublished changes from the visual editor. */
+  VE?: { slug: string; page: import('./lib/pagedraft').PageDraft | null; site: import('./lib/pagedraft').SiteText | null };
 };

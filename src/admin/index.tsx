@@ -17,6 +17,7 @@ import { RESOURCES } from './resources';
 import { registerExtra } from './extra';
 import { registerLaunch } from './launch';
 import { registerPages } from './pages';
+import { registerVisual } from './visual';
 import { registerOps } from './ops';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
@@ -648,6 +649,7 @@ admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
 // ------------------------------------------------------------------ generic sections
 registerExtra(admin as any);
 registerLaunch(admin as any);
+registerVisual(admin as any); // before registerPages: its /pages/:slug route would also match …/visual
 registerPages(admin as any);
 registerOps(admin as any);
 for (const r of RESOURCES) register(admin as any, r as any);

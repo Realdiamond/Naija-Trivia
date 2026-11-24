@@ -2,6 +2,8 @@
 // Bundling avoids a separate asset upload step and keeps the site to a single deployable unit.
 import siteCss from '../public/styles.css';
 import adminCss from '../public/admin.css';
+import editorCss from '../public/editor.css';
+import editorJs from '../public/js/editor.js';
 import siteJs from '../public/js/site.js';
 import adminJs from '../public/js/admin.js';
 import payJs from '../public/js/pay.js';
@@ -22,6 +24,8 @@ export const STATIC: Record<string, File> = {
   // CSS changes with each deploy, so browsers revalidate it (ETag) instead of caching for a year.
   '/styles.css': { body: siteCss, type: 'text/css; charset=utf-8', immutable: false },
   '/admin.css': { body: adminCss, type: 'text/css; charset=utf-8', immutable: false },
+  '/editor.css': { body: editorCss, type: 'text/css; charset=utf-8', immutable: false },
+  '/js/editor.js': { body: editorJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/site.js': { body: siteJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/pay.js': { body: payJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/admin.js': { body: adminJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },

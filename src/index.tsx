@@ -12,6 +12,7 @@ import { enqueueFollowUps, enqueueReminders, notifyWaitlist, processOutbox } fro
 import { serveStatic } from './static';
 import { clientIp, rateLimited, securityHeaders } from './lib/security';
 import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/shortcuts';
+import { currentAdmin } from './lib/auth';
 
 const app = new Hono<{ Bindings: Env }>();
 app.use('*', securityHeaders);
@@ -28,11 +29,25 @@ app.use('*', async (c, next) => {
   await next();
   if (hidden(c)) c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
 });
+// Draft preview for the visual editor: a signed-in admin opening a page with ?ve=1 sees its unpublished changes.
+// Never cached, never indexed, and only framed by this site. Everyone else gets the normal page.
+app.use('*', async (c, next) => {
+  if (c.req.method !== 'GET' || c.req.query('ve') !== '1' || c.req.path.startsWith('/admin')) return next();
+  const slug = c.req.path === '/' ? 'home' : c.req.path.slice(1).replace(/\/$/, '');
+  if (!/^[a-z0-9/-]{1,80}$/.test(slug) || !(await currentAdmin(c as any))) return next();
+  const { results } = await c.env.DB.prepare("SELECT page_slug, data FROM page_drafts WHERE page_slug IN (?, '__site')").bind(slug).all<{ page_slug: string; data: string }>();
+  const pick = (k: string) => { const r = results.find((x) => x.page_slug === k); return r ? JSON.parse(r.data) : null; };
+  c.env = { ...c.env, VE: { slug, page: pick(slug), site: pick('__site') } };
+  await next();
+  c.res.headers.set('Cache-Control', 'no-store');
+  c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+});
 app.get('/robots.txt', (c) =>
   c.text(hidden(c) ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /admin\nDisallow: /book/\nDisallow: /order/\nDisallow: /api/\n\nSitemap: ${siteUrl(c).replace(/\/$/, '')}/sitemap.xml\n`));
 
 app.get('/styles.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/admin.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
+app.get('/editor.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/fonts/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/js/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/brand/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
