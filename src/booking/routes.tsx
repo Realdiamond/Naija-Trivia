@@ -154,7 +154,12 @@ function CheckoutForm({ ctx, action, values, errors, settings, siteKey }: { ctx:
 
 /** Week 1 … Week 6 with the date of each class. */
 function ClassDates({ weeks }: { weeks: { week: number; date: string }[] }) {
-  return <ol class="bk-weeks co-weeks" aria-label="Class dates">{weeks.map((w) => <li><span>Week {w.week}</span><b>{formatDate(w.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b></li>)}</ol>;
+  return (
+    <div class="bk-weeks co-weeks">
+      <p class="bk-weeks-h">{weeks.length}-Week Program</p>
+      <ol aria-label="Class dates">{weeks.map((w) => <li>Week {w.week}: <b>{formatDate(w.date, { month: 'short', day: 'numeric' })}</b></li>)}</ol>
+    </div>
+  );
 }
 
 function Summary({ ctx, settings }: { ctx: Ctx; settings: { tax: { name: string } } }) {
@@ -328,7 +333,7 @@ book.get('/order/:id', async (c) => {
         <p class="co-sum-sub">{o.description}</p>
         {lines}
         <dl class="co-lines"><div class="is-total"><dt>Paid</dt><dd>{money(o.paid_cents)}</dd></div>{refunded && <div><dt>Refunded</dt><dd>−{money((o as any).refunded_cents ?? 0)}</dd></div>}{!refunded && o.paid_cents < o.total_cents && <div><dt>Balance to pay before your session</dt><dd>{money(o.total_cents - o.paid_cents)}</dd></div>}</dl>
-        {classDates && <><p class="co-step">Your class dates</p><ClassDates weeks={classDates} /></>}
+        {classDates && <ClassDates weeks={classDates} />}
         {codes.length > 0 && (
           <div class="co-codes">
             <p class="co-step">Your free open studio codes</p>

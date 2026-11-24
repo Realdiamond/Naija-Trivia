@@ -47,7 +47,7 @@ function options(b: DetailBooking, tax: string): Option[] {
           ...(c.staff_name ? [`With ${c.staff_name}`] : []),
         ],
         // each class date, so customers know exactly which days they are signing up for
-        weeks: c.weeks > 1 ? classWeeks(c.start_date, c.weeks).map((w) => `Week ${w.week}|${formatDate(w.date, { weekday: 'short', month: 'short', day: 'numeric' })}`) : undefined,
+        weeks: c.weeks > 1 ? classWeeks(c.start_date, c.weeks).map((w) => `Week ${w.week}|${formatDate(w.date, { month: 'short', day: 'numeric' })}`) : undefined,
         status: seats(left, full), price: c.price_cents, unit: `+${tax}`,
         href: `/book/cohort/${c.id}${full ? '?waitlist=1' : ''}`, cta: full ? 'Join the waiting list' : c.weeks > 1 ? `Book ${c.weeks} weeks` : 'Book this class',
       };
@@ -133,7 +133,10 @@ function BookingCard({ d, booking, settings, slug, fromPrice }: { d: DetailData;
           <div class="bk-sum" aria-live="polite">
             <p class="bk-sum-title" data-f="title">{first.title}</p>
             <ul data-f="lines">{first.lines.map((l) => <li>{l}</li>)}</ul>
-            <ol class="bk-weeks" data-f="weeks" hidden={!first.weeks?.length} aria-label="Class dates">{(first.weeks ?? []).map((w) => { const [a, b] = w.split('|'); return <li><span>{a}</span><b>{b}</b></li>; })}</ol>
+            <div class="bk-weeks" data-f="weeks" hidden={!first.weeks?.length}>
+              <p class="bk-weeks-h">{first.weeks?.length ?? 0}-Week Program</p>
+              <ol aria-label="Class dates">{(first.weeks ?? []).map((w) => { const [a, b] = w.split('|'); return <li>{a}: <b>{b}</b></li>; })}</ol>
+            </div>
             <p class={`bk-status is-${first.status?.tone ?? 'ok'}`} data-f="status" hidden={!first.status}>{first.status?.text ?? ''}</p>
           </div>
           <a class="bk-cta" href={first.href} data-f="cta"><span data-f="ctatext">{first.cta}</span><span class="bk-cta-price"><span data-f="price">{money(first.price)}</span> <small data-f="unit">{first.unit}</small></span></a>
@@ -158,7 +161,7 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
             <div class="dp-main">
               <header class="dp-head">
                 <h1><Accent text={d.heading} /></h1>
-                <p class="dp-sub">{d.subheading}</p>
+                {d.subheading && <p class="dp-sub">{d.subheading}</p>}
                 <dl class="dp-facts">
                   {d.facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
                   {fromPrice != null && <div class="is-price"><dt>From</dt><dd>{money(fromPrice)}</dd></div>}

@@ -85,7 +85,7 @@ export function OpenStudioPage2({ c, packages, windows, pass, minHours, settings
         <div class="dp-grid">
           <div class="dp-main">
             <div class="dp-head">
-              <PageHead crumb="Studio rental" title={clean(c.heading).replace(/\s*\(Studio Rental\)/i, '')} sub="Book your own wheel time. Practise skills, or make and keep your work." />
+              <PageHead crumb="Studio rental" title={clean(c.heading).replace(/\s*\(Studio Rental\)/i, '')} sub={c.intro} />
               <dl class="dp-facts">
                 <div><dt>Sessions</dt><dd>2 hours</dd></div>
                 <div><dt>Book</dt><dd>{minHours} h ahead</dd></div>

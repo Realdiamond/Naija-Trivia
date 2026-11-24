@@ -3,7 +3,7 @@
 // Only live services/packages/events are imported (decision: drop what isn't live).
 import fs from 'node:fs';
 import path from 'node:path';
-import { DETAIL_PAGES, GROUP_PAGES, HOME_SERVICES, LIST_PAGES, SIMPLE_PAGES } from './page-content.mjs';
+import { DETAIL_PAGES, GROUP_PAGES, HOME_SERVICES, HOME_WORDS, LIST_PAGES, SIMPLE_PAGES } from './page-content.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
@@ -310,9 +310,7 @@ for (const [slug, p] of Object.entries(SIMPLE_PAGES)) {
 
 const HOME = [
   ['hero', 'hero', {
-    eyebrow: 'Ceramic arts studio · Winnipeg · Est. 2021',
-    title: 'Where creativity meets *skilled guidance*',
-    lead: 'Hands-on wheel and hand-building classes, workshops, parties and open studio time — a welcoming place to grow from your first pot to your best work.',
+    ...HOME_WORDS.hero,
     primary: { label: 'Explore classes', href: '/classes' },
     secondary: { label: 'Book open studio', href: '/open-studio' },
     image_id: m('2026/04/Photoroom-20260415_190703756.webp'),
@@ -345,8 +343,7 @@ const HOME = [
   }],
   ['gift', 'giftcard', {
     eyebrow: 'Gift cards',
-    title: 'Give the gift of *creativity*',
-    body: 'Experience gift cards for any class, workshop or open studio session — delivered by email, instantly or on the date you choose.',
+    ...HOME_WORDS.gift,
     points: ['Never expires', 'Use across several bookings', 'Delivered by email'],
     cta: { label: 'Choose a gift card', href: '/gift-cards' },
   }],
