@@ -172,17 +172,19 @@ function Services({ d, ctx }: { d: any; ctx: Ctx }) {
     <section class="section svc" id="services" aria-labelledby="svc-h">
       <div class="wrap">
         <div class="section-head center">
-          <Eyebrow>{d.eyebrow}</Eyebrow>
+          {d.eyebrow && <Eyebrow>{d.eyebrow}</Eyebrow>}
           <h2 id="svc-h"><Accent text={d.title} /></h2>
           {d.intro && <p class="section-intro">{d.intro}</p>}
         </div>
         {(d.groups as any[] ?? []).map((g, gi) => (
-          <div class="svc-group" aria-labelledby={`svc-g${gi}`}>
-            <div class="svc-head">
-              <span class="svc-num" aria-hidden="true">{String(gi + 1).padStart(2, '0')}</span>
-              <h3 id={`svc-g${gi}`}><Accent text={g.title} /></h3>
-              {g.text && <p>{g.text}</p>}
-            </div>
+          <div class={`svc-group${g.title ? '' : ' is-flat'}`}>
+            {g.title && (
+              <div class="svc-head">
+                <span class="svc-num" aria-hidden="true">{String(gi + 1).padStart(2, '0')}</span>
+                <h3><Accent text={g.title} /></h3>
+                {g.text && <p>{g.text}</p>}
+              </div>
+            )}
             <ul class="svc-grid">
               {(g.cards as any[] ?? []).map((card) => {
                 const from = ctx.pagePrices?.get(slugOf(card.href)) ?? null;

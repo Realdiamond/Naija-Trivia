@@ -6,7 +6,7 @@ import type { Env } from '../env';
 import { getSettings } from '../db/content';
 import { Layout } from '../views/layout';
 import { Arrow } from '../views/home';
-import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
+import { addDays, classWeeks, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { clientIp, overLimit, rateLimited, sameOrigin as sameOriginReq, turnstileOk, turnstileOn } from '../lib/security';
 import {
   CheckoutError, bookPackageSession, createOrder, eventDates, finalizeOrder, getOrder, packageState, redeemCode, restoreCode, slotsFor, type Contact, type ItemInput, type OrderRow,
@@ -33,7 +33,7 @@ async function page(c: C, title: string, body: Child, status = 200, extraHead?: 
 }
 
 // ------------------------------------------------------------------ what is being booked (title, price, choices)
-type Ctx = { kind: ItemInput['kind']; title: string; sub: string; unit: number; unitLabel: string; deposit: number; maxSeats: number; back: string;
+type Ctx = { weeks?: { week: number; date: string }[]; kind: ItemInput['kind']; title: string; sub: string; unit: number; unitLabel: string; deposit: number; maxSeats: number; back: string;
   pick?: { label: string; options: { value: string; label: string; sub?: string; disabled?: boolean; href: string; on: boolean }[] };
   pick2?: { label: string; options: { value: string; label: string; sub?: string; disabled?: boolean; href: string; on: boolean }[] };
   hidden: Record<string, string>; ready: boolean; full?: boolean };
@@ -51,6 +51,7 @@ async function context(c: C, kind: string, ref: string): Promise<Ctx | null> {
     if (!co || co.start_date < today) return null;
     const left = co.capacity - co.taken;
     return { kind: 'cohort', title: co.name, sub: `${co.weeks > 1 ? `${co.weeks} weeks from ` : ''}${fd(co.start_date)} · ${formatTime(co.start_time)}`, unit: co.price_cents, unitLabel: 'per person',
+      weeks: co.weeks > 1 ? classWeeks(co.start_date, co.weeks) : undefined,
       deposit: co.deposit_percent, maxSeats: Math.max(1, Math.min(7, left)), back: `/${co.page_slug}`, hidden: { cohortId: String(co.id) }, ready: left > 0 && co.status === 'open', full: left <= 0 || co.status !== 'open' };
   }
   if (kind === 'event') {
@@ -151,6 +152,11 @@ function CheckoutForm({ ctx, action, values, errors, settings, siteKey }: { ctx:
   );
 }
 
+/** Week 1 … Week 6 with the date of each class. */
+function ClassDates({ weeks }: { weeks: { week: number; date: string }[] }) {
+  return <ol class="bk-weeks co-weeks" aria-label="Class dates">{weeks.map((w) => <li><span>Week {w.week}</span><b>{formatDate(w.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b></li>)}</ol>;
+}
+
 function Summary({ ctx, settings }: { ctx: Ctx; settings: { tax: { name: string } } }) {
   return (
     <aside class="co-sum">
@@ -158,6 +164,7 @@ function Summary({ ctx, settings }: { ctx: Ctx; settings: { tax: { name: string 
       <h1>{ctx.title}</h1>
       <p class="co-sum-sub">{ctx.sub}</p>
       <p class="co-sum-price"><b>{money(ctx.unit)}</b> <small>{ctx.unitLabel}{ctx.kind !== 'gift_card' ? ` +${settings.tax.name}` : ''}</small></p>
+      {ctx.weeks && <ClassDates weeks={ctx.weeks} />}
       {ctx.deposit > 0 && <p class="co-sum-dep">Pay a {ctx.deposit}% deposit today, the rest before your session.</p>}
       <a class="co-back" href={ctx.back}>← Back</a>
     </aside>
@@ -311,6 +318,8 @@ book.get('/order/:id', async (c) => {
     const pkg = o.kind === 'package' && o.status !== 'refunded' ? await PackageSessions({ c, o }) : null;
     const gc = o.kind === 'gift_card' && o.status !== 'refunded' ? await c.env.DB.prepare("SELECT code, balance_cents, recipient_name, recipient_email, deliver_on FROM gift_cards WHERE order_id = ? AND kind = 'purchased'").bind(o.id).first<{ code: string; balance_cents: number; recipient_name: string | null; recipient_email: string | null; deliver_on: string | null }>() : null;
     const gcSelf = !!gc && (gc.recipient_email ?? '').toLowerCase() === String(item.contact?.email ?? '').toLowerCase();
+    const cw = o.kind === 'cohort' ? await c.env.DB.prepare('SELECT c.start_date, c.weeks FROM bookings b JOIN cohorts c ON c.id = b.cohort_id WHERE b.order_id = ? LIMIT 1').bind(o.id).first<{ start_date: string; weeks: number }>() : null;
+    const classDates = cw && cw.weeks > 1 ? classWeeks(cw.start_date, cw.weeks) : null;
     const codes = o.kind === 'cohort' ? (await c.env.DB.prepare("SELECT g.code, g.reward_time_of_day tod, g.expires_at FROM gift_cards g JOIN bookings b ON b.id = g.reward_source_booking_id WHERE b.order_id = ? AND g.kind = 'reward'").bind(o.id).all<{ code: string; tod: string; expires_at: string }>()).results : [];
     return page(c, 'Booking confirmed', (
       <div class="co-done">
@@ -319,6 +328,7 @@ book.get('/order/:id', async (c) => {
         <p class="co-sum-sub">{o.description}</p>
         {lines}
         <dl class="co-lines"><div class="is-total"><dt>Paid</dt><dd>{money(o.paid_cents)}</dd></div>{refunded && <div><dt>Refunded</dt><dd>−{money((o as any).refunded_cents ?? 0)}</dd></div>}{!refunded && o.paid_cents < o.total_cents && <div><dt>Balance to pay before your session</dt><dd>{money(o.total_cents - o.paid_cents)}</dd></div>}</dl>
+        {classDates && <><p class="co-step">Your class dates</p><ClassDates weeks={classDates} /></>}
         {codes.length > 0 && (
           <div class="co-codes">
             <p class="co-step">Your free open studio codes</p>

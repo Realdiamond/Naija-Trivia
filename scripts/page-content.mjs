@@ -311,24 +311,21 @@ export const GROUP_PAGES = {
 
 /** Homepage "Our services": every service, grouped. Each card opens the page where the customer chooses and books. */
 export const HOME_SERVICES = {
-  eyebrow: 'What we offer',
-  title: 'Everything you can *do* at the studio',
-  intro: 'Learn on the wheel, make in your own time, or bring your people to celebrate. Choose what you’d like to do — you’ll pick the exact option and date on the next page.',
+  eyebrow: '',
+  title: 'Our *services*',
+  intro: 'Choose what you’d like to do — you’ll pick the exact option and date on the next page.',
+  // One list, no group headings (client feedback, Nov 24). Order: classes, studio rental, painting, kids, groups, workshops, glaze lab.
   groups: [
-    { title: 'Learn pottery', text: 'Lessons with an instructor, from your first time on the wheel.', cards: [
-      { label: '6 weeks', title: '6-Week Wheel Throwing', text: 'One evening a week for six weeks. Beginner and intermediate.', chips: ['Beginner', 'Intermediate'], href: '/classes/wheel-throwing', image: '2026/04/wheel-throwing.webp' },
-      { label: 'No wheel needed', title: 'Hand Building Class', text: 'Pinch, coil and slab-build functional pieces.', chips: ['All levels'], href: '/classes/hand-building', image: '2026/03/exp-hand-building.webp' },
-      { label: 'Come once', title: 'Drop-In & One-Off Classes', text: 'A single session — drop in, or book a private class for one, two or a date night.', chips: ['Drop-in', 'Private 1–2', 'Date night'], href: '/classes/drop-in-and-one-off', image: '2026/04/drop-in.webp' },
-    ] },
-    { title: 'Make at your own pace', text: 'Studio time, painting and classes for children.', cards: [
-      { label: 'Studio rental', title: 'Open Studio', text: 'Wheel time on your own schedule. Mornings or evenings.', chips: ['Practice', 'Create', 'Access', 'Monthly pass'], href: '/open-studio', image: '2026/04/self-guided.webp' },
-      { label: 'All ages', title: 'Paint Your Own Pottery', text: 'Choose a piece, paint it — we glaze and fire it for you.', chips: ['Relaxed', 'We fire it'], href: '/classes/paint', image: '2026/03/exp-paint-throwing.webp' },
-      { label: 'Ages 7–14', title: 'Kids Pottery', text: 'Hands-on clay time for children, on Saturdays.', chips: ['Hand building', 'Saturdays'], href: '/classes/kids-pottery', image: '2026/03/exp-family-class.webp' },
-    ] },
-    { title: 'Celebrate & explore', text: 'Parties, private groups and one-time workshops.', cards: [
-      { label: 'Groups', title: 'Group Events', text: 'Birthday parties, private group events and bachelorette parties.', chips: ['Birthday', 'Private group', 'Bachelorette'], href: '/events/group-events', image: '2026/04/birthday-pottery.webp' },
-      { label: 'One session', title: 'Workshops', text: 'Hand building, nerikomi coloured clay and advanced throwing.', chips: ['Hand building', 'Nerikomi', 'Advanced'], href: '/events/workshops', image: '2026/03/exp-nerikomi.webp' },
-      { label: 'Surface design', title: 'Glaze Research Lab', text: 'A cohort building a library of tested glaze recipes.', chips: ['Twice monthly', 'Sign-up list'], href: '/glaze-lab', image: '2025/08/glaze-research-1-1.webp', foot: 'Join the sign-up list' },
+    { title: '', text: '', cards: [
+      { title: '6-Week Wheel Throwing', text: 'One evening a week for six weeks. Beginner and intermediate.', chips: ['Beginner', 'Intermediate'], href: '/classes/wheel-throwing', image: '2026/04/wheel-throwing.webp' },
+      { title: 'Hand Building Class', text: 'Pinch, coil and slab-build functional pieces.', chips: ['All levels'], href: '/classes/hand-building', image: '2026/03/exp-hand-building.webp' },
+      { title: 'Drop-In & One-Off Classes', text: 'A single session — drop in, or book a private class for one, two or a date night.', chips: ['Drop-in', 'Private 1–2', 'Date night'], href: '/classes/drop-in-and-one-off', image: '2026/04/drop-in.webp' },
+      { title: 'Open Studio', text: 'Wheel time on your own schedule. Mornings or evenings.', chips: ['Practice', 'Create', 'Access', 'Monthly pass'], href: '/open-studio', image: '2026/04/self-guided.webp' },
+      { title: 'Paint Your Own Pottery', text: 'Choose a piece, paint it — we glaze and fire it for you.', chips: ['Relaxed', 'We fire it'], href: '/classes/paint', image: '2026/03/exp-paint-throwing.webp' },
+      { title: 'Kids Pottery', text: 'Hands-on clay time for children, on Saturdays.', chips: ['Hand building', 'Saturdays'], href: '/classes/kids-pottery', image: '2026/03/exp-family-class.webp' },
+      { title: 'Group Events', text: 'Birthday parties, private group events and bachelorette parties.', chips: ['Birthday', 'Private group', 'Bachelorette'], href: '/events/group-events', image: '2026/04/birthday-pottery.webp' },
+      { title: 'Workshops', text: 'Hand building, nerikomi coloured clay and advanced throwing.', chips: ['Hand building', 'Nerikomi', 'Advanced'], href: '/events/workshops', image: '2026/03/exp-nerikomi.webp' },
+      { title: 'Glaze Research Lab', text: 'A cohort building a library of tested glaze recipes.', chips: ['Twice monthly', 'Sign-up list'], href: '/glaze-lab', image: '2025/08/glaze-research-1-1.webp', foot: 'Join the sign-up list' },
     ] },
   ],
 };

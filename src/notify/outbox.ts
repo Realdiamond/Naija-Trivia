@@ -1,7 +1,7 @@
 // Delivers queued emails and calendar updates (outbox rows written in the same step as the booking).
 // Each row is "leased" before work starts so overlapping runs never send twice; failures retry with backoff.
 import type { Env } from '../env';
-import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
+import { addDays, classWeeks, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { zonedToUtc } from '../booking/time';
 import { buildIcs, buildMime, type Mail } from './mime';
 import { smtpSend } from './smtp';
@@ -57,6 +57,7 @@ function placeholders(ctx: BookingCtx, st: Studio, env: Env): Record<string, str
     booked_persons: String(ctx.seats), appointment_price: ctx.total != null ? esc(money(ctx.total)) : '', booking_price: ctx.total != null ? esc(money(ctx.total)) : '',
     giftcodes_morning: list('morning'), giftcodes_evening: list('evening'), giftcodes_expiry: esc(expires),
     booking_link: ctx.orderPublic ? `${site(env)}/order/${ctx.orderPublic}` : site(env),
+    class_dates: ctx.weeks > 1 ? classWeeks(ctx.date, ctx.weeks).map((w) => `Week ${w.week}: <strong>${esc(formatDate(w.date, { weekday: 'long', month: 'long', day: 'numeric' }))}</strong>`).join('<br>') : '',
     location_name: esc(st.name), event_start_date_time: esc(`${d}, ${formatTime(ctx.start)}`),
     appointment_approve_url: ctx.cohortId ? `${site(env)}/book/cohort/${ctx.cohortId}` : `${site(env)}/classes`,
     package_appointments_details: `<strong>${esc(d)}, ${esc(formatTime(ctx.start))}</strong>`,
@@ -141,6 +142,9 @@ async function build(env: Env, payload: any): Promise<Built> {
     ? { filename: 'pottery-booking.ics', content: buildIcs({ uid: `booking-${ctx.bookingId}@potterybytolu`, title: `${ctx.what} — ${st.short_name}`, date: ctx.date, start: ctx.start, end: ctx.end, tz: env.TIMEZONE, location: `${st.address.line1}, ${st.address.city}, ${st.address.region}`, description: `Booking details: ${vars.booking_link}`, weeks: ctx.weeks }) }
     : undefined;
   let html = cust ? fill(cust.html, vars) : `<p>Dear ${vars.customer_full_name},</p><p>${esc(trigger.includes('cancel') ? 'Your booking has been cancelled' : 'Your booking is confirmed')}: <strong>${vars.service_name}</strong>, ${vars.appointment_date_time}.</p>`;
+  if (vars.class_dates && trigger === 'booking.confirmed' && !/class_dates/.test(cust?.html ?? '')) {
+    html += `<p><strong>Your class dates</strong> (${esc(formatTime(ctx.start))} each week):<br>${vars.class_dates}</p>`;
+  }
   if (ctx.codes.length && !/giftcodes_/.test(cust?.html ?? '') && trigger === 'booking.confirmed') {
     html += `<p><strong>Your free open studio codes</strong> (2-hour Practice sessions, valid until ${vars.giftcodes_expiry}):<br>Morning: ${vars.giftcodes_morning}<br>Evening: ${vars.giftcodes_evening}</p>`;
   }

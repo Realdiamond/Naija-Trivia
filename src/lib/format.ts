@@ -41,3 +41,8 @@ export function addMinutes(hhmm: string, minutes: number): string {
   const t = h * 60 + m + minutes;
   return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }
+
+/** Every class date of a multi-week class: [{ week: 1, date: '2027-01-11' }, …]. */
+export function classWeeks(startYmd: string, weeks: number): { week: number; date: string }[] {
+  return Array.from({ length: Math.max(1, weeks) }, (_, i) => ({ week: i + 1, date: addDays(startYmd, 7 * i) }));
+}

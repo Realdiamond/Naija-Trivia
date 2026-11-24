@@ -268,7 +268,11 @@ for (const [k, v] of Object.entries(settings)) insert('settings', { key: q(k), v
 
 // ------------------------------------------------------------------ pages + homepage sections
 // Every public page gets a row (title + meta description) and one or more editable sections.
-const pageRow = (slug, title, meta) => insert('pages', { slug: q(slug), title: q(title), meta_description: q(meta), published: 1 });
+// Some pages are also created by migrations (for databases that already exist), so clear each page first.
+const pageRow = (slug, title, meta) => {
+  out.push(`DELETE FROM page_sections WHERE page_slug = ${q(slug)};`, `DELETE FROM pages WHERE slug = ${q(slug)};`);
+  insert('pages', { slug: q(slug), title: q(title), meta_description: q(meta), published: 1 });
+};
 const section = (slug, key, kind, data, sort = 0) => insert('page_sections', { page_slug: q(slug), key: q(key), kind: q(kind), sort, visible: 1, data: j(data) });
 const withImages = (o) => {
   const out = { ...o };

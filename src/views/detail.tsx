@@ -3,7 +3,7 @@
 import type { Child } from 'hono/jsx';
 import type { CohortCard, Media, SiteSettings } from '../db/content';
 import type { EventRow, ServiceRow, StaffRow, Window } from '../db/catalog';
-import { addDays, addMinutes, formatDate, formatTime, money } from '../lib/format';
+import { addMinutes, formatDate, formatTime, money, classWeeks } from '../lib/format';
 import { Accent, Arrow, Img } from './home';
 import type { DetailBooking, DetailData } from './pages';
 
@@ -14,7 +14,7 @@ const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 type Option = {
   key: string; pill: { top?: string; big: string; bottom?: string }; disabled?: boolean; badge?: string;
   title: string; lines: string[]; status?: { text: string; tone: 'ok' | 'low' | 'full' };
-  price: number; unit?: string; href: string; cta: string; note?: string;
+  price: number; unit?: string; href: string; cta: string; note?: string; weeks?: string[];
 };
 
 function durationText(min: number) {
@@ -36,7 +36,6 @@ function options(b: DetailBooking, tax: string): Option[] {
     return b.cohorts.map((c: CohortCard) => {
       const left = c.capacity - c.booked;
       const full = c.status === 'closed' || left <= 0;
-      const last = addDays(c.start_date, 7 * (c.weeks - 1));
       return {
         key: `c${c.id}`,
         pill: { top: formatDate(c.start_date, { weekday: 'short' }), big: formatDate(c.start_date, { day: 'numeric' }), bottom: formatDate(c.start_date, { month: 'short' }) },
@@ -44,9 +43,11 @@ function options(b: DetailBooking, tax: string): Option[] {
         title: `${formatDate(c.start_date, { weekday: 'long' })}s · ${c.level}`,
         lines: [
           `${formatTime(c.start_time)} – ${formatTime(addMinutes(c.start_time, c.duration_minutes))}`,
-          c.weeks > 1 ? `${c.weeks} weeks: ${formatDate(c.start_date, { month: 'short', day: 'numeric' })} – ${formatDate(last, { month: 'short', day: 'numeric' })}` : formatDate(c.start_date, { weekday: 'long', month: 'long', day: 'numeric' }),
+          c.weeks > 1 ? `${c.weeks} weeks, every ${formatDate(c.start_date, { weekday: 'long' })}` : formatDate(c.start_date, { weekday: 'long', month: 'long', day: 'numeric' }),
           ...(c.staff_name ? [`With ${c.staff_name}`] : []),
         ],
+        // each class date, so customers know exactly which days they are signing up for
+        weeks: c.weeks > 1 ? classWeeks(c.start_date, c.weeks).map((w) => `Week ${w.week}|${formatDate(w.date, { weekday: 'short', month: 'short', day: 'numeric' })}`) : undefined,
         status: seats(left, full), price: c.price_cents, unit: `+${tax}`,
         href: `/book/cohort/${c.id}${full ? '?waitlist=1' : ''}`, cta: full ? 'Join the waiting list' : c.weeks > 1 ? `Book ${c.weeks} weeks` : 'Book this class',
       };
@@ -120,7 +121,7 @@ function BookingCard({ d, booking, settings, slug, fromPrice }: { d: DetailData;
           <div class={`bk-pills${booking.type === 'cohorts' ? ' is-dates' : ''}`} role="radiogroup" aria-label={label}>
             {opts.map((o) => (
               <a class={`bk-pill${o === first ? ' is-on' : ''}${o.disabled ? ' is-full' : ''}`} href={o.href} role="radio" aria-checked={o === first ? 'true' : 'false'}
-                data-opt={JSON.stringify({ title: o.title, lines: o.lines, status: o.status, price: money(o.price), unit: o.unit, href: o.href, cta: o.cta })}>
+                data-opt={JSON.stringify({ title: o.title, lines: o.lines, weeks: o.weeks ?? [], status: o.status, price: money(o.price), unit: o.unit, href: o.href, cta: o.cta })}>
                 {o.pill.top && <span class="bk-pill-top">{o.pill.top}</span>}
                 <span class="bk-pill-big">{o.pill.big}</span>
                 {o.pill.bottom && <span class="bk-pill-bottom">{o.pill.bottom}</span>}
@@ -132,6 +133,7 @@ function BookingCard({ d, booking, settings, slug, fromPrice }: { d: DetailData;
           <div class="bk-sum" aria-live="polite">
             <p class="bk-sum-title" data-f="title">{first.title}</p>
             <ul data-f="lines">{first.lines.map((l) => <li>{l}</li>)}</ul>
+            <ol class="bk-weeks" data-f="weeks" hidden={!first.weeks?.length} aria-label="Class dates">{(first.weeks ?? []).map((w) => { const [a, b] = w.split('|'); return <li><span>{a}</span><b>{b}</b></li>; })}</ol>
             <p class={`bk-status is-${first.status?.tone ?? 'ok'}`} data-f="status" hidden={!first.status}>{first.status?.text ?? ''}</p>
           </div>
           <a class="bk-cta" href={first.href} data-f="cta"><span data-f="ctatext">{first.cta}</span><span class="bk-cta-price"><span data-f="price">{money(first.price)}</span> <small data-f="unit">{first.unit}</small></span></a>
