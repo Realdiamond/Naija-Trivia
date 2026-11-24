@@ -91,7 +91,7 @@ for (const s of STAFF) {
   const src = staffExport.find((x) => x.id === s.amelia[0]);
   for (const a of s.amelia) staffByAmelia.set(a, s.id);
   insert('staff', {
-    id: s.id, name: q(s.name), email: q(s.email ?? null), bio: q(src?.bio ?? ''),
+    id: s.id, name: q(s.name), email: q(s.email ?? null), bio: q((src?.bio ?? '').replace('since 2005', 'since 2011')), // client: follow the About page (since 2011)
     photo_id: s.photo ? m(s.photo) : 'NULL', legacy_amelia_ids: j(s.amelia),
   });
 }
@@ -233,7 +233,7 @@ for (const t of templates) {
 // ------------------------------------------------------------------ settings
 const settings = {
   studio: {
-    name: 'Pottery by Tolu Studio', short_name: 'Pottery by Tolu', established: 2021,
+    name: 'Pottery by Tolu Studio', short_name: 'Pottery by Tolu', established: 2019,
     email: 'tolu@potterybytolu.com', phone: '+1 (204) 506 0437',
     address: { line1: '1325 Markham Road, Unit 14', city: 'Winnipeg', region: 'MB', country: 'CA' },
     maps_url: 'https://www.google.com/maps/search/?api=1&query=1325+Markham+Road+Unit+14+Winnipeg+MB',

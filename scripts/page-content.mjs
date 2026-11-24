@@ -3,7 +3,7 @@
 // `m('path')` is resolved to a media id by build-seed.mjs.
 
 const TOLU_BIO = [
-  'Tolu is a ceramic artist and researcher who has been working with clay since 2005.',
+  'Tolu is a ceramic artist and researcher who has been working with clay since 2011.',
   'Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.',
   'Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay.',
 ];
@@ -70,7 +70,7 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -130,7 +130,7 @@ export const DETAIL_PAGES = [
       "levelLike": "Intermediate"
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -177,16 +177,16 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
     "priceNote": "Prices are shown before booking. GST is added at checkout.",
     "details": {
       "title": "Course Info",
-      "summary": "4Weeks · 2½ Hours",
+      "summary": "4 Weeks · 2½ Hours",
       "paragraphs": [
-        "The 4-Week Handbuilding Class is a guided pottery course focused on creating beautiful pieces without using the wheel. Over six weeks, you’ll learn core handbuilding techniques such as pinch, coil, and slab building, plus joining, refining, and surface decoration. Each week builds your skills step by step, so you can confidently make functional and decorative pieces like mugs, bowls, planters, trays, and sculptural forms.",
+        "The 4-Week Handbuilding Class is a guided pottery course focused on creating beautiful pieces without using the wheel. Over four weeks, you’ll learn core handbuilding techniques such as pinch, coil, and slab building, plus joining, refining, and surface decoration. Each week builds your skills step by step, so you can confidently make functional and decorative pieces like mugs, bowls, planters, trays, and sculptural forms.",
         "You’ll also explore texture, carving, and simple finishing methods, then choose glaze colors to bring your work to life. We handle the firing, and your finished pieces will be ready for pickup after the final glazing and firing cycle."
       ],
       "policyTitle": "Refund & Rescheduling Policy",
@@ -209,6 +209,10 @@ export const DETAIL_PAGES = [
     "facts": [
       [
         "Duration",
+        "1½ hours"
+      ],
+      [
+        "When",
         "Weekday afternoons"
       ],
       [
@@ -237,16 +241,16 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
     "priceNote": "Prices are shown before booking. GST is added at checkout.",
     "details": {
       "title": "Course Info",
-      "summary": "1 hrs 10 mins",
+      "summary": "1½ hours",
       "paragraphs": [
-        "This is a recurring short pottery session designed for a quick, fun studio experience without committing to a multi-week course. Each class runs for 1 hr 10 mins and focuses on making one item from start to finish. You’ll create your piece during the session, then paint it at the end of class.",
+        "This is a recurring short pottery session designed for a quick, fun studio experience without committing to a multi-week course. Each class runs for 1½ hours and focuses on making one item from start to finish. You’ll create your piece during the session, then paint it at the end of class.",
         "You are also welcome to come with a simple project idea you would like to make, and we will guide you through it. If your idea is too complex to complete within the short session, we will help you choose a different project for that class, or point you to a more suitable class option.",
         "After the session, we handle the drying, glazing, and firing. Your finished piece will be ready for pickup in about 2 weeks."
       ],
@@ -270,7 +274,7 @@ export const DETAIL_PAGES = [
     "facts": [
       [
         "Duration",
-        "2½ hours"
+        "2 hours"
       ],
       [
         "Ages",
@@ -285,7 +289,7 @@ export const DETAIL_PAGES = [
     "included": [
       "Step-by-step instruction from experienced pottery teachers",
       "All clay, tools, and studio materials provided",
-      "Fun weekly pottery projects designed for young makers",
+      "A fun pottery project designed for young makers",
       "Bisque and glaze firing for completed pieces",
       "A welcoming environment for creativity and family participation"
     ],
@@ -298,14 +302,14 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
     "priceNote": "Prices are shown before booking. GST is added at checkout.",
     "details": {
       "title": "Course Info",
-      "summary": "4 weeks · 2½ Hours",
+      "summary": "One-time session · 2 Hours",
       "paragraphs": [
         "Let your child explore their creativity with our fun, hands-on pottery class designed for children ages 7–14. In this one-time session, kids will create their own unique pottery piece using hand-building techniques, making it a fun and engaging way to learn, imagine, and express their creativity through clay.",
         "You can bring your child whenever it best fits your schedule during our available class hours.",
@@ -326,7 +330,7 @@ export const DETAIL_PAGES = [
     "heading": "Paint Your Own *Pottery*",
     "subheading": "",
     "overview": [
-      "Enjoy a creative Paint Your Own Pottery experience with friends, family, or colleagues. This 2-hour session is designed for all skill levels and works best for groups of 2–12 people. Choose from a selection of pottery pieces and personalize them using our range of colours, brushes, and painting techniques.",
+      "Enjoy a creative Paint Your Own Pottery experience with friends, family, or colleagues. This 1½-hour session is designed for all skill levels and works best for groups of 2–12 people. Choose from a selection of pottery pieces and personalize them using our range of colours, brushes, and painting techniques.",
       "Want a themed session or a specific pottery piece? Let us know, and we’ll do our best to accommodate your request.",
       "Once your pieces are complete, we’ll glaze and kiln-fire them, ready for collection in approximately two weeks.",
       "For group bookings of more than 10 people, please CONTACT US directly so we can help arrange a customized experience for your group."
@@ -362,7 +366,7 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -371,9 +375,10 @@ export const DETAIL_PAGES = [
       "title": "Course Info",
       "summary": "1½ hours",
       "paragraphs": [
-        "Celebrate your birthday with a fun and creative Paint Your Own Pottery experience. Gather your friends, choose from a range of pottery pieces, and enjoy a relaxed session of painting, chatting, and making memories together.",
-        "Whether you’re booking for yourself or surprising a friend or loved one, we’ll provide all the materials and guidance you need. After the session, we’ll glaze and fire your pieces, ready for collection at a later date.",
-        "Birthday sessions work best for groups of up to 12 people. For larger groups, please contact us at tolu@potterybytolu.com to discuss available options."
+        "Paint Your Own Pottery is a relaxed 1½-hour studio session for all skill levels. Choose a pottery piece from our selection, then decorate it your way with our range of colours, brushes, and painting techniques. No experience is needed — we’ll show you how the colours work and help with ideas as you go.",
+        "Come on your own or bring friends, family, or colleagues. Everything you need is provided: your pottery piece, paints, brushes, and aprons.",
+        "When you’re finished, we’ll glaze and kiln-fire your pieces for you. They’ll be ready for collection in approximately two weeks.",
+        "For group bookings of more than 10 people, please contact us at tolu@potterybytolu.com so we can arrange a customized experience for your group."
       ],
       "policyTitle": "Refund & Rescheduling Policy",
       "policy": [
@@ -428,7 +433,7 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -501,7 +506,7 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -549,7 +554,7 @@ export const DETAIL_PAGES = [
       "family": "birthday"
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -608,7 +613,7 @@ export const DETAIL_PAGES = [
       "fromPrice": 7500
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -668,7 +673,7 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -727,7 +732,7 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -788,7 +793,7 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -849,7 +854,7 @@ export const DETAIL_PAGES = [
       ]
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -894,7 +899,7 @@ export const DETAIL_PAGES = [
       "type": "enquiry"
     },
     "instructorBio": [
-      "Tolu is a ceramic artist and researcher who has been working with clay since 2005.",
+      "Tolu is a ceramic artist and researcher who has been working with clay since 2011.",
       "Formally trained in ceramic arts, Tolu has worked across studios in Canada and West Africa, gaining a deep appreciation for material, patience, and process in each environment.",
       "Today, he continues to teach and guide students not just in technique, but in learning how to communicate with clay."
     ],
@@ -933,8 +938,8 @@ export const LIST_PAGES = {
         "Walk-In · Flexible",
         "Drop-In Class",
         [
-          "Weekday evenings",
-          "An hour period"
+          "Weekday afternoons",
+          "1½ hours"
         ],
         "classes/drop-in"
       ],
@@ -1033,7 +1038,7 @@ export const LIST_PAGES = {
         "Nerikomi Workshop",
         [
           "Pattern making",
-          "Intermediate+"
+          "Beginner friendly"
         ],
         "events/nerikomi-workshop"
       ],
@@ -1109,7 +1114,7 @@ export const GROUP_PAGES = {
         "Nerikomi Workshop",
         [
           "Pattern making",
-          "Intermediate+"
+          "Beginner friendly"
         ],
         "events/nerikomi-workshop"
       ],
@@ -1251,7 +1256,7 @@ export const HOME_SERVICES = {
 /** Homepage wording taken from the live site (hero and gift card section). */
 export const HOME_WORDS = {
   "hero": {
-    "eyebrow": "Est. 2021 — Ceramic Arts Studio",
+    "eyebrow": "Est. 2019 — Ceramic Arts Studio",
     "title": "Where Creativity Meets *Skilled Guidance*",
     "lead": "A trusted ceramics studio offering hands-on classes, workshops, and studio access designed to support your journey from beginner to advanced maker."
   },
