@@ -2,7 +2,7 @@
 // words, lists, photos, links and section visibility can change. Keys can't be added, and what a page sells, its
 // structure and its internal ids stay exactly as they are.
 
-export const LINK = /^(\/[A-Za-z0-9/_#?=&.%-]*|https:\/\/[^\s"<>]+|mailto:[^\s"<>]+|tel:[+\d][\d\s()-]*)$/;
+export const LINK = /^(\/(?!\/)[A-Za-z0-9/_#?=&.%-]*|https:\/\/[^\s"<>]+|mailto:[^\s"<>]+|tel:[+\d][\d\s()-]*)$/;
 const PHOTO_KEYS = new Set(['image_id', 'inset_image_id']);
 const PHOTO_LISTS = new Set(['image_ids', 'media_ids']);
 const LIST_KEYS = new Set(['overview', 'included', 'paragraphs', 'policy', 'how', 'focus', 'story', 'chips', 'points', 'facts_text', 'more', 'lines', 'images', 'instructorBio']);
@@ -13,7 +13,8 @@ const MAX_ITEMS = 60;
 
 export type MergeCtx = { media: Set<number> };
 export type Section = { id: number; key: string; kind: string; visible: boolean; data: any };
-export type PageDraft = { title: string; meta: string; sections: Record<string, { visible: boolean; data: any }> };
+/** base: when the live page was last saved when this draft was made (a draft never applies to a newer page). */
+export type PageDraft = { title: string; meta: string; sections: Record<string, { visible: boolean; data: any }>; base?: string };
 export type SiteText = { banner_text: string; banner_link_label: string; brand_sub: string; footer_text: string };
 
 /** Plain text only: no control characters, trimmed, capped. */
@@ -45,6 +46,7 @@ export function mergeValue(pub: any, dft: any, key: string, ctx: MergeCtx): any 
   if (typeof pub === 'string') {
     if (typeof dft !== 'string') return pub;
     if (key === 'href') { const v = dft.trim(); return LINK.test(v) ? v : pub; }
+    if (/^\s*(javascript|data|vbscript):/i.test(dft)) return pub; // never a script link, whatever the field
     return cleanText(dft);
   }
   if (Array.isArray(pub)) {
@@ -54,9 +56,11 @@ export function mergeValue(pub: any, dft: any, key: string, ctx: MergeCtx): any 
       // cards and other repeatable items: each draft item says which published item it came from (_src);
       // new items start as an empty copy of the last one
       const out: any[] = [];
+      const used = new Set<number>(); // each published item can appear once (no copying one item many times)
       for (const item of dft.slice(0, 40)) {
         if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-        const known = Number.isInteger(item._src) && item._src >= 0 && item._src < pub.length;
+        const known = Number.isInteger(item._src) && item._src >= 0 && item._src < pub.length && !used.has(item._src);
+        if (known) used.add(item._src);
         const merged = mergeValue(known ? pub[item._src] : blank(pub[pub.length - 1]), item, '', ctx);
         out.push(known ? { ...merged, _src: item._src } : merged); // drafts remember where each item came from
       }

@@ -49,6 +49,16 @@ describe('page drafts', () => {
     expect(out.cards[1]._src).toBeUndefined();
   });
 
+  it('rejects links to other sites that look like links on this site, and script links in any field', () => {
+    expect(mergeValue(page, { primary: { label: 'x', href: '//evil.example/login' } }, '', ctx).primary.href).toBe('/classes');
+    expect(mergeValue('Hello', ' javascript:alert(1)', 'text', ctx)).toBe('Hello');
+  });
+
+  it('copies each card at most once', () => {
+    const out = mergeValue(page, { cards: Array.from({ length: 5 }, () => ({ _src: 0, title: 'A' })) }, '', ctx);
+    expect(out.cards.filter((x: any) => x._src === 0)).toHaveLength(1);
+  });
+
   it('strips control characters and caps long text', () => {
     expect(mergeValue('x', 'a\u0000b\u0007c', 'heading', ctx)).toBe('abc');
     expect(mergeValue('x', 'y'.repeat(9000), 'heading', ctx)).toHaveLength(8000);

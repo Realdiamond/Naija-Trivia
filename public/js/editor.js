@@ -18,7 +18,7 @@
   const startsWith = (p, pre) => pre.length <= p.length && pre.every((x, i) => String(x) === String(p[i]));
 
   // ---- the same rules the server uses (src/lib/pagedraft.ts)
-  const LINK = /^(\/[A-Za-z0-9/_#?=&.%-]*|https:\/\/[^\s"<>]+|mailto:[^\s"<>]+|tel:[+\d][\d\s()-]*)$/;
+  const LINK = /^(\/(?!\/)[A-Za-z0-9/_#?=&.%-]*|https:\/\/[^\s"<>]+|mailto:[^\s"<>]+|tel:[+\d][\d\s()-]*)$/;
   const PHOTO_KEYS = new Set(['image_id', 'inset_image_id']);
   const PHOTO_LISTS = new Set(['image_ids', 'media_ids']);
   const LIST_KEYS = new Set(['overview', 'included', 'paragraphs', 'policy', 'how', 'focus', 'story', 'chips', 'points', 'facts_text', 'more', 'lines', 'images', 'instructorBio']);
@@ -190,11 +190,12 @@
     clearTimeout(saveTimer); saveTimer = null;
     if (saving) { again = true; return saving; }
     showStatus('saving');
-    const body = { title: S.title, meta: S.meta, sections: Object.fromEntries(S.sections.map((s) => [s.id, { visible: s.visible, data: s.data }])), ...(S.site ? { site: S.site } : {}) };
+    const body = { base: B.base, title: S.title, meta: S.meta, sections: Object.fromEntries(S.sections.map((s) => [s.id, { visible: s.visible, data: s.data }])), ...(S.site ? { site: S.site } : {}) };
     saving = (async () => {
       try {
         const r = await fetch(`/admin/pages/${B.slug}/draft`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
         if (r.status === 401 || r.status === 403 || r.redirected) { toast('You were signed out. Sign in again in another tab — your changes stay here.'); throw new Error('auth'); }
+        if (r.status === 409) { stale(); return; }
         if (!r.ok) throw new Error('http ' + r.status);
         failed = false; showStatus('saved');
         if (reloadAfterSave) { reloadAfterSave = false; reloadPreview(); }
@@ -489,7 +490,7 @@
     const top = path[0], isItem = typeof path[path.length - 1] === 'number';
     const crumbs = [`<button type="button" data-act="close">${esc(secName(s))}</button>`];
     for (let i = 1; i < path.length; i++) if (typeof path[i] === 'number') crumbs.push(`<button type="button" data-act="goto" ${pathAttr(s.id, path.slice(0, i))}>${esc(nameOf(path.slice(0, i)))}</button>`);
-    let title = nameOf(path.filter((x) => typeof x === 'string')), extra = '', body = '';
+    let title = esc(nameOf(path.filter((x) => typeof x === 'string'))), extra = '', body = '';
     if (isItem) {
       const list = getAt(s.data, path.slice(0, -1)), i = path[path.length - 1];
       title = titleHtml(itemName(v, i));
@@ -671,7 +672,9 @@
     try {
       await flush();
       const r = await fetch(`/admin/pages/${B.slug}/publish`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' });
+      if (r.status === 409) { stale(); return; }
       if (!r.ok) throw new Error();
+      const res = await r.json(); if (res.base) B.base = res.base;
       P = { title: S.title, meta: S.meta, sections: S.sections.map((s) => ({ id: s.id, visible: s.visible, data: strip(clone(s.data)) })), site: S.site ? clone(S.site) : P.site };
       showStatus('published'); render(); reloadPreview();
       toast('Published. Visitors now see your changes.');
@@ -693,8 +696,18 @@
     });
   });
 
+  // the page was changed somewhere else (the form editor) after this editor opened
+  function stale() {
+    clearTimeout(saveTimer); saveTimer = null; failed = false;
+    status.className = 've-status is-error'; status.textContent = 'This page was changed elsewhere';
+    if (document.querySelector('.ve-confirm')) return;
+    const box = document.createElement('div'); box.className = 've-confirm'; box.setAttribute('role', 'alertdialog');
+    box.innerHTML = '<h3>This page was just changed elsewhere</h3><p>Someone saved it in the form editor after you opened it. Reload to continue from the newest version.</p><div><button type="button" class="ve-btn is-danger" data-reload>Reload</button></div>';
+    document.body.appendChild(box); box.querySelector('[data-reload]').addEventListener('click', () => location.reload());
+  }
   let toastTimer;
   function toast(m) { const t = $('#ve-toast'); t.textContent = m; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3600); }
 
   render(); showStatus(B.draftAt ? 'saved' : 'idle');
+  if (B.setAside) toast('Unpublished changes from earlier were cleared, because this page was saved in the form editor since.');
 })();
