@@ -1,22 +1,31 @@
 # Live site (potterybytolu.com, WordPress): phone menu fix, Nov 29 2026
 
-**Problem:** on a phone, tapping a menu item opened the item below it (Classes opened Events & Workshops, and so on).
-The menu links themselves were correct. Elementor's site-wide link style has `line-height: 6rlh`, and the menu
-widget resets the line height to 20px while an item is hovered, focused or touched — so the touched item shrank
-(144px → 56px), the list jumped up, and the tap landed on the next item.
+**Problem:** the phone menu's items were about 144px tall each, so the menu no longer fitted on one screen and
+had to be scrolled; and tapping an item opened the item below it (Classes opened Events & Workshops, and so on).
+The menu links themselves were correct.
 
-**Change made (the only one):** three lines were added at the end of Appearance → Customize → Additional CSS.
-They keep each menu item the same height while it is touched. See `menu-fix-2026-11-29.css`.
+**Cause:** Elementor's site-wide link style (Site Settings → Typography → Link) has `line-height: 6rlh`. In the
+page's stylesheet order it now wins over the menu widget's own `line-height: 20px` while an item is at rest, but
+not while it is hovered, focused or touched — so each item was stretched to 144px and shrank to 56px under a
+finger, the list jumped up, and the tap landed on the next item. Nobody edited the site settings (last change
+June 16) or the header (July 1); the site's generated style files were rebuilt on Nov 19.
+
+**Change made (the only one):** one block was added at the end of Appearance → Customize → Additional CSS
+(`menu-fix-2026-11-29.css`):
+1. phone/tablet menu: items use the menu's own compact line height (20px) in every state — rows are 56px again,
+   all 9 items fit on one screen, and a tap opens the item under the finger;
+2. desktop header and footer menus: an item keeps its size when hovered (their look is unchanged).
+
 The CSS that was there before is unchanged; a copy is in `additional-css-before-2026-11-29.css`.
-No links, pages, menus, Elementor settings or plugins were changed.
+No links, pages, menus, Elementor settings, snippets or plugins were changed.
 
-**Tested on the live site after the change:** 9 menu items from the homepage (Pixel 7 size) and 48 taps from
-three other pages on iPhone 13 and Galaxy S9+ sizes — every tap opened the page it should. Menu item heights at
-rest are the same as before on phone, tablet and desktop.
+**Tested on the live site after the change:** at 360x640, 360x760, 412x915 and 600x960 — the whole menu is on one
+screen with no scrolling, every item opens its own page (32 taps), and the About sub-menu opens and works.
+Desktop at 1280, 1440 and 1920: menu sizes are the same as before and nothing moves on hover.
 
 **To undo:** Appearance → Customize → Additional CSS → delete the block that starts with
-`/* Menu fix (Nov 29 2026)` → Publish. (WordPress also keeps the earlier version in that screen's revisions.)
+`/* Menu fix (Nov 29 2026)` → Publish. (WordPress also keeps earlier versions in that screen's revisions.)
 
-**A cleaner long-term fix (optional, changes the look, so the owner should decide):** Elementor → Site Settings →
-Typography → Link → Line height is `6rlh`. That makes every link on the site very tall. Setting a normal value
-there would remove the cause, but menu and footer spacing would need to be set again by hand.
+**A cleaner long-term fix (optional, the owner should decide):** set a normal value for Elementor → Site Settings →
+Typography → Link → Line height (it is `6rlh`). That removes the cause for every link on the site, but the desktop
+header and footer spacing would then need checking by eye.
