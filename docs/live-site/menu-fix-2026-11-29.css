@@ -1,0 +1,5 @@
+/* Menu fix (Nov 29 2026): keep each menu item the same height when it is touched or hovered,
+   so a tap opens the item under the finger instead of the one below it. */
+.elementor-kit-7 .elementor-nav-menu a:hover,
+.elementor-kit-7 .elementor-nav-menu a:focus,
+.elementor-kit-7 .elementor-nav-menu a.highlighted { line-height: 6rlh; }

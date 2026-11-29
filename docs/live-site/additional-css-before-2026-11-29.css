@@ -1,0 +1,49 @@
+/* Hide only "Without expiration", keep 1/1 */
+.amelia-v2-booking .am-fcip__mini-info > div:first-of-type {
+    display: none !important;
+}
+
+/* @media (min-width: 1024px) {
+  .amelia-v2-booking.am-forms-dialog .el-dialog {
+    margin-top: 5vh !important;
+    height: auto !important;
+    max-height: 90vh !important;
+  }
+
+  .amelia-v2-booking.am-forms-dialog .el-dialog__body {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .amelia-v2-booking.am-forms-dialog #amelia-container {
+    min-height: 720px !important;
+    position: fixed; /* ⚠️ see note below */
+  }
+
+  .amelia-v2-booking.am-forms-dialog #amelia-container .am-fs__main-content {
+    min-height: 550px !important;
+  }
+} */
+
+.am-fcip__info-tab__wrapper {
+	display: none !important;
+}
+
+.am-fcip__info-content__wrapper {
+	display: none !important;
+}
+
+.am-fcip__info {
+    display: none !important;
+}
+
+body.postid-3009 #instructor-section {
+    display: none !important;
+}
+
+body.postid-3009 .service-over {
+    flex-basis: 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+}
