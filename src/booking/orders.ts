@@ -2,6 +2,7 @@
 // Capacity is enforced by a single conditional INSERT per hold (D1/SQLite runs writes one at a time,
 // so two customers cannot both take the last seat).
 import type { Env } from '../env';
+import { busyCheck } from '../notify/gconnect';
 import { addDays, addMinutes, formatDate, formatTime, todayIn } from '../lib/format';
 
 const when = (date: string, time?: string) => `${formatDate(date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}${time ? `, ${formatTime(time)}` : ''}`;
@@ -51,9 +52,14 @@ export async function slotsFor(env: Env, serviceId: number, date: string, minHou
   ).bind(serviceId, weekdayOf(date), serviceId, date).all<{ s: string; e: string }>();
   const earliest = Date.now() + minHoursAhead * 3600_000;
   const out: Slot[] = [];
+  // times when the instructor is busy in their connected Google Calendar are not offered
+  const dayStart = zonedToUtc(date, '00:00', env.TIMEZONE).getTime();
+  const busy = wins.length ? await busyCheck(env, serviceId, new Date(dayStart).toISOString(), new Date(dayStart + 26 * 3600_000).toISOString()) : () => false;
   for (const w of wins) {
     for (let t = w.s; addMinutes(t, svc.d) <= w.e && t < w.e; t = addMinutes(t, svc.d)) {
-      if (zonedToUtc(date, t, env.TIMEZONE).getTime() < earliest) continue;
+      const startMs = zonedToUtc(date, t, env.TIMEZONE).getTime();
+      if (startMs < earliest) continue;
+      if (busy(startMs, startMs + svc.d * 60_000)) continue;
       const taken = await env.DB.prepare(
         `SELECT COALESCE(SUM(seats),0) n FROM bookings WHERE service_id = ? AND date = ? AND start_time = ? AND cohort_id IS NULL
           AND (status IN ('confirmed','attended') OR (status = 'held' AND hold_expires_at > ?))`,

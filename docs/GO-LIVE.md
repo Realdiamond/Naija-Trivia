@@ -28,14 +28,27 @@ Do it on **both** workers (sandbox values on the preview, live values on product
 | `SQUARE_WEBHOOK_SIGNATURE_KEY` | Secret | Square Developer → Webhooks → Subscriptions → the subscription → Signature key |
 | `SQUARE_APP_ID`, `SQUARE_LOCATION_ID` | Text (public) | Same Credentials page / Locations. Can be sent in chat; they go in `wrangler.jsonc` |
 | `SMTP_PASSWORD` | Secret | Password of the studio mailbox at Hostinger (tolu@potterybytolu.com) |
-| `GOOGLE_SA_KEY` | Secret | `private_key` value from the Google service account's JSON key |
-| `GOOGLE_SA_EMAIL`, `GCAL_ID` | Text | Service account email; calendar ID (Google Calendar → calendar settings → Integrate calendar) |
+| `GOOGLE_CLIENT_SECRET` | Secret | Google Cloud → the project → Credentials → the OAuth client → Client secret |
+| `GOOGLE_CLIENT_ID` | Text | Same page → Client ID. Can be sent in chat; it goes in `wrangler.jsonc` |
+| `GOOGLE_TOKEN_KEY` | Secret | Already set on both workers (random; it encrypts each person's Google connection). Do not change it — changing it disconnects everyone. |
 
 Square webhook subscriptions (event `payment.updated`):
 - Sandbox → `https://potterybytolu-preview.potterybytolu.workers.dev/api/square/webhook`
 - Production → `https://potterybytolu.com/api/square/webhook`
 
-Google Calendar: share the studio calendar with the service account email, permission "Make changes to events".
+Google Calendar ("Connect Google Calendar", one-time setup by the developer):
+1. console.cloud.google.com → create a project (best in a Google account the studio owns) → APIs & Services → enable **Google Calendar API**.
+2. OAuth consent screen: External; app name "Pottery by Tolu"; support email; authorised domain `potterybytolu.com`;
+   privacy policy `https://potterybytolu.com/privacy`. Scopes: `calendar.events`, `calendar.calendarlist.readonly`, `openid`, `email`.
+   **Publish the app** (in "Testing" Google disconnects everyone after 7 days).
+3. Credentials → Create OAuth client ID → Web application → Authorised redirect URIs:
+   `https://potterybytolu-preview.potterybytolu.workers.dev/oauth/google/callback`,
+   `https://potterybytolu.potterybytolu.workers.dev/oauth/google/callback`, `https://potterybytolu.com/oauth/google/callback`.
+4. Client ID → `wrangler.jsonc` (`GOOGLE_CLIENT_ID`, both environments); Client secret → Worker secret `GOOGLE_CLIENT_SECRET` on both workers.
+5. In the admin: Settings → Google Calendar → Connect (studio), then each instructor (or send them a one-time link).
+   Until Google has verified the app, each person sees "Google hasn't verified this app" once → Advanced → Continue.
+6. After launch: submit the consent screen for verification (needs the live domain and the privacy page) to remove that screen.
+The older service-account method (`GOOGLE_SA_EMAIL`, `GOOGLE_SA_KEY`, `GCAL_ID`) still works and is used only while the studio has not connected with Google.
 
 Human check (Turnstile) for production: Cloudflare dashboard → Turnstile → Add widget → domains `potterybytolu.com`,
 `www.potterybytolu.com`, `potterybytolu.potterybytolu.workers.dev`, mode Managed. Put the **site key** in

@@ -4,6 +4,7 @@ import type { Env } from '../env';
 import { addDays, classWeeks, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { zonedToUtc } from '../booking/time';
 import { buildIcs, buildMime, isEmail, type Mail } from './mime';
+import { Disconnected, connections, deleteEvent as gDelete, oauthReady, upsertEvent as gUpsert, type Connection } from './gconnect';
 import { smtpSend } from './smtp';
 import { deleteEvent, gcalReady, upsertEvent } from './gcal';
 
@@ -163,31 +164,71 @@ async function build(env: Env, payload: any): Promise<Built> {
 }
 
 // ------------------------------------------------------------------ calendar
+/** Calendars a booking belongs in: the studio's, and the calendar of its instructor (or of the service's instructors). */
+async function calendarsFor(env: Env, bookingId: number): Promise<Connection[]> {
+  if (!oauthReady(env)) return [];
+  const { results } = await env.DB.prepare(
+    `SELECT cc.* FROM calendar_connections cc WHERE cc.status = 'ok' AND (cc.staff_id IS NULL OR cc.staff_id IN (SELECT id FROM staff WHERE active = 1)) AND (cc.owner = 'studio'
+        OR cc.staff_id = (SELECT b.staff_id FROM bookings b WHERE b.id = ?1)
+        OR ((SELECT b.staff_id FROM bookings b WHERE b.id = ?1) IS NULL
+            AND cc.staff_id IN (SELECT ss.staff_id FROM service_staff ss JOIN bookings b ON b.service_id = ss.service_id WHERE b.id = ?1)))`,
+  ).bind(bookingId).all<Connection>();
+  return results;
+}
+
 async function calendar(env: Env, kind: string, payload: any) {
   const { studio: st } = await studioSettings(env);
   const ids = payload.bookingId ? [payload.bookingId] : (await env.DB.prepare("SELECT id FROM bookings WHERE order_id = ? AND status = 'confirmed'").bind(payload.orderId).all<{ id: number }>()).results.map((r) => r.id);
+  const all = oauthReady(env) ? await connections(env) : [];
+  const legacy = gcalReady(env) && !all.some((x) => x.owner === 'studio'); // the older robot-account calendar, until the studio connects with Google
+  let firstError: unknown = null;
   for (const id of ids) {
     const b = await env.DB.prepare('SELECT gcal_event_id, status FROM bookings WHERE id = ?').bind(id).first<{ gcal_event_id: string | null; status: string }>();
     if (!b) continue;
-    if (kind === 'gcal_delete' || b.status === 'cancelled') {
-      if (b.gcal_event_id) { await deleteEvent(env, b.gcal_event_id); await env.DB.prepare('UPDATE bookings SET gcal_event_id = NULL WHERE id = ?').bind(id).run(); }
+    const { results: have } = await env.DB.prepare('SELECT connection_id, event_id FROM calendar_events WHERE booking_id = ?').bind(id).all<{ connection_id: number; event_id: string }>();
+    const remove = kind === 'gcal_delete' || b.status === 'cancelled';
+    const ctx = remove ? null : await bookingCtx(env, { bookingId: id });
+    const want = ctx ? await calendarsFor(env, id) : [];
+    // 1. calendars this booking should no longer be in (cancelled, or moved to another instructor)
+    for (const h of have.filter((x) => !want.some((w) => w.id === x.connection_id))) {
+      const conn = all.find((x) => x.id === h.connection_id);
+      try {
+        if (conn && conn.status === 'ok') await gDelete(env, conn, h.event_id);
+        await env.DB.prepare('DELETE FROM calendar_events WHERE booking_id = ? AND connection_id = ?').bind(id, h.connection_id).run();
+      } catch (e) { if (!(e instanceof Disconnected)) firstError ??= e; }
+    }
+    if (remove) {
+      if (b.gcal_event_id && gcalReady(env)) { await deleteEvent(env, b.gcal_event_id); await env.DB.prepare('UPDATE bookings SET gcal_event_id = NULL WHERE id = ?').bind(id).run(); }
       continue;
     }
-    const ctx = await bookingCtx(env, { bookingId: id });
     if (!ctx) continue;
-    const gid = await upsertEvent(env, {
+    const ev = {
       summary: `${ctx.what} — ${ctx.customer.name}${ctx.seats > 1 ? ` (+${ctx.seats - 1})` : ''}`,
       description: `${ctx.customer.name} · ${ctx.customer.email}\nPeople: ${ctx.seats}${ctx.total != null ? `\nTotal ${money(ctx.total)} · paid ${money(ctx.paid ?? 0)}` : ''}\n${ctx.orderPublic ? `${site(env)}/order/${ctx.orderPublic}` : ''}`,
       location: `${st.address.line1}, ${st.address.city}`, date: ctx.date, start: ctx.start, end: ctx.end, tz: env.TIMEZONE, weeks: ctx.weeks, privateKey: `b${id}`,
-    }, b.gcal_event_id);
-    await env.DB.prepare('UPDATE bookings SET gcal_event_id = ? WHERE id = ?').bind(gid, id).run();
+    };
+    // An instructor's calendar gets only what they need (what, when, first name): no email, payment or booking link,
+    // because a personal calendar may be shared with other people.
+    const lean = { ...ev, summary: `${ctx.what} — ${ctx.customer.name.split(' ')[0]}${ctx.seats > 1 ? ` (+${ctx.seats - 1})` : ''}`, description: `People: ${ctx.seats}\nPottery by Tolu booking` };
+    // 2. every calendar it belongs in; one failing calendar never stops the others
+    for (const conn of want) {
+      try {
+        const gid = await gUpsert(env, conn, conn.owner === 'studio' ? ev : lean, have.find((x) => x.connection_id === conn.id)?.event_id ?? null);
+        await env.DB.prepare('INSERT INTO calendar_events (booking_id, connection_id, event_id) VALUES (?, ?, ?) ON CONFLICT(booking_id, connection_id) DO UPDATE SET event_id = excluded.event_id').bind(id, conn.id, gid).run();
+      } catch (e) { if (!(e instanceof Disconnected)) firstError ??= e; } // a disconnected calendar is reported to the owner and caught up on reconnect
+    }
+    if (legacy) {
+      const gid = await upsertEvent(env, ev, b.gcal_event_id);
+      await env.DB.prepare('UPDATE bookings SET gcal_event_id = ? WHERE id = ?').bind(gid, id).run();
+    }
   }
+  if (firstError) throw firstError; // retried later by the outbox
 }
 
 // ------------------------------------------------------------------ the worker loop
 export async function processOutbox(env: Env, limit = 15) {
   const now = new Date().toISOString();
-  const kinds = [...(emailReady(env) ? ['email'] : []), ...(gcalReady(env) ? ['gcal_upsert', 'gcal_delete'] : [])];
+  const kinds = [...(emailReady(env) ? ['email'] : []), ...(gcalReady(env) || oauthReady(env) ? ['gcal_upsert', 'gcal_delete'] : [])];
   if (!kinds.length) return;
   const { results } = await env.DB.prepare(`SELECT id, kind, payload, attempts FROM outbox WHERE status = 'pending' AND next_attempt_at <= ? AND kind IN (${kinds.map(() => '?').join(',')}) ORDER BY id LIMIT ?`)
     .bind(now, ...kinds, limit).all<{ id: number; kind: string; payload: string; attempts: number }>();

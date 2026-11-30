@@ -282,3 +282,14 @@ tr:hover .row-actions, .row-actions:focus-within { visibility: visible; }
 .wpa-photos.is-big { max-width: none; max-height: 62vh; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 button.wpa-photo { border: 0; background: none; padding: 0; }
 button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: var(--accent); }
+
+/* Google Calendar connections */
+.wpa-cal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0; }
+.wpa-cal-row form { margin: 0; }
+.wpa-cal-form { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-soft); max-width: 560px; }
+.wpa-cal-form select { display: block; width: 100%; min-height: 32px; margin-top: 4px; border: 1px solid #8c8f94; border-radius: 4px; padding: 3px 8px; font: inherit; background: #fff; }
+.wpa-h2 { font-size: 16px; margin: 22px 0 10px; }
+.wpa-login-list { margin: 0 0 16px; padding-left: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+.wpa-login-box { max-width: 380px; margin: 12vh auto; background: #fff; padding: 26px; border: 1px solid var(--border-soft); border-radius: 4px; text-align: center; }
+.wpa-login-box h1 { font-size: 20px; margin: 0 0 8px; }
+.wpa-login-title { font-size: 20px; margin: 0 0 12px; text-align: center; }

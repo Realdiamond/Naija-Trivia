@@ -10,6 +10,8 @@ import book from './booking/routes';
 import { expireHolds } from './booking/orders';
 import { enqueueFollowUps, enqueueReminders, notifyWaitlist, processOutbox } from './notify/outbox';
 import { serveStatic } from './static';
+import { refreshBusy } from './notify/gconnect';
+import { registerCalendarPublic } from './admin/calendar';
 import { clientIp, rateLimited, securityHeaders } from './lib/security';
 import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/shortcuts';
 import { currentAdmin } from './lib/auth';
@@ -53,6 +55,7 @@ app.get('/js/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? 
 app.get('/brand/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 
 app.route('/admin', admin);
+registerCalendarPublic(app); // Google sign-in answer and the instructors' one-time connect links
 
 // Ad links: /go/<name> counts the visit and opens the homepage with that shortcut first.
 // Tracking parameters from the ad (utm_*, fbclid, gclid) are passed through.
@@ -161,7 +164,7 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
       // each step isolated: one failing never stops the others
-      for (const step of [expireHolds, notifyWaitlist, enqueueReminders, enqueueFollowUps, processOutbox]) {
+      for (const step of [expireHolds, notifyWaitlist, enqueueReminders, enqueueFollowUps, processOutbox, refreshBusy]) {
         try { await step(env); } catch (e) { console.log(JSON.stringify({ event: 'cron_step_failed', step: step.name, error: String(e).slice(0, 300) })); }
       }
     })());

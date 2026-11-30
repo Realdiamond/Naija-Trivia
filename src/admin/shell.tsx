@@ -28,7 +28,7 @@ export type MenuItem = { key: string; label: string; href: string; icon: string;
 
 export const MENU: MenuItem[] = [
   { key: 'dashboard', label: 'Dashboard', href: '/admin', icon: 'dashboard' },
-  { key: 'calendar', label: 'Calendar', href: '/admin/calendar', icon: 'calendar' },
+  { key: 'calendar', label: 'Calendar', href: '/admin/google-calendar', icon: 'calendar' },
   { key: 'bookings', label: 'Bookings', href: '/admin/bookings', icon: 'bookings' },
   { key: 'classes', label: 'Classes', href: '/admin/cohorts', icon: 'classes', sub: [
     { key: 'cohorts', label: 'Start dates', href: '/admin/cohorts' },
@@ -64,6 +64,7 @@ export const MENU: MenuItem[] = [
   ] },
   { key: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings', sub: [
     { key: 'settings', label: 'Studio settings', href: '/admin/settings' },
+    { key: 'calendar-connect', label: 'Google Calendar', href: '/admin/google-calendar' },
     { key: 'users', label: 'Admin users', href: '/admin/users' },
     { key: 'import', label: 'Import', href: '/admin/import' },
     { key: 'export', label: 'Download spreadsheets', href: '/admin/export' },

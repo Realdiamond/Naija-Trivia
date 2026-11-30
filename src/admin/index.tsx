@@ -18,6 +18,7 @@ import { registerExtra } from './extra';
 import { registerLaunch } from './launch';
 import { registerPages } from './pages';
 import { registerVisual } from './visual';
+import { registerCalendar } from './calendar';
 import { registerOps } from './ops';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
@@ -163,9 +164,12 @@ admin.get('/', async (c) => {
     .all<{ id: number; form: string; name: string | null; body: string; created_at: string; read_at: string | null }>()).results;
   const shortcuts = await listShortcuts(env);
   const user = c.get('admin');
+  // a Google Calendar connection that stopped working needs the owner's attention
+  const calBroken = await env.DB.prepare("SELECT google_email FROM calendar_connections WHERE status = 'broken'").all<{ google_email: string }>().then((r) => r.results).catch(() => []);
 
   return page(c, 'Dashboard', 'dashboard', (
     <>
+      {calBroken.length > 0 && <div class="wpa-notice is-error"><p><strong>Google Calendar needs reconnecting</strong> ({calBroken.map((x) => x.google_email).join(', ')}). Bookings are safe here, but they are not reaching that calendar. <a href="/admin/google-calendar">Open Google Calendar settings</a></p></div>}
       <div class="wpa-notice is-info"><p><strong>Online booking and card payments are not switched on yet.</strong> Everything else here works with the website now — changes show on the site straight away.</p></div>
       <p class="wpa-welcome">Welcome back, {user.name.split(' ')[0]}. Here’s the studio at a glance.</p>
       <div class="wpa-kpis">
@@ -661,6 +665,7 @@ admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
 // ------------------------------------------------------------------ generic sections
 registerExtra(admin as any);
 registerLaunch(admin as any);
+registerCalendar(admin as any);
 registerVisual(admin as any); // before registerPages: its /pages/:slug route would also match …/visual
 registerPages(admin as any);
 registerOps(admin as any);

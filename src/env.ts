@@ -22,6 +22,13 @@ export type Env = {
   GOOGLE_SA_EMAIL?: string;
   GOOGLE_SA_KEY?: string;
   GCAL_ID?: string;
+  /** "Connect Google Calendar" (sign in with Google). GOOGLE_CLIENT_SECRET and GOOGLE_TOKEN_KEY are secrets. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  /** 32 random bytes (base64): encrypts each person's Google token in the database. */
+  GOOGLE_TOKEN_KEY?: string;
+  /** Developer machines only: a stand-in Google for tests. Ignored on preview and production. */
+  GOOGLE_TEST_BASE?: string;
   /** Cloudflare Turnstile on booking forms (optional). The secret is a Worker secret. */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;

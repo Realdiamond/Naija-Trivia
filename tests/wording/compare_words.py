@@ -30,10 +30,11 @@ def check(path, sentences):
 # the client's answers to the wording questions (Nov 24 2026, see docs/WORDING-CHANGES.md): expected text is changed to match
 DECIDED = [("This 2-hour session", "This 1½-hour session"), ("Over six weeks", "Over four weeks"),
            ("Each class runs for 1 hr 10 mins", "Each class runs for 1½ hours"), ("since 2005", "since 2011"),
-           ("Fun weekly pottery projects", "A fun pottery project"),
-           ("works best for groups of 2–12 people", "takes up to 5 people per session"),
-           ("For group bookings of more than 10 people, please CONTACT US directly", "For groups of more than 5 people, please CONTACT US directly")]
-decide = lambda s: [__import__("functools").reduce(lambda t, r: t.replace(*r), DECIDED, x) for x in s]
+           ("Fun weekly pottery projects", "A fun pottery project")]
+# Paint only: the booking system takes 5 people per session (owner, Nov 30 2026)
+PAINT = [("works best for groups of 2–12 people", "takes up to 5 people per session"),
+         ("For group bookings of more than 10 people, please CONTACT US directly", "For groups of more than 5 people, please CONTACT US directly")]
+decide = lambda s, extra=(): [__import__("functools").reduce(lambda t, r: t.replace(*r), list(DECIDED) + list(extra), x) for x in s]
 NEW_TEXT = {"classes/paint"}  # Paint has its own Course Info now (the live text was about birthdays)
 
 bad = 0
@@ -41,7 +42,7 @@ for slug, d in live.items():
     # fact boxes and the two lines the script deliberately corrected are listed in docs/WORDING-CHANGES.md
     paras = [] if slug in NEW_TEXT else d["details"]["paragraphs"]
     s = [x for x in d["overview"] if not x.startswith("couple or two")] + d["included"] + [d["note"]] + paras + d["details"]["policy"]
-    bad += check("/" + slug, decide(s))
+    bad += check("/" + slug, decide(s, PAINT if slug == "classes/paint" else ()))
 lines = lambda f: [l for l in open(f"{T}/{f}.txt", encoding="utf-8").read().split("\n")]
 section = lambda f, a, b: [l.lstrip("• ").strip() for l in lines(f)[lines(f).index(a) + 1:lines(f).index(b)] if l.strip() and not l.startswith("#") and l.strip() != "•"]
 bad += check("/refund-policy", [l for l in lines("refund_returns") if l and not l.startswith(("#", "Refund and", "POTTERYBYTOLU"))])
