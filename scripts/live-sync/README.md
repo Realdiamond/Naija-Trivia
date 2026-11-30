@@ -32,6 +32,9 @@ cancelled on the old site since the last run are cancelled on the new site too.
    `[{"slug":"wheel-throwing-wednesday","date":"2027-01-13","time":"10:00","weeks":6}]` (or `[]`).
 7. `node build-sql.mjs . $(date +%F)` — prints a summary (no names) and writes `import.sql`.
 8. `npx wrangler d1 execute DB --remote --env production --file import.sql`
+   If the upload is refused (it is in some cloud environments), run `node apply-sql.cjs production` instead — it sends
+   the same statements in small batches, in order, and stops at the first failure. **Do not delete the files until
+   the import has been checked.**
 9. Delete `.cred`, `state.json`, `nonce.json`, the `*.json` data files and `import.sql`.
 
 ## Things the first copy (Nov 19 2026) found

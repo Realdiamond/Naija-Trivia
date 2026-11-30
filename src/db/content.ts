@@ -1,5 +1,6 @@
 import type { Env } from '../env';
 import { todayIn } from '../lib/format';
+import { allowAnalytics } from '../lib/security';
 
 export type Media = { id: number; r2_key: string; alt: string; width: number | null; height: number | null; thumb_key?: string | null };
 export type Section = { key: string; kind: string; data: any };
@@ -18,13 +19,21 @@ export type SiteSettings = {
   hours: { label: string; value: string }[];
   banner: { enabled: boolean; text: string; link_label?: string; href?: string };
   gift_cards: { amounts: number[] };
+  /** Visitor statistics and Search Console (Settings → Google). Empty = off. */
+  google?: { analytics_id?: string; site_verification?: string };
+  /** Menu names, button words and the homepage badge (visual editor → On every page). */
+  labels?: Record<string, string>;
 };
 
 export async function getSettings(env: Env): Promise<SiteSettings> {
   const { results } = await env.DB.prepare(
-    "SELECT key, value FROM settings WHERE key IN ('studio','social','tax','hours','banner','gift_cards')",
+    "SELECT key, value FROM settings WHERE key IN ('studio','social','tax','hours','banner','gift_cards','google','labels')",
   ).all<{ key: string; value: string }>();
   const s = Object.fromEntries(results.map((r) => [r.key, JSON.parse(r.value)])) as SiteSettings;
+  s.hours = (Array.isArray(s.hours) ? s.hours : []).filter((h) => h && (h.label || h.value)); // empty rows are hidden
+  const ga = String(s.google?.analytics_id ?? '').trim();
+  s.google = { analytics_id: /^G-[A-Z0-9]{4,20}$/.test(ga) ? ga : '', site_verification: /^[A-Za-z0-9_-]{10,120}$/.test(String(s.google?.site_verification ?? '').trim()) ? String(s.google!.site_verification).trim() : '' };
+  allowAnalytics(!!s.google.analytics_id);
   const site = env.VE?.site; // an admin previewing unpublished site-wide words
   if (site) {
     s.banner = { ...s.banner, text: site.banner_text, link_label: site.banner_link_label };

@@ -44,7 +44,8 @@ class Conn {
 
 const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('SMTP timeout')), ms))]);
 
-export async function smtpSend(cfg: SmtpConfig, from: string, to: string, mime: string): Promise<void> {
+/** bcc: an extra recipient that is not written in the email itself (the studio's copy of customer emails). */
+export async function smtpSend(cfg: SmtpConfig, from: string, to: string, mime: string, bcc?: string): Promise<void> {
   const socket = connect({ hostname: cfg.host, port: cfg.port }, { secureTransport: 'starttls', allowHalfOpen: false });
   await withTimeout((async () => {
     let c = new Conn(socket);
@@ -61,6 +62,7 @@ export async function smtpSend(cfg: SmtpConfig, from: string, to: string, mime: 
     await c.cmd(btoa(cfg.pass), [235], true);
     await c.cmd(`MAIL FROM:<${from}>`, [250]);
     await c.cmd(`RCPT TO:<${to}>`, [250, 251]);
+    if (bcc) { await c.send(`RCPT TO:<${bcc}>`); await c.reply(); } // a refused copy never blocks the customer's email
     await c.cmd('DATA', [354]);
     await c.send(dotStuff(mime));
     await c.cmd('.', [250]);

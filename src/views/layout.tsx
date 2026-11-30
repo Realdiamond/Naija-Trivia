@@ -41,15 +41,18 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
     sameAs: Object.values(social).filter(Boolean),
   };
   const socials = Object.entries(social).filter(([, url]) => url);
+  // visitor statistics: never on the payment pages (fewer outside scripts where card details are typed)
+  const ga = !path.startsWith('/order') ? settings.google?.analytics_id : '';
 
   return (
-    <html lang="en-CA">
+    <html lang="en-CA" data-ga={ga || undefined}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title}</title>
         {description && <meta name="description" content={description} />}
         {noindex && <meta name="robots" content="noindex, nofollow" />}
+        {settings.google?.site_verification && <meta name="google-site-verification" content={settings.google.site_verification} />}
         <link rel="canonical" href={canonical} />
         <meta property="og:type" content="website" />
         <meta property="og:title" content={title} />
@@ -60,6 +63,7 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
         <link rel="preload" href="/fonts/fraunces-latin-full-normal.woff2" as="font" type="font/woff2" crossorigin="" />
         <link rel="preload" href="/fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin="" />
         <link rel="stylesheet" href="/styles.css" />
+        {ga && <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga}`}></script>}
         <script type="application/ld+json">{raw(JSON.stringify(jsonLd).replace(/</g, '\\u003c'))}</script>
       </head>
       <body>

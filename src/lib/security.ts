@@ -8,19 +8,28 @@ const SQUARE_LIVE = 'https://web.squarecdn.com https://*.squarecdn.com https://*
 const SQUARE_TEST = 'https://sandbox.web.squarecdn.com https://*.squareupsandbox.com';
 const TURNSTILE = 'https://challenges.cloudflare.com';
 
-const cspCache = new Map<boolean, string>();
+// Google Analytics is only allowed by the security policy while a measurement ID is set (Settings → Google).
+// The flag is refreshed every time a page reads the site settings.
+const GA_SCRIPT = 'https://www.googletagmanager.com';
+const GA_DATA = 'https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com';
+let analytics = false;
+export const allowAnalytics = (on: boolean) => { analytics = on; };
+
+const cspCache = new Map<string, string>();
 export function csp(env: Env): string {
   const live = env.SQUARE_ENV === 'production';
-  const hit = cspCache.get(live);
+  const key = `${live}:${analytics}`;
+  const hit = cspCache.get(key);
   if (hit) return hit;
+  const GS = analytics ? ` ${GA_SCRIPT}` : '', GD = analytics ? ` ${GA_DATA}` : '';
   const SQ = live ? SQUARE_LIVE : `${SQUARE_LIVE} ${SQUARE_TEST}`;
   const out = [
     "default-src 'self'",
-    `script-src 'self' ${SQ} ${TURNSTILE}`,
+    `script-src 'self' ${SQ} ${TURNSTILE}${GS}`,
     `style-src 'self' 'unsafe-inline' ${SQ}`, // Square injects inline styles for the card field
-    `img-src 'self' data: ${SQ}`,
+    `img-src 'self' data: ${SQ}${GD}`,
     `font-src 'self' ${SQ}`,
-    `connect-src 'self' ${SQ} https://pci-connect.squareup.com${live ? '' : ' https://pci-connect.squareupsandbox.com'} https://*.sentry.io`,
+    `connect-src 'self' ${SQ} https://pci-connect.squareup.com${live ? '' : ' https://pci-connect.squareupsandbox.com'} https://*.sentry.io${GD}`,
     `frame-src 'self' ${SQ} ${TURNSTILE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com${live ? '' : ' https://centinelapistag.cardinalcommerce.com'}`,
     "object-src 'none'",
     "base-uri 'self'",
@@ -28,7 +37,7 @@ export function csp(env: Env): string {
     "frame-ancestors 'none'",
     'upgrade-insecure-requests',
   ].join('; ');
-  cspCache.set(live, out);
+  cspCache.set(key, out);
   return out;
 }
 

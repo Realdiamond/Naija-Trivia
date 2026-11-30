@@ -31,3 +31,5 @@ const upd=()=>{const v=f.querySelector('input[name=amount]:checked').value;f.que
 cu.hidden=v!=='custom';const amt=v==='custom'?(inp.value||'—'):v;document.querySelectorAll('[data-preview]').forEach(e=>e.textContent='$'+amt);f.querySelector('[data-total]').textContent='$'+amt;if(v==='custom')inp.focus()};
 f.addEventListener('change',upd);inp.addEventListener('input',upd);
 f.addEventListener('submit',e=>{const v=f.querySelector('input[name=amount]:checked').value;if(v==='custom'){const n=Number(inp.value);if(!(n>=25&&n<=1000)){e.preventDefault();inp.setCustomValidity('Choose an amount from $25 to $1000');inp.reportValidity();return}inp.setCustomValidity('')}});})();
+// Google Analytics (only when a measurement ID is set in Settings → Google)
+(function(){var id=document.documentElement.getAttribute('data-ga');if(!id)return;window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag;gtag('js',new Date());gtag('config',id,{anonymize_ip:true})})();

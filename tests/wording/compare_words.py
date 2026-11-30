@@ -30,7 +30,9 @@ def check(path, sentences):
 # the client's answers to the wording questions (Nov 24 2026, see docs/WORDING-CHANGES.md): expected text is changed to match
 DECIDED = [("This 2-hour session", "This 1½-hour session"), ("Over six weeks", "Over four weeks"),
            ("Each class runs for 1 hr 10 mins", "Each class runs for 1½ hours"), ("since 2005", "since 2011"),
-           ("Fun weekly pottery projects", "A fun pottery project")]
+           ("Fun weekly pottery projects", "A fun pottery project"),
+           ("works best for groups of 2–12 people", "takes up to 5 people per session"),
+           ("For group bookings of more than 10 people, please CONTACT US directly", "For groups of more than 5 people, please CONTACT US directly")]
 decide = lambda s: [__import__("functools").reduce(lambda t, r: t.replace(*r), DECIDED, x) for x in s]
 NEW_TEXT = {"classes/paint"}  # Paint has its own Course Info now (the live text was about birthdays)
 

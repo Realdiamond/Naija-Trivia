@@ -244,9 +244,8 @@ const settings = {
   locale: { timezone: 'America/Winnipeg', currency: 'CAD' },
   tax: { name: rules.tax.name, percent: rules.tax.percent, gift_cards_taxed: rules.tax.giftCardsTaxed },
   hours: [
-    { label: 'Monday – Friday', value: '6:00 pm – 9:00 pm' },
-    { label: 'Saturday', value: '10:00 am – 7:00 pm' },
-    { label: 'Sunday', value: 'Closed' },
+    { label: 'Monday – Saturday', value: '10:00 am – 8:30 pm' }, // the times that can be booked (owner, Nov 30 2026)
+    { label: 'Sunday', value: 'Parties and workshops, by booking' },
   ],
   booking_rules: {
     open_studio_min_hours_ahead: os.bookingAtLeastHoursAhead,

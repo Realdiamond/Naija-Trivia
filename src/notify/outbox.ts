@@ -3,7 +3,7 @@
 import type { Env } from '../env';
 import { addDays, classWeeks, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { zonedToUtc } from '../booking/time';
-import { buildIcs, buildMime, type Mail } from './mime';
+import { buildIcs, buildMime, isEmail, type Mail } from './mime';
 import { smtpSend } from './smtp';
 import { deleteEvent, gcalReady, upsertEvent } from './gcal';
 
@@ -13,7 +13,7 @@ type Studio = { name: string; short_name: string; email: string; phone: string; 
 async function studioSettings(env: Env) {
   const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('studio','email')").all<{ key: string; value: string }>();
   const s = Object.fromEntries(results.map((r) => [r.key, JSON.parse(r.value)]));
-  return { studio: s.studio as Studio, email: (s.email ?? {}) as { from_name?: string; from_address?: string; smtp_host?: string; smtp_port?: number } };
+  return { studio: s.studio as Studio, email: (s.email ?? {}) as { from_name?: string; from_address?: string; smtp_host?: string; smtp_port?: number; bcc?: string } };
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
@@ -75,6 +75,12 @@ async function template(env: Env, trigger: string, audience: 'customer' | 'staff
 
 const FOOTER = (st: Studio, env: Env) => `<hr style="border:0;border-top:1px solid #e6d7cb;margin:24px 0"><p style="color:#6b5b52;font-size:13px">${esc(st.name)} · ${esc(st.address.line1)}, ${esc(st.address.city)} · <a href="${site(env)}">${site(env).replace(/^https?:\/\//, '')}</a> · ${esc(st.phone)}</p>`;
 const wrap = (inner: string, st: Studio, env: Env) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#2c2520;max-width:560px">${inner}${FOOTER(st, env)}</div>`;
+
+/** The studio's copy of every email sent to a customer (Settings → Email), never of emails already going to the studio. */
+const copyTo = (bcc: string | undefined, to: string, studioEmail: string) => {
+  const b = (bcc ?? '').trim().toLowerCase();
+  return b && isEmail(b) && b !== to.toLowerCase() && to.toLowerCase() !== (studioEmail ?? '').toLowerCase() ? b : undefined;
+};
 
 // ------------------------------------------------------------------ build the emails for a payload
 type Built = { mails: Mail[]; then?: { dedupe: string; payload: object; at: string }[] };
@@ -185,7 +191,7 @@ export async function processOutbox(env: Env, limit = 15) {
   if (!kinds.length) return;
   const { results } = await env.DB.prepare(`SELECT id, kind, payload, attempts FROM outbox WHERE status = 'pending' AND next_attempt_at <= ? AND kind IN (${kinds.map(() => '?').join(',')}) ORDER BY id LIMIT ?`)
     .bind(now, ...kinds, limit).all<{ id: number; kind: string; payload: string; attempts: number }>();
-  const { email } = await studioSettings(env);
+  const { email, studio } = await studioSettings(env);
   for (const row of results) {
     // lease: only one run may work on this row for 10 minutes
     const leased = await env.DB.prepare("UPDATE outbox SET next_attempt_at = ? WHERE id = ? AND status = 'pending' AND next_attempt_at <= ? RETURNING id")
@@ -197,7 +203,7 @@ export async function processOutbox(env: Env, limit = 15) {
         const built = await build(env, payload);
         for (const m of built.mails) {
           const mime = buildMime(m, { messageId: `${row.id}.${crypto.randomUUID()}@potterybytolu.com` });
-          await smtpSend({ host: email.smtp_host || 'smtp.hostinger.com', port: Number(email.smtp_port || 587), user: env.SMTP_USER || m.from.address, pass: env.SMTP_PASSWORD!, heloName: 'potterybytolu.com' }, m.from.address, m.to, mime);
+          await smtpSend({ host: email.smtp_host || 'smtp.hostinger.com', port: Number(email.smtp_port || 587), user: env.SMTP_USER || m.from.address, pass: env.SMTP_PASSWORD!, heloName: 'potterybytolu.com' }, m.from.address, m.to, mime, copyTo(email.bcc, m.to, studio.email));
         }
         for (const t of built.then ?? []) await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload, next_attempt_at) VALUES ('email', ?, ?, ?)").bind(t.dedupe, JSON.stringify(t.payload), t.at).run();
       } else {

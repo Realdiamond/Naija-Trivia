@@ -396,6 +396,18 @@ const SETTINGS: { key: string; title: string; intro?: string; fields: SettingFie
     { path: 'link_label', name: 'link_label', label: 'Link text', type: 'text' },
     { path: 'href', name: 'href', label: 'Link goes to', type: 'text', help: 'A page like /classes or /classes/wheel-throwing.' },
   ] },
+  { key: 'hours', title: 'Studio hours', intro: 'Shown on the homepage and the Contact page. Leave a row empty to hide it.', fields: [0, 1, 2, 3].flatMap((i) => [
+    { path: `${i}.label`, name: `label${i}`, label: `Row ${i + 1}: days`, type: 'text' as const, help: i === 0 ? 'e.g. Monday – Saturday' : undefined },
+    { path: `${i}.value`, name: `value${i}`, label: `Row ${i + 1}: hours`, type: 'text' as const, help: i === 0 ? 'e.g. 10:00 am – 8:30 pm' : undefined },
+  ]) },
+  { key: 'email', title: 'Email', intro: 'Emails to customers are sent from the studio mailbox. Enquiries from the website forms go to the studio email under Studio details.', fields: [
+    { path: 'from_name', name: 'from_name', label: 'Sender name', type: 'text', required: true },
+    { path: 'bcc', name: 'bcc', label: 'Send a copy of every customer email to', type: 'email', help: 'For example a Gmail address that keeps all bookings together. Leave empty for no copy.' },
+  ] },
+  { key: 'google', title: 'Google', intro: 'Visitor statistics and Search Console. Leave a box empty to switch it off.', fields: [
+    { path: 'analytics_id', name: 'analytics_id', label: 'Google Analytics measurement ID', type: 'text', help: 'Starts with G-, from Google Analytics → Admin → Data streams. Visits to the admin are never counted.' },
+    { path: 'site_verification', name: 'site_verification', label: 'Search Console verification code', type: 'text', help: 'From Search Console → Add property → HTML tag: only the code inside content="…".' },
+  ] },
   { key: 'social', title: 'Social media', intro: 'Leave empty to hide an icon.', fields: [
     { path: 'instagram', name: 'instagram', label: 'Instagram', type: 'url' },
     { path: 'facebook', name: 'facebook', label: 'Facebook', type: 'url' },

@@ -330,10 +330,10 @@ export const DETAIL_PAGES = [
     "heading": "Paint Your Own *Pottery*",
     "subheading": "",
     "overview": [
-      "Enjoy a creative Paint Your Own Pottery experience with friends, family, or colleagues. This 1½-hour session is designed for all skill levels and works best for groups of 2–12 people. Choose from a selection of pottery pieces and personalize them using our range of colours, brushes, and painting techniques.",
+      "Enjoy a creative Paint Your Own Pottery experience with friends, family, or colleagues. This 1½-hour session is designed for all skill levels and takes up to 5 people per session. Choose from a selection of pottery pieces and personalize them using our range of colours, brushes, and painting techniques.",
       "Want a themed session or a specific pottery piece? Let us know, and we’ll do our best to accommodate your request.",
       "Once your pieces are complete, we’ll glaze and kiln-fire them, ready for collection in approximately two weeks.",
-      "For group bookings of more than 10 people, please CONTACT US directly so we can help arrange a customized experience for your group."
+      "For groups of more than 5 people, please CONTACT US directly so we can help arrange a customized experience for your group."
     ],
     "facts": [
       [
@@ -342,7 +342,7 @@ export const DETAIL_PAGES = [
       ],
       [
         "Group size",
-        "2–12 people"
+        "Up to 5 people"
       ],
       [
         "Format",
@@ -378,7 +378,7 @@ export const DETAIL_PAGES = [
         "Paint Your Own Pottery is a relaxed 1½-hour studio session for all skill levels. Choose a pottery piece from our selection, then decorate it your way with our range of colours, brushes, and painting techniques. No experience is needed — we’ll show you how the colours work and help with ideas as you go.",
         "Come on your own or bring friends, family, or colleagues. Everything you need is provided: your pottery piece, paints, brushes, and aprons.",
         "When you’re finished, we’ll glaze and kiln-fire your pieces for you. They’ll be ready for collection in approximately two weeks.",
-        "For group bookings of more than 10 people, please contact us at tolu@potterybytolu.com so we can arrange a customized experience for your group."
+        "For groups of more than 5 people, please contact us at tolu@potterybytolu.com so we can arrange a customized experience for your group."
       ],
       "policyTitle": "Refund & Rescheduling Policy",
       "policy": [
@@ -1515,13 +1515,13 @@ export const SIMPLE_PAGES = {
       [
         "Who we share it with",
         [
-          "We share only what is needed with the services that help us run the studio: Square (payments), Cloudflare (website hosting and database), our email provider, and Google Calendar (our studio schedule). Some of these services store data outside Canada, where it is subject to the laws of that country."
+          "We share only what is needed with the services that help us run the studio: Square (payments), Cloudflare (website hosting and database), our email provider, Google Calendar (our studio schedule) and Google Analytics (visitor statistics). Some of these services store data outside Canada, where it is subject to the laws of that country."
         ]
       ],
       [
         "Cookies",
         [
-          "This website does not use advertising or tracking cookies. A cookie is only set when studio staff sign in to manage the website."
+          "This website does not use advertising cookies. We use Google Analytics to count visits and see which pages are useful; it sets cookies for that purpose and is not loaded on the payment page. A cookie is also set when studio staff sign in to manage the website."
         ]
       ],
       [
@@ -1535,6 +1535,13 @@ export const SIMPLE_PAGES = {
         [
           "You can ask to see the information we hold about you, ask us to correct it, or ask us to delete it. Email tolu@potterybytolu.com and we will reply within 30 days. Some records must be kept by law, such as payment records.",
           "If you have a concern about how we handle your information, please contact us first. You may also contact the Office of the Privacy Commissioner of Canada."
+        ]
+      ],
+      [
+        "Google Calendar (studio staff)",
+        [
+          "Studio staff can connect their Google Calendar to this website. We use that connection only to add, change and remove the studio’s bookings in the calendar they choose, and to read when they are busy so those times cannot be booked.",
+          "We do not use information from Google Calendar for anything else: it is not shared with anyone, not used for advertising and not used to train AI models. Staff can disconnect at any time from the website or from their Google Account, which removes our access. Our use of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements."
         ]
       ],
       [
