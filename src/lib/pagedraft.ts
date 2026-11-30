@@ -14,8 +14,17 @@ const MAX_ITEMS = 60;
 export type MergeCtx = { media: Set<number> };
 export type Section = { id: number; key: string; kind: string; visible: boolean; data: any };
 /** base: when the live page was last saved when this draft was made (a draft never applies to a newer page). */
-export type PageDraft = { title: string; meta: string; sections: Record<string, { visible: boolean; data: any }>; base?: string };
-export type SiteText = { banner_text: string; banner_link_label: string; brand_sub: string; footer_text: string };
+export type PageDraft = { title: string; meta: string; sections: Record<string, { visible: boolean; data: any }>; base?: string; rev?: number };
+export type SiteText = { banner_text: string; banner_link_label: string; brand_sub: string; footer_text: string } & Partial<Record<LabelKey, string>>;
+/** Menu names, the header button and the homepage badge — words only; where they go is fixed. */
+export const LABELS = {
+  nav_classes: 'Classes', nav_events: 'Events & Workshops', nav_open_studio: 'Open Studio', nav_glaze_lab: 'Glaze Lab', nav_gift_cards: 'Gift Cards',
+  nav_about: 'About', nav_about_tolu: 'About Tolu', nav_portfolio: 'Portfolio', nav_feedback: 'Feedback', nav_contact: 'Contact',
+  cta: 'Book a class', badge: 'Handmade in Winnipeg · Since 2019',
+} as const;
+export type LabelKey = keyof typeof LABELS;
+/** Boxes on a class or event page that can be hidden without deleting their words. */
+export const BOXES = ['facts', 'details', 'included', 'staff', 'note'] as const;
 
 /** Plain text only: no control characters, trimmed, capped. */
 export const cleanText = (s: string, max = MAX_TEXT) =>
@@ -42,6 +51,7 @@ export function mergeValue(pub: any, dft: any, key: string, ctx: MergeCtx): any 
     if (!Array.isArray(dft)) return pub;
     return dft.filter((x) => Number.isInteger(x) && ctx.media.has(x)).slice(0, 40);
   }
+  if (key === 'hide') return Array.isArray(dft) ? BOXES.filter((b) => dft.includes(b)) : pub;
   if (FIXED.test(key)) return pub;
   if (typeof pub === 'string') {
     if (typeof dft !== 'string') return pub;
@@ -102,15 +112,21 @@ export const stripSrc = (x: any): any => {
   return x;
 };
 
-const SITE_MAX: Record<keyof SiteText, number> = { banner_text: 200, banner_link_label: 60, brand_sub: 60, footer_text: 400 };
+type SiteWords = 'banner_text' | 'banner_link_label' | 'brand_sub' | 'footer_text';
+const SITE_MAX: Record<SiteWords, number> = { banner_text: 200, banner_link_label: 60, brand_sub: 60, footer_text: 400 };
 /** Site-wide words (announcement bar, line under the logo, footer). Empty is allowed only for the button word. */
 export function mergeSite(pub: SiteText, draft: any): SiteText {
   const out = { ...pub };
   if (!draft || typeof draft !== 'object') return out;
-  for (const k of Object.keys(SITE_MAX) as (keyof SiteText)[]) {
+  for (const k of Object.keys(SITE_MAX) as SiteWords[]) {
     if (typeof draft[k] !== 'string') continue;
     const v = cleanText(draft[k], SITE_MAX[k]);
     if (v || k === 'banner_link_label') out[k] = v;
+  }
+  for (const k of Object.keys(LABELS) as LabelKey[]) {
+    if (typeof draft[k] !== 'string') continue;
+    const v = cleanText(draft[k], 60);
+    if (v) out[k] = v;
   }
   return out;
 }

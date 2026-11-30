@@ -1,6 +1,7 @@
 import type { Env } from '../env';
 import { todayIn } from '../lib/format';
 import { allowAnalytics } from '../lib/security';
+import { LABELS } from '../lib/pagedraft';
 
 export type Media = { id: number; r2_key: string; alt: string; width: number | null; height: number | null; thumb_key?: string | null };
 export type Section = { key: string; kind: string; data: any };
@@ -38,6 +39,7 @@ export async function getSettings(env: Env): Promise<SiteSettings> {
   if (site) {
     s.banner = { ...s.banner, text: site.banner_text, link_label: site.banner_link_label };
     s.studio = { ...s.studio, brand_sub: site.brand_sub, footer_text: site.footer_text };
+    s.labels = { ...s.labels, ...Object.fromEntries(Object.keys(LABELS).filter((k) => (site as any)[k]).map((k) => [k, (site as any)[k]])) };
   }
   return s;
 }

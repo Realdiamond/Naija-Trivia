@@ -152,6 +152,7 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
 }) {
   const parent = d.parent === 'classes' ? { href: '/classes', label: 'Classes' } : { href: '/events', label: 'Events & workshops' };
   const name = d.heading.replace(/\*/g, '');
+  const hide = new Set<string>((d as any).hide ?? []); // boxes the owner switched off in the visual editor
   return (
     <>
       <section class="dp">
@@ -163,7 +164,7 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
                 <h1><Accent text={d.heading} /></h1>
                 {d.subheading && <p class="dp-sub">{d.subheading}</p>}
                 <dl class="dp-facts">
-                  {d.facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+                  {!hide.has('facts') && d.facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
                   {fromPrice != null && <div class="is-price"><dt>From</dt><dd>{money(fromPrice)}</dd></div>}
                 </dl>
               </header>
@@ -171,7 +172,7 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
               <div class="dp-about">
                 <h2>About this {d.parent === 'classes' ? 'class' : 'event'}</h2>
                 {d.overview.map((p) => <p>{p}</p>)}
-                {d.details && (
+                {d.details && !hide.has('details') && (
                   <details class="dp-more">
                     <summary>Full {d.parent === 'classes' ? 'course' : 'event'} details & policy</summary>
                     <div>
@@ -183,11 +184,11 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
                 )}
               </div>
               <div class="dp-two">
-                <div class="dp-panel">
+                {!hide.has('included') && <div class="dp-panel">
                   <h2>{d.includedTitle}</h2>
                   <ul class="dp-ticks">{d.included.map((x) => <li>{x}</li>)}</ul>
-                </div>
-                {staff.length > 0 && (
+                </div>}
+                {staff.length > 0 && !hide.has('staff') && (
                   <div class="dp-panel">
                     <h2>{staff.length > 1 ? 'Your instructors' : 'Your instructor'}</h2>
                     <ul class="dp-staff">
@@ -201,7 +202,7 @@ export function DetailPage({ d, booking, staff, fromPrice, media, settings, slug
                   </div>
                 )}
               </div>
-              {d.note && <p class="dp-note">{d.note}</p>}
+              {d.note && !hide.has('note') && <p class="dp-note">{d.note}</p>}
             </div>
             <aside class="dp-side" aria-label="Book">
               <BookingCard d={d} booking={booking} settings={settings} slug={slug} fromPrice={fromPrice} />

@@ -39,7 +39,26 @@ function scan(data: any, path: Path = [], out: { leaves: Leaf[]; groups: Group[]
 }
 const getAt = (obj: any, path: Path) => path.reduce((t, k) => (t == null ? t : t[k]), obj);
 const setAt = (obj: any, path: Path, value: unknown) => { const t = getAt(obj, path.slice(0, -1)); if (t != null) t[path[path.length - 1]] = value; };
-const pretty = (p: Path) => p.map((x) => (typeof x === 'number' ? `#${x + 1}` : x === 'href' ? 'link' : String(x).replace(/_/g, ' '))).join(' › ');
+// Plain names for the form (the same words the visual editor uses).
+const PLAIN: Record<string, string> = {
+  heading: 'Title', title: 'Title', subheading: 'Subtitle', eyebrow: 'Small line above the title', intro: 'Intro', lead: 'Intro', body: 'Text', text: 'Text', quote: 'Quote',
+  note: 'Note under the boxes', overview: 'About text (one paragraph per line)', facts: 'Fact box', included: 'What’s included (one item per line)', includedTitle: '“What’s included” heading',
+  details: 'Course Info', summary: 'length', paragraphs: 'text (one paragraph per line)', policyTitle: 'policy heading', policy: 'policy text (one paragraph per line)',
+  priceNote: 'Price note', instructorBio: 'Instructor bio', chips: 'Tags (one per line)', label: 'Small label', cards: 'Card', groups: 'Group', items: 'Item', sections: 'Part', steps: 'Step',
+  primary: 'Main button', secondary: 'Second button', cta: 'Button', image_id: 'Photo', inset_image_id: 'Small photo', image_ids: 'Photo', media_ids: 'Photo', faq: 'Question',
+  q: 'question', a: 'answer', foot: 'Small print', formNote: 'Note under the form', more: 'More text',
+};
+const human = (k: string) => k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+const pretty = (p: Path) => {
+  const out: string[] = [];
+  p.forEach((x, i) => {
+    if (typeof x === 'number') { const prev = p[i - 1]; out[out.length - 1] = `${out[out.length - 1] ?? 'Item'} ${x + 1}${prev === 'facts' && typeof p[i + 1] === 'number' ? '' : ''}`; return; }
+    if (x === 'href') { out.push('link'); return; }
+    out.push(PLAIN[x] ?? human(x));
+  });
+  // fact boxes are pairs: "Fact box 1 1" → "Fact box 1: label", "Fact box 1 2" → "Fact box 1: value"
+  return out.join(' › ').replace(/^(Fact box \d+) ([12])$/, (_, a, n) => `${a}: ${n === '1' ? 'label' : 'value'}`);
+};
 /** A copy of a list item with its words emptied (photos and links kept), ready to be filled in. */
 const blank = (x: any): any => {
   if (typeof x === 'string') return '';
@@ -56,7 +75,7 @@ export function registerPages(admin: Hono<Ctx>) {
     const { results } = await c.env.DB.prepare("SELECT p.slug, p.title, p.published FROM pages p ORDER BY CASE p.slug WHEN 'home' THEN 0 ELSE 1 END, p.slug").all<{ slug: string; title: string; published: number }>();
     const done = c.req.query('done');
     return html(c, (
-      <Shell title="Pages" user={c.get('admin')} active="pages" actions={<a class="wpa-btn-secondary" href="/admin/pages/new">Add class or event page</a>}
+      <Shell title="Pages" user={c.get('admin')} active="pages"
         flash={done === 'saved' ? 'Saved. The website shows the change straight away.' : done === 'deleted' ? 'Page removed.' : undefined}>
         <p class="wpa-intro">Click a page to open it in the editor: click any words or photo on the page and change them on the right. Changes stay a private draft until you press Publish.</p>
         <div class="wpa-table-wrap"><table class="wpa-table"><thead><tr><th class="primary">Page</th><th>Address</th></tr></thead><tbody>

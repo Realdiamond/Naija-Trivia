@@ -40,7 +40,7 @@
     cards: 'Cards', href: 'Link', primary: 'Main button', secondary: 'Second button', 'primary.label': 'Button words', 'secondary.label': 'Button words',
     'primary.href': 'Button goes to', 'secondary.href': 'Button goes to', cta: 'Button', 'cta.label': 'Button words', 'cta.href': 'Button goes to', image_id: 'Photo',
     inset_image_id: 'Small photo', image_ids: 'Photos', media_ids: 'Photos', groups: 'Groups', items: 'Items', faq: 'Questions & answers', sections: 'Sections',
-    steps: 'Steps', foot: 'Small print', formNote: 'Note under the form', q: 'Question', a: 'Answer', question: 'Question', answer: 'Answer', more: 'More text', points: 'Points',
+    steps: 'Steps', hide: 'Show or hide boxes', foot: 'Small print', formNote: 'Note under the form', q: 'Question', a: 'Answer', question: 'Question', answer: 'Answer', more: 'More text', points: 'Points',
   };
   const SECTION_NAMES = { hero: 'Top of the page', content: 'Page content', header: 'Page heading', cards: 'Cards', upcoming: 'Next start dates', ways: 'Our services',
     about: 'About Tolu', gallery: 'Recent work', gift: 'Gift cards', visit: 'Visit the studio', marquee: 'Scrolling words' };
@@ -82,7 +82,7 @@
   const LOCKS = [
     ['[data-booking], .bk, .dp-side, .dp-bar, .cohort-list, .lp-next, .pack-when', 'Booking & dates', 'Prices, dates, times and group sizes come from the booking system, so they always match what customers can book.', '/admin/services', 'Open Classes & services'],
     ['.price, .is-price, .bk-cta-price, .pack-price, .bk-from, .svc-foot, .pcard-foot, .dp-bar-price', 'Price', 'Prices come from the booking system. Change a price under Classes and every page and the checkout update together.', '/admin/services', 'Open Classes & services'],
-    ['.site-header nav, .mobile-nav, .header-cta, .footer-links, .footer-h', 'Menu', 'The menu is part of the site design. To add, rename or move menu items, ask your developer.'],
+    ['.footer-links, .footer-h', 'Footer links', 'The footer links are part of the site design. Menu names at the top of the page can be changed under “On every page”.'],
     ['.dp-crumbs, .ph-crumb, .crumb', 'Breadcrumb', 'Made automatically from the page name.'],
     ['.footer-contact, .footer-name', 'Studio details', 'Your address, email and phone are kept in one place and used everywhere on the site and in emails.', '/admin/settings', 'Open Settings'],
     ['.dp-staff', 'Instructor', 'Instructor names and bios are edited once under Staff and shown on every class page they teach.', '/admin/staff', 'Open Staff'],
@@ -98,6 +98,11 @@
     { gk: 'banner', label: 'Announcement bar', fields: [['banner_text', 'Words', 'text'], ['banner_link_label', 'Link words', 'text']] },
     { gk: 'brand_sub', label: 'Line under the logo', fields: [['brand_sub', 'Words', 'text']] },
     { gk: 'footer_text', label: 'Footer description', fields: [['footer_text', 'Words', 'long']] },
+    { gk: 'menu', label: 'Menu names', scope: '.site-header', help: 'Only the names change. Where each one goes stays the same.', fields: [['nav_classes', 'Classes', 'text'], ['nav_events', 'Events', 'text'], ['nav_open_studio', 'Open studio', 'text'],
+      ['nav_glaze_lab', 'Glaze lab', 'text'], ['nav_gift_cards', 'Gift cards', 'text'], ['nav_about', 'About (opens a small list)', 'text'], ['nav_about_tolu', 'About → first item', 'text'],
+      ['nav_portfolio', 'About → portfolio', 'text'], ['nav_feedback', 'About → feedback', 'text'], ['nav_contact', 'Contact', 'text']] },
+    { gk: 'cta', label: 'Button at the top', scope: '.site-header', fields: [['cta', 'Words', 'text']] },
+    { gk: 'badge', label: 'Round badge on the homepage', help: 'Keep it short (about 35 letters) so it fits around the circle.', fields: [['badge', 'Words', 'text']] },
   ];
   const siteGroupOf = (field) => SITE.find((g) => g.fields.some((f) => f[0] === field));
 
@@ -122,6 +127,7 @@
   function walk(v, path, key, out = []) {
     if (PHOTO_KEYS.has(key)) { out.push({ t: 'photo', path, key }); return out; }
     if (PHOTO_LISTS.has(key)) { if (Array.isArray(v)) out.push({ t: 'photos', path, key }); return out; }
+    if (key === 'hide') { if (Array.isArray(v)) out.push({ t: 'boxes', path, key }); return out; }
     if (FIXED.test(key) || key === '_src') return out;
     if (typeof v === 'string') { out.push({ t: key === 'href' ? 'link' : LONG.test(key) || v.length > 90 ? 'long' : 'text', path, key }); return out; }
     if (Array.isArray(v)) {
@@ -190,13 +196,14 @@
     clearTimeout(saveTimer); saveTimer = null;
     if (saving) { again = true; return saving; }
     showStatus('saving');
-    const body = { base: B.base, title: S.title, meta: S.meta, sections: Object.fromEntries(S.sections.map((s) => [s.id, { visible: s.visible, data: s.data }])), ...(S.site ? { site: S.site } : {}) };
+    const body = { base: B.base, rev: B.rev || 0, title: S.title, meta: S.meta, sections: Object.fromEntries(S.sections.map((s) => [s.id, { visible: s.visible, data: s.data }])), ...(S.site ? { site: S.site } : {}) };
     saving = (async () => {
       try {
         const r = await fetch(`/admin/pages/${B.slug}/draft`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
         if (r.status === 401 || r.status === 403 || r.redirected) { toast('You were signed out. Sign in again in another tab — your changes stay here.'); throw new Error('auth'); }
-        if (r.status === 409) { stale(); return; }
+        if (r.status === 409) { const j = await r.json().catch(() => ({})); stale(j.conflict ? j.by || 'Someone else' : null); return; }
         if (!r.ok) throw new Error('http ' + r.status);
+        { const j = await r.json().catch(() => ({})); if (typeof j.rev === 'number') B.rev = j.rev; }
         failed = false; showStatus('saved');
         if (reloadAfterSave) { reloadAfterSave = false; reloadPreview(); }
       } catch { failed = true; showStatus('error'); setTimeout(() => { if (failed) save(); }, 4000); }
@@ -267,9 +274,11 @@
     for (let n; (n = tw.nextNode());) if (n.data.trim() && n.parentElement && !n.parentElement.closest(LOCK_ALL) && !/^(SCRIPT|STYLE)$/.test(n.parentElement.tagName)) texts.push(n);
     const add = (e) => { entries.push(e); if (!byEl.has(e.el)) byEl.set(e.el, e); };
     const OK_CHILD = /^(EM|STRONG|B|I|BR)$/;
-    const findText = (sid, path, value) => {
+    const findText = (sid, path, value, scope) => {
       const nv = norm(value); if (nv.length < 2) return;
-      const els = idx.get(nv);
+      let els = idx.get(nv);
+      if (els && scope) els = els.filter((e) => e.closest(scope));
+      if (scope && (!els || !els.length)) return;
       if (els) {
         for (const el of els.filter((e) => !els.some((o) => o !== e && e.contains(o)))) {
           const simple = [...el.children].every((c) => OK_CHILD.test(c.tagName));
@@ -299,7 +308,7 @@
       else if (node.t === 'photos') (v || []).forEach((id, i) => findPhoto(sid, [...node.path, i], id));
     };
     for (const s of S.sections) if (s.visible) for (const g of groupsOf(s)) for (const n of g.nodes) visit(s.id, s.data, n);
-    if (S.site) for (const g of SITE) for (const [f] of g.fields) findText('site', [f], S.site[f]);
+    if (S.site) for (const g of SITE) for (const [f] of g.fields) findText('site', [f], S.site[f], g.scope);
     mapped = true;
   }
   const onPage = (sid, gk) => entries.some((e) => String(e.sid) === String(sid) && e.path[0] === gk);
@@ -435,6 +444,11 @@
           <input class="ve-input" aria-label="Box ${i + 1} value" placeholder="Value" ${pathAttr(sid, [...p, i, 1])} ${fpAttr([...p, i, 1])} value="${esc(pr[1])}" autocomplete="off"></div></div>`).join('')}
         ${node.key === 'facts' ? `<div class="ve-locked"><span>${ICON.lock.replace('<svg', '<svg width="14" height="14"')} Price box</span><span>from the booking system</span></div>` : ''}</div></div>`;
     }
+    if (node.t === 'boxes') {
+      const BOX = [['facts', 'Fact boxes under the title'], ['details', 'Course details & policy'], ['included', 'What’s included'], ['staff', 'Your instructor'], ['note', 'Note under the boxes']];
+      return `<div class="ve-field"><span class="ve-label">Boxes on this page</span>${BOX.map(([k, l]) => `<label class="ve-switch">${esc(l)}<input type="checkbox" data-act="box" ${pathAttr(sid, p)} data-box="${k}" ${v.includes(k) ? '' : 'checked'}></label>`).join('')}
+        <p class="ve-help">Switching a box off hides it from visitors. Its words stay saved, so you can switch it back on.</p></div>`;
+    }
     if (node.t === 'photo') {
       return `<div class="ve-field"><span class="ve-label">${esc(label)}</span><button type="button" class="ve-photo" data-act="pick" ${pathAttr(sid, p)} ${fpAttr(p)}>
         ${v != null && mediaById.has(Number(v)) ? `<img src="${mediaSrc(v, true)}" alt="">` : `<span class="ve-photo-empty">No photo</span>`}<span>${ICON.swap} Change photo</span></button></div>`;
@@ -480,7 +494,7 @@
     if (sel.sid === 'site') {
       const g = SITE.find((x) => x.gk === sel.path[0]);
       const dirty = g.fields.some((f) => S.site[f[0]] !== P.site[f[0]]);
-      panel.innerHTML = head('On every page', esc(g.label), `<p class="ve-lead">Changing this changes it on every page of the website.</p>`) + `<div class="ve-pb">${g.fields.map(([k, l, t]) =>
+      panel.innerHTML = head('On every page', esc(g.label), `<p class="ve-lead">${esc(g.help || 'Changing this changes it on every page of the website.')}</p>`) + `<div class="ve-pb">${g.fields.map(([k, l, t]) =>
         `<div class="ve-field"><label class="ve-label" for="site-${k}">${esc(l)}</label>${t === 'long' ? `<textarea class="ve-text" id="site-${k}" data-site="${k}" ${fpAttr([k])}>${esc(S.site[k])}</textarea>` : `<input class="ve-input" id="site-${k}" data-site="${k}" ${fpAttr([k])} value="${esc(S.site[k])}">`}</div>`).join('')}
         ${changedRow(dirty, 'revert-site')}</div>`;
       return;
@@ -519,13 +533,13 @@
     const groupRow = (s, g) => {
       const v = s.data[g.gk];
       const photo = g.nodes.length === 1 && g.nodes[0].t === 'photo' ? v : null;
-      const icon = photo && mediaById.has(photo) ? `<img src="${mediaSrc(photo, true)}" alt="">` : ICON[{ photo: 'photo', photos: 'photo', lines: 'list', cards: 'cards', tuples: 'cards', pairs: 'box', link: 'link' }[g.nodes[0].t] || (HEADINGS.test(g.gk) ? 'title' : 'text')];
+      const icon = photo && mediaById.has(photo) ? `<img src="${mediaSrc(photo, true)}" alt="">` : ICON[{ photo: 'photo', photos: 'photo', lines: 'list', cards: 'cards', tuples: 'cards', pairs: 'box', boxes: 'box', link: 'link' }[g.nodes[0].t] || (HEADINGS.test(g.gk) ? 'title' : 'text')];
       return `<button type="button" class="ve-item" data-act="goto" ${pathAttr(s.id, [g.gk])}><span class="ve-tile">${icon}</span>
-        <span class="ve-item-t"><b>${esc(nameOf([g.gk]))}</b><small>${esc(snippet(v) || (g.nodes[0].t === 'photo' ? 'Photo' : 'Empty'))}</small></span>${dirtyGroup(s.id, g.gk) ? '<span class="ve-dot" title="Changed"></span>' : ''}${chev}</button>`;
+        <span class="ve-item-t"><b>${esc(nameOf([g.gk]))}</b><small>${esc(g.nodes[0].t === 'boxes' ? (v.length ? `${v.length} hidden` : 'All showing') : snippet(v) || (g.nodes[0].t === 'photo' ? 'Photo' : 'Empty'))}</small></span>${dirtyGroup(s.id, g.gk) ? '<span class="ve-dot" title="Changed"></span>' : ''}${chev}</button>`;
     };
     // text that has words but can't be found on the page is listed separately (e.g. shown elsewhere, like instructor bios)
     const hiddenRows = [];
-    const unseen = (s, g) => mapped && s.visible && snippet(s.data[g.gk]) && !onPage(s.id, g.gk) && g.nodes.some((n) => n.t !== 'photo' && n.t !== 'photos' && n.t !== 'link');
+    const unseen = (s, g) => mapped && s.visible && g.nodes[0].t !== 'boxes' && snippet(s.data[g.gk]) && !onPage(s.id, g.gk) && g.nodes.some((n) => n.t !== 'photo' && n.t !== 'photos' && n.t !== 'link');
     const secs = S.sections.map((s) => {
       const all = groupsOf(s); if (!all.length) return '';
       const gs = all.filter((g) => { if (unseen(s, g)) { hiddenRows.push(groupRow(s, g)); return false; } return true; });
@@ -571,6 +585,11 @@
   });
   panel.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset.act === 'box') {
+      before(true); const s = secById(t.dataset.sid), p = JSON.parse(t.dataset.path); const cur = new Set(getAt(s.data, p));
+      t.checked ? cur.delete(t.dataset.box) : cur.add(t.dataset.box); setAt(s.data, p, [...cur]); changed({ reload: true });
+      toast(t.checked ? 'Shown again (after you publish).' : 'Hidden. Its words stay saved — switch it back on any time.'); return;
+    }
     if (t.dataset.act === 'visible') {
       before(true); const s = secById(t.dataset.sid); s.visible = t.checked; changed({ reload: true }); render();
       toast(t.checked ? 'Shown on the website (after you publish).' : 'Hidden. Nothing is deleted — switch it back on any time.');
@@ -628,21 +647,40 @@
     box.innerHTML = `<div class="ve-lib-box" role="dialog" aria-modal="true" aria-labelledby="ve-lib-t"><div class="ve-lib-h"><h2 id="ve-lib-t">Choose a photo</h2>
       <input class="ve-input" type="search" placeholder="Search by name" aria-label="Search photos"><button type="button" class="ve-close" data-x aria-label="Close">${ICON.x}</button></div>
       <div class="ve-lib-scroll"><div class="ve-lib-grid">${B.media.map((m) => `<button type="button" data-id="${m.id}" aria-pressed="${String(m.id) === String(current)}" title="${esc(m.alt || m.key)}" data-name="${esc((m.alt + ' ' + m.key).toLowerCase())}"><img src="/media/${esc(encodeURI(m.thumb))}" alt="${esc(m.alt)}" loading="lazy"></button>`).join('')}</div></div>
-      <div class="ve-lib-foot">To add a new photo, upload it under <a href="/admin/media" target="_blank" rel="noopener">Website → Media library ↗</a>, then come back and pick it here.</div></div>`;
+      <div class="ve-lib-foot"><button type="button" class="ve-chip-btn" data-up>${ICON.plus} Upload a new photo</button><input type="file" accept="image/jpeg,image/png,image/webp" hidden data-file> <span data-upmsg>JPG, PNG or WebP. It is also added to your Media library.</span></div></div>`;
     document.body.appendChild(box);
     const close = () => { box.remove(); document.removeEventListener('keydown', onEsc); };
     const onEsc = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onEsc);
     box.querySelector('input').focus();
     box.querySelector('input').addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('[data-id]').forEach((b) => { b.hidden = q && !b.dataset.name.includes(q); }); });
-    box.addEventListener('click', (e) => {
-      if (e.target === box || e.target.closest('[data-x]')) return close();
-      const b = e.target.closest('[data-id]'); if (!b) return;
-      const id = Number(b.dataset.id);
+    const choose = (id) => {
       before(true);
       if (adding) { getAt(s.data, p).push(id); changed({ reload: true }); }
       else { setAt(s.data, p, id); patchPhoto(s.id, p, id); changed({ reload: true }); }
       close(); render(); toast('Photo changed.');
+    };
+    const file = box.querySelector('[data-file]'), upmsg = box.querySelector('[data-upmsg]');
+    box.querySelector('[data-up]').addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+      const f = file.files[0]; if (!f) return;
+      if (f.size > 8 * 1024 * 1024) { upmsg.textContent = 'That photo is too large. Use one under 8 MB.'; return; }
+      upmsg.textContent = 'Uploading…';
+      try {
+        const fd = new FormData(); fd.append('file', f); fd.append('alt', f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').slice(0, 120));
+        const r = await fetch('/admin/media/upload?json=1', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.id) { upmsg.textContent = j.error || 'The upload didn’t work. Try again.'; return; }
+        const m = { id: j.id, key: j.key, thumb: j.thumb || j.key, alt: j.alt || '' };
+        B.media.unshift(m); mediaById.set(m.id, m); choose(m.id);
+      } catch { upmsg.textContent = 'The upload didn’t work. Check your connection and try again.'; }
+    });
+    box.addEventListener('click', (e) => {
+      if (e.target === box || e.target.closest('[data-x]')) return close();
+      if (e.target.closest('[data-up]')) return;
+      const b = e.target.closest('[data-id]'); if (!b) return;
+      const id = Number(b.dataset.id);
+      choose(id);
     });
   }
 
@@ -674,7 +712,7 @@
       const r = await fetch(`/admin/pages/${B.slug}/publish`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' });
       if (r.status === 409) { stale(); return; }
       if (!r.ok) throw new Error();
-      const res = await r.json(); if (res.base) B.base = res.base;
+      const res = await r.json(); if (res.base) B.base = res.base; B.rev = 0;
       P = { title: S.title, meta: S.meta, sections: S.sections.map((s) => ({ id: s.id, visible: s.visible, data: strip(clone(s.data)) })), site: S.site ? clone(S.site) : P.site };
       showStatus('published'); render(); reloadPreview();
       toast('Published. Visitors now see your changes.');
@@ -697,12 +735,15 @@
   });
 
   // the page was changed somewhere else (the form editor) after this editor opened
-  function stale() {
+  // who = another admin (or another tab) saved this page's draft; null = the live page changed in the form editor
+  function stale(who) {
     clearTimeout(saveTimer); saveTimer = null; failed = false;
-    status.className = 've-status is-error'; status.textContent = 'This page was changed elsewhere';
+    status.className = 've-status is-error'; status.textContent = who ? 'Someone else is editing this page' : 'This page was changed elsewhere';
     if (document.querySelector('.ve-confirm')) return;
     const box = document.createElement('div'); box.className = 've-confirm'; box.setAttribute('role', 'alertdialog');
-    box.innerHTML = '<h3>This page was just changed elsewhere</h3><p>Someone saved it in the form editor after you opened it. Reload to continue from the newest version.</p><div><button type="button" class="ve-btn is-danger" data-reload>Reload</button></div>';
+    box.innerHTML = who
+      ? `<h3>${esc(who)} is editing this page too</h3><p>Their changes were saved a moment ago, so yours from the last few seconds were not. Reload to continue from their version — two people can’t edit the same page at once.</p><div><button type="button" class="ve-btn is-danger" data-reload>Reload</button></div>`
+      : '<h3>This page was just changed elsewhere</h3><p>Someone saved it in the form editor after you opened it. Reload to continue from the newest version.</p><div><button type="button" class="ve-btn is-danger" data-reload>Reload</button></div>';
     document.body.appendChild(box); box.querySelector('[data-reload]').addEventListener('click', () => location.reload());
   }
   let toastTimer;

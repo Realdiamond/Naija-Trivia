@@ -1,16 +1,20 @@
 import type { Child } from 'hono/jsx';
 import { raw } from 'hono/html';
 import type { SiteSettings } from '../db/content';
+import { LABELS, type LabelKey } from '../lib/pagedraft';
 
-export const NAV = [
-  { href: '/classes', label: 'Classes' },
-  { href: '/events', label: 'Events & Workshops' },
-  { href: '/open-studio', label: 'Open Studio' },
-  { href: '/glaze-lab', label: 'Glaze Lab' },
-  { href: '/gift-cards', label: 'Gift Cards' },
-  { href: '/about', label: 'About', sub: [{ href: '/about', label: 'About Tolu' }, { href: '/portfolio', label: 'Portfolio' }, { href: '/feedback', label: 'Feedback' }] },
-  { href: '/contact', label: 'Contact' },
-] as { href: string; label: string; sub?: { href: string; label: string }[] }[];
+// Where each menu item goes is fixed; its name can be changed in the visual editor (On every page).
+const MENU: { href: string; k: LabelKey; sub?: { href: string; k: LabelKey }[] }[] = [
+  { href: '/classes', k: 'nav_classes' },
+  { href: '/events', k: 'nav_events' },
+  { href: '/open-studio', k: 'nav_open_studio' },
+  { href: '/glaze-lab', k: 'nav_glaze_lab' },
+  { href: '/gift-cards', k: 'nav_gift_cards' },
+  { href: '/about', k: 'nav_about', sub: [{ href: '/about', k: 'nav_about_tolu' }, { href: '/portfolio', k: 'nav_portfolio' }, { href: '/feedback', k: 'nav_feedback' }] },
+  { href: '/contact', k: 'nav_contact' },
+];
+export const label = (settings: SiteSettings, k: LabelKey) => settings.labels?.[k] || LABELS[k];
+export const navFor = (settings: SiteSettings) => MENU.map((n) => ({ href: n.href, label: label(settings, n.k), sub: n.sub?.map((x) => ({ href: x.href, label: label(settings, x.k) })) }));
 
 type Props = {
   settings: SiteSettings;
@@ -41,6 +45,7 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
     sameAs: Object.values(social).filter(Boolean),
   };
   const socials = Object.entries(social).filter(([, url]) => url);
+  const NAV = navFor(settings), cta = label(settings, 'cta');
   // visitor statistics: never on the payment pages (fewer outside scripts where card details are typed)
   const ga = !path.startsWith('/order') ? settings.google?.analytics_id : '';
 
@@ -100,7 +105,7 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
                 })}
               </ul>
             </nav>
-            <a class="btn btn-primary header-cta" href="/classes">Book a class</a>
+            <a class="btn btn-primary header-cta" href="/classes">{cta}</a>
             <details class="mobile-nav">
               <summary aria-label="Menu">
                 <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -108,7 +113,7 @@ export function Layout({ settings, title, description, path, siteUrl, noindex, c
               <nav aria-label="Mobile">
                 <ul>
                   {NAV.flatMap((n) => (n.sub ?? [n])).map((n) => <li><a href={n.href}>{n.label}</a></li>)}
-                  <li><a class="btn btn-primary" href="/classes">Book a class</a></li>
+                  <li><a class="btn btn-primary" href="/classes">{cta}</a></li>
                 </ul>
               </nav>
             </details>

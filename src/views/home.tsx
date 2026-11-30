@@ -53,7 +53,7 @@ function Hero({ d, ctx }: { d: any; ctx: Ctx }) {
         <span class="hero-stamp" aria-hidden="true">
           <svg viewBox="0 0 120 120" width="120" height="120">
             <defs><path id="stamp-circle" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
-            <text><textPath href="#stamp-circle">HANDMADE IN WINNIPEG · SINCE 2019 ·</textPath></text>
+            <text><textPath href="#stamp-circle">{`${(ctx.settings.labels?.badge || 'Handmade in Winnipeg · Since 2019').toUpperCase()} ·`}</textPath></text>
           </svg>
         </span>
       </div>

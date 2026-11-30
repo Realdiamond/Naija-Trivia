@@ -197,15 +197,18 @@ export function registerExtra(admin: Hono<Ctx>) {
     return c.redirect('/admin/portfolio?done=created');
   });
   admin.post('/media/upload', async (c) => {
+    // the visual editor uploads in the background and wants a short answer instead of a page
+    const wantsJson = c.req.query('json') === '1';
+    const fail = (err: string, msg: string) => (wantsJson ? c.json({ error: msg }, 400) : c.redirect(`/admin/media?err=${err}`));
     const len = Number(c.req.header('content-length') ?? 0);
-    if (len > MAX_BYTES + 64 * 1024) return c.redirect('/admin/media?err=size');
+    if (len > MAX_BYTES + 64 * 1024) return fail('size', 'That photo is too large. Use a smaller one.');
     const b = await c.req.parseBody();
     const file = b.file;
-    if (!(file instanceof File) || file.size === 0) return c.redirect('/admin/media?err=none');
-    if (file.size > MAX_BYTES) return c.redirect('/admin/media?err=size');
+    if (!(file instanceof File) || file.size === 0) return fail('none', 'Choose a photo first.');
+    if (file.size > MAX_BYTES) return fail('size', 'That photo is too large. Use a smaller one.');
     const buf = new Uint8Array(await file.arrayBuffer());
     const kind = sniff(buf); // trust the bytes, not the file name or browser-declared type
-    if (!kind) return c.redirect('/admin/media?err=type');
+    if (!kind) return fail('type', 'Use a JPG, PNG or WebP photo.');
     const d = new Date();
     const key = `uploads/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}.${kind.ext}`;
     await c.env.MEDIA.put(key, buf, { httpMetadata: { contentType: kind.type, contentDisposition: 'inline' } });
@@ -213,6 +216,7 @@ export function registerExtra(admin: Hono<Ctx>) {
     const row = await c.env.DB.prepare('INSERT INTO media (r2_key, alt, width, height, bytes, content_type) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
       .bind(key, alt, kind.w, kind.h, buf.length, kind.type).first<{ id: number }>();
     await audit(c, 'upload', 'media', row?.id, { key, bytes: buf.length });
+    if (wantsJson) return c.json({ id: row?.id, key, thumb: key, alt });
     return c.redirect('/admin/media?done=uploaded');
   });
   admin.post('/media/:id{[0-9]+}', async (c) => {

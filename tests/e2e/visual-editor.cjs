@@ -110,6 +110,50 @@ const text = async (url) => (await (await fetch(url, { headers: { 'User-Agent': 
   ok((await p.textContent('.ve-eyebrow')).includes('every page'), 'the announcement bar is a site-wide setting');
   await shot(p, '8-banner');
 
+  // --- hide a box on a class page, see it gone in the preview, put it back
+  await p.goto(`${BASE}/admin/pages/classes/paint/visual`);
+  await p.waitForSelector('#ve-loading', { state: 'hidden' });
+  await p.click('.ve-item:has-text("Show or hide boxes")');
+  await p.locator('.ve-switch:has-text("Note under the boxes") input').uncheck({ force: true });
+  await p.waitForTimeout(900); await settle();
+  ok(await frame().locator('.dp-note').count() === 0, 'a hidden box disappears from the page');
+  ok((await text(`${BASE}/classes/paint`)).includes('dp-note'), 'visitors still see the box until it is published');
+  await p.locator('.ve-switch:has-text("Note under the boxes") input').check({ force: true });
+  await p.waitForTimeout(900); await settle();
+  ok(await frame().locator('.dp-note').count() === 1, 'switching it back on shows it again');
+
+  // --- upload a photo from inside the chooser (a tiny PNG made here)
+  await p.click('[data-act="close"]'); await p.click('.ve-item:has-text("Photo")'); await p.click('[data-act="pick"]');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHxcCAr8/5nUAAAAASUVORK5CYII=', 'base64');
+  await p.setInputFiles('.ve-lib [data-file]', { name: 'editor-test.png', mimeType: 'image/png', buffer: png });
+  await p.waitForSelector('.ve-lib', { state: 'detached', timeout: 15000 }).catch(() => {});
+  ok(await p.locator('.ve-lib').count() === 0 && /uploads\//.test(await p.locator('.ve-photo img').first().getAttribute('src') || ''), 'a photo can be uploaded from the chooser and is used straight away', await p.locator('.ve-lib [data-upmsg]').textContent().catch(() => ''));
+  await p.waitForTimeout(900); await settle();
+  await p.click('#ve-discard'); await Promise.all([p.waitForNavigation(), p.click('.ve-confirm [data-yes]')]);
+  await p.waitForSelector('#ve-loading', { state: 'hidden' });
+
+  // --- menu names: change one, see it in the page, discard
+  await p.click('.ve-item:has-text("Menu names")');
+  await p.fill('#site-nav_classes', 'Our Classes'); await p.waitForTimeout(300);
+  ok((await frame().locator('.site-header nav a').first().textContent()).trim() === 'Our Classes', 'a menu name changes on the page while typing');
+  await p.waitForTimeout(1200); await settle();
+  ok(!(await text(`${BASE}/`)).includes('>Our Classes<'), 'the new menu name is not live before publishing');
+  await p.click('#ve-discard'); await Promise.all([p.waitForNavigation(), p.click('.ve-confirm [data-yes]')]);
+  await p.waitForSelector('#ve-loading', { state: 'hidden' });
+
+  // --- two people on the same page: the second one is told, and nothing is overwritten
+  const p2 = await ctx.newPage();
+  await p2.goto(`${BASE}/admin/pages/classes/paint/visual`); await p2.waitForSelector('#ve-loading', { state: 'hidden' });
+  await frame().locator('h1').first().click(); await p.keyboard.press('End'); await p.keyboard.type(' One');
+  await p.waitForFunction(() => /Draft saved/.test(document.querySelector('#ve-status').textContent), null, { timeout: 8000 });
+  await p2.frameLocator('.ve-frame.is-on').locator('h1').first().click(); await p2.keyboard.press('End'); await p2.keyboard.type(' Two');
+  await p2.waitForSelector('.ve-confirm', { timeout: 8000 });
+  ok(/editing this page too/.test(await p2.textContent('.ve-confirm h3')), 'the second editor is told someone else is editing', await p2.textContent('.ve-confirm h3'));
+  const kept = await p.evaluate(async () => (await fetch('/classes/paint?ve=1')).text());
+  ok(kept.includes('Pottery</em> One') && !kept.includes('Two'), 'the first editor’s draft is not overwritten');
+  await p2.close();
+  await p.evaluate(() => fetch('/admin/pages/classes/paint/discard', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
+
   ok(!errs.length, 'no script errors', errs.join(' / '));
   await b.close();
   console.log(failures ? `${failures} FAILED` : 'ALL PASSED');

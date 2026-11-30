@@ -5,7 +5,7 @@
 import type { Hono } from 'hono';
 import type { Env } from '../env';
 import type { AdminUser } from '../lib/auth';
-import { mergeDraft, mergeSite, stripSrc, type PageDraft, type Section, type SiteText } from '../lib/pagedraft';
+import { LABELS, mergeDraft, mergeSite, stripSrc, type LabelKey, type PageDraft, type Section, type SiteText } from '../lib/pagedraft';
 import { audit } from './crud';
 import { rateLimited } from '../lib/security';
 
@@ -25,10 +25,11 @@ async function published(env: Env, slug: string) {
   return { title: page.title, meta: page.meta_description ?? '', sections, base: page.updated_at };
 }
 async function siteText(env: Env): Promise<SiteText> {
-  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('banner','studio')").all<{ key: string; value: string }>();
+  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('banner','studio','labels')").all<{ key: string; value: string }>();
   const get = (k: string) => JSON.parse(results.find((r) => r.key === k)?.value ?? '{}');
-  const banner = get('banner'), studio = get('studio');
-  return { banner_text: banner.text ?? '', banner_link_label: banner.link_label ?? '', brand_sub: studio.brand_sub || DEFAULT_SUB, footer_text: studio.footer_text || DEFAULT_FOOTER };
+  const banner = get('banner'), studio = get('studio'), labels = get('labels');
+  const words = Object.fromEntries((Object.keys(LABELS) as LabelKey[]).map((k) => [k, typeof labels[k] === 'string' && labels[k] ? labels[k] : LABELS[k]]));
+  return { banner_text: banner.text ?? '', banner_link_label: banner.link_label ?? '', brand_sub: studio.brand_sub || DEFAULT_SUB, footer_text: studio.footer_text || DEFAULT_FOOTER, ...words };
 }
 async function drafts(env: Env, slug: string) {
   const { results } = await env.DB.prepare("SELECT page_slug, data, updated_at FROM page_drafts WHERE page_slug IN (?, '__site')").bind(slug).all<{ page_slug: string; data: string; updated_at: string }>();
@@ -74,7 +75,7 @@ export function registerVisual(admin: Hono<Ctx>) {
       sections: pub.sections.map((s) => ({ id: s.id, key: s.key, kind: s.kind, visible: draft.sections[s.id]?.visible ?? s.visible, data: draft.sections[s.id]?.data ?? s.data })),
       published: { title: pub.title, meta: pub.meta, sections: pub.sections.map((s) => ({ id: s.id, visible: s.visible, data: s.data })), site },
       site: owner ? (d.site ?? site) : null,
-      draftAt: d.at, fromDraft: !!d.page, base: pub.base, setAside,
+      draftAt: d.at, fromDraft: !!d.page, base: pub.base, setAside, rev: d.page?.rev ?? 0, me: c.get('admin').name || c.get('admin').email,
       pages, media: media.map((m) => ({ id: m.id, key: m.r2_key, thumb: m.thumb_key || m.r2_key, alt: m.alt || '' })),
     };
     const pageTitle = pages.find((p) => p.slug === slug)?.title ?? slug;
@@ -141,13 +142,17 @@ export function registerVisual(admin: Hono<Ctx>) {
     if (!pub) return c.json({ error: 'This page no longer exists.' }, 404);
     // the draft was made from an older version of the page (someone saved it in the form editor since)
     if (body.base !== pub.base) return c.json({ error: 'This page was changed elsewhere. Reload to continue.' }, 409);
-    const merged: PageDraft = { ...mergeDraft(pub, body, { media: await mediaIds(c.env) }), base: pub.base };
+    // someone else (or another tab) saved this draft since this editor last loaded or saved it
+    const stored = await c.env.DB.prepare('SELECT data, updated_by FROM page_drafts WHERE page_slug = ?').bind(slug).first<{ data: string; updated_by: string | null }>();
+    const storedRev = stored ? Number(JSON.parse(stored.data).rev ?? 0) : 0;
+    if (Number(body.rev ?? 0) !== storedRev) return c.json({ error: 'Someone else changed this draft.', conflict: true, by: stored?.updated_by ?? null }, 409);
+    const merged: PageDraft = { ...mergeDraft(pub, body, { media: await mediaIds(c.env) }), base: pub.base, rev: storedRev + 1 };
     if (JSON.stringify(merged).length > MAX_DRAFT) return c.json({ error: 'This page has become too long to save.' }, 413);
     const stmts: D1PreparedStatement[] = [];
     const upsert = (key: string, data: unknown) => c.env.DB.prepare(
       "INSERT INTO page_drafts (page_slug, data, updated_by) VALUES (?, ?, ?) ON CONFLICT(page_slug) DO UPDATE SET data = excluded.data, updated_by = excluded.updated_by, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')",
     ).bind(key, JSON.stringify(data), c.get('admin').email);
-    const unchanged = sameJson(stripSrc({ ...merged, base: undefined }), asDraft(pub));
+    const unchanged = sameJson(stripSrc({ ...merged, base: undefined, rev: undefined }), asDraft(pub));
     stmts.push(unchanged ? c.env.DB.prepare('DELETE FROM page_drafts WHERE page_slug = ?').bind(slug) : upsert(slug, merged));
     if (c.get('admin').role === 'owner' && body.site) { // site-wide words: owner only, like Settings
       const live = await siteText(c.env);
@@ -155,7 +160,7 @@ export function registerVisual(admin: Hono<Ctx>) {
       stmts.push(sameJson(site, live) ? c.env.DB.prepare("DELETE FROM page_drafts WHERE page_slug = '__site'") : upsert('__site', site));
     }
     await c.env.DB.batch(stmts);
-    return c.json({ ok: true, unchanged });
+    return c.json({ ok: true, unchanged, rev: unchanged ? 0 : storedRev + 1 });
   });
 
   // Publish: the saved draft is merged once more into what is live now (someone may have changed it meanwhile).
@@ -182,6 +187,8 @@ export function registerVisual(admin: Hono<Ctx>) {
       stmts.push(
         c.env.DB.prepare("UPDATE settings SET value = json_set(value, '$.text', ?, '$.link_label', ?), updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE key = 'banner'").bind(s.banner_text, s.banner_link_label),
         c.env.DB.prepare("UPDATE settings SET value = json_set(value, '$.brand_sub', ?, '$.footer_text', ?), updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE key = 'studio'").bind(s.brand_sub, s.footer_text),
+        c.env.DB.prepare("INSERT INTO settings (key, value) VALUES ('labels', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')")
+          .bind(JSON.stringify(Object.fromEntries((Object.keys(LABELS) as LabelKey[]).filter((k) => s[k] && s[k] !== LABELS[k]).map((k) => [k, s[k]])))),
         c.env.DB.prepare("DELETE FROM page_drafts WHERE page_slug = '__site'"),
       );
     }
