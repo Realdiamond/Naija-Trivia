@@ -76,6 +76,23 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       by `src/lib/pagedraft.ts`, which only lets words, lists, photos, links and visibility change.
       Code: `src/admin/visual.tsx`, `public/js/editor.js`, `public/editor.css`. Test: `node tests/e2e/visual-editor.cjs`.
       The old form (now "Form & booking options") stays for choosing what a page sells.
+- [x] Editor extras (Nov 30): hide a box on class/event pages (`hide` list in the page data), upload a photo from the
+      photo chooser, owner can edit menu names / header button / homepage badge (settings `labels`), a warning when two
+      admins edit the same page (draft `rev`), plain labels in the form editor.
+- [x] Settings tabs: Studio hours, Email (copy of every customer email — production copies to the studio's
+      `+allbookings` Gmail like the old site), Google (Analytics measurement ID, Search Console code; Analytics is
+      allowed by the security policy only while an ID is set and never loads on payment pages).
+- [x] "Connect Google Calendar" (Settings → Google Calendar): sign in with Google for the studio and each instructor
+      (`src/notify/gconnect.ts`, `src/admin/calendar.tsx`, migration 0017). One Google app for the site
+      (`GOOGLE_CLIENT_ID` + secret `GOOGLE_CLIENT_SECRET`; `GOOGLE_TOKEN_KEY` is already set on both workers).
+      Tokens encrypted per connection; choose the calendar; bookings go to the studio calendar (full details) and
+      the instructor's (class, time, first name only); busy times in an instructor's calendar are not offered
+      (start/end only, refreshed by the timer); broken connections are flagged on the dashboard and emailed;
+      instructors can connect through a one-time link that the owner then approves.
+      Test: `node tests/e2e/fake-google.cjs` + `wrangler dev --test-scheduled` + `node tests/e2e/google-calendar.cjs`
+      (needs the GOOGLE_* test values and `ENVIRONMENT=development` in `.dev.vars`).
+- [x] Old-site catch-up (Nov 30): class names/instructors as on the old site, unused duplicate services switched off,
+      bookings copied again (`scripts/live-sync`, batch import with `apply-sql.cjs`).
 - [x] Booking engine (milestone 3), `src/booking/`:
       - Checkout `/book/{cohort|event|service|package}/…` and `/book/gift-card` → order page `/order/<random id>` → Square card form.
       - Seat holds 15 min. Capacity enforced by one conditional INSERT per hold (D1 runs writes one at a time) —

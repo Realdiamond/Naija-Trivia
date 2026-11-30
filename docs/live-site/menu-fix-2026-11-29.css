@@ -1,11 +1,7 @@
-/* Menu fix (Nov 29 2026). The site-wide link style (line-height: 6rlh) was stretching menu items.
-   1. Desktop header and footer menus: an item keeps its size when hovered or touched. */
+/* Menu fix (Nov 29–30 2026). The site-wide link style (line-height: 6rlh) was stretching every menu item
+   (phone menu 144px rows, footer links 124px apart, a very tall desktop header) and made phone taps open the
+   item below. Menu links use the menu's own compact line height again, in every state. */
+.elementor-kit-7 .elementor-nav-menu a,
 .elementor-kit-7 .elementor-nav-menu a:hover,
 .elementor-kit-7 .elementor-nav-menu a:focus,
-.elementor-kit-7 .elementor-nav-menu a.highlighted { line-height: 6rlh; }
-/* 2. Phone and tablet menu: items use the menu's own compact line height in every state, so the whole
-      menu fits on one screen and a tap opens the item under the finger. */
-.elementor-kit-7 .elementor-nav-menu--dropdown a,
-.elementor-kit-7 .elementor-nav-menu--dropdown a:hover,
-.elementor-kit-7 .elementor-nav-menu--dropdown a:focus,
-.elementor-kit-7 .elementor-nav-menu--dropdown a.highlighted { line-height: 20px; }
+.elementor-kit-7 .elementor-nav-menu a.highlighted { line-height: 20px; }

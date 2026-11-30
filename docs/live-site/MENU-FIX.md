@@ -10,18 +10,19 @@ not while it is hovered, focused or touched — so each item was stretched to 14
 finger, the list jumped up, and the tap landed on the next item. Nobody edited the site settings (last change
 June 16) or the header (July 1); the site's generated style files were rebuilt on Nov 19.
 
-**Change made (the only one):** one block was added at the end of Appearance → Customize → Additional CSS
-(`menu-fix-2026-11-29.css`):
-1. phone/tablet menu: items use the menu's own compact line height (20px) in every state — rows are 56px again,
-   all 9 items fit on one screen, and a tap opens the item under the finger;
-2. desktop header and footer menus: an item keeps its size when hovered (their look is unchanged).
+**Change made (the only one):** one block at the end of Appearance → Customize → Additional CSS
+(`menu-fix-2026-11-29.css`). Every Elementor menu link uses the menu's own compact line height (20px) in every state:
+- phone/tablet menu: rows are 56px again, all 9 items fit on one screen, and a tap opens the item under the finger;
+- footer links: 36px apart instead of 124px (the footer is 474px tall on a desktop instead of 801px);
+- desktop header: 46px items instead of 134px, so the header is its normal height and the underline sits under the
+  active item (extended to these two on Nov 30, after a check showed the same setting was stretching them).
 
 The CSS that was there before is unchanged; a copy is in `additional-css-before-2026-11-29.css`.
 No links, pages, menus, Elementor settings, snippets or plugins were changed.
 
 **Tested on the live site after the change:** at 360x640, 360x760, 412x915 and 600x960 — the whole menu is on one
 screen with no scrolling, every item opens its own page (32 taps), and the About sub-menu opens and works.
-Desktop at 1280, 1440 and 1920: menu sizes are the same as before and nothing moves on hover.
+Desktop at 1280, 1440 and 1920: menu items are 46px (header) and 36px (footer) and nothing moves on hover.
 
 **To undo:** Appearance → Customize → Additional CSS → delete the block that starts with
 `/* Menu fix (Nov 29 2026)` → Publish. (WordPress also keeps earlier versions in that screen's revisions.)
