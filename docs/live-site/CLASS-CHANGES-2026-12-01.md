@@ -1,0 +1,38 @@
+# Live site changes — Dec 1 2026 (classes, workshop, kids, waiting list)
+
+Done on potterybytolu.com at the owner's request. A database backup was taken first
+(UpdraftPlus, Dec 1 13:36), on top of the nightly full backup.
+
+| # | Change | Where | How to undo |
+|---|--------|-------|-------------|
+| 1 | Saturday Open Studio 12:00–2:00 pm slot removed (10:00–12:00 kept). No one was booked in it. | Amelia → Employees → *Toluwalope Toludare (Open Studio)* → Work hours → Saturday | Add the 12:00–2:00 pm row back (service: Open Studio Morning) |
+| 2 | New 6-week class **Wheel Throwing – Saturday** (service 31, copy of Friday: CA$350, 2h30, 7 spots), Sat Jan 16 2027 11:00 am–1:30 pm | Amelia → Catalog (service 31); Employees → *Toluwalope Toludare* (+classa) → Special days; Classes → Wheel Throwing → row 6 (service 31, 16/01/2027, 11:00 am, 6 weeks ticked) | Delete row 6, the special day and the service |
+| 3 | Hand Building Class start date 18/11/2026 → **20/01/2027**, 6:00 pm (format unchanged: weekly, not 6-week) | Classes → Hand Building Class (row 1 date); Employees → Sonia Rothenmund → Special day 2027-01-20 18:00–20:30 | Put the old date back / remove the special day |
+| 4 | Kids class moved to new employee **Solange Roy** (`potterybytolu+solange@gmail.com`, id 282). Only **Sat Jan 23 2027, 12:00–2:00 pm** is bookable (special day); the every-Saturday hours were removed from *Toluwalope Toludare (Kids class)* (id 63, kept for its past bookings). Solange has no weekly hours. | Amelia → Employees | — |
+| 5 | **Christmas Ornament Workshop** (Amelia event 305, a copy of the Aug 1 *Hand Building Workshop* event 4): Sat Dec 12 2026, 1:00–4:00 pm, CA$85, 10 spots, one date only. The Hand Building Workshop page's Book Now now opens it. Event 4 (2 past bookings) untouched. | Amelia → Events; Events & workshop → Hand Building Workshop → Event sessions row 1 = 305 (was 4) | Set the session back to 4 |
+| 6 | **Waiting list** for full classes | see below | see below |
+
+## Waiting list (no limit) — how it works
+
+* Full 6-week wheel throwing classes (and Hand Building, when full) show **SLOT FULL** with a
+  **JOIN WAITING LIST** button instead of the greyed-out button. It opens a popup with the WPForms form
+  **Class waiting list** (form 4852: first/last name, email, phone optional, hidden "Class" filled with
+  the class name and start date). Phone defaults to Canada.
+* Each entry: WPForms → Entries → *Class waiting list*, and an email to potterybytolu@gmail.com
+  (subject "Class waiting list: <class>", Reply-To = the person). The person sees
+  "Thank you! You are on the waiting list. We will email you if a spot opens."
+* **On/off switch per class:** Amelia → Catalog → the service → Pricing & duration →
+  *Show waiting list after booking is full*. It is on for services 1, 17, 22, 25, 18, 31 (wheel throwing
+  Mon–Sat) and 6 (Hand Building), capacity 999 (= no limit). Off → the card goes back to the plain SLOT FULL button.
+* Code: Snippets → *Services cards for class* (snippet 41). Before/after copies are in this folder
+  (`snippet-41-cohort-cards-before-2026-12-01.php`, `…-after-…`). To switch the waiting list off for
+  everyone at once, change `PBT_WAITLIST_TEST_ONLY` to `true` (then only an admin with `?wl_test=1` sees it).
+* Why not Amelia's own appointment waiting list: switched on (feature, global flag
+  `appointments.waitingListAppointments.enabled` and per service), Amelia 9.6.3 still does not return the
+  full January dates to its booking form, so the form had nothing to show. The settings are left on; they do no harm.
+* Tested: required-field check, a real submission (entry and email arrived, then the test entry was trashed —
+  one test email "Website Test (please ignore)" is in the studio inbox), phone and desktop, Esc/× close.
+
+## Still to do by the studio
+* Solange: connect her Google Calendar in Amelia (Employees → Solange Roy → Integrations) so kids bookings show in a calendar.
+* Change the `reals` admin password (it was shared in chat).
