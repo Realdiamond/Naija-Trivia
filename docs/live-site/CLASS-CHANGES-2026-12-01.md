@@ -36,3 +36,20 @@ Done on potterybytolu.com at the owner's request. A database backup was taken fi
 ## Still to do by the studio
 * Solange: connect her Google Calendar in Amelia (Employees → Solange Roy → Integrations) so kids bookings show in a calendar.
 * Change the `reals` admin password (it was shared in chat).
+
+## Later the same day — pages (Elementor)
+
+| Change | Where | Backup / undo |
+|---|---|---|
+| Classes page: the existing hidden **Kids Pottery** card (container 389f9bc1, "Kids Drop-In Class") switched on; its link fixed from the old `/classes/family-pottery/` to `/classes/kids-pottery/` | Pages → Classes (93), Elementor | `classes-elementor-before-2026-12-01.json`; hide the card again |
+| Hand Building Workshop page renamed on the front end: heading (ACF "title") → "Christmas Ornament *Workshop*", post title → "Christmas Ornament Workshop". Address unchanged (`/event-workshop/hand-building-workshop/`) | Events & workshop → post 2998 | Put the old words back |
+| Events & Workshops page card "Hand Building Workshop" → "Christmas Ornament Workshop" | Pages → Events & Workshops (811), Elementor (infobox 2512e891) | `events-elementor-before-2026-12-01.json` |
+| Home page booking shortcuts: now 4 in a grid (2 per row on desktop/tablet, 1 per row on phones): 6 Weeks, Hand Building, **Kids** (the old hidden "Kids Drop-in" block, switched on, renamed, link fixed) and **Christmas Ornament Workshop** (new copy of the Hand Building block) | Pages → Home (14), Elementor, container "Booking shortcuts (2x2)" | `home-elementor-before-2026-12-01.json` |
+
+### Home page could not be saved by anyone (found and worked around)
+Saving the home page in Elementor crashed the server ("critical error"), even with no changes:
+PHP ran out of memory (512 MB) in `wp-includes/class-wpdb.php`. The home page has **742 revisions**
+(Classes 328, Events 129); WordPress loads all of them on every save. A temporary snippet that skipped
+revisions for page 14 was used for this one save, then deleted. **The problem is still there for the next
+edit of the home page.** Fix (needs the owner's OK): delete old revisions (keep the last ~10) and limit
+revisions site-wide (e.g. `define('WP_POST_REVISIONS', 10);` in wp-config.php, or a snippet filter).
