@@ -70,3 +70,13 @@ Result: Jan 23 → Feb 27 (Saturdays 12–2 pm), taught by Solange Roy; 1 of 10 
 Amelia event 305 (name + price); workshop page post 2998 (heading, post title, ACF price "From $90"; address unchanged);
 Events & Workshops card; home page button "Book Christmas Pottery Workshop below". The home page save again used a
 temporary "skip revisions for page 14" snippet (id 44), deleted straight after — the 742-revision problem is still open.
+
+## Dec 2 2026 — revision cleanup (owner approved)
+* Database backup first (UpdraftPlus, Dec 2 10:14; plus the nightly full backup at 0:04).
+* Deleted **2,313** old revisions with a temporary admin-only tool (snippet 45, deleted afterwards), keeping the
+  newest 10 per page/post. 2,682 → 369 revisions. Biggest before: home 742, Classes 331, page 813 327, page 99 136,
+  Events 132, page 2861 121, page 101 115, template 1285 102.
+* New permanent snippet 46 **"Keep at most 10 revisions per page"** (`wp_revisions_to_keep` = 10) — copy in
+  `snippet-46-keep-10-revisions.php`. Switching it off only stops the limit.
+* Tested: the home page and the Classes page now save normally in Elementor (no workaround); all main pages load.
+* The home page save problem from Dec 1 is fixed.
