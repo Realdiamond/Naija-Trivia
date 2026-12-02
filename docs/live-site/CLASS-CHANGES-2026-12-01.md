@@ -53,3 +53,14 @@ PHP ran out of memory (512 MB) in `wp-includes/class-wpdb.php`. The home page ha
 revisions for page 14 was used for this one save, then deleted. **The problem is still there for the next
 edit of the home page.** Fix (needs the owner's OK): delete old revisions (keep the last ~10) and limit
 revisions site-wide (e.g. `define('WP_POST_REVISIONS', 10);` in wp-config.php, or a snippet filter).
+
+## Dec 2 2026 — Kids class is now a 6-week class
+
+| Change | Where |
+|---|---|
+| Amelia service 23 renamed "Kids drop-in class" → **Kids Pottery Class**; price $55 → **$330** (also on Solange's own copy, "Update for all"); category Default → Pottery Class (the card shows the category); waiting list on (999) | Amelia → Catalog |
+| Kids page (post 3003, address unchanged `/classes/kids-pottery/`): title "Kids Pottery *Class*", price 330, 6 Weeks / 2 Hours, facts "6 weeks · Up to 10 kids · Hand Building Focus", overview "this 6-week pottery class … with a focus on hand building", and a 6-week card row (service 23, 23/01/2027, 12:00 pm, 6 weeks ticked, "Focus is on hand building.") | Classes → Kids Pottery Class |
+| The kids page now uses the same Elementor template as the 6-week classes: template 4605 "6 Weeks single class" display conditions = classes 3009, 3016 **and 3003** (it used template 1285 "Experience" before) | Templates → Theme Builder → 6 Weeks single class → Conditions |
+| Classes page kids card: "6 Weeks · Kids", "Kids Pottery Class", "Hand building focus · Ages 7–14" | Pages → Classes, Elementor (backup `classes-elementor-before-kids-rename-2026-12-02.json`) |
+
+Result: Jan 23 → Feb 27 (Saturdays 12–2 pm), taught by Solange Roy; 1 of 10 places was already booked.
