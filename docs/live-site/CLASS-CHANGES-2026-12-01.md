@@ -64,3 +64,9 @@ revisions site-wide (e.g. `define('WP_POST_REVISIONS', 10);` in wp-config.php, o
 | Classes page kids card: "6 Weeks · Kids", "Kids Pottery Class", "Hand building focus · Ages 7–14" | Pages → Classes, Elementor (backup `classes-elementor-before-kids-rename-2026-12-02.json`) |
 
 Result: Jan 23 → Feb 27 (Saturdays 12–2 pm), taught by Solange Roy; 1 of 10 places was already booked.
+
+## Dec 2 2026 — Christmas workshop renamed and repriced
+"Christmas Ornament Workshop" → **Christmas Pottery Workshop**, CA$85 → **CA$90** (Sat Dec 12, 1–4 pm, 10 spots, unchanged):
+Amelia event 305 (name + price); workshop page post 2998 (heading, post title, ACF price "From $90"; address unchanged);
+Events & Workshops card; home page button "Book Christmas Pottery Workshop below". The home page save again used a
+temporary "skip revisions for page 14" snippet (id 44), deleted straight after — the 742-revision problem is still open.
