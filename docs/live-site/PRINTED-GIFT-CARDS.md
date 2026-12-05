@@ -34,7 +34,13 @@ exactly as before. A database backup was taken first (UpdraftPlus, Dec 5 15:12).
 * Tested end to end before switching on (admin-only test mode, test cards and a no-payment test order, all deleted after);
   then checked as a visitor on desktop and phone up to the payment step (no payment made).
 
-## Not changed (to decide later)
-* Online gift cards still get a 365-day expiry and the Gift Cards page says "Expires after 1 year", while the thank-you
-  page says "Gift cards never expire" and the owner says they never expire.
-* The plugin's "Send to Someone Else / Send to Myself" buttons overlap their own text (existing styling).
+## Gift cards never expire (Dec 5 2026, owner's decision)
+* The plugin setting Gift Cards → Settings → **Default Expiry (Days) was already 0** (never). Checked in Amelia: all 9 active
+  online cards ($1,345) have **no** expiry. Only the Amelia package reward codes have one (Jan 29 2027, their own setting) — unchanged.
+* The admin list showed today's date under "Expires" for cards with no expiry (`date_i18n(strtotime(null))` = now). Fixed in the
+  plugin file `includes/class-pbt-gc-list-table.php` (one line, via the Plugin File Editor; it now shows **Never**). Copy of the
+  file before: `anybooking-class-pbt-gc-list-table-before-2026-12-05.php`. **Port this line to the plugin's own source**, or a
+  plugin update will bring the old line back.
+* Purchase page: "Expires after 1 year" → **"Never expires"** (snippet 47, `do_shortcode_tag` filter; the plugin template is unchanged).
+* The "Send to Someone Else / Send to Myself" buttons overlapped their text because a site-wide button style sets
+  `line-height: 0`; fixed with CSS in snippet 47 scoped to `.pbt-gc-tab` on the gift card page.

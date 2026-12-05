@@ -143,10 +143,22 @@ add_action('woocommerce_before_thankyou', function () {
     echo $html; // already-escaped output of the gift card plugin
 }, 999);
 
+/* Gift cards never expire (owner's rule; the plugin's expiry setting is 0) - fix the purchase page wording. */
+add_filter('do_shortcode_tag', function ($output, $tag) {
+    if ($tag === 'pbt_gift_card_checkout' && is_string($output)) {
+        $output = str_replace('Expires after 1 year', 'Never expires', $output);
+    }
+    return $output;
+}, 10, 2);
+
 /* ------------------------------------------------------------------ checkout (browser) */
 
 add_action('wp_footer', function () {
-    if (!pbt_pgc_offer_enabled() || !(wp_script_is('pbt-gc-checkout', 'enqueued') || wp_script_is('pbt-gc-checkout', 'done'))) { return; }
+    if (!(wp_script_is('pbt-gc-checkout', 'enqueued') || wp_script_is('pbt-gc-checkout', 'done'))) { return; }
+    if (!pbt_pgc_offer_enabled()) {
+        echo '<style id="pbt-pgc-tabfix">.pbt-gc-tab{line-height:1.35!important;height:auto!important;min-height:50px;padding-top:10px!important;padding-bottom:10px!important;text-align:left;align-items:center}.pbt-gc-tab span{display:flex!important;flex-direction:column;gap:3px;line-height:1.35!important}.pbt-gc-tab strong,.pbt-gc-tab small{display:block!important;line-height:1.35!important;white-space:normal}</style>';
+        return;
+    }
     $amounts = wp_json_encode(pbt_pgc_amounts());
     ?>
 <style id="pbt-pgc-style">
@@ -159,6 +171,9 @@ add_action('wp_footer', function () {
 .pbt-pgc-opt small{display:block;font-size:13px;color:#5C4D44;margin-top:2px;line-height:1.45}
 .pbt-pgc-note{margin:4px 0 0;font-size:13px;line-height:1.5;color:#5C4D44}
 .pbt-pgc-printed .pbt-gc-tab[data-tab="other"],.pbt-pgc-printed #pbtGcWhoWrap{display:none!important}
+.pbt-gc-tab{line-height:1.35!important;height:auto!important;min-height:50px;padding-top:10px!important;padding-bottom:10px!important;text-align:left;align-items:center}
+.pbt-gc-tab span{display:flex!important;flex-direction:column;gap:3px;line-height:1.35!important}
+.pbt-gc-tab strong,.pbt-gc-tab small{display:block!important;line-height:1.35!important;white-space:normal}
 </style>
 <script id="pbt-pgc-script">
 (function () {
