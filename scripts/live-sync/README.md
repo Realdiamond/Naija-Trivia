@@ -66,7 +66,7 @@ Steps (from this folder; `.cred` handling as above, delete it right after step 1
 2. `node 5-pull-all.cjs` → `amelia_all.json`, `woo_orders.json`, `giftcards_all.json` (read-only on the old site).
 3. `node catalog.cjs production` (or `local <folder>` for a rehearsal copy) → `new_*.json`.
 4. `node build-full.mjs . $(date +%F)` — prints a summary and writes `import-full.sql`.
-5. `node apply-sql.cjs production import-full.sql`, then check the counts in the admin.
+5. `BATCH_CHARS=60000 BATCH_STMTS=200 node apply-sql.cjs production import-full.sql` (about 20 calls instead of 330), then check the counts in the admin.
 6. Delete `.cred`, `state.json`, `nonce.json`, every `*.json` data file and `import-full.sql`.
 
 Rehearse on a copy first: `npx wrangler d1 export DB --remote --env production --output prod.sql`, load it with
