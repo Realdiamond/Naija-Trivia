@@ -364,7 +364,7 @@ function Shortcuts({ ctx }: { ctx: Ctx }) {
   return (
     <section class="sc" id="shortcuts" aria-label="Book now">
       <div class="wrap">
-        <ul class={`sc-list count-${Math.min(list.length, 3)}`}>
+        <ul class={`sc-list count-${Math.min(list.length, 4)}`}>
           {list.map((s) => {
             const m = s.image_id ? media.get(s.image_id) : undefined;
             const meta = next.get(s.id) ?? s.detail;

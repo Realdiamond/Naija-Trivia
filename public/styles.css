@@ -1009,3 +1009,7 @@ h3, .sc-title, .lp-title, .bk-sum-title, .pack h3, .price, .pcard h2, .dp-about 
 .co-form:has(input[name="delivery"][value="pickup"]:checked) .co-gift-email { display: none; }
 .co-form:has(input[name="delivery"][value="pickup"]:checked) .co-pickup-note { display: block; }
 @media (max-width: 560px) { .co-how { grid-template-columns: 1fr; } }
+/* four or more booking shortcuts: 2 per row on computers and tablets, one under the other on phones (Dec 2026, as on the old site) */
+.sc-list.count-4 { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 900px) { .sc-list.count-4 > li { min-width: 0; } }
+@media (max-width: 600px) { .sc-list.count-4 { grid-template-columns: 1fr; } }
