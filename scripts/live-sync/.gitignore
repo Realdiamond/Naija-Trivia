@@ -4,4 +4,4 @@ state.json
 nonce.json
 *.json
 *.html
-import.sql
+import*.sql

@@ -43,3 +43,33 @@ cancelled on the old site since the last run are cancelled on the new site too.
   it (e.g. 6 pm classes listed as 7 pm). Classes are imported at the time printed on the website's class card;
   other services snap to the service's real weekly time. The summary lists every time that was adjusted.
 - Afternoon birthday parties show as 3 pm in the old system but 2 pm on the website; they are imported as 2 pm.
+
+## Full history copy ("nothing missing") — Dec 2026
+
+`build-full.mjs` copies **everything** the old site holds, past and upcoming: every customer (also the few with no
+email — they get a placeholder address ending in `@no-email.invalid` that can never receive mail), every booking in any
+status, every payment, every open studio package purchase, every gift card / free code / printed card (used ones too),
+and the WooCommerce gift card orders. Only the old "testing…" 100%-off codes are left out (test codes; copying them
+would let anyone book for free).
+
+- Each old payment becomes an order with its payment line. Old Square payments keep their real Square payment id, so
+  they can be refunded from the new admin. Orders are stored as `paid` or `part_paid` (never `pending`), so no
+  checkout, email or calendar step can run for them, and they get random order ids (order pages open by id).
+- Customers never see a balance worked out from the old site's records ("Remaining payment: as arranged with the
+  studio"); the admin shows the old figures.
+- Re-running it is safe: upcoming bookings and gift card balances follow the old site; past records and anything
+  changed on the new site stay as they are.
+
+Steps (from this folder; `.cred` handling as above, delete it right after step 1):
+
+1. `node 1-login.cjs`, then the nonce command in step 3 above.
+2. `node 5-pull-all.cjs` → `amelia_all.json`, `woo_orders.json`, `giftcards_all.json` (read-only on the old site).
+3. `node catalog.cjs production` (or `local <folder>` for a rehearsal copy) → `new_*.json`.
+4. `node build-full.mjs . $(date +%F)` — prints a summary and writes `import-full.sql`.
+5. `node apply-sql.cjs production import-full.sql`, then check the counts in the admin.
+6. Delete `.cred`, `state.json`, `nonce.json`, every `*.json` data file and `import-full.sql`.
+
+Rehearse on a copy first: `npx wrangler d1 export DB --remote --env production --output prod.sql`, load it with
+`npx wrangler d1 execute DB --local --persist-to <folder> --file prod.sql`, apply migrations with `--persist-to`, and
+run steps 3–4 against it with `wrangler d1 execute --local --persist-to <folder> --file import-full.sql` (twice: the
+second run must change nothing).

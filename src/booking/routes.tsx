@@ -352,7 +352,11 @@ book.get('/order/:id', async (c) => {
         <h1>{o.status === 'refunded' ? 'This order was refunded' : o.kind === 'gift_card' ? 'Thank you!' : 'See you at the studio'}</h1>
         <p class="co-sum-sub">{o.description}</p>
         {lines}
-        <dl class="co-lines"><div class="is-total"><dt>Paid</dt><dd>{money(o.paid_cents)}</dd></div>{refunded && <div><dt>Refunded</dt><dd>−{money((o as any).refunded_cents ?? 0)}</dd></div>}{!refunded && o.paid_cents < o.total_cents && <div><dt>Balance to pay before your session</dt><dd>{money(o.total_cents - o.paid_cents)}</dd></div>}</dl>
+        {item.legacy
+          // Brought over from the old website: its payment records are incomplete (money paid at the studio was often
+          // not marked there), so never tell a customer they owe an amount worked out from them.
+          ? <dl class="co-lines">{o.paid_cents > 0 && <div class="is-total"><dt>Paid</dt><dd>{money(o.paid_cents)}</dd></div>}{refunded && <div><dt>Refunded</dt><dd>−{money((o as any).refunded_cents ?? 0)}</dd></div>}{!refunded && o.paid_cents < o.total_cents && <div><dt>Remaining payment</dt><dd>As arranged with the studio</dd></div>}</dl>
+          : <dl class="co-lines"><div class="is-total"><dt>Paid</dt><dd>{money(o.paid_cents)}</dd></div>{refunded && <div><dt>Refunded</dt><dd>−{money((o as any).refunded_cents ?? 0)}</dd></div>}{!refunded && o.paid_cents < o.total_cents && <div><dt>Balance to pay before your session</dt><dd>{money(o.total_cents - o.paid_cents)}</dd></div>}</dl>}
         {classDates && <ClassDates weeks={classDates} />}
         {codes.length > 0 && (
           <div class="co-codes">
@@ -377,7 +381,9 @@ book.get('/order/:id', async (c) => {
           </div>
         )}
         {pkg}
-        <p class="co-note">A confirmation will be emailed to {item.contact?.email}. Keep this page’s link — it’s your booking record.</p>
+        {item.legacy
+          ? <p class="co-note">This booking was made on our previous website. Keep this page’s link — it’s your booking record.</p>
+          : <p class="co-note">A confirmation will be emailed to {item.contact?.email}. Keep this page’s link — it’s your booking record.</p>}
         <a class="bk-cta" href="/"><span>Back to the website</span><Arrow /></a>
       </div>
     ));
