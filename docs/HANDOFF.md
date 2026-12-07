@@ -173,6 +173,20 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       `TURNSTILE_SECRET`), then on launch day the custom domain + `AUTO_EMAILS: on`.
 - [ ] Durable Objects (not needed for seat holds — the conditional INSERT is enough; keep for later only if load requires) (seat holds) and Cron (reminders, reward-code expiry) — added with the booking engine.
 
+- [x] Dec 7: **Printed gift cards** on the new site (Finance → Printed gift cards, owner only): make cards, print 4 A6
+      cards per A4 sheet (front only, QR code + code), hand over, cancel; "collect at the studio" choice at checkout for the
+      printed amounts. Amounts, printed amounts and the activation switch (off by default) are in Settings → Gift cards;
+      the card and checkout wording is edited in the visual editor (page "Printed gift card design"). QR codes use
+      `/?pbt_card=CODE` like the cards printed on the old site.
+- [x] Dec 7: the Dec 1–2 class changes from the old site copied (migration 0019): Saturday wheel class (Jan 16), kids
+      6-week class with Solange (Jan 23), hand building Jan 20 with Sonia, Christmas workshop Dec 12, 4 homepage shortcuts,
+      no Saturday 12–2 open studio.
+- [x] Dec 7: **full history copied** to production (`build-full.mjs`, rehearsed twice on a copy of production first):
+      219 customers, 388 bookings (past and upcoming), 380 orders with 122 payments ($32,668), 144 open studio package
+      purchases, 901 gift cards / free codes / printed cards, 12 gift card orders. The old site has no cancelled or
+      rejected bookings (checked with a status filter). Left out: 5 "testing…" 100%-off codes. Customers see
+      "Remaining payment: as arranged with the studio" on imported orders, never an amount from the old records.
+
 ## Next steps
 1. ~~Scaffold the project~~ (done).
 2. ~~Homepage design → owner approval~~ (approved). ~~Public pages~~ (done).

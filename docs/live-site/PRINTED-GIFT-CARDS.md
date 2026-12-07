@@ -44,3 +44,14 @@ exactly as before. A database backup was taken first (UpdraftPlus, Dec 5 15:12).
 * Purchase page: "Expires after 1 year" → **"Never expires"** (snippet 47, `do_shortcode_tag` filter; the plugin template is unchanged).
 * The "Send to Someone Else / Send to Myself" buttons overlapped their text because a site-wide button style sets
   `line-height: 0`; fixed with CSS in snippet 47 scoped to `.pbt-gc-tab` on the gift card page.
+
+## On the new site (Dec 7 2026)
+
+The same feature is built into the new site (Finance → **Printed gift cards**, owner only), and the 36 cards printed
+here on Dec 5 were copied over with the same codes, amounts and status — their QR codes (`/?pbt_card=CODE`) keep working
+after the switch: a signed-in owner lands on that card in the admin, everyone else on the Classes page.
+- Settings → **Gift cards**: the amounts offered online, the custom amount range, which amounts can be printed
+  ($50/$100/$200 by default) and the activation switch (off by default; when on, new printed cards only work once
+  activated in the admin).
+- The card's wording (title, "never expires" line, contact lines…) and the checkout wording are edited in the visual
+  editor: Website → Pages → **Printed gift card design**. The amount, QR code and code are filled in automatically.

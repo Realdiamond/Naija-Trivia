@@ -92,15 +92,14 @@ DNS is at Hostinger today. A Worker can only answer on a domain whose DNS is on 
 ## 5. Launch day
 
 1. [ ] **Owner** closes bookings on the old site (Amelia: switch services off or put up a notice) so nothing new arrives mid-move.
-2. [ ] **Owner** exports from the old admin, as CSV: Amelia → Customers; Amelia → Appointments (upcoming); Amelia → Events
-       attendees (upcoming); the gift cards list with remaining balances (WooCommerce gift cards / coupons).
-3. [ ] Easiest: re-run the copy in `scripts/live-sync/` (see its README) — it reads the old site without changing it,
-       adds anything new and cancels bookings that were cancelled there. Or do it by hand: Production admin → Settings → **Import**, in this order: Customers, Upcoming bookings, Gift cards & codes.
-       Each import shows a check of every row first; nothing is saved until "Import" is pressed; loading a file twice is safe.
-       Rows it cannot match are listed with the reason — fix the name/date in the spreadsheet or add those few by hand
-       (Bookings → Add booking).
-4. [ ] Open studio packages bought on the old site with a session still to come: add the remaining session by hand
-       (Bookings → Add booking → the open studio service, date and time, paid = 0).
+2. [ ] Re-run the full copy in `scripts/live-sync/` (README → "Full history copy"): `5-pull-all.cjs` →
+       `catalog.cjs production` → `build-full.mjs` → `apply-sql.cjs production import-full.sql`. It reads the old site
+       without changing it and brings over everything new since the last run (customers, bookings in any status,
+       payments, open studio packages, gift cards incl. printed ones, gift card orders); upcoming bookings cancelled or
+       moved there are updated here too. Running it twice is safe. Delete the data files afterwards.
+3. [ ] Check in the admin: Bookings (upcoming count = the old site's), Finance → Payments, Gift cards (active balances),
+       Finance → Printed gift cards (the 36 cards printed on the old site are there, same codes — their QR codes keep working).
+4. [ ] Gift card order #4815 on the old site ($100, "processing", no code was ever made): check with the buyer.
 5. [ ] In `wrangler.jsonc`, uncomment the two `routes` lines under `production`, set `"AUTO_EMAILS": "on"` (reminders,
        follow-ups and waiting-list emails start coming from the new site), then `npm run deploy`.
        Cloudflare points potterybytolu.com and www at the new site within a minute.
