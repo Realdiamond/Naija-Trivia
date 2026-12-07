@@ -1001,3 +1001,11 @@ h3, .sc-title, .lp-title, .bk-sum-title, .pack h3, .price, .pcard h2, .dp-about 
 .bk-weeks li { display: block; color: var(--umber); }
 .bk-weeks li b { font-weight: 600; color: var(--espresso); }
 .co-weeks { padding: 12px 14px; }
+/* gift card checkout: e-gift card or printed card collected at the studio */
+.co-gift-email { display: contents; }
+.co-how { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.co-how .co-for-opt { align-items: flex-start; }
+.co-pickup-note { display: none; }
+.co-form:has(input[name="delivery"][value="pickup"]:checked) .co-gift-email { display: none; }
+.co-form:has(input[name="delivery"][value="pickup"]:checked) .co-pickup-note { display: block; }
+@media (max-width: 560px) { .co-how { grid-template-columns: 1fr; } }

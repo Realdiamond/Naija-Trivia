@@ -15,6 +15,7 @@ import { registerCalendarPublic } from './admin/calendar';
 import { clientIp, rateLimited, securityHeaders } from './lib/security';
 import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/shortcuts';
 import { currentAdmin } from './lib/auth';
+import { cleanCode } from './booking/printed';
 
 const app = new Hono<{ Bindings: Env }>();
 app.use('*', securityHeaders);
@@ -43,6 +44,16 @@ app.use('*', async (c, next) => {
   await next();
   c.res.headers.set('Cache-Control', 'no-store');
   c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+});
+// The QR code on a printed gift card (same address as the cards printed on the old website, so those keep working):
+// the studio owner lands on that card in the admin to activate or hand it over; everyone else sees the classes.
+app.use('*', async (c, next) => {
+  const raw = c.req.method === 'GET' && !c.req.path.startsWith('/admin') ? c.req.query('pbt_card') : undefined;
+  if (raw === undefined) return next();
+  const user = await currentAdmin(c as any);
+  c.header('Cache-Control', 'no-store');
+  if (user?.role === 'owner') return c.redirect(`/admin/printed-cards?card=${encodeURIComponent(cleanCode(raw))}`);
+  return c.redirect('/classes');
 });
 app.get('/robots.txt', (c) =>
   c.text(hidden(c) ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /admin\nDisallow: /book/\nDisallow: /order/\nDisallow: /api/\n\nSitemap: ${siteUrl(c).replace(/\/$/, '')}/sitemap.xml\n`));
@@ -128,7 +139,7 @@ app.get('/healthz', async (c) => {
 
 // Sitemap for search engines: every published page.
 app.get('/sitemap.xml', async (c) => {
-  const { results } = await c.env.DB.prepare("SELECT slug, updated_at FROM pages WHERE published = 1 ORDER BY slug").all<{ slug: string; updated_at: string }>();
+  const { results } = await c.env.DB.prepare("SELECT slug, updated_at FROM pages WHERE published = 1 AND slug <> 'gift-card-design' ORDER BY slug").all<{ slug: string; updated_at: string }>();
   const base = siteUrl(c).replace(/\/$/, '');
   const urls = results.map((p) => `<url><loc>${base}${p.slug === 'home' ? '/' : '/' + p.slug}</loc><lastmod>${p.updated_at.slice(0, 10)}</lastmod></url>`).join('');
   return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`, 200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });

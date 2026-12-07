@@ -168,6 +168,7 @@ export function OpenStudioPage2({ c, packages, windows, pass, minHours, settings
 export function GiftCardsPage2({ c, settings }: { c: any; settings: SiteSettings }) {
   const amounts = settings.gift_cards?.amounts ?? [50, 75, 100, 150, 200];
   const first = amounts.includes(100) ? 100 : amounts[0];
+  const printed = settings.gift_cards?.printed_enabled === false ? [] : (settings.gift_cards?.printed_amounts ?? [50, 100, 200]);
   return (
     <section class="dp gc2">
       <div class="wrap">
@@ -199,11 +200,11 @@ export function GiftCardsPage2({ c, settings }: { c: any; settings: SiteSettings
                 {amounts.map((a) => <label class={`bk-pill${a === first ? ' is-on' : ''}`}><input type="radio" name="amount" value={a} checked={a === first} /><span class="bk-pill-big">${a}</span></label>)}
                 <label class="bk-pill"><input type="radio" name="amount" value="custom" /><span class="bk-pill-big">Other</span></label>
               </div>
-              <label class="gc2-custom" hidden>Your amount (CA$)<input type="number" name="custom" min="25" max="1000" step="5" inputmode="numeric" placeholder="e.g. 120" /></label>
+              <label class="gc2-custom" hidden>Your amount (CA$)<input type="number" name="custom" min={String(settings.gift_cards?.custom_min ?? 25)} max={String(settings.gift_cards?.custom_max ?? 1000)} step="1" inputmode="numeric" placeholder="e.g. 120" /></label>
               <div class="bk-sum">
                 <ul>
                   <li>Use it for any class, workshop or open studio</li>
-                  <li>Emailed straight away, or on a date you choose</li>
+                  <li>Emailed straight away, or on a date you choose{printed.length ? <> — or a printed card to collect at the studio (${printed.join(", $")})</> : null}</li>
                   <li>Never expires · no {settings.tax.name} on gift cards</li>
                 </ul>
               </div>

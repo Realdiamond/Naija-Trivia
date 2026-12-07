@@ -325,7 +325,7 @@ export const payments: Resource<PaymentRow> = {
   ],
 };
 
-type GiftRow = { id: number; code: string; kind: string; recipient_email: string | null; recipient_name: string | null; deliver_on: string | null; message: string | null; buyer: string | null; buyer_email: string | null; initial_cents: number; balance_cents: number; status: string; expires_at: string | null; created_at: string };
+type GiftRow = { id: number; code: string; kind: string; recipient_email: string | null; recipient_name: string | null; deliver_on: string | null; message: string | null; buyer: string | null; buyer_email: string | null; initial_cents: number; balance_cents: number; status: string; expires_at: string | null; created_at: string; printed: number; needs_activation: number; handed_to: string | null };
 export const giftCards: Resource<GiftRow> = {
   key: 'gift-cards', path: 'gift-cards', title: 'Gift cards', singular: 'gift card', table: 'gift_cards',
   searchPlaceholder: 'Search code, name or email', empty: 'No gift cards yet. Existing cards are moved over on launch day.',
@@ -343,21 +343,21 @@ export const giftCards: Resource<GiftRow> = {
     const b = [like(q), like(q), like(q), like(q), like(q), ...(filter ? [filter] : [])];
     return {
       total: await count(env, `SELECT COUNT(*) n FROM gift_cards g ${w}`, ...b),
-      rows: await all<GiftRow>(env, `SELECT g.id, g.code, g.kind, g.recipient_email, g.recipient_name, g.deliver_on, g.message, g.initial_cents, g.balance_cents, g.status, g.expires_at, g.created_at, cu.name buyer, cu.email buyer_email
+      rows: await all<GiftRow>(env, `SELECT g.id, g.code, g.kind, g.recipient_email, g.recipient_name, g.deliver_on, g.message, g.initial_cents, g.balance_cents, g.status, g.expires_at, g.created_at, g.printed, g.needs_activation, g.handed_to, cu.name buyer, cu.email buyer_email
         FROM gift_cards g LEFT JOIN customers cu ON cu.id = g.purchaser_customer_id ${w} ORDER BY g.created_at DESC LIMIT ? OFFSET ?`, ...b, limit, offset),
     };
   },
   columns: [
     { key: 'code', label: 'Gift card', primary: true, render: (r) => r.code },
-    { key: 'type', label: 'Type', render: (r) => (r.kind === 'reward' ? '6-week reward code' : r.kind === 'purchased' ? 'Purchased' : 'Manual') },
-    { key: 'buyer', label: 'Bought by', render: (r) => (r.buyer ? <>{r.buyer}<br /><small class="wpa-muted">{r.buyer_email}</small></> : '—') },
+    { key: 'type', label: 'Type', render: (r) => (r.printed ? <a href={`/admin/printed-cards?card=${encodeURIComponent(r.code)}`}>Printed card</a> : r.kind === 'reward' ? '6-week reward code' : r.kind === 'purchased' ? 'Purchased' : 'Manual') },
+    { key: 'buyer', label: 'Bought by', render: (r) => (r.buyer ? <>{r.buyer}<br /><small class="wpa-muted">{r.buyer_email}</small></> : r.handed_to ?? '—') },
     { key: 'recipient', label: 'For', render: (r) => {
       if (!r.recipient_email) return '—';
       if (r.buyer_email && r.recipient_email.toLowerCase() === r.buyer_email.toLowerCase()) return <Pill tone="blue">Themselves</Pill>;
       return <>{r.recipient_name ?? 'Someone else'}<br /><small class="wpa-muted">{r.recipient_email}{r.deliver_on ? ` · sends ${r.deliver_on}` : ''}</small>{r.message ? <><br /><small class="wpa-muted">“{r.message.slice(0, 80)}{r.message.length > 80 ? '…' : ''}”</small></> : null}</>;
     } },
     { key: 'balance', label: 'Balance', render: (r) => <>{money(r.balance_cents)}<br /><small class="wpa-muted">of {money(r.initial_cents)}</small></> },
-    { key: 'status', label: 'Status', render: (r) => <Pill tone={r.status === 'active' ? 'green' : r.status === 'used' ? 'grey' : 'red'}>{r.status}</Pill> },
+    { key: 'status', label: 'Status', render: (r) => (r.status === 'active' && r.needs_activation ? <Pill tone="amber">not activated</Pill> : <Pill tone={r.status === 'active' ? 'green' : r.status === 'used' ? 'grey' : 'red'}>{r.status === 'void' ? 'cancelled' : r.status}</Pill>) },
     { key: 'expires', label: 'Expires', render: (r) => (r.expires_at ? r.expires_at.slice(0, 10) : 'Never') },
   ],
   fields: [
@@ -474,6 +474,7 @@ const TRIGGER_LABEL: Record<string, string> = {
   'event.confirmed': 'Event booked', 'event.cancelled': 'Event cancelled', 'event.rescheduled': 'Event rescheduled', 'event.updated': 'Event updated',
   'event.reminder': 'Event reminder (day before)', 'event.follow_up': 'Event follow-up', 'event.waitlist_joined': 'Event waiting list',
   'package.purchased': 'Open studio package bought', 'package.cancelled': 'Package cancelled',
+  'gift_card.pickup_ready': 'Printed gift card — ready to collect',
 };
 export const notifications: Resource<TemplateRow> = {
   key: 'notifications', path: 'notifications', title: 'Notifications', singular: 'email', table: 'email_templates',

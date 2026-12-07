@@ -12,6 +12,8 @@ import { DetailPage } from './views/detail';
 import { GiftCardsPage2, ListPage2, OpenStudioPage2 } from './views/booking-pages';
 import { formatDate, formatTime, todayIn } from './lib/format';
 import { clientIp, rateLimited, sameOrigin } from './lib/security';
+import { currentAdmin } from './lib/auth';
+import { CARD_CSS, CardFace, giftConfig, giftWords } from './booking/printed';
 import {
   AboutPage, ContactPage, FeedbackPage, GlazeLabPage, PolicyPage, PortfolioPage,
   type DetailBooking, type DetailData, type ListCard,
@@ -157,6 +159,49 @@ site.get('/open-studio', (c) => render(c, 'open-studio', async (page, settings) 
 }));
 
 // ------------------------------------------------------------------ simple pages
+// The printed gift card's words, shown to the studio owner so the visual editor can change them (Website → Pages & text).
+// Not a public page: everyone else gets "not found", and it is never in the sitemap.
+site.get('/gift-card-design', async (c) => {
+  const user = await currentAdmin(c as any);
+  if (!user) return c.notFound();
+  c.header('X-Robots-Tag', 'noindex, nofollow');
+  const cfg = await giftConfig(c.env);
+  const { card, checkout } = await giftWords(c.env);
+  const amount = cfg.printedAmounts.includes(100) ? 100 : cfg.printedAmounts[0] ?? 100;
+  return render(c, 'gift-card-design', () => (
+    <section class="gcd">
+      <style dangerouslySetInnerHTML={{ __html: CARD_CSS + GCD_CSS }} />
+      <div class="wrap">
+        <p class="gcd-hint">Only the studio sees this page. Click any words to change them. The amount, the code and the QR code are filled in for each card when you print.</p>
+        <h2 class="gcd-h">The printed card <small>(A6 — four on an A4 sheet)</small></h2>
+        <div class="gcd-cardwrap"><CardFace w={card} cents={amount * 100} code="PBT-7K4Q-9XM2" site={c.env.PUBLIC_URL || c.env.SITE_URL} sample /></div>
+        <h2 class="gcd-h">At checkout <small>(for {cfg.printedAmounts.map((a) => `$${a}`).join(', ')})</small></h2>
+        <div class="gcd-box">
+          <p class="gcd-q">{checkout.heading}</p>
+          <div class="gcd-opts">
+            <div class="gcd-opt"><b>{checkout.email_title}</b><span>{checkout.email_text}</span></div>
+            <div class="gcd-opt"><b>{checkout.printed_title}</b><span>{checkout.printed_text}</span></div>
+          </div>
+          <p class="gcd-small">{checkout.printed_note} <span class="gc-fixed">{cfg.printedAmounts.map((a) => `$${a}`).join(' · ')}</span></p>
+        </div>
+        <h2 class="gcd-h">After paying for a printed card</h2>
+        <div class="gcd-box"><p class="gcd-q">{checkout.ready_title}</p><p>{checkout.ready_text}</p></div>
+        <p class="gcd-hint">The email the buyer gets is changed under Notifications → Email texts → “Printed gift card — ready to collect”.</p>
+      </div>
+    </section>
+  ));
+});
+const GCD_CSS = `
+.gcd{padding:40px 0 64px}.gcd-h{font-size:1.5rem;margin:32px 0 14px}.gcd-h small{font-size:.9rem;color:#6b5b52;font-family:'DM Sans',sans-serif}
+.gcd-hint{background:#faf5ef;border:1px solid #e3d3c5;border-radius:12px;padding:12px 16px;font-size:.95rem;color:#5c4d44}
+.gcd-cardwrap{overflow-x:auto;padding:12px;background:#ece6df;border-radius:12px;display:flex;justify-content:center}
+.gcd-cardwrap .gcp-card{box-shadow:0 2px 12px rgb(0 0 0/.12)}
+.gcd-box{background:#fff;border:1px solid #e3d3c5;border-radius:14px;padding:18px 20px;max-width:640px}
+.gcd-q{font-weight:600;font-size:1.1rem;margin:0 0 12px}.gcd-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gcd-opt{border:1.5px solid #e3d3c5;border-radius:14px;padding:12px 14px;display:grid;gap:4px}.gcd-opt span{font-size:.88rem;color:#6b5b52}
+.gcd-small{font-size:.9rem;color:#5c4d44;margin:12px 0 0}
+@media (max-width:560px){.gcd-opts{grid-template-columns:1fr}.gcd-cardwrap .gcp-card{zoom:.82}}
+`;
 site.get('/gift-cards', (c) => render(c, 'gift-cards', (page, settings) => <GiftCardsPage2 c={first(page)} settings={settings} />));
 site.get('/about', (c) => render(c, 'about', async (page) => {
   const d = first(page);

@@ -12,6 +12,7 @@ import {
   CheckoutError, bookPackageSession, createOrder, eventDates, finalizeOrder, getOrder, packageState, redeemCode, restoreCode, slotsFor, type Contact, type ItemInput, type OrderRow,
 } from './orders';
 import { createPayment, refundPayment, sdkUrl, squareReady, verifyWebhook } from './square';
+import { giftConfig, giftWords, printedOffered, type CheckoutWords } from './printed';
 
 type C = Context<{ Bindings: Env }>;
 const book = new Hono<{ Bindings: Env }>();
@@ -36,7 +37,9 @@ async function page(c: C, title: string, body: Child, status = 200, extraHead?: 
 type Ctx = { weeks?: { week: number; date: string }[]; kind: ItemInput['kind']; title: string; sub: string; unit: number; unitLabel: string; deposit: number; maxSeats: number; back: string;
   pick?: { label: string; options: { value: string; label: string; sub?: string; disabled?: boolean; href: string; on: boolean }[] };
   pick2?: { label: string; options: { value: string; label: string; sub?: string; disabled?: boolean; href: string; on: boolean }[] };
-  hidden: Record<string, string>; ready: boolean; full?: boolean };
+  hidden: Record<string, string>; ready: boolean; full?: boolean;
+  /** gift cards: this amount can also be a printed card collected at the studio */
+  printed?: { words: CheckoutWords } };
 
 async function context(c: C, kind: string, ref: string): Promise<Ctx | null> {
   const env = c.env;
@@ -94,7 +97,8 @@ async function context(c: C, kind: string, ref: string): Promise<Ctx | null> {
   if (kind === 'gift-card') {
     const raw = q('amount');
     const amt = /^\d{2,4}$/.test(raw) ? Number(raw) : /^\d{2,4}$/.test(q('custom')) ? Number(q('custom')) : 100;
-    return { kind: 'gift_card', title: 'Experience gift card', sub: `$${amt} · sent by email`, unit: amt * 100, unitLabel: 'no GST', deposit: 0, maxSeats: 1, back: '/gift-cards', hidden: { amount: String(amt) }, ready: true };
+    const printed = printedOffered(await giftConfig(c.env), amt) ? { words: (await giftWords(c.env)).checkout } : undefined;
+    return { kind: 'gift_card', title: 'Experience gift card', sub: printed ? `$${amt} · by email or printed` : `$${amt} · sent by email`, unit: amt * 100, unitLabel: 'no GST', deposit: 0, maxSeats: 1, back: '/gift-cards', hidden: { amount: String(amt) }, ready: true, printed };
   }
   return null;
 }
@@ -119,7 +123,17 @@ function CheckoutForm({ ctx, action, values, errors, settings, siteKey }: { ctx:
   return (
     <form class="site-form co-form" method="post" action={action} novalidate>
       {errors._ && <p class="form-error" role="alert">{errors._}</p>}
+      {errors.delivery && !ctx.printed && <p class="form-error" role="alert">{errors.delivery}</p>}
       {Object.entries(ctx.hidden).map(([k, v]) => <input type="hidden" name={k} value={v} />)}
+      {gift && ctx.printed && <>
+        <p class="co-step">{ctx.printed.words.heading}</p>
+        <div class="co-how" role="radiogroup" aria-label={ctx.printed.words.heading}>
+          <label class="co-for-opt"><input type="radio" name="delivery" value="email" checked={values.delivery !== 'pickup'} /><span><b>{ctx.printed.words.email_title}</b><small>{ctx.printed.words.email_text}</small></span></label>
+          <label class="co-for-opt"><input type="radio" name="delivery" value="pickup" checked={values.delivery === 'pickup'} /><span><b>{ctx.printed.words.printed_title}</b><small>{ctx.printed.words.printed_text}</small></span></label>
+        </div>
+        {err('delivery')}
+      </>}
+      <div class="co-gift-email">
       <p class="co-step">{gift ? '1 · Who is it for?' : '2 · Your details'}</p>
       {gift && <>
         <div class="co-for" role="radiogroup" aria-label="Who is the gift card for?">
@@ -133,8 +147,10 @@ function CheckoutForm({ ctx, action, values, errors, settings, siteKey }: { ctx:
           <label><span>Send on <span class="opt">(leave empty to send now)</span></span><input type="date" name="deliverOn" value={values.deliverOn ?? ''} />{err('deliverOn')}</label>
         </div>
         <p class="co-note co-self-note">Your gift card code is shown as soon as you pay, and emailed to you. Use it yourself whenever you book.</p>
-        <p class="co-step">2 · Your details</p>
       </>}
+      </div>
+      {gift && ctx.printed && <p class="co-note co-pickup-note">{ctx.printed.words.ready_text}</p>}
+      {gift && <p class="co-step">2 · Your details</p>}
       <label><span>Your name *</span><input name="name" value={values.name ?? ''} maxlength={120} autocomplete="name" required />{err('name')}</label>
       <label><span>Email *</span><input type="email" name="email" value={values.email ?? ''} maxlength={200} autocomplete="email" required />{err('email')}</label>
       <label><span>Phone {gift ? <span class="opt">(optional)</span> : '*'}</span><input type="tel" name="phone" value={values.phone ?? ''} maxlength={40} autocomplete="tel" />{err('phone')}</label>
@@ -226,7 +242,7 @@ function readContact(b: Record<string, unknown>, requirePhone: boolean) {
   const s = (k: string, max: number) => (typeof b[k] === 'string' ? (b[k] as string).trim().slice(0, max) : '');
   const v = { name: s('name', 120), email: s('email', 200).toLowerCase(), phone: s('phone', 40), code: s('code', 32), seats: s('seats', 3) || '1', agree: b.agree === 'on' ? 'on' : '',
     recipientName: s('recipientName', 80), recipientEmail: s('recipientEmail', 200).toLowerCase(), message: s('message', 400), deliverOn: s('deliverOn', 10),
-    giftFor: b.giftFor === 'me' ? 'me' : 'someone' };
+    giftFor: b.giftFor === 'me' ? 'me' : 'someone', delivery: b.delivery === 'pickup' ? 'pickup' : 'email' };
   const e: Record<string, string> = {};
   if (!v.name) e.name = 'Please enter your name.';
   if (!EMAIL.test(v.email)) e.email = 'Please enter a valid email.';
@@ -243,8 +259,9 @@ async function handleBook(c: C, kind: string, ref: string) {
   const gift = kind === 'gift-card';
   const { v, e } = readContact(b, !gift);
   if (v.agree !== 'on') e.agree = 'Please agree to the refund policy.';
+  const pickup = gift && v.delivery === 'pickup';
   const forSelf = gift && v.giftFor === 'me';
-  if (gift && !forSelf) { if (!v.recipientName) e.recipientName = 'Who is it for?'; if (!EMAIL.test(v.recipientEmail)) e.recipientEmail = 'Please enter the recipient’s email.'; }
+  if (gift && !forSelf && !pickup) { if (!v.recipientName) e.recipientName = 'Who is it for?'; if (!EMAIL.test(v.recipientEmail)) e.recipientEmail = 'Please enter the recipient’s email.'; }
   if (Object.keys(e).length) return bookPage(c, kind, ref, v, e, 400);
   const ip = clientIp(c.req.raw);
   if (!(await turnstileOk(c.env, b['cf-turnstile-response'], ip))) return bookPage(c, kind, ref, v, { _: 'Please complete the “I’m human” check and try again.' }, 400);
@@ -258,7 +275,9 @@ async function handleBook(c: C, kind: string, ref: string) {
   else if (kind === 'service') input = { kind: 'service', serviceSlug: ref, date: str('date'), time: str('time'), seats };
   else if (kind === 'package') input = { kind: 'package', packageSlug: ref, date: str('date'), time: str('time') };
   // "For myself": the buyer is the recipient — no message, no delivery date, one email with the code.
-  else input = forSelf
+  else input = pickup
+    ? { kind: 'gift_card', amountCents: Number(str('amount')) * 100, recipientName: '', recipientEmail: '', message: '', deliverOn: null, delivery: 'pickup' }
+    : forSelf
     ? { kind: 'gift_card', amountCents: Number(str('amount')) * 100, recipientName: v.name, recipientEmail: v.email, message: '', deliverOn: null }
     : { kind: 'gift_card', amountCents: Number(str('amount')) * 100, recipientName: v.recipientName, recipientEmail: v.recipientEmail, message: v.message, deliverOn: v.deliverOn || null };
   try {
@@ -268,7 +287,7 @@ async function handleBook(c: C, kind: string, ref: string) {
   } catch (err) {
     if (err instanceof CheckoutError) {
       if (err.code === 'code_invalid') await rateLimited(c.env, `codefail:${ip}`, 6, 900);
-      const field = err.code.startsWith('code') ? 'code' : err.code === 'seats' ? 'seats' : err.code === 'deliver_on' ? 'deliverOn' : '_';
+      const field = err.code.startsWith('code') ? 'code' : err.code === 'seats' ? 'seats' : err.code === 'deliver_on' ? 'deliverOn' : err.code === 'delivery' ? 'delivery' : '_';
       return bookPage(c, kind, ref, v, { [field]: err.message }, err.status);
     }
     throw err;
@@ -323,6 +342,7 @@ book.get('/order/:id', async (c) => {
     const pkg = o.kind === 'package' && o.status !== 'refunded' ? await PackageSessions({ c, o }) : null;
     const gc = o.kind === 'gift_card' && o.status !== 'refunded' ? await c.env.DB.prepare("SELECT code, balance_cents, recipient_name, recipient_email, deliver_on FROM gift_cards WHERE order_id = ? AND kind = 'purchased'").bind(o.id).first<{ code: string; balance_cents: number; recipient_name: string | null; recipient_email: string | null; deliver_on: string | null }>() : null;
     const gcSelf = !!gc && (gc.recipient_email ?? '').toLowerCase() === String(item.contact?.email ?? '').toLowerCase();
+    const pickupWords = o.kind === 'gift_card' && item.delivery === 'pickup' && o.status !== 'refunded' ? (await giftWords(c.env)).checkout : null;
     const cw = o.kind === 'cohort' ? await c.env.DB.prepare('SELECT c.start_date, c.weeks FROM bookings b JOIN cohorts c ON c.id = b.cohort_id WHERE b.order_id = ? LIMIT 1').bind(o.id).first<{ start_date: string; weeks: number }>() : null;
     const classDates = cw && cw.weeks > 1 ? classWeeks(cw.start_date, cw.weeks) : null;
     const codes = o.kind === 'cohort' ? (await c.env.DB.prepare("SELECT g.code, g.reward_time_of_day tod, g.expires_at FROM gift_cards g JOIN bookings b ON b.id = g.reward_source_booking_id WHERE b.order_id = ? AND g.kind = 'reward'").bind(o.id).all<{ code: string; tod: string; expires_at: string }>()).results : [];
@@ -348,6 +368,12 @@ book.get('/order/:id', async (c) => {
             <p class="co-note">{gcSelf
               ? 'Type this code in the “Gift card, coupon or free studio code” box when you book. Any amount left stays on the card — it never expires.'
               : gc.deliver_on ? `We’ll email it to ${gc.recipient_email} on ${fd(gc.deliver_on)}.` : `We’ve emailed it to ${gc.recipient_email}.`}</p>
+          </div>
+        )}
+        {pickupWords && (
+          <div class="co-codes">
+            <p class="co-step">{(o as OrderRow & { collected_at?: string | null }).collected_at ? 'Collected — enjoy your gift card' : pickupWords.ready_title}</p>
+            <p class="co-note">{pickupWords.ready_text}</p>
           </div>
         )}
         {pkg}

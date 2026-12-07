@@ -89,6 +89,27 @@ async function build(env: Env, payload: any): Promise<Built> {
   const { studio: st, email } = await studioSettings(env);
   const from = { name: email.from_name || st.short_name, address: email.from_address || st.email };
   const T = String(payload.template ?? '');
+  // Printed gift card to collect at the studio: no code by email, just "ready to collect" (+ a note to the studio).
+  if (T === 'gift_card.confirmed') {
+    const po = await env.DB.prepare('SELECT o.public_id, o.subtotal_cents, o.item, cu.name, cu.email FROM orders o JOIN customers cu ON cu.id = o.customer_id WHERE o.id = ?')
+      .bind(payload.orderId).first<{ public_id: string; subtotal_cents: number; item: string; name: string; email: string }>();
+    if (po && JSON.parse(po.item).delivery === 'pickup') {
+      const addr = `${st.address.line1}, ${st.address.city}, ${st.address.region}`;
+      const vars: Record<string, string> = {
+        customer_full_name: esc(po.name), customer_first_name: esc(po.name.split(' ')[0]), customer_email: esc(po.email),
+        gift_card_amount: esc(money(po.subtotal_cents)), order_number: esc(po.public_id.slice(0, 8).toUpperCase()), location_address: esc(addr),
+        company_name: esc(st.name), company_phone: esc(st.phone), company_email: esc(st.email),
+        booking_link: `${site(env)}/order/${po.public_id}`, printed_cards_link: `${site(env)}/admin/printed-cards`,
+      };
+      const mails: Mail[] = [];
+      const cust = await template(env, 'gift_card.pickup_ready', 'customer', null);
+      const body = cust ? fill(cust.html, vars) : `<p>Hi ${vars.customer_first_name},</p><p>Thank you! Your ${vars.gift_card_amount} printed gift card is ready to collect at the studio: ${vars.location_address}. Please bring this email or order ${vars.order_number}.</p>`;
+      mails.push({ from, to: po.email, replyTo: st.email, subject: subjectOf(cust?.subject ?? 'Your gift card is ready to collect', vars), html: wrap(`${body}<p><a href="${vars.booking_link}">View your order</a></p>`, st, env) });
+      const staff = await template(env, 'gift_card.pickup_ready', 'staff', null);
+      if (staff && st.email) mails.push({ from, to: st.email, subject: subjectOf(staff.subject, vars), html: wrap(fill(staff.html, vars), st, env) });
+      return { mails };
+    }
+  }
   // Gift cards: receipt to the buyer now; the card itself to the recipient on the chosen day.
   if (T === 'gift_card.confirmed' || T === 'gift_card.deliver') {
     const g = await env.DB.prepare(

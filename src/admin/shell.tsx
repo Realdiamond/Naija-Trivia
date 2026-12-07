@@ -24,7 +24,7 @@ export const ICONS: Record<string, ReturnType<typeof raw>> = {
   external: I('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
 };
 
-export type MenuItem = { key: string; label: string; href: string; icon: string; sub?: { key: string; label: string; href: string }[]; badge?: number };
+export type MenuItem = { key: string; label: string; href: string; icon: string; sub?: { key: string; label: string; href: string; owner?: boolean }[]; badge?: number };
 
 export const MENU: MenuItem[] = [
   { key: 'dashboard', label: 'Dashboard', href: '/admin', icon: 'dashboard' },
@@ -47,6 +47,7 @@ export const MENU: MenuItem[] = [
   { key: 'finance', label: 'Finance', href: '/admin/payments', icon: 'finance', sub: [
     { key: 'payments', label: 'Payments', href: '/admin/payments' },
     { key: 'gift-cards', label: 'Gift cards', href: '/admin/gift-cards' },
+    { key: 'printed-cards', label: 'Printed gift cards', href: '/admin/printed-cards', owner: true },
     { key: 'coupons', label: 'Coupons', href: '/admin/coupons' },
   ] },
   { key: 'messages', label: 'Messages', href: '/admin/messages', icon: 'messages' },
@@ -120,7 +121,7 @@ export function Shell({ title, user, active, children, flash, actions, badges }:
                   </a>
                   {m.sub && (
                     <ul class="wpa-sub">
-                      {m.sub.map((s) => <li><a href={s.href} aria-current={active === s.key ? 'page' : undefined}>{s.label}</a></li>)}
+                      {m.sub.filter((s) => !s.owner || user.role === 'owner').map((s) => <li><a href={s.href} aria-current={active === s.key ? 'page' : undefined}>{s.label}</a></li>)}
                     </ul>
                   )}
                 </li>

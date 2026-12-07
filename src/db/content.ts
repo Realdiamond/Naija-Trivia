@@ -19,7 +19,7 @@ export type SiteSettings = {
   tax: { name: string; percent: number };
   hours: { label: string; value: string }[];
   banner: { enabled: boolean; text: string; link_label?: string; href?: string };
-  gift_cards: { amounts: number[] };
+  gift_cards: { amounts: number[]; custom_min?: number; custom_max?: number; printed_enabled?: boolean; printed_amounts?: number[] };
   /** Visitor statistics and Search Console (Settings → Google). Empty = off. */
   google?: { analytics_id?: string; site_verification?: string };
   /** Menu names, button words and the homepage badge (visual editor → On every page). */

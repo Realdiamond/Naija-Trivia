@@ -8,6 +8,7 @@ import { addDays, addMinutes, formatDate, formatTime, todayIn } from '../lib/for
 const when = (date: string, time?: string) => `${formatDate(date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}${time ? `, ${formatTime(time)}` : ''}`;
 import { priceOrder, type Discount, type Price } from './pricing';
 import { DATE_RE, TIME_RE, isoIn, weekdayOf, zonedToUtc } from './time';
+import { giftConfig, printedOffered } from './printed';
 
 export const HOLD_MINUTES = 15;
 
@@ -17,7 +18,7 @@ export type ItemInput =
   | { kind: 'event'; eventSlug: string; date: string; seats: number }
   | { kind: 'service'; serviceSlug: string; date: string; time: string; seats: number }
   | { kind: 'package'; packageSlug: string; date: string; time: string }
-  | { kind: 'gift_card'; amountCents: number; recipientName: string; recipientEmail: string; message: string; deliverOn: string | null };
+  | { kind: 'gift_card'; amountCents: number; recipientName: string; recipientEmail: string; message: string; deliverOn: string | null; delivery?: 'email' | 'pickup' };
 
 export class CheckoutError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message); }
@@ -109,9 +110,16 @@ export async function lookupCode(env: Env, raw: string, ctx: { kind: string; pac
   if (!code) return { type: 'none' };
   if (!/^[A-Z0-9-]{3,32}$/.test(code)) throw new CheckoutError('code_invalid', BAD_CODE);
   const now = new Date().toISOString();
-  const gc = await env.DB.prepare('SELECT id, kind, balance_cents b, reward_time_of_day tod, status, expires_at FROM gift_cards WHERE code = ?').bind(code).first<{ id: number; kind: string; b: number; tod: string | null; status: string; expires_at: string | null }>();
+  const gc = await env.DB.prepare('SELECT id, kind, balance_cents b, reward_time_of_day tod, status, expires_at, needs_activation na, initial_cents ic FROM gift_cards WHERE code = ?').bind(code).first<{ id: number; kind: string; b: number; tod: string | null; status: string; expires_at: string | null; na: number; ic: number }>();
   if (gc) {
     if (gc.status !== 'active' || (gc.expires_at && gc.expires_at < now)) throw new CheckoutError('code_invalid', BAD_CODE);
+    // A printed card that was never activated (only when Settings → Gift cards → activation is on): the customer gets the
+    // usual message, and the studio is told (at most once an hour per card) so they can activate it if it was really sold.
+    if (gc.na) {
+      await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`gc-activate:${gc.id}:${now.slice(0, 13)}`,
+        JSON.stringify({ template: 'admin.alert', subject: 'A printed gift card needs activating', text: `Someone just tried to use printed gift card ${code} ($${gc.ic / 100}) but it has not been activated yet. Open Finance → Printed gift cards, search for the code and tap Activate if it was sold.` })).run();
+      throw new CheckoutError('code_invalid', BAD_CODE);
+    }
     if (ctx.kind === 'gift_card') throw new CheckoutError('code_scope', 'Gift cards can’t be used to buy another gift card.');
     if (gc.kind === 'reward') {
       if (ctx.kind !== 'package' || ctx.packageLine !== 'practice' || ctx.packageHours !== 2) throw new CheckoutError('code_scope', 'This free open studio code works for a 2-hour Open Studio Practice session.');
@@ -212,10 +220,12 @@ async function resolve(env: Env, input: ItemInput, cfg: Awaited<ReturnType<typeo
   // gift card
   const amt = input.amountCents;
   if (!Number.isInteger(amt) || amt < cfg.giftMin * 100 || amt > cfg.giftMax * 100) throw new CheckoutError('amount', `Choose an amount from $${cfg.giftMin} to $${cfg.giftMax}.`);
-  if (input.deliverOn && (!DATE_RE.test(input.deliverOn) || input.deliverOn < todayIn(env.TIMEZONE) || input.deliverOn > addDays(todayIn(env.TIMEZONE), 365))) throw new CheckoutError('deliver_on', 'Choose a delivery date within the next year.');
+  const pickup = input.delivery === 'pickup';
+  if (pickup && !printedOffered(await giftConfig(env), amt / 100)) throw new CheckoutError('delivery', 'A printed card isn’t available for this amount. Please choose the e-gift card.');
+  if (!pickup && input.deliverOn && (!DATE_RE.test(input.deliverOn) || input.deliverOn < todayIn(env.TIMEZONE) || input.deliverOn > addDays(todayIn(env.TIMEZONE), 365))) throw new CheckoutError('deliver_on', 'Choose a delivery date within the next year.');
   return {
-    kind: 'gift_card', description: `Gift card $${amt / 100}`, unitCents: amt, seats: 1, depositPercent: 0, taxable: false,
-    item: { recipientName: input.recipientName, recipientEmail: input.recipientEmail, message: input.message, deliverOn: input.deliverOn }, codeCtx: { kind: 'gift_card' },
+    kind: 'gift_card', description: pickup ? `Printed gift card $${amt / 100} — collect at the studio` : `Gift card $${amt / 100}`, unitCents: amt, seats: 1, depositPercent: 0, taxable: false,
+    item: pickup ? { delivery: 'pickup' } : { delivery: 'email', recipientName: input.recipientName, recipientEmail: input.recipientEmail, message: input.message, deliverOn: input.deliverOn }, codeCtx: { kind: 'gift_card' },
     hold: async () => true,
   };
 }
@@ -298,7 +308,8 @@ export async function finalizeOrder(env: Env, orderId: number, payment: { provid
     ).bind(o.customer_id, orderId, item.date, item.date, item.packageId, orderId));
     stmts.push(env.DB.prepare(`UPDATE bookings SET customer_package_id = (SELECT id FROM customer_packages WHERE order_id = ?) WHERE order_id = ? AND ${G}`).bind(orderId, orderId, orderId));
   }
-  if (o.kind === 'gift_card') {
+  // "Printed card — collect at the studio": no code now; the studio gives a printed card when the buyer comes in.
+  if (o.kind === 'gift_card' && item.delivery !== 'pickup') {
     stmts.push(env.DB.prepare(
       `INSERT INTO gift_cards (code, kind, initial_cents, balance_cents, purchaser_customer_id, recipient_name, recipient_email, message, deliver_on, order_id)
        SELECT ?, 'purchased', ?, ?, ?, ?, ?, ?, ?, ? WHERE ${G} ON CONFLICT DO NOTHING`,
@@ -355,7 +366,7 @@ export async function redeemCode(env: Env, o: OrderRow): Promise<boolean> {
   } else if (o.gift_applied_cents > 0) {
     ok = !!(await env.DB.prepare(
       `UPDATE gift_cards SET balance_cents = balance_cents - ?, status = CASE WHEN balance_cents - ? = 0 THEN 'used' ELSE status END
-        WHERE id = ? AND status = 'active' AND balance_cents >= ? AND (expires_at IS NULL OR expires_at > ?) RETURNING id`,
+        WHERE id = ? AND status = 'active' AND needs_activation = 0 AND balance_cents >= ? AND (expires_at IS NULL OR expires_at > ?) RETURNING id`,
     ).bind(o.gift_applied_cents, o.gift_applied_cents, o.gift_card_id, o.gift_applied_cents, now).first());
     if (ok) await env.DB.prepare("INSERT INTO gift_card_ledger (gift_card_id, order_id, delta_cents, reason) VALUES (?, ?, ?, 'redeemed')").bind(o.gift_card_id, o.id, -o.gift_applied_cents).run();
   }

@@ -48,3 +48,6 @@ document.querySelectorAll('[data-confirm-click]').forEach((b) => b.addEventListe
 })();
 // read-only boxes with a link to copy: one tap selects it all
 document.querySelectorAll('[data-select-all]').forEach(function(el){el.addEventListener('focus',function(){el.select()});el.addEventListener('click',function(){el.select()})});
+
+// printed gift cards: the print sheet's button
+document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => window.print()));

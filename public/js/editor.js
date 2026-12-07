@@ -41,9 +41,12 @@
     'primary.href': 'Button goes to', 'secondary.href': 'Button goes to', cta: 'Button', 'cta.label': 'Button words', 'cta.href': 'Button goes to', image_id: 'Photo',
     inset_image_id: 'Small photo', image_ids: 'Photos', media_ids: 'Photos', groups: 'Groups', items: 'Items', faq: 'Questions & answers', sections: 'Sections',
     steps: 'Steps', hide: 'Show or hide boxes', foot: 'Small print', formNote: 'Note under the form', q: 'Question', a: 'Answer', question: 'Question', answer: 'Answer', more: 'More text', points: 'Points',
+    brand: 'Name on the card', place: 'Small line, top right', kicker: 'Small line above the title', never: 'Words next to the amount', desc: 'Description', code_label: 'Label above the code',
+    use_text: 'How to use it', contact_title: 'Contact heading', lines: 'Contact lines', email_title: 'E-gift card: title', email_text: 'E-gift card: text',
+    printed_title: 'Printed card: title', printed_text: 'Printed card: text', printed_note: 'Note under the choice', ready_title: 'After paying: title', ready_text: 'After paying: text',
   };
   const SECTION_NAMES = { hero: 'Top of the page', content: 'Page content', header: 'Page heading', cards: 'Cards', upcoming: 'Next start dates', ways: 'Our services',
-    about: 'About Tolu', gallery: 'Recent work', gift: 'Gift cards', visit: 'Visit the studio', marquee: 'Scrolling words' };
+    about: 'About Tolu', gallery: 'Recent work', gift: 'Gift cards', visit: 'Visit the studio', marquee: 'Scrolling words', card: 'The printed card', checkout: 'Gift card checkout' };
   const human = (k) => {
     const s = String(k).replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
     if (/ title$/.test(s) && s !== 'title') return `“${s.slice(0, -6).replace(/^./, (c) => c.toUpperCase())}” heading`;
@@ -80,6 +83,7 @@
 
   // ---- what cannot be changed here (and where it is changed instead)
   const LOCKS = [
+    ['.gc-fixed', 'Amount & code', 'The amount, the code and the QR code are filled in for each card when you print. Amounts are set in Settings → Gift cards.', '/admin/settings?tab=gift_cards', 'Open gift card settings'],
     ['[data-booking], .bk, .dp-side, .dp-bar, .cohort-list, .lp-next, .pack-when', 'Booking & dates', 'Prices, dates, times and group sizes come from the booking system, so they always match what customers can book.', '/admin/services', 'Open Classes & services'],
     ['.price, .is-price, .bk-cta-price, .pack-price, .bk-from, .svc-foot, .pcard-foot, .dp-bar-price', 'Price', 'Prices come from the booking system. Change a price under Classes and every page and the checkout update together.', '/admin/services', 'Open Classes & services'],
     ['.footer-links, .footer-h', 'Footer links', 'The footer links are part of the site design. Menu names at the top of the page can be changed under “On every page”.'],

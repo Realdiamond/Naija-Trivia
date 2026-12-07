@@ -20,6 +20,7 @@ import { registerPages } from './pages';
 import { registerVisual } from './visual';
 import { registerCalendar } from './calendar';
 import { registerOps } from './ops';
+import { registerPrinted } from './printed';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
 const admin = new Hono<Ctx>();
@@ -381,7 +382,8 @@ admin.post('/messages/:id{[0-9]+}/delete', async (c) => {
 });
 
 // ------------------------------------------------------------------ settings
-type SettingField = Field & { path: string };
+/** list: a comma-separated list of whole dollar amounts, kept as a list of numbers */
+type SettingField = Field & { path: string; list?: boolean };
 const SETTINGS: { key: string; title: string; intro?: string; fields: SettingField[] }[] = [
   { key: 'studio', title: 'Studio details', fields: [
     { path: 'name', name: 'name', label: 'Studio name', type: 'text', required: true },
@@ -426,6 +428,14 @@ const SETTINGS: { key: string; title: string; intro?: string; fields: SettingFie
     { path: 'open_studio_min_hours_ahead', name: 'open_studio_min_hours_ahead', label: 'Open studio: book at least (hours ahead)', type: 'number', min: 0, max: 720, required: true },
     { path: 'full_refund_days_before', name: 'full_refund_days_before', label: 'Full refund if cancelled (days before)', type: 'number', min: 0, max: 365, required: true },
   ] },
+  { key: 'gift_cards', title: 'Gift cards', intro: 'Gift card amounts, printed cards and the activation safety net. The words on the printed card are changed in Website → Pages & text → Printed gift card design.', fields: [
+    { path: 'amounts', name: 'amounts', label: 'Amounts to choose from ($)', type: 'text', list: true, required: true, help: 'Separate with commas, for example 50, 75, 100, 150, 200.' },
+    { path: 'custom_min', name: 'custom_min', label: '“Other” amount: lowest ($)', type: 'number', min: 5, max: 10000, required: true },
+    { path: 'custom_max', name: 'custom_max', label: '“Other” amount: highest ($)', type: 'number', min: 5, max: 10000, required: true },
+    { path: 'printed_enabled', name: 'printed_enabled', label: 'Printed cards at checkout', type: 'checkbox', help: 'Offer “Printed gift card — collect at the studio” when buying online' },
+    { path: 'printed_amounts', name: 'printed_amounts', label: 'Printed card amounts ($)', type: 'text', list: true, help: 'The printed choice shows only for these amounts, and you can print cards for these amounts. Separate with commas.' },
+    { path: 'require_activation', name: 'require_activation', label: 'Activation safety net', type: 'checkbox', help: 'New printed cards only work after you activate them (scan the QR code or tap Activate when you hand a card over). Off: cards work as soon as they are printed.' },
+  ] },
   { key: 'reward_codes', title: '6-week class free open studio codes', intro: 'Sent in the 6-week class confirmation email.', fields: [
     { path: 'morning_codes', name: 'morning_codes', label: 'Morning codes', type: 'number', min: 0, max: 10, required: true },
     { path: 'evening_codes', name: 'evening_codes', label: 'Evening codes', type: 'number', min: 0, max: 10, required: true },
@@ -442,7 +452,7 @@ admin.get('/settings', async (c) => {
 async function settingsPage(c: any, tab: (typeof SETTINGS)[number], values: Record<string, unknown> | null, errors: Record<string, string>, status = 200) {
   const row = (await (c.env as Env).DB.prepare('SELECT value FROM settings WHERE key = ?').bind(tab.key).first()) as { value: string } | null;
   const current = row ? JSON.parse(row.value) : {};
-  const vals = values ?? Object.fromEntries(tab.fields.map((f) => [f.name, getPath(current, f.path)]));
+  const vals = values ?? Object.fromEntries(tab.fields.map((f) => { const v = getPath(current, f.path); return [f.name, f.list && Array.isArray(v) ? v.join(', ') : v]; }));
   return page(c, 'Settings', 'settings', (
     <>
       <nav class="wpa-tabs">{SETTINGS.map((s) => <a href={`/admin/settings?tab=${s.key}`} class={s.key === tab.key ? 'is-active' : ''}>{s.title}</a>)}</nav>
@@ -465,6 +475,13 @@ admin.post('/settings', async (c) => {
     const raw = typeof body[f.name] === 'string' ? (body[f.name] as string).trim() : '';
     if (f.type === 'checkbox') { vals[f.name] = body[f.name] === 'on'; continue; }
     if (!raw && f.required) { errors[f.name] = 'Required.'; vals[f.name] = raw; continue; }
+    if (f.list) {
+      const parts = raw.split(/[\s,;]+/).map((x) => x.replace(/^\$/, '')).filter(Boolean);
+      const list = [...new Set(parts.map(Number))];
+      if (parts.length > 12 || list.some((n) => !Number.isInteger(n) || n < 5 || n > 10000)) { errors[f.name] = 'Use whole dollar amounts from 5 to 10000, separated by commas (at most 12).'; vals[f.name] = raw; continue; }
+      vals[f.name] = list.sort((a, b) => a - b);
+      continue;
+    }
     if (f.type === 'number' || f.type === 'percent') {
       const n = Number(raw);
       if (raw && (!Number.isFinite(n) || (f.min != null && n < f.min) || (f.max != null && n > f.max))) errors[f.name] = `Enter a number${f.min != null ? ` from ${f.min}` : ''}${f.max != null ? ` to ${f.max}` : ''}.`;
@@ -473,6 +490,7 @@ admin.post('/settings', async (c) => {
     else if (f.type === 'url' && raw && !/^https:\/\/\S+$/.test(raw)) { errors[f.name] = 'Use a full link starting with https://'; vals[f.name] = raw; }
     else vals[f.name] = raw.slice(0, 500);
   }
+  if (tab.key === 'gift_cards' && !errors.custom_min && !errors.custom_max && Number(vals.custom_min) > Number(vals.custom_max)) errors.custom_max = 'Must be at least the lowest amount.';
   if (Object.keys(errors).length) return settingsPage(c, tab, vals, errors, 400);
   const row = await c.env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(tab.key).first<{ value: string }>();
   const current = row ? JSON.parse(row.value) : {};
@@ -669,6 +687,7 @@ registerCalendar(admin as any);
 registerVisual(admin as any); // before registerPages: its /pages/:slug route would also match …/visual
 registerPages(admin as any);
 registerOps(admin as any);
+registerPrinted(admin as any);
 for (const r of RESOURCES) register(admin as any, r as any);
 
 export default admin;
