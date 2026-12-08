@@ -37,7 +37,7 @@ async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }
       WHERE ${by.bookingId ? 'b.id = ?' : 'b.order_id = ?'} ORDER BY b.id LIMIT 1`,
   ).bind(by.bookingId ?? by.orderId).first<any>();
   if (!b) return null;
-  const codes = (await env.DB.prepare("SELECT code, reward_time_of_day tod, expires_at FROM gift_cards WHERE kind = 'reward' AND reward_source_booking_id = ?").bind(b.id).all<{ code: string; tod: string; expires_at: string }>()).results;
+  const codes = (await env.DB.prepare("SELECT code, reward_time_of_day tod, expires_at FROM gift_cards WHERE kind = 'reward' AND reward_source_booking_id = ? AND status <> 'void'").bind(b.id).all<{ code: string; tod: string; expires_at: string }>()).results;
   return {
     bookingId: b.id, orderPublic: b.public_id, customer: { name: b.name, email: b.email }, what: b.package_name ? `${b.package_name} — session` : b.what, isEvent: !!b.event_id,
     serviceId: b.service_id, date: b.date, start: b.start_time, end: b.end_time, weeks: b.weeks ?? 1, seats: b.seats, staff: b.staff,

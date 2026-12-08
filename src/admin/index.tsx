@@ -25,6 +25,7 @@ import { MailWarning, mailHealth, problemCount, registerMail } from './mail';
 import { registerConnections } from './connections';
 import { afterPassword, lockoutAlert, registerSecurity, registerSignIn } from './security';
 import { securityAlert, siteHealth } from '../lib/watch';
+import { afterCancel } from '../booking/cancel';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
 const admin = new Hono<Ctx>();
@@ -718,8 +719,13 @@ admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
     c.env.DB.prepare("UPDATE orders SET refunded_cents = refunded_cents + ?, status = CASE WHEN refunded_cents + ? >= paid_cents THEN 'refunded' ELSE 'part_refunded' END WHERE id = ?").bind(amount, amount, p.order_id),
     c.env.DB.prepare('INSERT INTO audit_log (actor, action, entity, entity_id, detail) VALUES (?, ?, ?, ?, ?)').bind(c.get('admin').email, 'refund', 'payment', String(p.id), JSON.stringify({ amount, reason, square: res.refundId })),
   ];
-  if (b.cancel === 'on') stmts.push(c.env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE order_id = ? AND status IN ('confirmed','held')").bind(p.order_id));
-  await c.env.DB.batch(stmts);
+  const cancelAt = b.cancel === 'on'
+    ? stmts.push(c.env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE order_id = ? AND status IN ('confirmed','held') RETURNING id").bind(p.order_id)) - 1
+    : -1;
+  const done = await c.env.DB.batch(stmts);
+  // the same follow-up as the Cancel button: email, Google Calendar, unused free studio codes switched off
+  const cancelled = cancelAt < 0 ? [] : ((done[cancelAt].results ?? []) as { id: number }[]).map((r) => r.id);
+  if (cancelled.length) await c.env.DB.batch(afterCancel(c.env, cancelled));
   const me = c.get('admin');
   await securityAlert(c.env, 'owners', `Refund of $${(amount / 100).toFixed(2)} issued`,
     `${me.name} (${me.email}) refunded $${(amount / 100).toFixed(2)} of payment #${p.id} to the customer's card. Reason given: ${reason}`);

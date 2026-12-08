@@ -345,7 +345,7 @@ book.get('/order/:id', async (c) => {
     const pickupWords = o.kind === 'gift_card' && item.delivery === 'pickup' && o.status !== 'refunded' ? (await giftWords(c.env)).checkout : null;
     const cw = o.kind === 'cohort' ? await c.env.DB.prepare('SELECT c.start_date, c.weeks FROM bookings b JOIN cohorts c ON c.id = b.cohort_id WHERE b.order_id = ? LIMIT 1').bind(o.id).first<{ start_date: string; weeks: number }>() : null;
     const classDates = cw && cw.weeks > 1 ? classWeeks(cw.start_date, cw.weeks) : null;
-    const codes = o.kind === 'cohort' ? (await c.env.DB.prepare("SELECT g.code, g.reward_time_of_day tod, g.expires_at FROM gift_cards g JOIN bookings b ON b.id = g.reward_source_booking_id WHERE b.order_id = ? AND g.kind = 'reward'").bind(o.id).all<{ code: string; tod: string; expires_at: string }>()).results : [];
+    const codes = o.kind === 'cohort' ? (await c.env.DB.prepare("SELECT g.code, g.reward_time_of_day tod, g.expires_at FROM gift_cards g JOIN bookings b ON b.id = g.reward_source_booking_id WHERE b.order_id = ? AND g.kind = 'reward' AND g.status <> 'void'").bind(o.id).all<{ code: string; tod: string; expires_at: string }>()).results : [];
     return page(c, 'Booking confirmed', (
       <div class="co-done">
         <p class="co-done-badge">{o.status === 'refunded' ? 'Refunded' : `✓ ${o.kind === 'gift_card' ? 'Gift card bought' : 'You’re booked'}`}</p>
