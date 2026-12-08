@@ -109,7 +109,7 @@ On start the server applies any new database changes and records a new list of i
 |---|---|---|
 | Translator, adapter, photo folder, settings file, and **every query in the site** checked by MariaDB (417) | `cd hostinger && PBT_TEST_DB=mysql://user:pass@127.0.0.1/scratch_db npm test` | 31/31 |
 | Type check | `cd hostinger && npm run typecheck` | clean |
-| All browser tests of the site, run against the Hostinger server (`npm run build`, start it with `PBT_DEV=1 ENVIRONMENT=development`, then `BASE=http://localhost:8788 SQL_CMD="node hostinger/.test-build/sql-cli.mjs" node tests/e2e/<suite>.cjs`) | see `tests/e2e/` | all pass: home 14, class dates 4, printed gift cards 36, visual editor 29, email log 32, Google Calendar 30, security 70, cancelling (codes, calendar, email) 7 |
+| All browser tests of the site, run against the Hostinger server (`npm run build`, start it with `PBT_DEV=1 ENVIRONMENT=development`, then `BASE=http://localhost:8788 SQL_CMD="node hostinger/.test-build/sql-cli.mjs" node tests/e2e/<suite>.cjs`) | see `tests/e2e/` | all pass: home 14, class dates 4, printed gift cards 36, visual editor 29, email log 32, Google Calendar 30, security 70, cancelling (codes, free sessions, calendar, email) 17 |
 | Attacks on the Node server in production settings (other host names, plain http, fake visitor address, job secret, oversized and chunked bodies, `../` photo paths, error details) | `node tests/e2e/hostinger-server.cjs` | 32/32 |
 
 Security notes for this version: `docs/SECURITY-5-SIGNS.md`, section 6.
