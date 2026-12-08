@@ -42,6 +42,7 @@ export function registerOps(admin: Hono<Ctx>) {
          FROM cohorts c JOIN services s ON s.id = c.service_id WHERE c.status = 'open' AND c.start_date >= ? AND c.id <> ? ORDER BY c.start_date, c.start_time`).bind(today, b.cohort_id).all<{ id: number; name: string; start_date: string; start_time: string; left: number }>()).results : [];
     const dates = movable && b.event_id ? await eventDates(env, b.event_id) : [];
     const mails = await emailsFor(env, b.id, b.order_id);
+    const codes = (await env.DB.prepare("SELECT COUNT(*) n FROM gift_cards WHERE kind = 'reward' AND reward_source_booking_id = ?").bind(b.id).first<{ n: number }>())?.n ?? 0;
     const tone = b.status === 'confirmed' || b.status === 'attended' ? 'green' : b.status === 'cancelled' || b.status === 'no_show' ? 'red' : 'amber';
     return html(c, (
       <Shell title={`Booking #${b.id}`} user={c.get('admin')} active="bookings" flash={c.req.query('done') ? 'Saved.' : MAIL_FLASH[c.req.query('mail') ?? '']}>
@@ -95,8 +96,9 @@ export function registerOps(admin: Hono<Ctx>) {
           </form>
         )}
         <BookingEmails rows={mails} bookingId={b.id} canConfirm={['confirmed', 'attended'].includes(b.status)} />
-        {['confirmed', 'waitlist'].includes(b.status) && (
-          <form method="post" action={`/admin/bookings/${b.id}/cancel`} data-confirm="Cancel this booking and free the seat? (Refunds are done separately in Finance → Payments.)"><p><button class="link-delete">Cancel this booking</button></p></form>
+        {['confirmed', 'waitlist'].includes(b.status) && (codes > 0
+          ? <p><a class="link-delete" href={`/admin/bookings/${b.id}/cancel`}>Cancel this booking</a></p>
+          : <form method="post" action={`/admin/bookings/${b.id}/cancel`} data-confirm="Cancel this booking and free the seat? (Refunds are done separately in Finance → Payments.)"><p><button class="link-delete">Cancel this booking</button></p></form>
         )}
       </Shell>
     ), status);

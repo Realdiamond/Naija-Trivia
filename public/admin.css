@@ -335,3 +335,11 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 .sec-flag-key { background: #fff8e5; padding: 0 4px; }
 .sec-pager { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
 .sec-health ul { margin: 6px 0; padding-left: 1.2em; }
+
+/* cancel page / refund page: free Open Studio sessions booked with a 6-week class's codes */
+.wpa-sessions { margin: 6px 0 10px 18px; padding: 0; list-style: disc; }
+.wpa-sessions li { margin: 2px 0; }
+.wpa-free-sessions { margin-top: 10px; padding: 10px 12px; border-left: 4px solid #dba617; background: #fffbea; }
+.wpa-free-sessions p { margin: 0 0 6px; }
+.wpa-free-sessions .description { margin: 8px 0 0; }
+.wpa-cancel-cell:has(input[name=cancel]:not(:checked)) .wpa-free-sessions { display: none; }
