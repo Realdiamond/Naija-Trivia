@@ -38,6 +38,8 @@
       "vars": {
         "SITE_URL": "https://potterybytolu.com", "PUBLIC_URL": "https://potterybytolu.com", "TIMEZONE": "America/Winnipeg",
         "ENVIRONMENT": "production", "SQUARE_ENV": "production",
+        // Google Calendar "Connect" (public id; the client secret is the Worker secret GOOGLE_CLIENT_SECRET)
+        "GOOGLE_CLIENT_ID": "727507202663-004op5288gjul3vsn83tgk9ffc3kcipr.apps.googleusercontent.com",
         // Until launch day the OLD site still sends reminders for the copied bookings. Change to "on" when going live.
         "AUTO_EMAILS": "off"
       },
@@ -52,6 +54,8 @@
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
       "vars": { "SITE_URL": "https://potterybytolu-preview.potterybytolu.workers.dev", "TIMEZONE": "America/Winnipeg", "ENVIRONMENT": "preview", "SQUARE_ENV": "sandbox",
+        // Google Calendar "Connect" (public id; the client secret is the Worker secret GOOGLE_CLIENT_SECRET)
+        "GOOGLE_CLIENT_ID": "727507202663-004op5288gjul3vsn83tgk9ffc3kcipr.apps.googleusercontent.com",
         // Square sandbox (public values; the access token and webhook signature key are Worker secrets)
         "SQUARE_APP_ID": "sandbox-sq0idb-JyLy3a5hYiZ7AOf5Pi8Msw", "SQUARE_LOCATION_ID": "LFR1ZW5AS3ENV",
         // Cloudflare's public "always passes" test key: the preview shows the same human check as production will
