@@ -91,7 +91,7 @@ Questions to ask about any app, one row per sign.
 
 ## 5. Where the new Pottery by Tolu site stands (audit of 8 December 2026)
 
-Checked against every row of the checklist, then fixed. "Before" is what the code already did; "Added" is what was built on 8 December 2026 and tested (`tests/e2e/security.cjs`, 57 checks).
+Checked against every row of the checklist, then fixed. "Before" is what the code already did; "Added" is what was built on 8 December 2026 and tested (`tests/e2e/security.cjs`, 70 checks). Live on preview and production since 8 December 2026.
 
 | Sign | Before | Added |
 |---|---|---|
@@ -100,6 +100,17 @@ Checked against every row of the checklist, then fixed. "Before" is what the cod
 | 3. Performance | Cloudflare logs (one line per request, no personal data). | **Errors and slow pages (over 4 s) counted per hour**. The scheduled job records each run. **Dashboard box "Website health & security"** (errors, slow pages, last scheduled run, failed sign-ins) and a red notice when errors pile up or the job stops. **Email to the owners** at 10 errors in an hour (at most every 6 hours) or 30 slow pages (every 12 hours). |
 | 4. Traffic | Login and public forms rate limited. Admin forms only accepted from the site itself. Square notifications checked with a signature. Owner-only pages checked on every request. | **Settings → Your account**: every signed-in device with its address and last use, "Sign out" per device and "Sign out all other devices". **Sessions end after 3 days without use** (and after 14 days at most). Changing the password signs out the other devices. Owners can **sign a person out everywhere** and **switch off a lost 2-step login**. **Spreadsheet downloads limited to 20 an hour** per person, and each one emails the owners. |
 | 5. Unknown files | On Cloudflare there is no folder where a file can be dropped; code only changes through a deploy. Uploaded photos are checked by their bytes (JPG, PNG, WebP only), renamed, and never run. | Nothing to add in the code. Protect the accounts that can deploy: **Cloudflare and GitHub with 2-step login**, as few people as possible. For the Hostinger version, see docs/HOSTINGER.md (file check of the app folder). |
+
+### Independent review (same day) and what was changed
+
+A separate security review read the new code looking for ways around 2-step login. It found none, and suggested these, all done:
+
+- **Type your password again** before risky actions when it was not typed in the last 15 minutes: Admin users (invite, reset link, role, remove, switch off someone's 2-step), spreadsheet downloads, imports, and setting up 2-step login. So a stolen browser session alone cannot take over accounts or copy the customer list.
+- **10 wrong 2-step codes in an hour** pause the code step for that account for an hour and email the owners and the person (someone who knows the password cannot keep guessing by starting over).
+- Switching 2-step login on **signs out the other devices** that were signed in with the password only.
+- Accounts that existed before devices were remembered get the **new-device email** too.
+- Sign-in records keep only a **fingerprint** of addresses that are not admin accounts (a password typed into the email box by mistake is not stored).
+- **Secret links** (calendar connect, setup links) are masked in logs and in the health records, and the error email no longer includes the raw error text.
 
 ### If someone loses their phone
 
