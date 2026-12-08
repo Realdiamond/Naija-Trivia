@@ -125,6 +125,31 @@ A separate security review read the new code looking for ways around 2-step logi
 2. Ask every staff member to do the same (the users page shows who has).
 3. Turn on 2-step login for the **Cloudflare**, **GitHub**, **Hostinger** and **Square** accounts too.
 
-## 6. Next step
+## 6. The Hostinger version (branch `potterybytolu-hostinger`, checked 8 December 2026)
+
+The Hostinger version runs the **same site code**, so everything in section 5 applies to it unchanged: the 70 browser checks
+of `tests/e2e/security.cjs` pass on it too. What differs is the layer underneath: a Node.js server, a MariaDB database and a
+photo folder on disk (see `docs/HOSTINGER.md`). That layer was checked against the 5 signs by an independent review and by
+attack tests (`tests/e2e/hostinger-server.cjs`, 32 checks).
+
+| Sign | What Hostinger changes | What the Hostinger version does |
+|---|---|---|
+| 1. Logins | On Cloudflare the visitor's address comes from Cloudflare. On Hostinger it comes from Hostinger's proxy, and a visitor can send a fake one. | Any address header a visitor sends (`CF-Connecting-IP`, `X-Real-IP`, extra `X-Forwarded-For` entries) is removed. Only the entry added by Hostinger's proxy is used. **The attack test found that the first version of this did not work: a faked address got through. This was fixed and re-tested.** |
+| 2. Database changes | The database server is shared with other Hostinger customers, and the SQL was written for Cloudflare's database. | A test translates every query and has MariaDB itself check it (417 queries). Values are always escaped. Each database connection is checked for the safe settings before use, and closed if anything is uncertain. Database error messages no longer include stored values such as emails or codes before they reach logs or alert emails. Locks are named per database, so another customer cannot block the site. |
+| 3. Performance | A small shared server instead of Cloudflare's. | Request size limits: photo upload 12 MB, admin 4 MB, everything else 1 MB, also when the body is sent in pieces. Connection, header and time limits. The existing "errors and slow pages" counters and alert emails work the same. |
+| 4. Traffic | Requests for other names, plain http, and the scheduled job now reach our own server. | Only the real address is served; other names are redirected or refused. Plain http goes to https. The 5-minute job needs a long secret and answers "not found" otherwise. The developer-only job address does not exist on the live site. |
+| 5. Unknown files | **The big difference:** a hosting account has folders where a file can be dropped, through a stolen hPanel or FTP password or a WordPress hole on the same account. | Every 5 minutes the site compares its own files with the list recorded when that version was installed, and **emails the owners** about any new, changed or removed file, hidden files and links included. The photo folder is outside `public_html`, never runs anything, and is checked on every run: anything that is not a real photo is reported. Optionally, `WATCH_DIRS` also watches other folders (such as `public_html`) for new code files. The lists are kept in the database, not next to the files. |
+
+**Left as they are (low risk, written down):**
+- An IPv6 visitor can change address within their own network block, as on Cloudflare.
+- Admin search ignores accents (MariaDB's comparison). This only affects search results.
+
+**What the owner should also do on Hostinger:**
+- Turn on 2-step login on the Hostinger account.
+- Keep WordPress and its plugins updated, or remove WordPress once the new site is live: it is the most likely way in.
+- Never give FTP access to anyone who does not need it.
+- Turn on hPanel's "Force HTTPS".
+
+## 7. Next step
 
 Repeat this check when the video's part 2 (five more signs) comes out, and after any big change.

@@ -3,6 +3,12 @@
 Read `docs/CURRENT-SITE.md` first — it explains how the live site works and lists every decided business rule.
 Then `docs/AUDIT-FINDINGS.md` — every problem found on the live site, brand fonts/colours, and the incident log.
 
+## Two versions of the new site
+- **Cloudflare** (branch `potterybytolu-rebuild`): Workers + D1 + R2, deployed to preview and production workers.dev.
+- **Hostinger** (branch `potterybytolu-hostinger`): the same `src/` code on Node.js + MariaDB + a photo folder, for the
+  studio's own Single Web Hosting plan. Everything about it is in `docs/HOSTINGER.md`. Not installed yet.
+  Changes to the site code must be made on `potterybytolu-rebuild` and brought into this branch, so the two stay the same.
+
 ## What the previous session had that this one does NOT
 - **No WordPress login.** The temporary admin user `reals` was used for the audit; its password is not stored anywhere.
   Ask the owner for a temporary login only if wp-admin must be read again (e.g. launch-day migration).

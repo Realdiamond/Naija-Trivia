@@ -3,10 +3,10 @@
 const { chromium, devices } = require('playwright');
 const { createHmac } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const B = process.env.BASE || 'http://localhost:8787';
+const B = require('./db.cjs').BASE;
 const KEY = process.env.WEBHOOK_KEY || 'local-test-signing-key';
 const ok = (c, m, n = '') => { console.log(`${c ? 'PASS' : 'FAIL'} | ${m}${n ? ' | ' + n : ''}`); if (!c) process.exitCode = 1; };
-const sql = (q) => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', q], { stdio: ['ignore', 'pipe', 'ignore'] }).toString())[0].results;
+const { sql } = require('./db.cjs');
 const T = String(Date.now() % 1000000);
 (async () => {
   const b = await chromium.launch();

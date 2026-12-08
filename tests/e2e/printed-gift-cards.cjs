@@ -4,12 +4,12 @@
 const { chromium, devices } = require('playwright');
 const { createHmac } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const B = process.env.BASE || 'http://localhost:8787';
+const B = require('./db.cjs').BASE;
 const KEY = process.env.WEBHOOK_KEY || 'local-test-signing-key';
 const EMAIL = process.env.ADMIN_EMAIL || 'owner@example.com', PASS = process.env.ADMIN_PASSWORD || 'clay-and-glaze-2027';
 const SHOTS = process.env.SHOTS;
 const ok = (c, m, n = '') => { console.log(`${c ? 'PASS' : 'FAIL'} | ${m}${n ? ' | ' + n : ''}`); if (!c) process.exitCode = 1; };
-const sql = (q) => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', q], { stdio: ['ignore', 'pipe', 'ignore'] }).toString())[0].results;
+const { sql } = require('./db.cjs');
 const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full }); };
 const T = String(Date.now() % 1000000);
 const pay = async (id, cents) => {
@@ -158,7 +158,7 @@ const pay = async (id, cents) => {
   ok((await fetch(`${B}/gift-card-design`)).status === 404, 'the design page is not public');
 
   // ---------------------------------------------------------------- staff accounts can't manage printed cards
-  const role = (r) => execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', `UPDATE admin_users SET role = '${r}' WHERE email = '${EMAIL}'`], { stdio: 'ignore' });
+  const role = (r) => sql(`UPDATE admin_users SET role = '${r}' WHERE email = '${EMAIL}'`);
   role('staff');
   try {
     const st = await a.evaluate(async () => [(await fetch('/admin/printed-cards')).status, (await fetch('/admin/printed-cards/make', { method: 'POST', body: new URLSearchParams({ amount: '100', qty: '1' }) })).status,
@@ -170,7 +170,7 @@ const pay = async (id, cents) => {
   } finally { role('owner'); }
 
   // put the settings back as they were
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', `UPDATE settings SET value = '${saved.replace(/'/g, "''")}' WHERE key = 'gift_cards'`], { stdio: 'ignore' });
+  sql(`UPDATE settings SET value = '${saved.replace(/'/g, "''")}' WHERE key = 'gift_cards'`);
   ok(errs.length === 0, 'no errors', errs.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

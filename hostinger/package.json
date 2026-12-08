@@ -1,0 +1,21 @@
+{
+  "name": "potterybytolu-hostinger-build",
+  "private": true,
+  "type": "module",
+  "description": "Builds and runs the Hostinger (Node.js + MariaDB) version of the site. See docs/HOSTINGER.md.",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node dist/server.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hono/node-server": "1.19.6",
+    "mysql2": "3.15.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "esbuild": "0.25.12",
+    "typescript": "^5.9.3"
+  }
+}

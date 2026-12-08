@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ES2022"],
+    "types": ["node", "@cloudflare/workers-types"],
+    "typeRoots": ["./node_modules/@types", "../node_modules/@types", "../node_modules"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx",
+    "baseUrl": ".",
+    "paths": { "*": ["./node_modules/*", "../node_modules/*"] }
+  },
+  "include": ["src", "../src/modules.d.ts", "types.d.ts"]
+}
