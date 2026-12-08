@@ -5,6 +5,7 @@ import { randomToken, sha256Hex, type AdminUser } from '../lib/auth';
 import { addDays, addMinutes, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { isEmail } from '../notify/mime';
 import { audit } from './crud';
+import { securityAlert } from '../lib/watch';
 import { mapHeaders, norm, parseCsv, parseDate, parseMoney, parseTime } from './import';
 import { Pill, Shell } from './shell';
 
@@ -16,11 +17,14 @@ const ownerOnly = (c: any) => (c.get('admin').role === 'owner' ? null : html(c, 
 
 export function registerLaunch(admin: Hono<Ctx>) {
   // ================================================================ admin users
-  type U = { id: number; email: string; name: string; role: string; created_at: string; last: string | null };
+  type U = { id: number; email: string; name: string; role: string; created_at: string; last: string | null; totp_on_at: string | null; devices: number };
   async function usersPage(c: any, opts: { error?: string; link?: { url: string; email: string; reset: boolean }; flash?: string } = {}, status = 200) {
     const users = (await c.env.DB.prepare(
-      `SELECT u.id, u.email, u.name, u.role, u.created_at, (SELECT MAX(created_at) FROM login_attempts l WHERE l.email = u.email AND l.ok = 1) last FROM admin_users u ORDER BY u.role, u.name`,
-    ).all()).results as U[];
+      `SELECT u.id, u.email, u.name, u.role, u.created_at, u.totp_on_at,
+         (SELECT MAX(created_at) FROM login_attempts l WHERE l.email = u.email AND l.ok = 1) last,
+         (SELECT COUNT(*) FROM admin_sessions s WHERE s.user_id = u.id AND s.expires_at > ?) devices
+       FROM admin_users u ORDER BY u.role, u.name`,
+    ).bind(new Date().toISOString()).all()).results as U[];
     const me = c.get('admin').id;
     const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10), { month: 'short', day: 'numeric', year: 'numeric' }) : 'Never');
     return html(c, (
@@ -32,9 +36,10 @@ export function registerLaunch(admin: Hono<Ctx>) {
             <p class="wpa-copy"><code>{opts.link.url}</code> <button type="button" class="wpa-btn-small" data-copy={opts.link.url}>Copy</button></p>
           </div>
         )}
+        {users.some((u) => !u.totp_on_at) && <div class="wpa-notice is-warning"><p><strong>Recommended:</strong> everyone should switch on 2-step login (Settings → Your account), so a stolen password alone cannot open the admin. The table shows who has.</p></div>}
         <p class="wpa-intro">People who can sign in to this admin. <strong>Owners</strong> can do everything. <strong>Staff</strong> can manage bookings, classes and website content, but cannot refund payments, change settings, import data or manage users.</p>
         <div class="wpa-table-wrap"><table class="wpa-table">
-          <thead><tr><th class="primary">Name</th><th>Email</th><th>Role</th><th>Last sign-in</th></tr></thead>
+          <thead><tr><th class="primary">Name</th><th>Email</th><th>Role</th><th>2-step login</th><th>Last sign-in</th><th>Signed in on</th></tr></thead>
           <tbody>
             {users.map((u) => (
               <tr>
@@ -42,12 +47,16 @@ export function registerLaunch(admin: Hono<Ctx>) {
                   <div class="row-actions">
                     <form method="post" action={`/admin/users/${u.id}/reset`} data-confirm={`Create a password reset link for ${u.name}? Their current password keeps working until they use the link.`}><button class="link-plain">Reset password</button></form>
                     {u.id !== me && <> | <form method="post" action={`/admin/users/${u.id}/role`}><button class="link-plain">{u.role === 'owner' ? 'Make staff' : 'Make owner'}</button></form></>}
+                    {u.devices > 0 && u.id !== me && <> | <form method="post" action={`/admin/users/${u.id}/signout`} data-confirm={`Sign ${u.name} out on every device?`}><button class="link-plain">Sign out everywhere</button></form></>}
+                    {u.totp_on_at && u.id !== me && <> | <form method="post" action={`/admin/users/${u.id}/2fa-off`} data-confirm={`Turn off 2-step login for ${u.name} (for example, they lost their phone)? They will be signed out and should set it up again.`}><button class="link-plain">Turn off 2-step login</button></form></>}
                     {u.id !== me && <> | <form method="post" action={`/admin/users/${u.id}/remove`} data-confirm={`Remove ${u.name}? They will be signed out and can no longer log in.`}><button class="link-delete">Remove</button></form></>}
                   </div>
                 </td>
                 <td data-label="Email">{u.email}</td>
                 <td data-label="Role"><Pill tone={u.role === 'owner' ? 'green' : 'blue'}>{u.role === 'owner' ? 'Owner' : 'Staff'}</Pill></td>
+                <td data-label="2-step login">{u.totp_on_at ? <Pill tone="green">On</Pill> : <Pill tone="amber">Off</Pill>}</td>
                 <td data-label="Last sign-in">{day(u.last)}</td>
+                <td data-label="Signed in on">{u.devices === 1 ? '1 device' : `${u.devices} devices`}</td>
               </tr>
             ))}
           </tbody>
@@ -86,6 +95,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
     if (await c.env.DB.prepare('SELECT 1 FROM admin_users WHERE email = ?').bind(email).first()) return usersPage(c, { error: 'That person already has an account. Use “Reset password” instead.' }, 400);
     const url = await setupLink(c, email, name, role);
     await audit(c, 'invite', 'admin_user', email, { role });
+    await securityAlert(c.env, 'owners', `New admin invitation for ${email}`, `${c.get('admin').name} (${c.get('admin').email}) created an invitation link for ${name} (${email}) as ${role}. If this was not expected, remove that user in Settings → Admin users.`);
     return usersPage(c, { link: { url, email, reset: false } });
   });
   admin.post('/users/:id{[0-9]+}/reset', async (c) => {
@@ -94,6 +104,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
     if (!u) return c.redirect('/admin/users');
     const url = await setupLink(c, u.email, u.name, u.role);
     await audit(c, 'reset_link', 'admin_user', u.email, {});
+    await securityAlert(c.env, 'owners', `Password reset link made for ${u.email}`, `${c.get('admin').name} (${c.get('admin').email}) created a password reset link for ${u.name} (${u.email}).`);
     return usersPage(c, { link: { url, email: u.email, reset: true } });
   });
   admin.post('/users/:id{[0-9]+}/role', async (c) => {
@@ -104,6 +115,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
     if (role === 'staff' && (await owners(c.env)) <= 1) return usersPage(c, { error: 'There must always be at least one owner.' }, 400);
     await c.env.DB.prepare('UPDATE admin_users SET role = ? WHERE id = ?').bind(role, u.id).run();
     await audit(c, 'role', 'admin_user', u.email, { role });
+    await securityAlert(c.env, 'owners', `${u.email} is now ${role === 'owner' ? 'an owner' : 'staff'}`, `${c.get('admin').name} (${c.get('admin').email}) changed ${u.name} (${u.email}) to ${role === 'owner' ? 'owner (can do everything, including refunds and users)' : 'staff'}.`);
     return c.redirect('/admin/users?done=1');
   });
   admin.post('/users/:id{[0-9]+}/remove', async (c) => {
@@ -117,6 +129,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
       c.env.DB.prepare('DELETE FROM admin_users WHERE id = ?').bind(u.id),
     ]);
     await audit(c, 'remove', 'admin_user', u.email, {});
+    await securityAlert(c.env, 'owners', `${u.email} was removed from the admin`, `${c.get('admin').name} (${c.get('admin').email}) removed ${u.name} (${u.email}). They were signed out and can no longer sign in.`);
     return c.redirect('/admin/users?done=1');
   });
 
@@ -339,6 +352,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
     await p.run();
     const n = p.lines.filter((l) => l.ok).length;
     await audit(c, 'import', kind, '', { rows: n, skipped: p.lines.length - n });
+    await securityAlert(c.env, 'owners', `${n} ${kind.replace('-', ' ')} imported`, `${c.get('admin').name} (${c.get('admin').email}) imported ${n} ${kind.replace('-', ' ')} from a spreadsheet.`);
     return importPage(c, kind, { text, plan: p, done: n });
   });
 }

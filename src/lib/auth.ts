@@ -2,10 +2,16 @@
 import type { Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { Env } from '../env';
+import { deviceLabel } from './device';
+import { clientIp } from './security';
 
 const ITERATIONS = 100_000; // Workers' WebCrypto PBKDF2 maximum
 const SESSION_DAYS = 14;
+/** A session nobody has used for this long ends by itself (a stolen session cannot be used for long). */
+const IDLE_DAYS = 3;
 export const SESSION_COOKIE = '__Host-pbt_admin';
+/** Remembers a browser that has signed in before, so a sign-in from anywhere else can be reported. */
+export const DEVICE_COOKIE = '__Host-pbt_dev';
 
 const enc = new TextEncoder();
 const b64 = (buf: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -49,23 +55,33 @@ export function passwordProblem(pw: string): string | null {
   return null;
 }
 
-export type AdminUser = { id: number; email: string; name: string; role: string };
+export type AdminUser = { id: number; email: string; name: string; role: string; sid?: string; totp?: boolean };
 
 export async function startSession(c: Context<{ Bindings: Env; Variables: any }>, userId: number) {
   const token = randomToken();
-  const expires = new Date(Date.now() + SESSION_DAYS * 86400_000);
-  await c.env.DB.prepare('INSERT INTO admin_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
-    .bind(await sha256Hex(token), userId, expires.toISOString()).run();
+  const now = new Date();
+  const expires = new Date(now.getTime() + SESSION_DAYS * 86400_000);
+  await c.env.DB.prepare('INSERT INTO admin_sessions (token_hash, user_id, expires_at, sid, device, ip, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(await sha256Hex(token), userId, expires.toISOString(), randomToken(8), deviceLabel(c.req.header('User-Agent')), clientIp(c.req.raw).slice(0, 64), now.toISOString()).run();
   setCookie(c, SESSION_COOKIE, token, { path: '/', secure: true, httpOnly: true, sameSite: 'Strict', expires });
 }
 
 export async function currentAdmin(c: Context<{ Bindings: Env; Variables: any }>): Promise<AdminUser | null> {
   const token = getCookie(c, SESSION_COOKIE);
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-  return c.env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.role FROM admin_sessions s JOIN admin_users u ON u.id = s.user_id
-      WHERE s.token_hash = ? AND s.expires_at > ?`,
-  ).bind(await sha256Hex(token), new Date().toISOString()).first<AdminUser>();
+  const now = Date.now();
+  const hash = await sha256Hex(token);
+  const row = await c.env.DB.prepare(
+    `SELECT u.id, u.email, u.name, u.role, s.sid, s.last_seen_at, u.totp_on_at FROM admin_sessions s JOIN admin_users u ON u.id = s.user_id
+      WHERE s.token_hash = ? AND s.expires_at > ? AND (s.last_seen_at IS NULL OR s.last_seen_at > ?)`,
+  ).bind(hash, new Date(now).toISOString(), new Date(now - IDLE_DAYS * 86400_000).toISOString())
+    .first<{ id: number; email: string; name: string; role: string; sid: string | null; last_seen_at: string | null; totp_on_at: string | null }>();
+  if (!row) return null;
+  // note when the session was last used (at most every 5 minutes, to keep writes low)
+  if (!row.last_seen_at || now - Date.parse(row.last_seen_at) > 5 * 60_000) {
+    await c.env.DB.prepare('UPDATE admin_sessions SET last_seen_at = ?, ip = ? WHERE token_hash = ?').bind(new Date(now).toISOString(), clientIp(c.req.raw).slice(0, 64), hash).run();
+  }
+  return { id: row.id, email: row.email, name: row.name, role: row.role, sid: row.sid ?? undefined, totp: !!row.totp_on_at };
 }
 
 export async function endSession(c: Context<{ Bindings: Env; Variables: any }>) {
@@ -87,8 +103,12 @@ export async function loginLocked(env: Env, email: string, ip: string): Promise<
   return (row?.mine ?? 0) > 5 || (row?.n ?? 0) > 25;
 }
 
-/** Records a sign-in attempt as failed; the caller flips it to ok after the password checks out. */
-export async function recordLogin(env: Env, email: string, ip: string): Promise<number> {
-  const row = await env.DB.prepare('INSERT INTO login_attempts (email, ok, ip) VALUES (?, 0, ?) RETURNING id').bind(email, ip).first<{ id: number }>();
+/** Records a sign-in attempt as failed; the caller flips it to ok after the password (and code) check out. */
+export async function recordLogin(env: Env, email: string, ip: string, ua?: string | null): Promise<number> {
+  const row = await env.DB.prepare("INSERT INTO login_attempts (email, ok, ip, device, result) VALUES (?, 0, ?, ?, 'wrong_password') RETURNING id")
+    .bind(email, ip, deviceLabel(ua)).first<{ id: number }>();
   return row!.id;
+}
+export async function loginResult(env: Env, attemptId: number, result: 'ok' | 'wrong_password' | 'locked' | 'code_needed' | 'wrong_code') {
+  await env.DB.prepare('UPDATE login_attempts SET ok = ?, result = ? WHERE id = ?').bind(result === 'ok' ? 1 : 0, result, attemptId).run();
 }

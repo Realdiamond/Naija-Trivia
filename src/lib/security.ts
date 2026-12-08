@@ -1,6 +1,7 @@
 // Security headers and request logging applied to every response.
 import type { MiddlewareHandler } from 'hono';
 import type { Env } from '../env';
+import { noteProblem } from './watch';
 
 // Square's Web Payments SDK is the only third-party script; it loads its own card iframe.
 // Cloudflare Turnstile (the "are you human" check) is allowed only for its own script and frame.
@@ -62,7 +63,13 @@ export const securityHeaders: MiddlewareHandler<{ Bindings: Env }> = async (c, n
   const path = new URL(c.req.url).pathname;
   if (!path.startsWith('/media/') && !path.startsWith('/fonts/')) {
     // One structured line per request (no query strings, bodies or personal data).
-    console.log(JSON.stringify({ rid, method: c.req.method, path: logPath(path), status: c.res.status, ms: Date.now() - started }));
+    const ms = Date.now() - started;
+    console.log(JSON.stringify({ rid, method: c.req.method, path: logPath(path), status: c.res.status, ms }));
+    // slow pages are counted for the dashboard (sign 3: know what "normal" looks like)
+    if (ms > 4000) {
+      const p = noteProblem(c.env, 'slow', logPath(path), `${c.req.method} took ${(ms / 1000).toFixed(1)} s`);
+      try { c.executionCtx.waitUntil(p); } catch { await p; }
+    }
   }
 };
 

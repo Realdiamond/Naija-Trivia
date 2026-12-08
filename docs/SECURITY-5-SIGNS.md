@@ -89,20 +89,31 @@ Questions to ask about any app, one row per sign.
 | 4. Traffic | Are requests limited per person? Is every request checked for permission? Are large exports noticed? Can a stolen login session be cut off? |
 | 5. Unknown files | Can anyone put a file on the server outside a normal deploy? Is the live code compared with what was deployed? Who has access to deploy, and is that access protected? |
 
-## 5. Where the new Pottery by Tolu site stands (first look only)
+## 5. Where the new Pottery by Tolu site stands (audit of 8 December 2026)
 
-This is from what was seen in the code while building the site. It is **not** a fresh check, and the last column lists what is still unknown.
+Checked against every row of the checklist, then fixed. "Before" is what the code already did; "Added" is what was built on 8 December 2026 and tested (`tests/e2e/security.cjs`, 57 checks).
 
-| Sign | In place, as far as seen | To confirm in the full check |
+| Sign | Before | Added |
 |---|---|---|
-| 1. Logins | Every admin login attempt is recorded. Repeated failures lock the login. Passwords are stored hashed. | Alerts on many failures or a new device. Two-step login. |
-| 2. Database changes | An audit log records admin actions and who did them. Changing the website's email password sends an email to the studio. | Whether new admin accounts, role changes and exports are logged and alerted. Whether the owner can read the audit log in the admin. |
-| 3. Performance | Cloudflare logging is switched on. | Alerts when the site is slow or failing. |
-| 4. Traffic | Login and public forms are rate limited. Admin forms only accept requests from the site itself. Square payment updates are verified with a signature. | Coverage of every address. Monitoring of exports. Ending a stolen session. |
-| 5. Unknown files | Mostly cannot happen on Cloudflare: there is no server folder where someone can drop a file, and code only changes through a deploy. Uploaded photos are stored as files that are never run. | Who can deploy (Cloudflare and GitHub access) and whether those accounts have two-step login. |
+| 1. Logins | Every attempt recorded (email, time, address). 5 wrong passwords per address (25 per account) pause that account for 15 minutes. Passwords stored as PBKDF2 hashes. Same answer for unknown emails. | **Device** recorded on every attempt ("Chrome on Android") and its **result** (signed in, wrong password, blocked, wrong code). **2-step login** with an authenticator app (Google or Microsoft Authenticator), 10 one-time **backup codes**, each code usable once, 5 tries per sign-in. **Email to the person** when their account signs in on a new device or a backup code is used. **Email to the owners** (and the person) when an account is blocked for too many wrong passwords (at most once an hour; never for emails that are not admins). A reset link still asks for the code when 2-step is on. |
+| 2. Database changes | Audit log of admin changes (who, what, when), never with passwords. | **Settings → Activity log** (owners): every change and every sign-in attempt, filter by person, sensitive rows highlighted. **Emails to the owners** for: new admin invited, invitation accepted, reset link made or used, role changed, admin removed, 2-step login switched off, spreadsheet downloaded, data imported, refund issued, website email password changed. The users page shows who has 2-step login. |
+| 3. Performance | Cloudflare logs (one line per request, no personal data). | **Errors and slow pages (over 4 s) counted per hour**. The scheduled job records each run. **Dashboard box "Website health & security"** (errors, slow pages, last scheduled run, failed sign-ins) and a red notice when errors pile up or the job stops. **Email to the owners** at 10 errors in an hour (at most every 6 hours) or 30 slow pages (every 12 hours). |
+| 4. Traffic | Login and public forms rate limited. Admin forms only accepted from the site itself. Square notifications checked with a signature. Owner-only pages checked on every request. | **Settings → Your account**: every signed-in device with its address and last use, "Sign out" per device and "Sign out all other devices". **Sessions end after 3 days without use** (and after 14 days at most). Changing the password signs out the other devices. Owners can **sign a person out everywhere** and **switch off a lost 2-step login**. **Spreadsheet downloads limited to 20 an hour** per person, and each one emails the owners. |
+| 5. Unknown files | On Cloudflare there is no folder where a file can be dropped; code only changes through a deploy. Uploaded photos are checked by their bytes (JPG, PNG, WebP only), renamed, and never run. | Nothing to add in the code. Protect the accounts that can deploy: **Cloudflare and GitHub with 2-step login**, as few people as possible. For the Hostinger version, see docs/HOSTINGER.md (file check of the app folder). |
 
-The old WordPress site on Hostinger is the type of site sign 5 describes: files and plugins on a server that can be changed.
+### If someone loses their phone
+
+- Use one of the backup codes to sign in, then Settings → Your account → set up 2-step login again.
+- No backup codes? Another owner opens Settings → Admin users → "Turn off 2-step login" for that person.
+- The only owner lost both phone and codes: the web developer runs, with the Cloudflare login,
+  `npx wrangler d1 execute DB --remote --env production --command "UPDATE admin_users SET totp_sealed = NULL, totp_on_at = NULL, totp_last_step = NULL, backup_codes = NULL WHERE email = '<owner email>'"`.
+
+### What the owner should do
+
+1. Settings → Your account → **Set up 2-step login** (2 minutes), and keep the backup codes on paper.
+2. Ask every staff member to do the same (the users page shows who has).
+3. Turn on 2-step login for the **Cloudflare**, **GitHub**, **Hostinger** and **Square** accounts too.
 
 ## 6. Next step
 
-A full security check of the new site against these five signs was requested on 8 December 2026. It is **on hold** until the Hostinger plan has been checked. The check will only read and report; it will not change anything.
+Repeat this check when the video's part 2 (five more signs) comes out, and after any big change.

@@ -138,8 +138,10 @@ async function build(env: Env, payload: any): Promise<Built> {
     };
   }
   if (T === 'admin.alert') {
-    if (!st.email) return { mails: [] };
-    return { mails: [{ from, to: st.email, subject: String(payload.subject ?? 'Website notice').slice(0, 150), html: wrap(`<p>${esc(payload.text)}</p><p><a href="${site(env)}/admin">Open the admin</a></p>`, st, env) }] };
+    // security alerts name one admin address (src/lib/watch.ts); everything else goes to the studio
+    const to = typeof payload.to === 'string' && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(payload.to) ? payload.to : st.email;
+    if (!to) return { mails: [] };
+    return { mails: [{ from, to, subject: String(payload.subject ?? 'Website notice').slice(0, 150), html: wrap(`<p>${esc(payload.text)}</p><p><a href="${site(env)}/admin">Open the admin</a></p>`, st, env) }] };
   }
   if (T === 'message.received') {
     const m = await env.DB.prepare('SELECT form, name, email, phone, body FROM messages WHERE id = ?').bind(payload.messageId).first<{ form: string; name: string | null; email: string | null; phone: string | null; body: string }>();

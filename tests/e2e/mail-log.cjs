@@ -41,7 +41,7 @@ const MAILPW = 'right-mailbox-password';
   await p.goto(`${BASE}/admin/bookings/${booking.id}`);
   await Promise.all([p.waitForNavigation(), p.click('button:has-text("Resend confirmation to the customer")')]);
   ok(await p.locator('.wpa-notice:has-text("as soon as the email password is added")').count() === 1, 'a resend without a password is kept and waits');
-  const waiting = sql("SELECT count(*) n FROM outbox WHERE kind = 'email' AND status = 'pending'")[0].n;
+  const waiting = sql("SELECT count(*) n FROM outbox WHERE kind = 'email' AND status = 'pending' AND payload NOT LIKE '%admin.alert%'")[0].n; // security alerts (new device) are not part of this check
   ok(waiting === 1, 'the email waits in the queue', String(waiting));
 
   // --- only the owner sees Connections

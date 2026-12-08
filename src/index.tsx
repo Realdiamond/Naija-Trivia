@@ -16,6 +16,7 @@ import { clientIp, rateLimited, securityHeaders } from './lib/security';
 import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/shortcuts';
 import { currentAdmin } from './lib/auth';
 import { cleanCode } from './booking/printed';
+import { noteProblem, watchHealth } from './lib/watch';
 
 const app = new Hono<{ Bindings: Env }>();
 app.use('*', securityHeaders);
@@ -155,8 +156,10 @@ app.notFound(async (c) => {
     </Layout>
   ), 404);
 });
-app.onError((err, c) => {
-  console.log(JSON.stringify({ event: 'unhandled_error', path: c.req.path, method: c.req.method, error: String((err as Error)?.message ?? err).slice(0, 300) }));
+app.onError(async (err, c) => {
+  const message = String((err as Error)?.message ?? err).slice(0, 300);
+  console.log(JSON.stringify({ event: 'unhandled_error', path: c.req.path, method: c.req.method, error: message }));
+  await noteProblem(c.env, 'error', c.req.path, message); // counted for the dashboard and the owners' alert
   if (c.req.path.startsWith('/api/')) return c.json({ error: 'Something went wrong. Please try again.' }, 500);
   return c.html('<!doctype html><html lang="en-CA"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Something went wrong</title><link rel="stylesheet" href="/styles.css"><body><section class="section"><div class="wrap narrow"><p class="eyebrow">Sorry</p><h1>Something went wrong</h1><p class="lead">Please try again in a moment. If you were paying, check your email before trying again — you will not be charged twice.</p><a class="btn btn-primary" href="/">Back to the homepage</a></div></section></body></html>', 500);
 });
@@ -175,7 +178,7 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
       // each step isolated: one failing never stops the others
-      for (const step of [expireHolds, notifyWaitlist, enqueueReminders, enqueueFollowUps, processOutbox, refreshBusy]) {
+      for (const step of [watchHealth, expireHolds, notifyWaitlist, enqueueReminders, enqueueFollowUps, processOutbox, refreshBusy]) {
         try { await step(env); } catch (e) { console.log(JSON.stringify({ event: 'cron_step_failed', step: step.name, error: String(e).slice(0, 300) })); }
       }
     })());

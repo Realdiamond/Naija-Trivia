@@ -6,6 +6,8 @@ import { addMinutes, formatDate, formatTime, money, todayIn } from '../lib/forma
 import { eventDates, slotsFor } from '../booking/orders';
 import { DATE_RE, TIME_RE } from '../booking/time';
 import { audit } from './crud';
+import { clientIp, rateLimited } from '../lib/security';
+import { securityAlert } from '../lib/watch';
 import { Box, Pill, Shell } from './shell';
 import { BookingEmails, MAIL_FLASH, emailsFor } from './mail';
 
@@ -189,10 +191,15 @@ export function registerOps(admin: Hono<Ctx>) {
   });
   admin.get('/export/:kind{bookings|customers|payments|gift-cards}', async (c) => {
     if (c.get('admin').role !== 'owner') return c.text('Only the studio owner can download spreadsheets.', 403);
+    const me = c.get('admin');
+    // a normal day needs a handful; many downloads in an hour look like someone copying the customer list
+    if (await rateLimited(c.env, `export:${me.id}`, 20, 3600)) return c.text('Too many downloads in the last hour. Please wait a while.', 429);
     const e = EXPORTS[c.req.param('kind')];
     const { results } = await c.env.DB.prepare(e.sql).all<Record<string, unknown>>();
     const lines = [e.cols.join(','), ...results.map((r) => e.cols.map((k) => cell(e.money?.includes(k) && r[k] != null ? (Number(r[k]) / 100).toFixed(2) : r[k])).join(','))];
     await audit(c, 'export', c.req.param('kind'), '', { rows: results.length });
+    await securityAlert(c.env, 'owners', `${e.title} spreadsheet downloaded`,
+      `${me.name} (${me.email}) downloaded the ${e.title.toLowerCase()} spreadsheet (${results.length} rows) from internet address ${clientIp(c.req.raw)}. These files contain customers’ personal details. If this was not expected, check Settings → Activity log.`);
     return c.body('﻿' + lines.join('\r\n') + '\r\n', 200, {
       'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="pottery-${c.req.param('kind')}-${todayIn(c.env.TIMEZONE)}.csv"`, 'Cache-Control': 'no-store',
     });

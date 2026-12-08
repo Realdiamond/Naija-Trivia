@@ -4,7 +4,7 @@ import { clientIp, rateLimited, sameOrigin } from '../lib/security';
 import { Hono } from 'hono';
 import type { Env } from '../env';
 import {
-  currentAdmin, endSession, hashPassword, loginLocked, passwordProblem, recordLogin, sha256Hex, startSession, type AdminUser,
+  currentAdmin, endSession, hashPassword, loginLocked, loginResult, passwordProblem, recordLogin, sha256Hex, type AdminUser,
 } from '../lib/auth';
 import {
   deleteShortcut, getShortcut, linkChoices, listShortcuts, mediaChoices, moveShortcut, saveShortcut, shortcutStatus, validateShortcut,
@@ -23,6 +23,8 @@ import { registerOps } from './ops';
 import { registerPrinted } from './printed';
 import { MailWarning, mailHealth, problemCount, registerMail } from './mail';
 import { registerConnections } from './connections';
+import { afterPassword, lockoutAlert, registerSecurity, registerSignIn } from './security';
+import { securityAlert, siteHealth } from '../lib/watch';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
 const admin = new Hono<Ctx>();
@@ -82,14 +84,19 @@ admin.post('/setup', async (c) => {
   const row = await c.env.DB.prepare("UPDATE admin_setup_tokens SET used_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? RETURNING email, name, role")
     .bind(await sha256Hex(token), new Date().toISOString()).first<{ email: string; name: string; role: string }>();
   if (!row) return html(c, <SetupExpired />, 410);
+  const existed = await c.env.DB.prepare('SELECT 1 FROM admin_users WHERE email = ?').bind(row.email).first();
   const user = await c.env.DB.prepare(
     `INSERT INTO admin_users (email, name, password_hash, role) VALUES (?, ?, ?, ?)
-     ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash RETURNING id`,
-  ).bind(row.email, row.name, hash, row.role === 'staff' ? 'staff' : 'owner').first<{ id: number }>();
+     ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash RETURNING id, email, name, role, totp_on_at`,
+  ).bind(row.email, row.name, hash, row.role === 'staff' ? 'staff' : 'owner').first<{ id: number; email: string; name: string; role: string; totp_on_at: string | null }>();
   // a new password signs out every device that was logged in with the old one
   await c.env.DB.prepare('DELETE FROM admin_sessions WHERE user_id = ?').bind(user!.id).run();
-  await startSession(c, user!.id);
-  return c.redirect('/admin?done=password');
+  await c.env.DB.prepare('INSERT INTO audit_log (actor, action, entity, entity_id, detail) VALUES (?, ?, ?, ?, ?)').bind(user!.email, 'password_set', 'admin_user', user!.email, JSON.stringify({ first: !existed })).run();
+  await securityAlert(c.env, 'owners', existed ? `${user!.email} set a new admin password` : `${user!.email} joined the admin`,
+    existed ? `${user!.name} (${user!.email}) used a password reset link to set a new admin password.` : `${user!.name} (${user!.email}) accepted the invitation and can now sign in to the admin as ${user!.role}.`);
+  // with 2-step login on, a reset link still needs the code from the app
+  const next = await afterPassword(c, user!, null);
+  return next ?? c.redirect('/admin?done=password');
 });
 
 const LoginForm = ({ error, email }: { error?: string; email?: string }) => (
@@ -105,7 +112,7 @@ const LoginForm = ({ error, email }: { error?: string; email?: string }) => (
 );
 // Used to spend the same time on unknown emails as on real ones (so timing never reveals which emails exist).
 const DUMMY_HASH = 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
-admin.get('/login', (c) => html(c, <LoginForm />));
+admin.get('/login', (c) => html(c, <LoginForm error={c.req.query('code') === 'locked' ? 'Too many wrong codes. Please sign in again.' : undefined} />));
 admin.post('/login', async (c) => {
   const f = await c.req.parseBody();
   const email = String(f.email ?? '').trim().toLowerCase().slice(0, 254);
@@ -114,16 +121,21 @@ admin.post('/login', async (c) => {
   const tooMany = () => html(c, <LoginForm email={email} error="Too many tries. Wait 15 minutes and try again." />, 429);
   if (await rateLimited(c.env, `login:${ip}`, 15, 900)) return tooMany();
   // Record the attempt BEFORE checking the password, so a burst of parallel guesses all count.
-  const attempt = await recordLogin(c.env, email, ip);
-  if (await loginLocked(c.env, email, ip)) return tooMany();
-  const user = await c.env.DB.prepare('SELECT id, password_hash FROM admin_users WHERE email = ?').bind(email).first<{ id: number; password_hash: string }>();
+  const attempt = await recordLogin(c.env, email, ip, c.req.header('User-Agent'));
+  if (await loginLocked(c.env, email, ip)) {
+    await loginResult(c.env, attempt, 'locked');
+    await lockoutAlert(c.env, email, ip);
+    return tooMany();
+  }
+  const user = await c.env.DB.prepare('SELECT id, email, name, role, password_hash, totp_on_at FROM admin_users WHERE email = ?').bind(email)
+    .first<{ id: number; email: string; name: string; role: string; password_hash: string; totp_on_at: string | null }>();
   const { verifyPassword } = await import('../lib/auth');
   const ok = (await verifyPassword(password, user?.password_hash ?? DUMMY_HASH)) && !!user;
   if (!ok) return html(c, <LoginForm email={email} error="The email address or password is incorrect." />, 401);
-  await c.env.DB.prepare('UPDATE login_attempts SET ok = 1 WHERE id = ?').bind(attempt).run();
-  await startSession(c, user!.id);
-  return c.redirect('/admin');
+  const next = await afterPassword(c, user!, attempt);
+  return next ?? c.redirect('/admin');
 });
+registerSignIn(admin as any); // the 2-step code page (before signing in)
 admin.post('/logout', async (c) => { await endSession(c); return c.redirect('/admin/login'); });
 
 // ------------------------------------------------------------------ everything below needs a logged-in admin
@@ -170,10 +182,21 @@ admin.get('/', async (c) => {
   // a Google Calendar connection that stopped working needs the owner's attention
   const calBroken = await env.DB.prepare("SELECT google_email FROM calendar_connections WHERE status = 'broken'").all<{ google_email: string }>().then((r) => r.results).catch(() => []);
   const mail = await mailHealth(env);
+  const owner = user.role === 'owner';
+  const health = owner ? await siteHealth(env) : null;
+  const failed24 = owner ? (await env.DB.prepare("SELECT COUNT(*) n FROM login_attempts WHERE ok = 0 AND (result IS NULL OR result <> 'code_needed') AND created_at > ?")
+    .bind(new Date(Date.now() - 86400_000).toISOString()).first<{ n: number }>())?.n ?? 0 : 0;
 
   return page(c, 'Dashboard', 'dashboard', (
     <>
       <MailWarning h={mail} />
+      {!user.totp && <div class="wpa-notice is-warning"><p><strong>Protect your account:</strong> switch on 2-step login, so a stolen password alone can't open the admin. It takes two minutes with a free app on your phone. <a href="/admin/account">Set it up</a></p></div>}
+      {health && (health.errors1 >= 5 || health.cronLate) && (
+        <div class="wpa-notice is-error"><p><strong>The website needs attention.</strong>{' '}
+          {health.errors1 >= 5 && `${health.errors1} errors in the last hour or two. `}
+          {health.cronLate && (health.cronLastRun ? `The scheduled job (reminders, emails, releasing unpaid seats) last ran ${new Date(health.cronLastRun).toLocaleString('en-CA', { timeZone: env.TIMEZONE, dateStyle: 'medium', timeStyle: 'short' })}. It should run every 5 minutes. ` : 'The scheduled job (reminders, emails, releasing unpaid seats) has not run yet. ')}
+          Please tell your web developer.</p></div>
+      )}
       {calBroken.length > 0 && <div class="wpa-notice is-error"><p><strong>Google Calendar needs reconnecting</strong> ({calBroken.map((x) => x.google_email).join(', ')}). Bookings are safe here, but they are not reaching that calendar. <a href="/admin/google-calendar">Open Google Calendar settings</a></p></div>}
       <div class="wpa-notice is-info"><p><strong>Online booking and card payments are not switched on yet.</strong> Everything else here works with the website now — changes show on the site straight away.</p></div>
       <p class="wpa-welcome">Welcome back, {user.name.split(' ')[0]}. Here’s the studio at a glance.</p>
@@ -202,6 +225,17 @@ admin.get('/', async (c) => {
           )}
           <p class="wpa-box-foot"><a href="/admin/bookings">All bookings</a> · <a href="/admin/calendar">Calendar</a></p>
         </Box>
+        {health && (
+          <Box title="Website health & security" class="sec-health">
+            <ul>
+              <li>Errors in the last 24 hours: <strong>{health.errors24}</strong>{health.lastError && <> (latest on {health.lastError.path})</>}</li>
+              <li>Pages slower than 4 seconds: <strong>{health.slow24}</strong></li>
+              <li>Scheduled job: {health.cronLastRun ? <>last ran {new Date(health.cronLastRun).toLocaleString('en-CA', { timeZone: env.TIMEZONE, timeStyle: 'short', dateStyle: 'medium' })}{health.cronLate ? <strong> — late</strong> : ' ✓'}</> : <strong>not run yet</strong>}</li>
+              <li>Failed sign-ins in the last 24 hours: <strong>{failed24}</strong></li>
+            </ul>
+            <p class="wpa-box-foot"><a href="/admin/activity">Activity log</a> · <a href="/admin/activity?tab=signins&failed=1">Failed sign-ins</a> · <a href="/admin/users">Who has 2-step login</a></p>
+          </Box>
+        )}
         <Box title="Latest messages">
           {latest.length === 0 ? <p class="wpa-muted">No messages yet.</p> : (
             <ul class="wpa-msgs">{latest.map((m) => <li class={m.read_at ? '' : 'is-unread'}><a href={`/admin/messages/${m.id}`}><strong>{m.name ?? FORM_LABEL[m.form]}</strong> <span class="wpa-muted">· {FORM_LABEL[m.form]}</span><br /><span class="wpa-muted">{m.body.slice(0, 90)}</span></a></li>)}</ul>
@@ -681,6 +715,9 @@ admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
   ];
   if (b.cancel === 'on') stmts.push(c.env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE order_id = ? AND status IN ('confirmed','held')").bind(p.order_id));
   await c.env.DB.batch(stmts);
+  const me = c.get('admin');
+  await securityAlert(c.env, 'owners', `Refund of $${(amount / 100).toFixed(2)} issued`,
+    `${me.name} (${me.email}) refunded $${(amount / 100).toFixed(2)} of payment #${p.id} to the customer's card. Reason given: ${reason}`);
   return c.redirect('/admin/payments?done=saved');
 });
 
@@ -694,6 +731,7 @@ registerOps(admin as any);
 registerPrinted(admin as any);
 registerMail(admin as any);
 registerConnections(admin as any);
+registerSecurity(admin as any);
 for (const r of RESOURCES) register(admin as any, r as any);
 
 export default admin;

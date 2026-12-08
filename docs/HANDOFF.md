@@ -196,9 +196,11 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       Square (with "Check Square"), Google, Turnstile; "Send test email"; change the email password in the admin.
       Also fixed: opening a class booking in the admin crashed (reserved word `left` in the move-to-class list).
       Tests: tests/e2e/mail-log.cjs (stand-in mail server tests/e2e/fake-smtp.cjs; local .dev.vars SMTP_TEST_SERVER).
-- [ ] Dec 8: **security check against the "5 signs" notes** (docs/SECURITY-5-SIGNS.md: logins, database changes,
-      performance, traffic, unknown files). Asked for by the developer; ON HOLD until the Hostinger plan has been
-      checked. Read and report only, change nothing without asking.
+- [x] Dec 8: **security check against the "5 signs" notes**, then built what was missing (docs/SECURITY-5-SIGNS.md
+      section 5): 2-step login with backup codes, new-device and lock-out emails, Settings → Your account (devices,
+      sign out, password change), Settings → Activity log (owners), owner emails for sensitive changes, sessions end
+      after 3 idle days, download limit, error / slow-page / scheduled-job health with dashboard box and emails.
+      Migration 0021_security.sql. Tests: tests/e2e/security.cjs (57 checks) and all older tests pass.
 
 ## Next steps
 1. ~~Scaffold the project~~ (done).

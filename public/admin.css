@@ -28,7 +28,8 @@ code { background: #f0f0f1; padding: 2px 5px; border-radius: 3px; font-size: 12p
 .wpa-new-menu { position: absolute; top: 32px; left: 0; background: var(--side-hover); min-width: 190px; padding: 6px 0; box-shadow: 0 3px 5px rgb(0 0 0 / .2); }
 .wpa-new-menu a { height: auto; padding: 6px 14px; }
 .wpa-bar-spacer { flex: 1; }
-.wpa-howdy { padding: 0 8px; }
+.wpa-howdy { padding: 0 8px; color: inherit; text-decoration: none; }
+.wpa-howdy:hover { text-decoration: underline; }
 .wpa-bar form { margin: 0; }
 .wpa-bar-btn { background: none; border: 0; color: var(--side-text); font: inherit; height: 32px; padding: 0 8px; cursor: pointer; }
 .wpa-bar-btn:hover { background: var(--side-hover); color: #f2b596; }
@@ -311,3 +312,26 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 .wpa-conn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 8px; }
 .wpa-h3 { font-size: 14px; margin: 20px 0 6px; }
 .wpa-conn-row .wpa-pill { text-transform: none; }
+
+/* security: Your account, Activity log, Site health */
+.wpa-notice.is-warning { border-left-color: #dba617; }
+.sec-inline { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 8px 0; }
+.sec-inline label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.sec-inline input { width: 9em; font-size: 18px; letter-spacing: .15em; }
+.sec-steps { padding-left: 1.3em; }
+.sec-steps li { margin: 0 0 10px; }
+.sec-qr { width: 200px; height: 200px; background: #fff; padding: 10px; border: 1px solid var(--border); margin: 8px 0; }
+.sec-qr svg { width: 100%; height: 100%; display: block; }
+.sec-key { font-size: 15px; word-break: break-all; }
+.sec-code-list { columns: 2; list-style: none; padding: 0; margin: 10px 0; font-size: 16px; }
+.sec-code-list li { margin: 0 0 6px; }
+.sec-codes { border-left: 4px solid #dba617; }
+.sec-off { margin-top: 14px; }
+.sec-off form { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.sec-off label { display: flex; flex-direction: column; gap: 4px; }
+.sec-filter { display: flex; gap: 8px; align-items: end; margin: 10px 0; flex-wrap: wrap; }
+.sec-detail { font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+.wpa-table tr.sec-flag td { background: #fff8e5; }
+.sec-flag-key { background: #fff8e5; padding: 0 4px; }
+.sec-pager { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+.sec-health ul { margin: 6px 0; padding-left: 1.2em; }

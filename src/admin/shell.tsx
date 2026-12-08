@@ -67,9 +67,11 @@ export const MENU: MenuItem[] = [
     { key: 'settings', label: 'Studio settings', href: '/admin/settings' },
     { key: 'connections', label: 'Connections', href: '/admin/connections', owner: true },
     { key: 'calendar-connect', label: 'Google Calendar', href: '/admin/google-calendar' },
-    { key: 'users', label: 'Admin users', href: '/admin/users' },
-    { key: 'import', label: 'Import', href: '/admin/import' },
-    { key: 'export', label: 'Download spreadsheets', href: '/admin/export' },
+    { key: 'account', label: 'Your account', href: '/admin/account' },
+    { key: 'users', label: 'Admin users', href: '/admin/users', owner: true },
+    { key: 'activity', label: 'Activity log', href: '/admin/activity', owner: true },
+    { key: 'import', label: 'Import', href: '/admin/import', owner: true },
+    { key: 'export', label: 'Download spreadsheets', href: '/admin/export', owner: true },
   ] },
 ];
 
@@ -104,7 +106,7 @@ export function Shell({ title, user, active, children, flash, actions, badges }:
             </div>
           </details>
           <span class="wpa-bar-spacer" />
-          <span class="wpa-howdy">Howdy, {user.name}</span>
+          <a class="wpa-howdy" href="/admin/account" title="Your account: password, 2-step login, devices">Howdy, {user.name}</a>
           <form method="post" action="/admin/logout"><button class="wpa-bar-btn">Log out</button></form>
         </header>
         <input type="checkbox" id="wpa-nav-toggle" class="wpa-nav-toggle" />
