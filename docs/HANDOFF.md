@@ -117,7 +117,7 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       within 7 or 9 days of the first, same time of day, atomically checked (sessions left, deadline, capacity).
 - [x] Admin extras: add a booking by hand (cash/e-transfer), cancel a booking (sends cancel email, removes calendar
       event), page text editor (only existing fields can change), media upload (JPEG/PNG/WebP checked by file bytes,
-      8 MB max, random file names), email template preview (sandboxed frame), delivery log (Notifications → Delivery log).
+      8 MB max, random file names), email template preview (sandboxed frame), delivery log (Notifications → Email log).
 - [x] Emails + Google Calendar (`src/notify/`): every booking/cancel/gift card/reminder writes an `outbox` row in the same
       step as the booking; the cron (every 5 min) sends them with retries (backoff, 8 tries, then "failed" in the
       delivery log). Emails use the existing Amelia-style templates and placeholders, plus a .ics calendar file
@@ -127,6 +127,9 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       Calendar: service account + JWT; events found by a private key so retries never duplicate.
       **Waiting for secrets** — rows stay "Waiting" until these are set (nothing is lost):
       - `SMTP_PASSWORD` (Secret) — the studio mailbox password. `SMTP_USER` var = the mailbox address.
+        Since Dec 8 the owner can instead set or change it in the admin (Settings → Connections): it needs their admin
+        password, is checked with Hostinger before saving, is stored encrypted (key = GOOGLE_TOKEN_KEY, so keep that secret
+        the same if the site ever moves) and the studio is emailed when it changes. Square and Google keys stay in Cloudflare only.
       - `GOOGLE_SA_KEY` (Secret) — the service account's private key (the `private_key` value from its JSON key file).
       - `GOOGLE_SA_EMAIL` and `GCAL_ID` (plain vars) — service account email and the studio calendar ID.
       Google side: Cloud console → new project → enable Google Calendar API → IAM → Service accounts → create → Keys →
@@ -186,6 +189,13 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       purchases, 901 gift cards / free codes / printed cards, 12 gift card orders. The old site has no cancelled or
       rejected bookings (checked with a status filter). Left out: 5 "testing…" 100%-off codes. Customers see
       "Remaining payment: as arranged with the studio" on imported orders, never an amount from the old records.
+- [x] Dec 8: **email log with Resend** (like Amelia / LatePoint; migration 0020): Notifications → Email log shows who each
+      email went to, its subject, booking and the reason a send failed in plain English; buttons Resend / Try again /
+      Send now / Retry all failed. Each booking lists its emails + "Resend confirmation" (customer only). Dashboard
+      warning + menu count when emails fail or there is no password. Settings → Connections (owner): status of email,
+      Square (with "Check Square"), Google, Turnstile; "Send test email"; change the email password in the admin.
+      Also fixed: opening a class booking in the admin crashed (reserved word `left` in the move-to-class list).
+      Tests: tests/e2e/mail-log.cjs (stand-in mail server tests/e2e/fake-smtp.cjs; local .dev.vars SMTP_TEST_SERVER).
 
 ## Next steps
 1. ~~Scaffold the project~~ (done).

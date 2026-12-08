@@ -299,3 +299,15 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 .wpa-actions-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
 .wpa-actions-row form { margin: 0; }
 .screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Email log (Notifications → Email log, and the Emails box on a booking) */
+.wpa-mail-table .wpa-btn-small, .wpa-table .wpa-btn-small { min-height: 26px; padding: 0 10px; font-size: 12.5px; }
+.wpa-mail-problem { font-size: 13px; max-width: 46ch; }
+.wpa-mail-problem details { margin-top: 4px; color: var(--muted); }
+.wpa-mail-problem summary { cursor: pointer; font-size: 12px; }
+.wpa-mail-problem code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11.5px; margin-top: 3px; }
+.wpa-mail-table td { vertical-align: top; }
+.wpa-conn { display: grid; gap: 4px; }
+.wpa-conn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 8px; }
+.wpa-h3 { font-size: 14px; margin: 20px 0 6px; }
+.wpa-conn-row .wpa-pill { text-transform: none; }

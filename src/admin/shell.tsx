@@ -61,10 +61,11 @@ export const MENU: MenuItem[] = [
   { key: 'staff', label: 'Staff', href: '/admin/staff', icon: 'staff' },
   { key: 'notifications', label: 'Notifications', href: '/admin/notifications', icon: 'notifications', sub: [
     { key: 'notifications', label: 'Email texts', href: '/admin/notifications' },
-    { key: 'deliveries', label: 'Delivery log', href: '/admin/deliveries' },
+    { key: 'deliveries', label: 'Email log', href: '/admin/deliveries' },
   ] },
   { key: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings', sub: [
     { key: 'settings', label: 'Studio settings', href: '/admin/settings' },
+    { key: 'connections', label: 'Connections', href: '/admin/connections', owner: true },
     { key: 'calendar-connect', label: 'Google Calendar', href: '/admin/google-calendar' },
     { key: 'users', label: 'Admin users', href: '/admin/users' },
     { key: 'import', label: 'Import', href: '/admin/import' },

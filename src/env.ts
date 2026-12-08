@@ -29,6 +29,8 @@ export type Env = {
   GOOGLE_TOKEN_KEY?: string;
   /** Developer machines only: a stand-in Google for tests. Ignored on preview and production. */
   GOOGLE_TEST_BASE?: string;
+  /** Developer machines only: "localhost:PORT" of the stand-in mail server for tests. Ignored on preview and production. */
+  SMTP_TEST_SERVER?: string;
   /** Cloudflare Turnstile on booking forms (optional). The secret is a Worker secret. */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;

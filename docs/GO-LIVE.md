@@ -27,7 +27,7 @@ Do it on **both** workers (sandbox values on the preview, live values on product
 | `SQUARE_ACCESS_TOKEN` | Secret | Square Developer → the app → Credentials (Sandbox tab for preview, Production tab for production) |
 | `SQUARE_WEBHOOK_SIGNATURE_KEY` | Secret | Square Developer → Webhooks → Subscriptions → the subscription → Signature key |
 | `SQUARE_APP_ID`, `SQUARE_LOCATION_ID` | Text (public) | Same Credentials page / Locations. Can be sent in chat; they go in `wrangler.jsonc` |
-| `SMTP_PASSWORD` | Secret | Password of the studio mailbox at Hostinger (tolu@potterybytolu.com) |
+| `SMTP_PASSWORD` | Secret | Password of the studio mailbox at Hostinger (tolu@potterybytolu.com). **Or** enter it in the admin: Settings → Connections (owner only, checked with Hostinger, stored encrypted; a password saved there is used first) |
 | `GOOGLE_CLIENT_SECRET` | Secret | Google Cloud → the project → Credentials → the OAuth client → Client secret |
 | `GOOGLE_CLIENT_ID` | Text | Same page → Client ID. Can be sent in chat; it goes in `wrangler.jsonc` |
 | `GOOGLE_TOKEN_KEY` | Secret | Already set on both workers (random; it encrypts each person's Google connection). Do not change it — changing it disconnects everyone. |
@@ -63,7 +63,7 @@ on `potterybytolu`. Until both are set the booking forms work without the check.
 - [ ] Use one free code on a 2-hour Practice session.
 - [ ] Buy a gift card; the recipient email arrives; spend it on a booking.
 - [ ] Refund a payment from Finance → Payments.
-- [ ] Notifications → Delivery log shows everything as Sent.
+- [ ] Notifications → Email log shows everything as Sent.
 
 ## 3. Owner's checks (before launch day)
 
@@ -115,7 +115,7 @@ Bookings taken on the new site in the meantime stay in its admin.
 ## 6. After launch
 
 - Keep WordPress untouched at Hostinger for 3–4 weeks as a fallback, then cancel that hosting (keep the **email** plan).
-- Look at Notifications → Delivery log daily for the first week (anything under "Failed" needs a look).
+- Look at Notifications → Email log daily for the first week (anything under "Failed" needs a look).
 - Emails titled "ACTION NEEDED" mean a card was charged for a checkout that had already closed and the automatic refund did
   not go through — refund it in Square.
 - Backups: Cloudflare D1 keeps 30 days of history automatically. To go back to an earlier moment:

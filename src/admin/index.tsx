@@ -21,6 +21,8 @@ import { registerVisual } from './visual';
 import { registerCalendar } from './calendar';
 import { registerOps } from './ops';
 import { registerPrinted } from './printed';
+import { MailWarning, mailHealth, problemCount, registerMail } from './mail';
+import { registerConnections } from './connections';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
 const admin = new Hono<Ctx>();
@@ -134,7 +136,7 @@ admin.use('*', async (c, next) => {
 
 const unread = async (env: Env) => (await env.DB.prepare('SELECT COUNT(*) n FROM messages WHERE read_at IS NULL').first<{ n: number }>())?.n ?? 0;
 async function page(c: any, title: string, active: string, body: any, opts: { flash?: string; actions?: any } = {}, status = 200) {
-  return html(c, <Shell title={title} user={c.get('admin')} active={active} flash={opts.flash} actions={opts.actions} badges={{ messages: await unread(c.env) }}>{body}</Shell>, status);
+  return html(c, <Shell title={title} user={c.get('admin')} active={active} flash={opts.flash} actions={opts.actions} badges={{ messages: await unread(c.env), notifications: await problemCount(c.env) }}>{body}</Shell>, status);
 }
 
 // ------------------------------------------------------------------ dashboard
@@ -167,9 +169,11 @@ admin.get('/', async (c) => {
   const user = c.get('admin');
   // a Google Calendar connection that stopped working needs the owner's attention
   const calBroken = await env.DB.prepare("SELECT google_email FROM calendar_connections WHERE status = 'broken'").all<{ google_email: string }>().then((r) => r.results).catch(() => []);
+  const mail = await mailHealth(env);
 
   return page(c, 'Dashboard', 'dashboard', (
     <>
+      <MailWarning h={mail} />
       {calBroken.length > 0 && <div class="wpa-notice is-error"><p><strong>Google Calendar needs reconnecting</strong> ({calBroken.map((x) => x.google_email).join(', ')}). Bookings are safe here, but they are not reaching that calendar. <a href="/admin/google-calendar">Open Google Calendar settings</a></p></div>}
       <div class="wpa-notice is-info"><p><strong>Online booking and card payments are not switched on yet.</strong> Everything else here works with the website now — changes show on the site straight away.</p></div>
       <p class="wpa-welcome">Welcome back, {user.name.split(' ')[0]}. Here’s the studio at a glance.</p>
@@ -688,6 +692,8 @@ registerVisual(admin as any); // before registerPages: its /pages/:slug route wo
 registerPages(admin as any);
 registerOps(admin as any);
 registerPrinted(admin as any);
+registerMail(admin as any);
+registerConnections(admin as any);
 for (const r of RESOURCES) register(admin as any, r as any);
 
 export default admin;

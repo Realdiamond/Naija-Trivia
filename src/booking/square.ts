@@ -89,3 +89,20 @@ export async function verifyWebhook(env: Env, url: string, body: string, signatu
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
   return diff === 0;
 }
+
+/** Settings → Connections "Check Square": reads the shop location with the saved key (nothing is charged). */
+export async function squareCheck(env: Env): Promise<{ ok: true; name: string; status: string; currency: string } | { ok: false; message: string }> {
+  if (!squareReady(env)) return { ok: false, message: 'The Square keys are not set yet.' };
+  try {
+    const res = await fetch(`${base(env)}/v2/locations/${encodeURIComponent(env.SQUARE_LOCATION_ID!)}`, {
+      headers: { Authorization: `Bearer ${env.SQUARE_ACCESS_TOKEN}`, 'Square-Version': '2025-01-23' }, signal: AbortSignal.timeout(10000),
+    });
+    const json: any = await res.json().catch(() => ({}));
+    if (res.ok && json.location) return { ok: true, name: String(json.location.name ?? ''), status: String(json.location.status ?? ''), currency: String(json.location.currency ?? '') };
+    if (res.status === 401) return { ok: false, message: 'Square refused the access token (wrong, expired, or for the other mode — test vs live).' };
+    if (res.status === 404) return { ok: false, message: 'Square has no location with this Location ID for this account.' };
+    return { ok: false, message: `Square answered ${res.status}: ${String(json.errors?.[0]?.detail ?? '').slice(0, 160)}` };
+  } catch {
+    return { ok: false, message: 'Square could not be reached. Try again in a moment.' };
+  }
+}

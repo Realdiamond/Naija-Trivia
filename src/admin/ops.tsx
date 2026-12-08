@@ -7,6 +7,7 @@ import { eventDates, slotsFor } from '../booking/orders';
 import { DATE_RE, TIME_RE } from '../booking/time';
 import { audit } from './crud';
 import { Box, Pill, Shell } from './shell';
+import { BookingEmails, MAIL_FLASH, emailsFor } from './mail';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser } };
 const html = (c: any, node: any, status = 200) => c.html('<!doctype html>' + node, status);
@@ -16,10 +17,10 @@ type B = {
   id: number; date: string; start_time: string; end_time: string; seats: number; status: string; notes: string; imported: number; created_at: string;
   service_id: number | null; cohort_id: number | null; event_occurrence_id: number | null; customer_package_id: number | null;
   customer: string; email: string; phone: string | null; what: string; event_id: number | null; duration: number; weeks: number | null;
-  order_public: string | null; total_cents: number | null; paid_cents: number | null; order_status: string | null;
+  order_public: string | null; total_cents: number | null; paid_cents: number | null; order_status: string | null; order_id: number | null;
 };
 const load = (env: Env, id: number) => env.DB.prepare(
-  `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.status, b.notes, b.imported, b.created_at, b.service_id, b.cohort_id, b.event_occurrence_id, b.customer_package_id,
+  `SELECT b.id, b.order_id, b.date, b.start_time, b.end_time, b.seats, b.status, b.notes, b.imported, b.created_at, b.service_id, b.cohort_id, b.event_occurrence_id, b.customer_package_id,
           cu.name customer, cu.email, cu.phone, COALESCE(s.name, e.name, 'Booking') what, e.id event_id, COALESCE(s.duration_minutes, e.duration_minutes, 120) duration, c.weeks,
           o.public_id order_public, o.total_cents, o.paid_cents, o.status order_status
      FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id LEFT JOIN cohorts c ON c.id = b.cohort_id
@@ -34,12 +35,13 @@ export function registerOps(admin: Hono<Ctx>) {
     const today = todayIn(env.TIMEZONE);
     const movable = b.status === 'confirmed';
     const cohorts = movable && b.cohort_id ? (await env.DB.prepare(
-      `SELECT c.id, s.name, c.start_date, c.start_time, c.capacity - COALESCE((SELECT SUM(seats) FROM bookings x WHERE x.cohort_id = c.id AND x.status IN ('held','confirmed','attended')), 0) left
+      `SELECT c.id, s.name, c.start_date, c.start_time, c.capacity - COALESCE((SELECT SUM(seats) FROM bookings x WHERE x.cohort_id = c.id AND x.status IN ('held','confirmed','attended')), 0) AS "left"
          FROM cohorts c JOIN services s ON s.id = c.service_id WHERE c.status = 'open' AND c.start_date >= ? AND c.id <> ? ORDER BY c.start_date, c.start_time`).bind(today, b.cohort_id).all<{ id: number; name: string; start_date: string; start_time: string; left: number }>()).results : [];
     const dates = movable && b.event_id ? await eventDates(env, b.event_id) : [];
+    const mails = await emailsFor(env, b.id, b.order_id);
     const tone = b.status === 'confirmed' || b.status === 'attended' ? 'green' : b.status === 'cancelled' || b.status === 'no_show' ? 'red' : 'amber';
     return html(c, (
-      <Shell title={`Booking #${b.id}`} user={c.get('admin')} active="bookings" flash={c.req.query('done') ? 'Saved.' : undefined}>
+      <Shell title={`Booking #${b.id}`} user={c.get('admin')} active="bookings" flash={c.req.query('done') ? 'Saved.' : MAIL_FLASH[c.req.query('mail') ?? '']}>
         <p class="wpa-back"><a href="/admin/bookings">← All bookings</a></p>
         {error && <div class="wpa-notice is-error"><p>{error}</p></div>}
         <Box title="Details">
@@ -89,6 +91,7 @@ export function registerOps(admin: Hono<Ctx>) {
             </Box>
           </form>
         )}
+        <BookingEmails rows={mails} bookingId={b.id} canConfirm={['confirmed', 'attended'].includes(b.status)} />
         {['confirmed', 'waitlist'].includes(b.status) && (
           <form method="post" action={`/admin/bookings/${b.id}/cancel`} data-confirm="Cancel this booking and free the seat? (Refunds are done separately in Finance → Payments.)"><p><button class="link-delete">Cancel this booking</button></p></form>
         )}
@@ -114,7 +117,7 @@ export function registerOps(admin: Hono<Ctx>) {
     let moved: { date: string; time: string } | null = null;
     if (b.cohort_id) {
       const co = await env.DB.prepare(
-        `SELECT c.id, c.service_id, c.start_date, c.start_time, s.duration_minutes d, c.capacity - COALESCE((SELECT SUM(seats) FROM bookings x WHERE x.cohort_id = c.id AND x.status IN ('held','confirmed','attended')), 0) left
+        `SELECT c.id, c.service_id, c.start_date, c.start_time, s.duration_minutes d, c.capacity - COALESCE((SELECT SUM(seats) FROM bookings x WHERE x.cohort_id = c.id AND x.status IN ('held','confirmed','attended')), 0) AS "left"
            FROM cohorts c JOIN services s ON s.id = c.service_id WHERE c.id = ? AND c.status = 'open' AND c.start_date >= ?`).bind(Number(str('cohort')), today).first<{ id: number; service_id: number; start_date: string; start_time: string; d: number; left: number }>();
       if (!co) return bookingPage(c, id, 'Choose the class to move to.', 400);
       if (co.left < b.seats) return bookingPage(c, id, 'That class does not have enough space.', 400);

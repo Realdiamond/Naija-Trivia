@@ -7,8 +7,9 @@ import { buildIcs, buildMime, isEmail, type Mail } from './mime';
 import { Disconnected, connections, deleteEvent as gDelete, oauthReady, upsertEvent as gUpsert, type Connection } from './gconnect';
 import { smtpSend } from './smtp';
 import { deleteEvent, gcalReady, upsertEvent } from './gcal';
+import { emailReady, mailLogin, smtpServer } from './mailbox';
 
-export const emailReady = (env: Env) => !!env.SMTP_PASSWORD;
+export { emailReady };
 
 type Studio = { name: string; short_name: string; email: string; phone: string; address: { line1: string; city: string; region: string } };
 async function studioSettings(env: Env) {
@@ -179,7 +180,7 @@ async function build(env: Env, payload: any): Promise<Built> {
   if (ctx.orderPublic && !trigger.includes('waitlist') && !trigger.includes('follow_up')) html += `<p><a href="${vars.booking_link}">View your booking</a></p>`;
   // only confirmations and cancellations have a built-in fallback text; other emails need their template switched on
   if (cust || /\.(confirmed|cancelled|purchased)$/.test(trigger)) mails.push({ from, to: ctx.customer.email, replyTo: st.email, subject: subjectOf(cust?.subject ?? `%service_name% — ${trigger.includes('cancel') ? 'cancelled' : 'confirmed'}`, vars), html: wrap(html, st, env), ics });
-  const staff = await template(env, trigger, 'staff', ctx.serviceId);
+  const staff = payload.customerOnly ? null : await template(env, trigger, 'staff', ctx.serviceId); // "Resend confirmation" goes to the customer only
   if (staff && st.email) mails.push({ from, to: st.email, subject: subjectOf(staff.subject, vars), html: wrap(fill(staff.html, vars), st, env) });
   return { mails };
 }
@@ -247,36 +248,53 @@ async function calendar(env: Env, kind: string, payload: any) {
 }
 
 // ------------------------------------------------------------------ the worker loop
-export async function processOutbox(env: Env, limit = 15) {
-  const now = new Date().toISOString();
-  const kinds = [...(emailReady(env) ? ['email'] : []), ...(gcalReady(env) || oauthReady(env) ? ['gcal_upsert', 'gcal_delete'] : [])];
+/** Addresses that can never receive email (customers copied from the old website without one). */
+const undeliverable = (to: string) => /\.invalid$/i.test(to.trim());
+
+/**
+ * Sends what is due. `ids` = only these rows (the admin's "Resend" / "Try again" / "Send now", sent straight away).
+ * Each row is locked (lease_until) while it is worked on, so the timer and a button press never send the same email twice.
+ */
+export async function processOutbox(env: Env, opts: { limit?: number; ids?: number[]; emailOnly?: boolean } = {}) {
+  const limit = opts.limit ?? 15;
+  // same format as the database default (no milliseconds): '…:55Z' must count as due at '…:55.4Z'
+  const now = new Date().toISOString().slice(0, 19) + 'Z';
+  const login = await mailLogin(env);
+  const kinds = [...(login.pass ? ['email'] : []), ...(!opts.emailOnly && (gcalReady(env) || oauthReady(env)) ? ['gcal_upsert', 'gcal_delete'] : [])];
   if (!kinds.length) return;
-  const { results } = await env.DB.prepare(`SELECT id, kind, payload, attempts FROM outbox WHERE status = 'pending' AND next_attempt_at <= ? AND kind IN (${kinds.map(() => '?').join(',')}) ORDER BY id LIMIT ?`)
-    .bind(now, ...kinds, limit).all<{ id: number; kind: string; payload: string; attempts: number }>();
+  const only = opts.ids?.length ? ` AND id IN (${opts.ids.map(() => '?').join(',')})` : '';
+  const { results } = await env.DB.prepare(`SELECT id, kind, payload, attempts FROM outbox WHERE status = 'pending' AND next_attempt_at <= ? AND (lease_until IS NULL OR lease_until <= ?)
+      AND kind IN (${kinds.map(() => '?').join(',')})${only} ORDER BY id LIMIT ?`)
+    .bind(now, now, ...kinds, ...(opts.ids ?? []), limit).all<{ id: number; kind: string; payload: string; attempts: number }>();
   const { email, studio } = await studioSettings(env);
   for (const row of results) {
-    // lease: only one run may work on this row for 10 minutes
-    const leased = await env.DB.prepare("UPDATE outbox SET next_attempt_at = ? WHERE id = ? AND status = 'pending' AND next_attempt_at <= ? RETURNING id")
+    // lock: only one run may work on this row for 10 minutes
+    const leased = await env.DB.prepare("UPDATE outbox SET lease_until = ? WHERE id = ? AND status = 'pending' AND (lease_until IS NULL OR lease_until <= ?) RETURNING id")
       .bind(new Date(Date.now() + 600_000).toISOString(), row.id, now).first();
     if (!leased) continue;
     try {
       const payload = JSON.parse(row.payload);
+      let info: { to: string; subject: string; skipped?: string }[] | null = null;
       if (row.kind === 'email') {
         const built = await build(env, payload);
+        info = [];
         for (const m of built.mails) {
+          if (undeliverable(m.to)) { info.push({ to: m.to, subject: m.subject, skipped: 'no email address' }); continue; }
           const mime = buildMime(m, { messageId: `${row.id}.${crypto.randomUUID()}@potterybytolu.com` });
-          await smtpSend({ host: email.smtp_host || 'smtp.hostinger.com', port: Number(email.smtp_port || 587), user: env.SMTP_USER || m.from.address, pass: env.SMTP_PASSWORD!, heloName: 'potterybytolu.com' }, m.from.address, m.to, mime, copyTo(email.bcc, m.to, studio.email));
+          await smtpSend({ ...smtpServer(env, email), user: login.user || m.from.address, pass: login.pass!, heloName: 'potterybytolu.com' }, m.from.address, m.to, mime, copyTo(email.bcc, m.to, studio.email));
+          info.push({ to: m.to, subject: m.subject });
         }
         for (const t of built.then ?? []) await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload, next_attempt_at) VALUES ('email', ?, ?, ?)").bind(t.dedupe, JSON.stringify(t.payload), t.at).run();
       } else {
         await calendar(env, row.kind, payload);
       }
-      await env.DB.prepare("UPDATE outbox SET status = 'sent', attempts = attempts + 1, last_error = NULL WHERE id = ?").bind(row.id).run();
+      await env.DB.prepare("UPDATE outbox SET status = 'sent', attempts = attempts + 1, last_error = NULL, lease_until = NULL, sent_at = ?, sent_info = ? WHERE id = ?")
+        .bind(new Date().toISOString(), info ? JSON.stringify(info) : null, row.id).run();
     } catch (e) {
       const attempts = row.attempts + 1;
       const msg = String((e as Error)?.message ?? e).slice(0, 300);
-      const wait = Math.min(360, 2 ** attempts) * 60_000; // 2, 4, 8 … up to 6 hours
-      await env.DB.prepare('UPDATE outbox SET attempts = ?, last_error = ?, status = ?, next_attempt_at = ? WHERE id = ?')
+      const wait = Math.min(360, 2 ** attempts) * 60_000; // 2, 4, 8 … up to 6 hours (about 8 hours of tries in all)
+      await env.DB.prepare('UPDATE outbox SET attempts = ?, last_error = ?, status = ?, next_attempt_at = ?, lease_until = NULL WHERE id = ?')
         .bind(attempts, msg, attempts >= 8 ? 'failed' : 'pending', new Date(Date.now() + wait).toISOString(), row.id).run();
       console.log(JSON.stringify({ event: 'outbox_failed', id: row.id, kind: row.kind, attempts, error: msg }));
     }
