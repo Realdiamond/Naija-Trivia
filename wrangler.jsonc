@@ -52,6 +52,8 @@
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "potterybytolu-media" }],
       "vars": { "SITE_URL": "https://potterybytolu-preview.potterybytolu.workers.dev", "TIMEZONE": "America/Winnipeg", "ENVIRONMENT": "preview", "SQUARE_ENV": "sandbox",
+        // Square sandbox (public values; the access token and webhook signature key are Worker secrets)
+        "SQUARE_APP_ID": "sandbox-sq0idb-JyLy3a5hYiZ7AOf5Pi8Msw", "SQUARE_LOCATION_ID": "LFR1ZW5AS3ENV",
         // Cloudflare's public "always passes" test key: the preview shows the same human check as production will
         "TURNSTILE_SITE_KEY": "1x00000000000000000000AA" },
       "triggers": { "crons": ["*/5 * * * *"] }
