@@ -6,7 +6,7 @@ import type { Env } from '../env';
 import type { AdminUser } from '../lib/auth';
 import { formatDate, formatTime, money, todayIn } from '../lib/format';
 import { CheckoutError, abandonOrder, createOrder, finalizeOrder, getOrder, redeemCode, type ItemInput } from '../booking/orders';
-import { afterCancel } from '../booking/cancel';
+import { afterCancel, cancelFreeSessions, codeState, type FreeSession } from '../booking/cancel';
 import { audit } from './crud';
 import { _test as mailTest } from '../notify/outbox';
 import { Box, Shell } from './shell';
@@ -91,13 +91,65 @@ export function registerExtra(admin: Hono<Ctx>) {
   });
 
   // ================================================================ cancel a booking
+  // Bookings that came with free Open Studio codes (6-week classes) get a page first: it says which codes stop working
+  // and lists free sessions already booked with them, with a box (ticked) to cancel those too. Others use the quick popup.
+  const sessionWhen = (s: FreeSession) => `${formatDate(s.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}, ${formatTime(s.start_time)} – ${formatTime(s.end_time)}`;
+  admin.get('/bookings/:id{[0-9]+}/cancel', async (c) => {
+    const id = Number(c.req.param('id'));
+    const b = await c.env.DB.prepare(
+      `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.status, cu.name customer, cu.email, COALESCE(s.name, e.name, 'Booking') what
+         FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id
+         LEFT JOIN event_occurrences eo ON eo.id = b.event_occurrence_id LEFT JOIN events e ON e.id = eo.event_id WHERE b.id = ?`,
+    ).bind(id).first<{ id: number; date: string; start_time: string; end_time: string; seats: number; status: string; customer: string; email: string; what: string }>();
+    if (!b || !['confirmed', 'held', 'waitlist'].includes(b.status)) return c.redirect(b ? `/admin/bookings/${id}` : '/admin/bookings');
+    const st = await codeState(c.env, [id]);
+    if (!st.codes) return c.redirect(`/admin/bookings/${id}`);
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    return html(c, (
+      <Shell title={`Cancel booking #${b.id}`} user={c.get('admin')} active="bookings">
+        <p class="wpa-back"><a href={`/admin/bookings/${b.id}`}>← Back to the booking</a></p>
+        <form method="post" action={`/admin/bookings/${b.id}/cancel`}>
+          <input type="hidden" name="sessions_asked" value="1" />
+          <input type="hidden" name="sessions" value={st.sessions.map((s) => s.id).join(',')} />
+          <Box title="Booking">
+            <table class="wpa-form-table"><tbody>
+              <tr><th>Customer</th><td><strong>{b.customer}</strong><br />{b.email}</td></tr>
+              <tr><th>What</th><td>{b.what}</td></tr>
+              <tr><th>When</th><td>{sessionWhen(b)}</td></tr>
+              <tr><th>People</th><td>{b.seats}</td></tr>
+            </tbody></table>
+          </Box>
+          <Box title="Free Open Studio codes from this class">
+            {st.unused > 0 && <p>{plural(st.unused, 'code', 'codes')} not used yet: {st.unused === 1 ? 'it' : 'they'} will stop working.</p>}
+            {st.unused === 0 && !st.sessions.length && <p>All the codes have been used already.</p>}
+            {st.sessions.length > 0 && (
+              <>
+                <p>{plural(st.sessions.length, 'code was', 'codes were')} used to book {st.sessions.length === 1 ? 'this session' : 'these sessions'}:</p>
+                <ul class="wpa-sessions">{st.sessions.map((s) => <li><strong>{s.what}</strong> — {sessionWhen(s)}</li>)}</ul>
+                <p><label class="wpa-check"><input type="checkbox" name="cancel_sessions" checked /> Also cancel {st.sessions.length === 1 ? 'this free session' : 'these free sessions'} (untick to let the customer keep {st.sessions.length === 1 ? 'it' : 'them'})</label></p>
+              </>
+            )}
+          </Box>
+          <p class="wpa-muted">The customer gets a cancellation email, and the booking leaves Google Calendar. Refunds are done separately in Finance → Payments.</p>
+          <p><button class="wpa-btn-danger">Cancel booking</button> <a class="wpa-btn-secondary" href={`/admin/bookings/${b.id}`}>Keep it</a></p>
+        </form>
+      </Shell>
+    ));
+  });
   admin.post('/bookings/:id{[0-9]+}/cancel', async (c) => {
     const id = Number(c.req.param('id'));
+    const f = await c.req.parseBody();
+    const st = await codeState(c.env, [id]);
+    // a booking with codes always goes through the page above, so the admin has seen the free sessions first
+    if (st.codes && f.sessions_asked !== '1') return c.redirect(`/admin/bookings/${id}/cancel`);
     const row = await c.env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ? AND status IN ('confirmed','held','waitlist') RETURNING id, gcal_event_id")
       .bind(id).first<{ id: number; gcal_event_id: string | null }>();
     if (row) {
       await c.env.DB.batch(afterCancel(c.env, [id]));
-      await audit(c, 'cancel', 'booking', id, {});
+      // only sessions that were shown on the page and still belong to this class's codes
+      const shown = new Set(String(f.sessions ?? '').split(',').map(Number));
+      const sessions = f.cancel_sessions === 'on' ? await cancelFreeSessions(c.env, st.sessions.map((s) => s.id).filter((s) => shown.has(s))) : [];
+      await audit(c, 'cancel', 'booking', id, sessions.length ? { free_sessions_cancelled: sessions } : {});
     }
     return c.redirect('/admin/bookings?done=saved');
   });

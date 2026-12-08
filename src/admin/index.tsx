@@ -25,7 +25,7 @@ import { MailWarning, mailHealth, problemCount, registerMail } from './mail';
 import { registerConnections } from './connections';
 import { afterPassword, lockoutAlert, registerSecurity, registerSignIn } from './security';
 import { securityAlert, siteHealth } from '../lib/watch';
-import { afterCancel } from '../booking/cancel';
+import { afterCancel, cancelFreeSessions, codeState } from '../booking/cancel';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
 const admin = new Hono<Ctx>();
@@ -323,7 +323,7 @@ admin.get('/calendar', async (c) => {
 });
 
 // ------------------------------------------------------------------ bookings
-type BookingRow = { id: number; date: string; start_time: string; customer: string; email: string; what: string; seats: number; status: string; kind: string };
+type BookingRow = { id: number; date: string; start_time: string; customer: string; email: string; what: string; seats: number; status: string; kind: string; codes: number };
 admin.get('/bookings', async (c) => {
   const env = c.env;
   const today = todayIn(env.TIMEZONE);
@@ -338,7 +338,8 @@ admin.get('/bookings', async (c) => {
   const all = [...binds, `%${qs}%`, `%${qs}%`];
   const total = (await env.DB.prepare(`SELECT COUNT(*) n ${from}`).bind(...all).first<{ n: number }>())?.n ?? 0;
   const rows = (await env.DB.prepare(`SELECT b.id, b.date, b.start_time, cu.name customer, cu.email, COALESCE(s.name, e.name, 'Booking') what, b.seats, b.status,
-      CASE WHEN b.cohort_id IS NOT NULL THEN 'Class' WHEN b.event_occurrence_id IS NOT NULL THEN 'Event' WHEN b.customer_package_id IS NOT NULL THEN 'Package' ELSE 'Single' END kind
+      CASE WHEN b.cohort_id IS NOT NULL THEN 'Class' WHEN b.event_occurrence_id IS NOT NULL THEN 'Event' WHEN b.customer_package_id IS NOT NULL THEN 'Package' ELSE 'Single' END kind,
+      (SELECT COUNT(*) FROM gift_cards g WHERE g.kind = 'reward' AND g.reward_source_booking_id = b.id) codes
       ${from} ORDER BY b.date ${filter === 'past' ? 'DESC' : 'ASC'}, b.start_time LIMIT 20 OFFSET ?`).bind(...all, (pageN - 1) * 20).all<BookingRow>()).results;
   const cnt = async (w: string, ...b: unknown[]) => (await env.DB.prepare(`SELECT COUNT(*) n FROM bookings b WHERE ${w}`).bind(...b).first<{ n: number }>())?.n ?? 0;
   return page(c, 'Bookings', 'bookings', (
@@ -361,7 +362,10 @@ admin.get('/bookings', async (c) => {
           { key: 'seats', label: 'People', render: (r) => r.seats },
           { key: 'status', label: 'Status', render: (r) => <Pill tone={r.status === 'confirmed' || r.status === 'attended' ? 'green' : r.status === 'cancelled' || r.status === 'no_show' ? 'red' : 'amber'}>{r.status.replace('_', ' ')}</Pill> },
           { key: 'act', label: '', render: (r) => (['confirmed', 'waitlist'].includes(r.status) && r.date >= today
-            ? <form method="post" action={`/admin/bookings/${r.id}/cancel`} data-confirm="Cancel this booking and free the seat? (Refunds are done separately in Finance → Payments.)"><button class="wpa-btn-small">Cancel</button></form> : null) },
+            ? (r.codes > 0
+              // came with free Open Studio codes: the cancel page shows what happens to them and any sessions booked with them
+              ? <a class="wpa-btn-small" href={`/admin/bookings/${r.id}/cancel`}>Cancel</a>
+              : <form method="post" action={`/admin/bookings/${r.id}/cancel`} data-confirm="Cancel this booking and free the seat? (Refunds are done separately in Finance → Payments.)"><button class="wpa-btn-small">Cancel</button></form>) : null) },
         ]} empty="No bookings here." />
     </>
   ), { flash: FLASH[c.req.query('done') ?? ''], actions: <AddNew href="/admin/bookings/new" label="Add booking" /> });
@@ -662,8 +666,14 @@ const payRow = (env: Env, id: number) => env.DB.prepare(
      FROM payments p JOIN orders o ON o.id = p.order_id JOIN customers c ON c.id = o.customer_id WHERE p.id = ?`,
 ).bind(id).first<PayRow>();
 
+const orderBookings = async (env: Env, orderId: number) =>
+  (await env.DB.prepare("SELECT id FROM bookings WHERE order_id = ? AND status IN ('confirmed','held')").bind(orderId).all<{ id: number }>()).results.map((r) => r.id);
+
 async function refundForm(c: any, p: PayRow, error?: string, status = 200) {
   const left = p.amount_cents - p.refunded_cents;
+  // free Open Studio sessions booked with this order's class codes: shown under "Also cancel the booking" (only while it is ticked)
+  const st = await codeState(c.env, await orderBookings(c.env, p.order_id));
+  const one = st.sessions.length === 1;
   return page(c, 'Refund payment', 'payments', (
     <>
       <p class="wpa-back"><a href="/admin/payments">← Back to payments</a></p>
@@ -675,7 +685,18 @@ async function refundForm(c: any, p: PayRow, error?: string, status = 200) {
           <tr><th>Paid by card</th><td>{money(p.amount_cents)}{p.refunded_cents ? ` (already refunded ${money(p.refunded_cents)})` : ''}</td></tr>
           <tr><th><label for="amt">Refund amount *</label></th><td><span class="wpa-money"><input id="amt" name="amount" inputmode="decimal" value={(left / 100).toFixed(2)} /></span><p class="description">Up to {money(left)}. The money goes back to the customer’s card through Square.</p></td></tr>
           <tr><th><label for="why">Reason *</label></th><td><input id="why" name="reason" maxlength={190} placeholder="e.g. Cancelled 3+ weeks before the class" /></td></tr>
-          <tr><th>Booking</th><td><label class="wpa-check"><input type="checkbox" name="cancel" /> Also cancel the booking and free the seat(s)</label></td></tr>
+          <tr><th>Booking</th><td class="wpa-cancel-cell"><label class="wpa-check"><input type="checkbox" name="cancel" /> Also cancel the booking and free the seat(s)</label>
+            {st.sessions.length > 0 && (
+              <div class="wpa-free-sessions">
+                <input type="hidden" name="sessions_asked" value="1" />
+                <input type="hidden" name="sessions" value={st.sessions.map((x) => x.id).join(',')} />
+                <p>The customer booked {one ? 'a free session' : 'free sessions'} with this class’s codes:</p>
+                <ul class="wpa-sessions">{st.sessions.map((x) => <li><strong>{x.what}</strong> — {formatDate(x.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}, {formatTime(x.start_time)} – {formatTime(x.end_time)}</li>)}</ul>
+                <label class="wpa-check"><input type="checkbox" name="cancel_sessions" checked /> Also cancel {one ? 'this free session' : 'these free sessions'}</label>
+                {st.unused > 0 && <p class="description">The {st.unused} unused {st.unused === 1 ? 'code stops' : 'codes stop'} working.</p>}
+              </div>
+            )}
+          </td></tr>
         </tbody></table></div></div>
         <p><button class="wpa-btn-primary" data-confirm-click="Refund this amount to the customer’s card?">Refund</button></p>
       </form></div>
@@ -726,6 +747,13 @@ admin.post('/payments/:id{[0-9]+}/refund', async (c) => {
   // the same follow-up as the Cancel button: email, Google Calendar, unused free studio codes switched off
   const cancelled = cancelAt < 0 ? [] : ((done[cancelAt].results ?? []) as { id: number }[]).map((r) => r.id);
   if (cancelled.length) await c.env.DB.batch(afterCancel(c.env, cancelled));
+  // free sessions from this class's codes: only when the admin left that box ticked, and only the ones the page showed
+  if (cancelled.length && b.cancel_sessions === 'on' && b.sessions_asked === '1') {
+    const shown = new Set(String(b.sessions ?? '').split(',').map(Number));
+    const st = await codeState(c.env, cancelled);
+    const ids = await cancelFreeSessions(c.env, st.sessions.map((x) => x.id).filter((x) => shown.has(x)));
+    if (ids.length) await audit(c, 'cancel', 'booking', cancelled[0], { free_sessions_cancelled: ids });
+  }
   const me = c.get('admin');
   await securityAlert(c.env, 'owners', `Refund of $${(amount / 100).toFixed(2)} issued`,
     `${me.name} (${me.email}) refunded $${(amount / 100).toFixed(2)} of payment #${p.id} to the customer's card. Reason given: ${reason}`);
