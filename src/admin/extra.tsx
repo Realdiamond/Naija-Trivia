@@ -6,6 +6,7 @@ import type { Env } from '../env';
 import type { AdminUser } from '../lib/auth';
 import { formatDate, formatTime, money, todayIn } from '../lib/format';
 import { CheckoutError, abandonOrder, createOrder, finalizeOrder, getOrder, redeemCode, type ItemInput } from '../booking/orders';
+import { afterCancel } from '../booking/cancel';
 import { audit } from './crud';
 import { _test as mailTest } from '../notify/outbox';
 import { Box, Shell } from './shell';
@@ -95,10 +96,7 @@ export function registerExtra(admin: Hono<Ctx>) {
     const row = await c.env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ? AND status IN ('confirmed','held','waitlist') RETURNING id, gcal_event_id")
       .bind(id).first<{ id: number; gcal_event_id: string | null }>();
     if (row) {
-      await c.env.DB.batch([
-        c.env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`cancel:${id}`, JSON.stringify({ template: 'booking.cancelled', bookingId: id })),
-        c.env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('gcal_delete', ?, ?)").bind(`gcal-del:${id}`, JSON.stringify({ bookingId: id })),
-      ]);
+      await c.env.DB.batch(afterCancel(c.env, [id]));
       await audit(c, 'cancel', 'booking', id, {});
     }
     return c.redirect('/admin/bookings?done=saved');
