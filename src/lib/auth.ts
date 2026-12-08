@@ -55,14 +55,22 @@ export function passwordProblem(pw: string): string | null {
   return null;
 }
 
-export type AdminUser = { id: number; email: string; name: string; role: string; sid?: string; totp?: boolean };
+export type AdminUser = { id: number; email: string; name: string; role: string; sid?: string; totp?: boolean; confirmedUntil?: string | null };
+
+/** How long a typed password counts for the risky actions that ask for it again (see requirePassword). */
+export const CONFIRM_MINUTES = 15;
 
 export async function startSession(c: Context<{ Bindings: Env; Variables: any }>, userId: number) {
   const token = randomToken();
   const now = new Date();
   const expires = new Date(now.getTime() + SESSION_DAYS * 86400_000);
-  await c.env.DB.prepare('INSERT INTO admin_sessions (token_hash, user_id, expires_at, sid, device, ip, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(await sha256Hex(token), userId, expires.toISOString(), randomToken(8), deviceLabel(c.req.header('User-Agent')), clientIp(c.req.raw).slice(0, 64), now.toISOString()).run();
+  // an older session in this same browser is replaced, not left behind
+  const old = getCookie(c, SESSION_COOKIE);
+  if (old && /^[0-9a-f]{64}$/.test(old)) await c.env.DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(await sha256Hex(old)).run();
+  // the password was just typed, so risky actions don't ask for it again for a few minutes
+  const confirmed = new Date(now.getTime() + CONFIRM_MINUTES * 60_000).toISOString();
+  await c.env.DB.prepare('INSERT INTO admin_sessions (token_hash, user_id, expires_at, sid, device, ip, last_seen_at, confirmed_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(await sha256Hex(token), userId, expires.toISOString(), randomToken(8), deviceLabel(c.req.header('User-Agent')), clientIp(c.req.raw).slice(0, 64), now.toISOString(), confirmed).run();
   setCookie(c, SESSION_COOKIE, token, { path: '/', secure: true, httpOnly: true, sameSite: 'Strict', expires });
 }
 
@@ -72,16 +80,16 @@ export async function currentAdmin(c: Context<{ Bindings: Env; Variables: any }>
   const now = Date.now();
   const hash = await sha256Hex(token);
   const row = await c.env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.role, s.sid, s.last_seen_at, u.totp_on_at FROM admin_sessions s JOIN admin_users u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.name, u.role, s.sid, s.last_seen_at, s.confirmed_until, u.totp_on_at FROM admin_sessions s JOIN admin_users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ? AND (s.last_seen_at IS NULL OR s.last_seen_at > ?)`,
   ).bind(hash, new Date(now).toISOString(), new Date(now - IDLE_DAYS * 86400_000).toISOString())
-    .first<{ id: number; email: string; name: string; role: string; sid: string | null; last_seen_at: string | null; totp_on_at: string | null }>();
+    .first<{ id: number; email: string; name: string; role: string; sid: string | null; last_seen_at: string | null; confirmed_until: string | null; totp_on_at: string | null }>();
   if (!row) return null;
   // note when the session was last used (at most every 5 minutes, to keep writes low)
   if (!row.last_seen_at || now - Date.parse(row.last_seen_at) > 5 * 60_000) {
     await c.env.DB.prepare('UPDATE admin_sessions SET last_seen_at = ?, ip = ? WHERE token_hash = ?').bind(new Date(now).toISOString(), clientIp(c.req.raw).slice(0, 64), hash).run();
   }
-  return { id: row.id, email: row.email, name: row.name, role: row.role, sid: row.sid ?? undefined, totp: !!row.totp_on_at };
+  return { id: row.id, email: row.email, name: row.name, role: row.role, sid: row.sid ?? undefined, totp: !!row.totp_on_at, confirmedUntil: row.confirmed_until };
 }
 
 export async function endSession(c: Context<{ Bindings: Env; Variables: any }>) {
@@ -101,6 +109,16 @@ export async function loginLocked(env: Env, email: string, ip: string): Promise<
     'SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN ip = ? THEN 1 ELSE 0 END), 0) AS mine FROM login_attempts WHERE email = ? AND ok = 0 AND created_at > ?',
   ).bind(ip, email, since).first<{ n: number; mine: number }>();
   return (row?.mine ?? 0) > 5 || (row?.n ?? 0) > 25;
+}
+
+/**
+ * What the sign-in records keep for a typed email: the address itself when it belongs to an admin, otherwise only a
+ * short fingerprint ("unknown:…"). Someone who types a password into the email box by mistake leaves no trace of it,
+ * and repeated guesses at the same unknown address are still counted together.
+ */
+export async function loginKey(env: Env, email: string): Promise<string> {
+  const known = await env.DB.prepare('SELECT 1 FROM admin_users WHERE email = ?').bind(email).first();
+  return known ? email : `unknown:${(await sha256Hex(email)).slice(0, 16)}`;
 }
 
 /** Records a sign-in attempt as failed; the caller flips it to ok after the password (and code) check out. */

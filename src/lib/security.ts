@@ -1,7 +1,7 @@
 // Security headers and request logging applied to every response.
 import type { MiddlewareHandler } from 'hono';
 import type { Env } from '../env';
-import { noteProblem } from './watch';
+import { noteProblem, safePath } from './watch';
 
 // Square's Web Payments SDK is the only third-party script; it loads its own card iframe.
 // Cloudflare Turnstile (the "are you human" check) is allowed only for its own script and frame.
@@ -43,7 +43,7 @@ export function csp(env: Env): string {
 }
 
 /** Paths that work like passwords (order links) are never written to the logs. */
-const logPath = (path: string) => path.replace(/^\/order\/[^/]+/, '/order/:id').replace(/^\/api\/orders\/[^/]+/, '/api/orders/:id');
+const logPath = safePath;
 
 export const securityHeaders: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   const started = Date.now();

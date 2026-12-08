@@ -53,10 +53,22 @@ export async function securityAlert(env: Env, to: 'owners' | string[], subject: 
     .bind(`alert:${id}:${i}`, JSON.stringify({ template: 'admin.alert', to: addr, subject: subject.slice(0, 150), text: text.slice(0, 2000) }))));
 }
 
+/**
+ * A path that is safe to store, show and email: order links and anything that looks like a token or a long id
+ * (calendar connect links, setup links, ...) is replaced, so a secret link never ends up in a log or an inbox.
+ */
+export function safePath(path: string): string {
+  return path
+    .replace(/^\/order\/[^/]+/, '/order/:id')
+    .replace(/^\/api\/orders\/[^/]+/, '/api/orders/:id')
+    .split('/').map((seg) => (seg.length >= 16 && /^[A-Za-z0-9_.~%-]+$/.test(seg) && /\d/.test(seg) ? ':token' : seg)).join('/')
+    .slice(0, 200);
+}
+
 /** Counts an unhandled error or a slow page in this hour's row. Never throws. */
 export async function noteProblem(env: Env, kind: 'error' | 'slow', path: string, detail: string) {
   try {
-    const p = path.replace(/^\/order\/[^/]+/, '/order/:id').replace(/^\/api\/orders\/[^/]+/, '/api/orders/:id').slice(0, 200);
+    const p = safePath(path);
     await env.DB.prepare(
       `INSERT INTO site_health (hour, kind, n, last_path, last_detail, last_at) VALUES (?, ?, 1, ?, ?, ?)
        ON CONFLICT(hour, kind) DO UPDATE SET n = n + 1, last_path = excluded.last_path, last_detail = excluded.last_detail, last_at = excluded.last_at`,
@@ -95,7 +107,7 @@ export async function watchHealth(env: Env) {
   const h = await siteHealth(env);
   if (h.errors1 >= 10 && (await onceEvery(env, 'alert:errors', 6 * 3600))) {
     await securityAlert(env, 'owners', 'The website is showing errors',
-      `The website had ${h.errors1} errors in the last hour or two (the latest on ${h.lastError?.path ?? 'a page'}: ${h.lastError?.detail ?? 'unknown'}). Visitors may be seeing "Something went wrong". Please let your web developer know. This email is sent at most every 6 hours.`);
+      `The website had ${h.errors1} errors in the last hour or two (the latest on ${h.lastError?.path ?? 'a page'}). Visitors may be seeing "Something went wrong". The details are on the admin dashboard under "Website health & security". Please let your web developer know. This email is sent at most every 6 hours.`);
   }
   const slowRecent = (await env.DB.prepare("SELECT COALESCE(SUM(n),0) n FROM site_health WHERE kind = 'slow' AND hour >= ?").bind(hourOf(Date.now() - 3600_000)).first<{ n: number }>())?.n ?? 0;
   if (slowRecent >= 30 && (await onceEvery(env, 'alert:slow', 12 * 3600))) {

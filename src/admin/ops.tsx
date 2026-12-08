@@ -8,6 +8,7 @@ import { DATE_RE, TIME_RE } from '../booking/time';
 import { audit } from './crud';
 import { clientIp, rateLimited } from '../lib/security';
 import { securityAlert } from '../lib/watch';
+import { requirePassword } from './security';
 import { Box, Pill, Shell } from './shell';
 import { BookingEmails, MAIL_FLASH, emailsFor } from './mail';
 
@@ -180,18 +181,20 @@ export function registerOps(admin: Hono<Ctx>) {
     'gift-cards': { title: 'Gift cards', cols: ['code', 'type', 'original', 'balance', 'status', 'recipient', 'recipient_email', 'expires', 'created'], money: ['original', 'balance'],
       sql: `SELECT code, CASE kind WHEN 'reward' THEN 'free studio code (' || COALESCE(reward_time_of_day, '') || ')' ELSE 'gift card' END type, initial_cents original, balance_cents balance, status, recipient_name recipient, recipient_email, expires_at expires, created_at created FROM gift_cards ORDER BY id DESC LIMIT 20000` },
   };
-  admin.get('/export', (c) => {
+  admin.get('/export', async (c) => {
     if (c.get('admin').role !== 'owner') return html(c, <Shell title="Owner only" user={c.get('admin')} active="dashboard"><div class="wpa-notice is-error"><p>Only the studio owner can download spreadsheets.</p></div></Shell>, 403);
+    const need = await requirePassword(c, '/admin/export'); if (need) return need;
     return html(c, (
       <Shell title="Download spreadsheets" user={c.get('admin')} active="export">
         <p class="wpa-intro">Download your data as a spreadsheet (CSV) — it opens in Excel, Numbers and Google Sheets. Useful for your accountant or for mailing lists. These files contain customers’ personal details: keep them safe.</p>
-        <div class="wpa-cards">{Object.entries(EXPORTS).map(([k, e]) => <a class="wpa-card" href={`/admin/export/${k}`} download><strong>{e.title}</strong><span>Download {e.title.toLowerCase()}.csv</span></a>)}</div>
+        <div class="wpa-cards">{Object.entries(EXPORTS).map(([k, e]) => <a class="wpa-card" href={`/admin/export/${k}`}><strong>{e.title}</strong><span>Download {e.title.toLowerCase()}.csv</span></a>)}</div>
       </Shell>
     ));
   });
   admin.get('/export/:kind{bookings|customers|payments|gift-cards}', async (c) => {
     if (c.get('admin').role !== 'owner') return c.text('Only the studio owner can download spreadsheets.', 403);
     const me = c.get('admin');
+    const need = await requirePassword(c, `/admin/export/${c.req.param('kind')}`); if (need) return need;
     // a normal day needs a handful; many downloads in an hour look like someone copying the customer list
     if (await rateLimited(c.env, `export:${me.id}`, 20, 3600)) return c.text('Too many downloads in the last hour. Please wait a while.', 429);
     const e = EXPORTS[c.req.param('kind')];

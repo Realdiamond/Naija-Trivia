@@ -56,6 +56,15 @@ const alerts = (subjectLike) => sql(`SELECT payload FROM outbox WHERE payload LI
     await Promise.all([p.waitForNavigation(), p.click('form.wpa-login-form button')]);
     return p;
   };
+  // risky pages ask for the password again after 15 minutes: type it if asked
+  const gotoConfirmed = async (p, url, pw = OWNER_PW) => {
+    await p.goto(BASE + url);
+    if (await p.locator('form[action="/admin/confirm-password"]').count()) {
+      await p.fill('form[action="/admin/confirm-password"] input[name=password]', pw);
+      await Promise.all([p.waitForNavigation(), p.click('form[action="/admin/confirm-password"] button')]);
+    }
+  };
+  const expireConfirm = (email) => sql(`UPDATE admin_sessions SET confirmed_until = '${new Date(Date.now() - 60_000).toISOString()}' WHERE user_id = (SELECT id FROM admin_users WHERE email = '${email}')`);
   const submitCode = async (p, code) => { await p.fill('input[name=code]', code); await Promise.all([p.waitForNavigation(), p.click('form.wpa-login-form button')]); };
 
   // ---- 1. first device: no alert; dashboard nudges to 2-step and shows health
@@ -64,19 +73,19 @@ const alerts = (subjectLike) => sql(`SELECT payload FROM outbox WHERE payload LI
   ok(new URL(a.url()).pathname === '/admin', 'owner signs in with the password (2-step not on yet)');
   ok(await a.locator('.wpa-notice:has-text("switch on 2-step login")').count() === 1, 'the dashboard asks the owner to switch on 2-step login');
   ok(await a.locator('.sec-health:has-text("Failed sign-ins")').count() === 1, 'the owner dashboard has the "Website health & security" box');
-  ok(alerts('New sign-in').length === 0, 'the first device of an account sends no new-device email');
+  ok(alerts('New sign-in').length === 1, 'an existing account signing in on a device not yet remembered gets a new-device email');
   const att = sql(`SELECT device, result, ok FROM login_attempts WHERE email = '${OWNER}' ORDER BY id DESC LIMIT 1`)[0];
   ok(att.device === 'Safari on Mac' && att.result === 'ok' && att.ok === 1, 'the sign-in is recorded with the kind of device and its result', JSON.stringify(att));
 
   // ---- 2. a second device: new-device email to the owner
   const ctxB = await newCtx(UA_PHONE);
   const pb = await login(ctxB, OWNER, OWNER_PW);
-  const nd = alerts('New sign-in');
+  const nd = alerts('New sign-in').filter((x) => /Chrome on Android/.test(x.text));
   ok(nd.length === 1 && nd[0].to === OWNER && /Chrome on Android/.test(nd[0].text), 'signing in on a new device emails that person, naming the device', JSON.stringify(nd.map((x) => x.to)));
   // the same device again: no new email
   await pb.goto(BASE + '/admin'); await pb.locator('form[action="/admin/logout"] button').click(); await pb.waitForURL('**/admin/login');
   await login(ctxB, OWNER, OWNER_PW);
-  ok(alerts('New sign-in').length === 1, 'signing in again on a known device sends no new email');
+  ok(alerts('New sign-in').length === 2, 'signing in again on a known device sends no new email');
 
   // ---- 3. Your account: devices list, sign out the other device
   await a.goto(BASE + '/admin/account');
@@ -92,8 +101,19 @@ const alerts = (subjectLike) => sql(`SELECT payload FROM outbox WHERE payload LI
   await pc.goto(BASE + '/admin');
   ok(new URL(pc.url()).pathname === '/admin/login', 'a session unused for more than 3 days is no longer accepted');
 
-  // ---- 5. switch on 2-step login
+  // ---- 5. switch on 2-step login (needs the password again once 15 minutes have passed since signing in)
+  const ctxG = await newCtx(UA_PHONE);
+  const g = await login(ctxG, OWNER, OWNER_PW); // another device, signed in with the password only
+  expireConfirm(OWNER);
   await a.goto(BASE + '/admin/account');
+  await Promise.all([a.waitForNavigation(), a.click('button:has-text("Set up 2-step login")')]);
+  ok(await a.locator('form[action="/admin/confirm-password"]').count() === 1 && await a.locator('.sec-qr').count() === 0, 'setting up 2-step login asks for the password again when it was typed long ago');
+  await a.fill('form[action="/admin/confirm-password"] input[name=password]', 'not-the-password');
+  await Promise.all([a.waitForNavigation(), a.click('form[action="/admin/confirm-password"] button')]);
+  ok(await a.locator('.wpa-notice:has-text("not correct")').count() === 1, 'a wrong password there is refused');
+  await a.fill('form[action="/admin/confirm-password"] input[name=password]', OWNER_PW);
+  await Promise.all([a.waitForNavigation(), a.click('form[action="/admin/confirm-password"] button')]);
+  ok(new URL(a.url()).pathname === '/admin/account', 'the right password goes back to the page');
   await Promise.all([a.waitForNavigation(), a.click('button:has-text("Set up 2-step login")')]);
   ok(await a.locator('.sec-qr svg').count() === 1, 'set-up shows a QR code for the authenticator app');
   const secret = (await a.locator('.sec-key').innerText()).replace(/\s/g, '');
@@ -109,6 +129,8 @@ const alerts = (subjectLike) => sql(`SELECT payload FROM outbox WHERE payload LI
   ok(row.totp_on_at && !codes.some((x) => row.backup_codes.includes(x.replace(/-/g, ''))), 'only fingerprints of the backup codes are stored');
   await a.goto(BASE + '/admin/account');
   ok(await a.locator('.sec-code-list').count() === 0, 'the backup codes are not shown again');
+  await g.goto(BASE + '/admin');
+  ok(new URL(g.url()).pathname === '/admin/login', 'switching 2-step on signs out the other devices that only used the password');
 
   // ---- 6. signing in now needs the code
   sql('DELETE FROM rate_limits');
@@ -144,6 +166,17 @@ const alerts = (subjectLike) => sql(`SELECT payload FROM outbox WHERE payload LI
   for (let i = 0; i < 5; i++) await submitCode(f, '111111');
   ok(new URL(f.url()).pathname === '/admin/login' && await f.locator('.wpa-login-msg:has-text("Too many wrong codes")').count() === 1, 'after 5 wrong codes the sign-in has to start again');
 
+  // ---- 7b. someone with the password cannot keep guessing codes by starting over: 10 wrong codes an hour pauses the account
+  sql('DELETE FROM rate_limits');
+  let gp = await login(ctxF, OWNER, OWNER_PW);
+  for (let i = 0; i < 5; i++) await submitCode(gp, '222222');
+  gp = await login(ctxF, OWNER, OWNER_PW);
+  for (let i = 0; i < 5 && new URL(gp.url()).pathname === '/admin/login/code'; i++) await submitCode(gp, '333333');
+  ok(await gp.locator('.wpa-login-msg:has-text("paused for an hour")').count() === 1, 'after 10 wrong codes in an hour, the code step for that account is paused');
+  ok(alerts('Many wrong 2-step codes on the admin').length === OWNERS_N && alerts('Many wrong 2-step codes on your admin account').length === 1, 'the owners and the person are told');
+  gp = await login(ctxF, OWNER, OWNER_PW); await submitCode(gp, await nextCode(secret));
+  ok(new URL(gp.url()).pathname === '/admin/login', 'while paused, even the right code does not sign in');
+
   // ---- 8. staff: cannot see the activity log or other people's settings
   sql('DELETE FROM rate_limits; DELETE FROM login_attempts');
   const ctxS = await newCtx(UA_PHONE);
@@ -157,8 +190,15 @@ const alerts = (subjectLike) => sql(`SELECT payload FROM outbox WHERE payload LI
   const cross = await s.request.post(BASE + '/admin/account/sessions/end-others', { headers: { Origin: 'https://evil.example' } });
   ok(cross.status() === 403, 'a form posted from another website is refused');
 
-  // ---- 9. owner: sign a staff member out everywhere
-  await a.goto(BASE + '/admin/users');
+  // ---- 9. owner: managing users asks for the password again after 15 minutes
+  expireConfirm(OWNER);
+  const ur = await a.goto(BASE + '/admin/users');
+  ok(ur.status() === 403 && await a.locator('form[action="/admin/confirm-password"]').count() === 1, 'the Admin users page asks for the password again');
+  const direct = await a.request.post(BASE + '/admin/users/1/2fa-off', { headers: { Origin: BASE } });
+  ok(direct.status() === 403, 'and so does switching off someone’s 2-step login, even when posted directly');
+  await gotoConfirmed(a, '/admin/users');
+  ok(new URL(a.url()).pathname === '/admin/users' && await a.locator('form[action="/admin/confirm-password"]').count() === 0, 'after typing it, the page opens');
+  // owner: sign a staff member out everywhere
   ok(await a.locator('tr:has-text("Staff Two") .wpa-pill:has-text("Off")').count() === 1, 'the users page shows who has 2-step login');
   await a.locator('tr:has-text("Staff Two")').hover(); // row actions show on hover, like WordPress
   await Promise.all([a.waitForNavigation(), a.locator('tr:has-text("Staff Two") button:has-text("Sign out everywhere")').click()]);
@@ -185,10 +225,14 @@ const alerts = (subjectLike) => sql(`SELECT payload FROM outbox WHERE payload LI
   ok(await a.locator('td:has-text("Turned on 2-step login")').count() >= 1, 'the activity log shows that 2-step login was switched on');
   ok(await a.locator('tr.sec-flag:has-text("Signed out everywhere")').count() >= 1, 'sensitive changes are highlighted');
   await a.goto(BASE + '/admin/activity?tab=signins&failed=1');
-  ok(await a.locator('td:has-text("nobody@example.com")').count() >= 1 && await a.locator('.wpa-pill:has-text("Blocked")').count() >= 1, 'the sign-ins tab lists failed and blocked attempts');
+  ok(await a.locator('td em:has-text("not an admin address")').count() >= 1 && await a.locator('.wpa-pill:has-text("Blocked")').count() >= 1, 'the sign-ins tab lists failed and blocked attempts');
+  ok(sql("SELECT COUNT(*) n FROM login_attempts WHERE email LIKE '%nobody%'")[0].n === 0 && sql("SELECT COUNT(*) n FROM login_attempts WHERE email LIKE 'unknown:%'")[0].n >= 8, 'what was typed for an address that is not an admin is not stored (only a fingerprint)');
 
   // ---- 12. downloads email the owners
-  await a.goto(BASE + '/admin/export');
+  expireConfirm(OWNER);
+  const blocked = await a.request.get(BASE + '/admin/export/customers');
+  ok(blocked.status() === 403 && !(blocked.headers()['content-disposition'] || '').includes('attachment') && alerts('Customers spreadsheet downloaded').length === 0, 'a download asks for the password again (nothing is sent)');
+  await gotoConfirmed(a, '/admin/export');
   const dl = await a.request.get(BASE + '/admin/export/customers');
   ok(dl.status() === 200 && alerts('Customers spreadsheet downloaded').length === OWNERS_N, 'downloading the customer list emails the owners');
 
@@ -211,7 +255,7 @@ const alerts = (subjectLike) => sql(`SELECT payload FROM outbox WHERE payload LI
   sql(`UPDATE admin_users SET password_hash = 'pbkdf2$100000$${s2.toString('base64')}$${crypto.pbkdf2Sync(OWNER_PW, s2, 100000, 32, 'sha256').toString('base64')}' WHERE email = '${OWNER}'`);
 
   // ---- 14. a reset link does not skip the code
-  await a.goto(BASE + '/admin/users');
+  await gotoConfirmed(a, '/admin/users');
   await a.locator(`tr:has-text("${OWNER}")`).hover();
   await Promise.all([a.waitForNavigation(), a.locator(`tr:has-text("${OWNER}") button:has-text("Reset password")`).click()]);
   const link = await a.locator('.wpa-copy code').innerText();
@@ -237,10 +281,11 @@ const alerts = (subjectLike) => sql(`SELECT payload FROM outbox WHERE payload LI
 
   // ---- 16. site health: the scheduled job records itself and emails when errors pile up
   const hour = new Date().toISOString().slice(0, 13);
-  sql(`INSERT INTO site_health (hour, kind, n, last_path, last_detail, last_at) VALUES ('${hour}', 'error', 12, '/classes', 'D1_ERROR: test', '${new Date().toISOString()}')`);
+  sql(`INSERT INTO site_health (hour, kind, n, last_path, last_detail, last_at) VALUES ('${hour}', 'error', 12, '/classes', 'D1_ERROR: secret-ish detail', '${new Date().toISOString()}')`);
   await fetch(`${BASE}/__scheduled?cron=*/5+*+*+*+*`); await sleep(2500);
   ok(sql("SELECT value FROM site_state WHERE name = 'cron_last_run'").length === 1, 'the scheduled job records when it last ran');
   ok(alerts('showing errors').length === OWNERS_N, 'many errors in an hour email the owners');
+  ok(alerts('showing errors').every((x) => !x.text.includes('secret-ish')), 'the error email does not include the raw error text');
   await fetch(`${BASE}/__scheduled?cron=*/5+*+*+*+*`); await sleep(2000);
   ok(alerts('showing errors').length === OWNERS_N, 'and only once (not every 5 minutes)');
   await a2.goto(BASE + '/admin');

@@ -13,3 +13,13 @@ describe('deviceLabel', () => {
     expect(deviceLabel(null)).toBe('Unknown device');
   });
 });
+
+import { safePath } from './watch';
+describe('safePath', () => {
+  it('hides order links and token-like segments, keeps normal paths', () => {
+    expect(safePath('/order/abc123')).toBe('/order/:id');
+    expect(safePath('/admin/calendar/connect/9f8e7d6c5b4a39281706f5e4d3c2b1a0')).toBe('/admin/calendar/connect/:token');
+    expect(safePath('/classes/wheel-throwing-for-beginners')).toBe('/classes/wheel-throwing-for-beginners');
+    expect(safePath('/admin/bookings/123')).toBe('/admin/bookings/123');
+  });
+});

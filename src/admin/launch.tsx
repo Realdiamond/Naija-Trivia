@@ -6,6 +6,7 @@ import { addDays, addMinutes, formatDate, formatTime, money, todayIn } from '../
 import { isEmail } from '../notify/mime';
 import { audit } from './crud';
 import { securityAlert } from '../lib/watch';
+import { requirePassword } from './security';
 import { mapHeaders, norm, parseCsv, parseDate, parseMoney, parseTime } from './import';
 import { Pill, Shell } from './shell';
 
@@ -84,9 +85,10 @@ export function registerLaunch(admin: Hono<Ctx>) {
   const owners = async (env: Env) => (await env.DB.prepare("SELECT COUNT(*) n FROM admin_users WHERE role = 'owner'").first<{ n: number }>())?.n ?? 0;
   const userById = (env: Env, id: number) => env.DB.prepare('SELECT id, email, name, role FROM admin_users WHERE id = ?').bind(id).first<{ id: number; email: string; name: string; role: string }>();
 
-  admin.get('/users', (c) => ownerOnly(c) ?? usersPage(c, { flash: c.req.query('done') ? 'Saved.' : undefined }));
+  admin.get('/users', async (c) => ownerOnly(c) ?? (await requirePassword(c, '/admin/users')) ?? usersPage(c, { flash: c.req.query('done') ? 'Saved.' : undefined }));
   admin.post('/users/invite', async (c) => {
     const no = ownerOnly(c); if (no) return no;
+    const need = await requirePassword(c, '/admin/users'); if (need) return need;
     const f = await c.req.parseBody();
     const name = String(f.name ?? '').trim().slice(0, 80);
     const email = String(f.email ?? '').trim().toLowerCase();
@@ -100,6 +102,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
   });
   admin.post('/users/:id{[0-9]+}/reset', async (c) => {
     const no = ownerOnly(c); if (no) return no;
+    const need = await requirePassword(c, '/admin/users'); if (need) return need;
     const u = await userById(c.env, Number(c.req.param('id')));
     if (!u) return c.redirect('/admin/users');
     const url = await setupLink(c, u.email, u.name, u.role);
@@ -109,6 +112,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
   });
   admin.post('/users/:id{[0-9]+}/role', async (c) => {
     const no = ownerOnly(c); if (no) return no;
+    const need = await requirePassword(c, '/admin/users'); if (need) return need;
     const u = await userById(c.env, Number(c.req.param('id')));
     if (!u || u.id === c.get('admin').id) return c.redirect('/admin/users');
     const role = u.role === 'owner' ? 'staff' : 'owner';
@@ -120,6 +124,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
   });
   admin.post('/users/:id{[0-9]+}/remove', async (c) => {
     const no = ownerOnly(c); if (no) return no;
+    const need = await requirePassword(c, '/admin/users'); if (need) return need;
     const u = await userById(c.env, Number(c.req.param('id')));
     if (!u || u.id === c.get('admin').id) return c.redirect('/admin/users');
     if (u.role === 'owner' && (await owners(c.env)) <= 1) return usersPage(c, { error: 'There must always be at least one owner.' }, 400);
@@ -333,10 +338,11 @@ export function registerLaunch(admin: Hono<Ctx>) {
       </Shell>
     ), status);
   }
-  admin.get('/import', (c) => ownerOnly(c) ?? importPage(c, null));
-  admin.get('/import/:kind{customers|bookings|gift-cards}', (c) => ownerOnly(c) ?? importPage(c, c.req.param('kind') as Kind));
+  admin.get('/import', async (c) => ownerOnly(c) ?? (await requirePassword(c, '/admin/import')) ?? importPage(c, null));
+  admin.get('/import/:kind{customers|bookings|gift-cards}', async (c) => ownerOnly(c) ?? (await requirePassword(c, `/admin/import/${c.req.param('kind')}`)) ?? importPage(c, c.req.param('kind') as Kind));
   admin.post('/import/:kind{customers|bookings|gift-cards}', async (c) => {
     const no = ownerOnly(c); if (no) return no;
+    const need = await requirePassword(c, `/admin/import/${c.req.param('kind')}`); if (need) return need;
     const kind = c.req.param('kind') as Kind;
     const f = await c.req.parseBody();
     let text = typeof f.csv === 'string' ? f.csv : '';

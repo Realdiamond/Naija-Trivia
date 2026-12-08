@@ -6,10 +6,10 @@ import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { Env } from '../env';
 import {
-  DEVICE_COOKIE, SESSION_COOKIE, hashPassword, loginResult, passwordProblem, randomToken, sha256Hex, startSession, verifyPassword, type AdminUser,
+  CONFIRM_MINUTES, DEVICE_COOKIE, SESSION_COOKIE, hashPassword, loginResult, passwordProblem, randomToken, sha256Hex, startSession, verifyPassword, type AdminUser,
 } from '../lib/auth';
 import { deviceLabel } from '../lib/device';
-import { clientIp, rateLimited } from '../lib/security';
+import { clientIp, overLimit, rateLimited } from '../lib/security';
 import { newBackupCodes, newTotpSecret, normalizeBackupCode, otpauthUrl, verifyTotp } from '../lib/totp';
 import { onceEvery, securityAlert } from '../lib/watch';
 import { qrSvg } from '../booking/printed';
@@ -37,7 +37,7 @@ type SignInUser = { id: number; email: string; name: string; role: string; totp_
  * The password was right. With 2-step login on, ask for the code first; otherwise sign in.
  * Returns the response to send.
  */
-export async function afterPassword(c: C, user: SignInUser, attemptId: number | null) {
+export async function afterPassword(c: C, user: SignInUser, attemptId: number | null, newAccount = false) {
   if (user.totp_on_at) {
     const token = randomToken();
     await c.env.DB.prepare('INSERT INTO login_challenges (token_hash, user_id, attempt_id, expires_at) VALUES (?, ?, ?, ?)')
@@ -46,12 +46,12 @@ export async function afterPassword(c: C, user: SignInUser, attemptId: number | 
     setCookie(c, CODE_COOKIE, token, { path: '/', secure: true, httpOnly: true, sameSite: 'Strict', maxAge: 600 });
     return c.redirect('/admin/login/code');
   }
-  await completeSignIn(c, user, attemptId);
+  await completeSignIn(c, user, attemptId, newAccount);
   return null;
 }
 
 /** Signs the person in, remembers this device, and emails them if the device is new. */
-export async function completeSignIn(c: C, user: SignInUser, attemptId: number | null) {
+export async function completeSignIn(c: C, user: SignInUser, attemptId: number | null, newAccount = false) {
   const env: Env = c.env;
   if (attemptId) await loginResult(env, attemptId, 'ok');
   const label = deviceLabel(c.req.header('User-Agent'));
@@ -65,14 +65,12 @@ export async function completeSignIn(c: C, user: SignInUser, attemptId: number |
      ON CONFLICT(user_id, device_hash) DO UPDATE SET label = excluded.label, last_seen_at = excluded.last_seen_at`,
   ).bind(user.id, hash, label, now, now).run();
   setCookie(c, DEVICE_COOKIE, token, { path: '/', secure: true, httpOnly: true, sameSite: 'Strict', maxAge: 400 * 86400 });
-  if (!known) {
-    // the very first device of an account is expected; any later new device is reported to the person
-    const n = (await env.DB.prepare('SELECT COUNT(*) n FROM admin_devices WHERE user_id = ?').bind(user.id).first<{ n: number }>())?.n ?? 0;
-    if (n > 1) {
-      await securityAlert(env, [user.email], 'New sign-in to the Pottery by Tolu admin',
-        `Your admin account (${user.email}) was just signed in on a device it has not used before: ${label}, from internet address ${clientIp(c.req.raw)}, on ${when(env, now)}. ` +
-        'If this was you, you can ignore this email. If it was not, open the admin, go to Settings → Your account, press "Sign out all other devices" and change your password — or ask the studio owner to do it for you.');
-    }
+  // A device this account has not used before is reported to the person — except the very first sign-in of a brand-new
+  // account (from the invitation link). Accounts that existed before devices were remembered get the email once too.
+  if (!known && !newAccount) {
+    await securityAlert(env, [user.email], 'New sign-in to the Pottery by Tolu admin',
+      `Your admin account (${user.email}) was just signed in on a device it has not used before: ${label}, from internet address ${clientIp(c.req.raw)}, on ${when(env, now)}. ` +
+      'If this was you, you can ignore this email. If it was not, open the admin, go to Settings → Your account, press "Sign out all other devices" and change your password — or ask the studio owner to do it for you.');
   }
   await startSession(c, user.id);
 }
@@ -80,7 +78,8 @@ export async function completeSignIn(c: C, user: SignInUser, attemptId: number |
 /** Many wrong passwords for an admin's email: tell the owners (and that person), at most once an hour. */
 export async function lockoutAlert(env: Env, email: string, ip: string) {
   const u = await env.DB.prepare('SELECT email FROM admin_users WHERE email = ?').bind(email).first<{ email: string }>();
-  if (!u || !(await onceEvery(env, `alert:lockout:${email}`, 3600))) return;
+  if (!u || !(await onceEvery(env, `alert:lockout:${u.email}`, 3600))) return;
+  email = u.email;
   await securityAlert(env, 'owners', 'Many wrong passwords on the admin',
     `Someone has tried many wrong passwords for the admin account ${email} in the last 15 minutes (latest from internet address ${ip}). Sign-ins for that account are paused for 15 minutes. ` +
     'If this was not one of you, make sure that person has 2-step login switched on (Settings → Your account). This email is sent at most once an hour.');
@@ -126,6 +125,51 @@ async function checkSecondStep(env: Env, userId: number, input: string): Promise
   return { ok: (r.meta.changes ?? 0) === 1, backupLeft: rest.length };
 }
 
+/** Wrong 2-step codes allowed per account per hour (each try is 3 chances in a million; 10 an hour keeps guessing hopeless). */
+const CODE_USER_LIMIT = 10;
+
+/** The password is known (the code step was reached) but the codes keep failing: tell the owners and the person. */
+async function wrongCodesAlert(env: Env, userId: number, ip: string) {
+  const u = await env.DB.prepare('SELECT email, name FROM admin_users WHERE id = ?').bind(userId).first<{ email: string; name: string }>();
+  if (!u || !(await onceEvery(env, `alert:codes:${userId}`, 3600))) return;
+  await securityAlert(env, 'owners', 'Many wrong 2-step codes on the admin',
+    `Someone typed the right password for ${u.name} (${u.email}) but then many wrong 2-step codes (latest from internet address ${ip}). The code step for that account is paused for an hour. ` +
+    'Unless this was them fumbling with their phone, their password is known to someone else: send them a reset link (Settings → Admin users) so they choose a new one.');
+  await securityAlert(env, [u.email], 'Many wrong 2-step codes on your admin account',
+    `Someone typed your admin password correctly but then many wrong 2-step codes. If it was not you, your password is known to someone else: ask the studio owner for a reset link and choose a new password.`);
+}
+
+// ================================================================ "type your password again"
+
+/** Only a path inside the admin may be returned to after confirming the password. */
+const safeBack = (b: string) => (/^\/admin(\/[A-Za-z0-9_\-/]*)?(\?[A-Za-z0-9_\-=&%.]*)?$/.test(b) && !b.startsWith('//') ? b : '/admin');
+
+/**
+ * Risky actions (managing admin users, 2-step login, spreadsheet downloads, imports) ask for the password again unless it
+ * was typed in the last few minutes — so a stolen session alone can't take over accounts or copy the customer list.
+ * Returns the "type your password" page, or null when the action can go ahead.
+ */
+export async function requirePassword(c: C, back: string): Promise<Response | null> {
+  const me = c.get('admin') as AdminUser;
+  if (me.confirmedUntil && Date.parse(me.confirmedUntil) > Date.now()) return null;
+  return html(c, <ConfirmPage user={me} back={safeBack(back)} />, 403);
+}
+
+const ConfirmPage = ({ user, back, error }: { user: AdminUser; back: string; error?: string }) => (
+  <Shell title="Please type your password again" user={user} active="account">
+    {error && <div class="wpa-notice is-error"><p>{error}</p></div>}
+    <Box title="Confirm it's you">
+      <p>For safety, this needs your password once more (it is then remembered for {CONFIRM_MINUTES} minutes on this device).</p>
+      <form method="post" action="/admin/confirm-password" class="sec-confirm">
+        <input type="hidden" name="back" value={back} />
+        <label>Your password <input type="password" name="password" autocomplete="current-password" maxlength={200} required autofocus /></label>
+        <p><button class="wpa-btn-primary">Confirm</button> <a href={back}>Cancel</a></p>
+      </form>
+      <p class="description">After confirming you go back to the page you were on. Press the button you pressed before once more.</p>
+    </Box>
+  </Shell>
+);
+
 /** Routes used before signing in: the 2-step code page. */
 export function registerSignIn(admin: Hono<Ctx>) {
   const challenge = async (c: C) => {
@@ -140,20 +184,32 @@ export function registerSignIn(admin: Hono<Ctx>) {
     if (await rateLimited(c.env, `code:${ip}`, 20, 900)) return html(c, <CodeForm error="Too many tries. Wait 15 minutes and start again." />, 429);
     const ch = await challenge(c);
     if (!ch) return c.redirect('/admin/login');
-    const tries = (await c.env.DB.prepare('UPDATE login_challenges SET tries = tries + 1 WHERE token_hash = ? RETURNING tries').bind(ch.token_hash).first<{ tries: number }>())?.tries ?? 99;
-    if (tries > 5) {
+    const endChallenge = async () => {
       await c.env.DB.prepare('DELETE FROM login_challenges WHERE token_hash = ?').bind(ch.token_hash).run();
       deleteCookie(c, CODE_COOKIE, { path: '/', secure: true });
+    };
+    // Someone who knows the password could start over and over to get more guesses: cap wrong codes per account too.
+    if (await overLimit(c.env, `code-user:${ch.user_id}`, CODE_USER_LIMIT, 3600)) {
+      await endChallenge();
+      return c.redirect('/admin/login?code=paused');
+    }
+    const tries = (await c.env.DB.prepare('UPDATE login_challenges SET tries = tries + 1 WHERE token_hash = ? RETURNING tries').bind(ch.token_hash).first<{ tries: number }>())?.tries ?? 99;
+    if (tries > 5) {
+      await endChallenge();
       return c.redirect('/admin/login?code=locked');
     }
     const f = await c.req.parseBody();
     const res = await checkSecondStep(c.env, ch.user_id, String(f.code ?? '').slice(0, 40));
     if (!res.ok) {
       if (ch.attempt_id) await loginResult(c.env, ch.attempt_id, 'wrong_code');
+      if (await rateLimited(c.env, `code-user:${ch.user_id}`, CODE_USER_LIMIT - 1, 3600)) {
+        await endChallenge();
+        await wrongCodesAlert(c.env, ch.user_id, clientIp(c.req.raw));
+        return c.redirect('/admin/login?code=paused');
+      }
       return html(c, <CodeForm error="That code is not right. Codes change every 30 seconds — use the newest one." />, 401);
     }
-    await c.env.DB.prepare('DELETE FROM login_challenges WHERE token_hash = ?').bind(ch.token_hash).run();
-    deleteCookie(c, CODE_COOKIE, { path: '/', secure: true });
+    await endChallenge();
     const user = await c.env.DB.prepare('SELECT id, email, name, role FROM admin_users WHERE id = ?').bind(ch.user_id).first<SignInUser>();
     if (!user) return c.redirect('/admin/login');
     if (res.backupLeft !== undefined) {
@@ -314,10 +370,25 @@ export function registerSecurity(admin: Hono<Ctx>) {
     return accountPage(c, { tone: 'success', text: 'Password changed. Your other devices were signed out.' });
   });
 
+  // ---------------------------------------------------------------- type your password again
+  admin.post('/confirm-password', async (c) => {
+    const env = c.env, me = c.get('admin');
+    const f = await c.req.parseBody();
+    const back = safeBack(String(f.back ?? ''));
+    if (await rateLimited(env, `pw:${me.id}`, 5, 900)) return html(c, <ConfirmPage user={me} back={back} error="Too many tries. Wait 15 minutes." />, 429);
+    const row = await env.DB.prepare('SELECT password_hash FROM admin_users WHERE id = ?').bind(me.id).first<{ password_hash: string }>();
+    if (!row || !(await verifyPassword(String(f.password ?? '').slice(0, 200), row.password_hash))) {
+      return html(c, <ConfirmPage user={me} back={back} error="That password is not correct." />, 403);
+    }
+    await env.DB.prepare('UPDATE admin_sessions SET confirmed_until = ? WHERE token_hash = ?').bind(iso(Date.now() + CONFIRM_MINUTES * 60_000), await currentTokenHash(c)).run();
+    return c.redirect(back);
+  });
+
   // ---------------------------------------------------------------- 2-step login
   admin.post('/account/2fa/start', async (c) => {
     const env = c.env, me = c.get('admin');
     if (me.totp) return c.redirect('/admin/account');
+    const need = await requirePassword(c, '/admin/account'); if (need) return need;
     if (!(await canStoreSecrets(env))) return accountPage(c, { tone: 'error', text: 'This copy of the site cannot store the secret (no encryption key).' }, undefined, 400);
     const secret = newTotpSecret();
     await env.DB.prepare('UPDATE admin_users SET totp_sealed = ?, totp_on_at = NULL, totp_last_step = NULL WHERE id = ? AND totp_on_at IS NULL').bind(await seal(env, secret, totpBind(me.id)), me.id).run();
@@ -337,11 +408,15 @@ export function registerSecurity(admin: Hono<Ctx>) {
     }
     const codes = newBackupCodes();
     const hashes = await Promise.all(codes.map((x) => sha256Hex(normalizeBackupCode(x))));
-    await env.DB.prepare('UPDATE admin_users SET totp_on_at = ?, totp_last_step = ?, backup_codes = ? WHERE id = ? AND totp_on_at IS NULL').bind(iso(), step, JSON.stringify(hashes), me.id).run();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE admin_users SET totp_on_at = ?, totp_last_step = ?, backup_codes = ? WHERE id = ? AND totp_on_at IS NULL').bind(iso(), step, JSON.stringify(hashes), me.id),
+      // any other device signed in with the password alone is signed out
+      env.DB.prepare('DELETE FROM admin_sessions WHERE user_id = ? AND token_hash <> ?').bind(me.id, await currentTokenHash(c)),
+    ]);
     await audit(c, '2fa_on', 'admin_user', me.email, {});
     await securityAlert(env, [me.email], '2-step login is now on',
       `2-step login was switched on for your admin account (${me.email}). From now on, signing in needs your password and the 6-digit code from your authenticator app. Keep your backup codes somewhere safe.`);
-    return accountPage(c, { tone: 'success', text: '2-step login is on.' }, { backupCodes: codes });
+    return accountPage(c, { tone: 'success', text: '2-step login is on. Any other device you were signed in on has been signed out.' }, { backupCodes: codes });
   });
   admin.post('/account/2fa/codes', async (c) => {
     const env = c.env, me = c.get('admin');
@@ -395,6 +470,7 @@ export function registerSecurity(admin: Hono<Ctx>) {
   });
   admin.post('/users/:id{[0-9]+}/2fa-off', async (c) => {
     const no = ownerOnly(c); if (no) return no;
+    const need = await requirePassword(c, '/admin/users'); if (need) return need;
     const me = c.get('admin');
     const u = await c.env.DB.prepare('SELECT id, email, name FROM admin_users WHERE id = ?').bind(Number(c.req.param('id'))).first<{ id: number; email: string; name: string }>();
     if (!u || u.id === me.id) return c.redirect('/admin/users');
@@ -467,7 +543,7 @@ export function registerSecurity(admin: Hono<Ctx>) {
               {rows.map((r) => (
                 <tr>
                   <td class="primary" data-label="When">{when(env, r.created_at)}</td>
-                  <td data-label="Email typed">{r.email}</td>
+                  <td data-label="Email typed">{r.email.startsWith('unknown:') ? <em>not an admin address</em> : r.email}</td>
                   <td data-label="Device">{r.device ?? '—'}</td>
                   <td data-label="Internet address">{r.ip ?? '—'}</td>
                   <td data-label="Result"><ResultPill r={r.result} ok={r.ok} /></td>

@@ -4,7 +4,7 @@ import { clientIp, rateLimited, sameOrigin } from '../lib/security';
 import { Hono } from 'hono';
 import type { Env } from '../env';
 import {
-  currentAdmin, endSession, hashPassword, loginLocked, loginResult, passwordProblem, recordLogin, sha256Hex, type AdminUser,
+  currentAdmin, endSession, hashPassword, loginKey, loginLocked, loginResult, passwordProblem, recordLogin, sha256Hex, type AdminUser,
 } from '../lib/auth';
 import {
   deleteShortcut, getShortcut, linkChoices, listShortcuts, mediaChoices, moveShortcut, saveShortcut, shortcutStatus, validateShortcut,
@@ -95,7 +95,7 @@ admin.post('/setup', async (c) => {
   await securityAlert(c.env, 'owners', existed ? `${user!.email} set a new admin password` : `${user!.email} joined the admin`,
     existed ? `${user!.name} (${user!.email}) used a password reset link to set a new admin password.` : `${user!.name} (${user!.email}) accepted the invitation and can now sign in to the admin as ${user!.role}.`);
   // with 2-step login on, a reset link still needs the code from the app
-  const next = await afterPassword(c, user!, null);
+  const next = await afterPassword(c, user!, null, !existed);
   return next ?? c.redirect('/admin?done=password');
 });
 
@@ -112,7 +112,11 @@ const LoginForm = ({ error, email }: { error?: string; email?: string }) => (
 );
 // Used to spend the same time on unknown emails as on real ones (so timing never reveals which emails exist).
 const DUMMY_HASH = 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
-admin.get('/login', (c) => html(c, <LoginForm error={c.req.query('code') === 'locked' ? 'Too many wrong codes. Please sign in again.' : undefined} />));
+const LOGIN_NOTES: Record<string, string> = {
+  locked: 'Too many wrong codes. Please sign in again.',
+  paused: 'Too many wrong 2-step codes for this account in the last hour. The code step is paused for an hour, and the studio owner has been told. If this was not you, someone knows your password: ask the owner for a reset link.',
+};
+admin.get('/login', (c) => html(c, <LoginForm error={LOGIN_NOTES[c.req.query('code') ?? '']} />));
 admin.post('/login', async (c) => {
   const f = await c.req.parseBody();
   const email = String(f.email ?? '').trim().toLowerCase().slice(0, 254);
@@ -121,8 +125,9 @@ admin.post('/login', async (c) => {
   const tooMany = () => html(c, <LoginForm email={email} error="Too many tries. Wait 15 minutes and try again." />, 429);
   if (await rateLimited(c.env, `login:${ip}`, 15, 900)) return tooMany();
   // Record the attempt BEFORE checking the password, so a burst of parallel guesses all count.
-  const attempt = await recordLogin(c.env, email, ip, c.req.header('User-Agent'));
-  if (await loginLocked(c.env, email, ip)) {
+  const key = await loginKey(c.env, email);
+  const attempt = await recordLogin(c.env, key, ip, c.req.header('User-Agent'));
+  if (await loginLocked(c.env, key, ip)) {
     await loginResult(c.env, attempt, 'locked');
     await lockoutAlert(c.env, email, ip);
     return tooMany();
