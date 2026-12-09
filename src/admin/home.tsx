@@ -78,9 +78,9 @@ export async function homeBody(c: any) {
   const LIVE = "('held','confirmed','attended')";
 
   const [rev, revPrev, revMonths, week, weekBefore, perDay, seats, custNew, custPrev, unreadN, singles, cohortsNear, occs, latest, pays, takenToday, takenLastWk, goalRow, heldN, slow] = await Promise.all([
-    first<{ s: number }>(env, `SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND substr(created_at,1,7) = ?`, month),
-    first<{ s: number }>(env, `SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND substr(created_at,1,7) = ? AND substr(created_at,9,2) <= ?`, prevMonth, dom),
-    rows<{ m: string; s: number }>(env, `SELECT substr(created_at,1,7) m, COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND created_at >= ? GROUP BY substr(created_at,1,7)`, sixAgo),
+    owner ? first<{ s: number }>(env, `SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND substr(created_at,1,7) = ?`, month) : null,
+    owner ? first<{ s: number }>(env, `SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND substr(created_at,1,7) = ? AND substr(created_at,9,2) <= ?`, prevMonth, dom) : null,
+    !owner ? [] : rows<{ m: string; s: number }>(env, `SELECT substr(created_at,1,7) m, COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND created_at >= ? GROUP BY substr(created_at,1,7)`, sixAgo),
     first<{ n: number; s: number }>(env, "SELECT COUNT(*) n, COALESCE(SUM(seats),0) s FROM bookings WHERE date BETWEEN ? AND ? AND status IN ('confirmed','held')", today, in7),
     first<{ n: number }>(env, "SELECT COUNT(*) n FROM bookings WHERE date BETWEEN ? AND ? AND status IN ('confirmed','held','attended','no_show')", addDays(today, -7), addDays(today, -1)),
     rows<{ date: string; s: number }>(env, `SELECT date, COALESCE(SUM(seats),0) s FROM bookings WHERE date BETWEEN ? AND ? AND status IN ${LIVE} GROUP BY date`, today, in7),
@@ -102,12 +102,12 @@ export async function homeBody(c: any) {
        COALESCE((SELECT SUM(seats) FROM bookings b WHERE b.event_occurrence_id = o.id AND b.status IN ${LIVE}),0) booked
        FROM event_occurrences o JOIN events e ON e.id = o.event_id WHERE o.date BETWEEN ? AND ? AND o.status <> 'cancelled' ORDER BY o.date, o.start_time`, today, in7),
     rows<{ id: number; form: string; name: string | null; body: string; created_at: string; read_at: string | null }>(env, 'SELECT id, form, name, body, created_at, read_at FROM messages ORDER BY created_at DESC LIMIT 5'),
-    rows<{ id: number; amount_cents: number; refunded_cents: number; provider: string; status: string; created_at: string; customer: string | null }>(env,
+    !owner ? [] : rows<{ id: number; amount_cents: number; refunded_cents: number; provider: string; status: string; created_at: string; customer: string | null }>(env,
       `SELECT p.id, p.amount_cents, p.refunded_cents, p.provider, p.status, p.created_at, cu.name customer
        FROM payments p JOIN orders o ON o.id = p.order_id LEFT JOIN customers cu ON cu.id = o.customer_id ORDER BY p.id DESC LIMIT 5`),
-    first<{ s: number }>(env, `SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND created_at >= ? AND created_at < ?`, dayStart, dayEnd),
-    first<{ s: number }>(env, `SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND created_at >= ? AND created_at < ?`, lastWkStart, lastWkNow),
-    first<{ value: string }>(env, "SELECT value FROM settings WHERE key = 'dashboard'"),
+    owner ? first<{ s: number }>(env, `SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND created_at >= ? AND created_at < ?`, dayStart, dayEnd) : null,
+    owner ? first<{ s: number }>(env, `SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE ${PAID} AND created_at >= ? AND created_at < ?`, lastWkStart, lastWkNow) : null,
+    owner ? first<{ value: string }>(env, "SELECT value FROM settings WHERE key = 'dashboard'") : null,
     first<{ n: number }>(env, "SELECT COUNT(*) n FROM bookings WHERE status = 'held' AND date >= ?", today),
     // classes starting in the next 3 weeks that are under half full
     rows<{ id: number; name: string; start_date: string; capacity: number; booked: number }>(env,
@@ -208,7 +208,7 @@ export async function homeBody(c: any) {
         <div>
           <p class="kh-date">{longDate}</p>
           <h1 class="kh-h1">{greet}, <em>{user.name.split(' ')[0]}.</em></h1>
-          <p class="kh-lede">{todays.length ? `${todays.length} session${todays.length === 1 ? '' : 's'} today · ${guestsToday} ${guestsToday === 1 ? 'guest' : 'guests'} coming in` : 'Nothing on the schedule today'} · {money(takenToday?.s ?? 0)} taken so far</p>
+          <p class="kh-lede">{todays.length ? `${todays.length} session${todays.length === 1 ? '' : 's'} today · ${guestsToday} ${guestsToday === 1 ? 'guest' : 'guests'} coming in` : 'Nothing on the schedule today'}{owner && ` · ${money(takenToday?.s ?? 0)} taken so far`}</p>
         </div>
         <div class="kh-quick">
           <button type="button" class="wpa-btn-secondary" data-copy={`${site}/classes`} title="Copies the link to the Classes page, where people book">{ICONS.link}<span data-copy-label aria-live="polite">Copy booking link</span></button>
@@ -216,7 +216,7 @@ export async function homeBody(c: any) {
         </div>
       </section>
 
-      <section class="kh-top">
+      <section class={owner ? 'kh-top' : 'kh-top is-solo'}>
         {next ? (
           <article class={`kh-next is-${next.kind}`}>
             <p class="kh-next-tag"><span class="kh-dot" aria-hidden="true" />{happening ? 'NOW' : 'UP NEXT'} · {startsIn}</p>
@@ -244,7 +244,7 @@ export async function homeBody(c: any) {
           </article>
         )}
 
-        <article class="kh-goal">
+        {owner && <article class="kh-goal">
           <p class="kh-goal-h"><span>{monthName} takings</span>{owner && <a href="/admin/settings?tab=dashboard">{goalCents ? 'Change goal' : 'Set a goal'}</a>}</p>
           <div class="kh-goal-main">
             {goalCents ? (
@@ -270,7 +270,7 @@ export async function homeBody(c: any) {
               <><div>Today<b>{money(takenToday?.s ?? 0)}</b></div><div>{months[4]!.label}<b>{money(months[4]!.s)}</b></div><div>6 months<b>{money(months.reduce((a, x) => a + x.s, 0))}</b></div></>
             )}
           </div>
-        </article>
+        </article>}
       </section>
 
       <section class="kh-kpis" aria-label="Key numbers">
@@ -280,12 +280,21 @@ export async function homeBody(c: any) {
           <strong class="kh-num" data-count={week?.n ?? 0}>{week?.n ?? 0}</strong>
           <span class="kh-kpi-foot"><Chip now={week?.n ?? 0} before={weekBefore?.n ?? 0} /><small>vs the last 7 days</small></span>
         </a>
-        <a class="kh-kpi" href="/admin/payments">
-          <span class="kh-kpi-ico is-green">{ICONS.money}</span>
-          <span class="kh-kpi-label">Taken today</span>
-          <strong class="kh-num">{money(takenToday?.s ?? 0)}</strong>
-          <span class="kh-kpi-foot"><Chip now={takenToday?.s ?? 0} before={takenLastWk?.s ?? 0} money /><small>vs last {lastWeekday}</small></span>
-        </a>
+        {owner ? (
+          <a class="kh-kpi" href="/admin/payments">
+            <span class="kh-kpi-ico is-green">{ICONS.money}</span>
+            <span class="kh-kpi-label">Taken today</span>
+            <strong class="kh-num">{money(takenToday?.s ?? 0)}</strong>
+            <span class="kh-kpi-foot"><Chip now={takenToday?.s ?? 0} before={takenLastWk?.s ?? 0} money /><small>vs last {lastWeekday}</small></span>
+          </a>
+        ) : (
+          <a class="kh-kpi" href="/admin/messages">
+            <span class="kh-kpi-ico is-green">{ICONS.messages}</span>
+            <span class="kh-kpi-label">Unread messages</span>
+            <strong class="kh-num">{unread}</strong>
+            <span class="kh-kpi-foot"><small>{unread ? 'waiting for a reply' : 'all read'}</small></span>
+          </a>
+        )}
         <a class="kh-kpi" href="/admin/customers">
           <span class="kh-kpi-ico is-purple">{ICONS.customers}</span>
           <span class="kh-kpi-label">New customers</span>
@@ -390,7 +399,7 @@ export async function homeBody(c: any) {
         </div>
 
         <div class="kh-col">
-          <Box title="Latest payments" class="kh-pays">
+          {owner && <Box title="Latest payments" class="kh-pays">
             {pays.length === 0 ? <p class="wpa-muted">No payments yet. They’ll show here as customers pay.</p> : (
               <ul class="kh-rows">
                 {pays.map((p) => (
@@ -403,7 +412,7 @@ export async function homeBody(c: any) {
               </ul>
             )}
             <p class="wpa-box-foot"><a href="/admin/payments">All payments</a> · <a href="/admin/gift-cards">Gift cards</a></p>
-          </Box>
+          </Box>}
 
           <Box title="Messages" class="kh-msgs">
             {latest.length === 0 ? <p class="wpa-muted">No messages yet.</p> : (

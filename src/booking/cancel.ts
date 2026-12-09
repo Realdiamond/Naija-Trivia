@@ -8,8 +8,9 @@ import { todayIn } from '../lib/format';
 
 export function afterCancel(env: Env, bookingIds: number[]): D1PreparedStatement[] {
   return bookingIds.flatMap((id) => [
-    env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`cancel:${id}`, JSON.stringify({ template: 'booking.cancelled', bookingId: id })),
-    env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('gcal_delete', ?, ?)").bind(`gcal-del:${id}`, JSON.stringify({ bookingId: id })),
+    // keys use the booking's permanent code (public_id): numbers can come back after a record is deleted, codes never do
+    env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'email', 'cancel:' || public_id, ? FROM bookings WHERE id = ?").bind(JSON.stringify({ template: 'booking.cancelled', bookingId: id }), id),
+    env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'gcal_delete', 'gcal-del:' || public_id, ? FROM bookings WHERE id = ?").bind(JSON.stringify({ bookingId: id }), id),
     env.DB.prepare("UPDATE gift_cards SET status = 'void' WHERE kind = 'reward' AND reward_source_booking_id = ? AND status = 'active'").bind(id),
   ]);
 }

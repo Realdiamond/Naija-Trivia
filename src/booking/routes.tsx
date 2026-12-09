@@ -271,8 +271,8 @@ book.post('/book/cohort/:ref{[0-9]{1,9}}/waitlist', async (c) => {
   if (!exists) {
     await c.env.DB.prepare("INSERT INTO bookings (public_id, customer_id, service_id, cohort_id, date, start_time, end_time, seats, status) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'waitlist')")
       .bind(crypto.randomUUID(), cu!.id, co.service_id, co.id, co.start_date, co.start_time, co.start_time).run();
-    const w = await c.env.DB.prepare("SELECT id FROM bookings WHERE customer_id = ? AND cohort_id = ? AND status = 'waitlist'").bind(cu!.id, co.id).first<{ id: number }>();
-    if (w) await c.env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`waitlist-joined:${w.id}`, JSON.stringify({ template: 'booking.waitlist_joined', bookingId: w.id })).run();
+    const w = await c.env.DB.prepare("SELECT id, public_id FROM bookings WHERE customer_id = ? AND cohort_id = ? AND status = 'waitlist'").bind(cu!.id, co.id).first<{ id: number; public_id: string }>();
+    if (w) await c.env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`waitlist-joined:${w.public_id}`, JSON.stringify({ template: 'booking.waitlist_joined', bookingId: w.id })).run();
   }
   return page(c, 'You’re on the waiting list', <div class="co-msg"><h1>You’re on the waiting list</h1><p>We’ll email <b>{v.email}</b> if a spot opens in this class.</p><a class="bk-cta" href="/classes"><span>See other classes</span><Arrow /></a></div>);
 });

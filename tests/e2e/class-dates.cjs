@@ -32,7 +32,7 @@ const T = String(Date.now() % 1000000);
   const done = await p.locator('.co-done').innerText();
   const conf = await p.locator('.co-done .co-weeks li').allInnerTexts();
   ok(r.status === 200 && /You’re booked/.test(done) && conf.length === 6 && JSON.stringify(conf.map(md)) === JSON.stringify(sum), 'confirmation page lists “Your class dates”');
-  const mail = sql(`SELECT COUNT(*) n FROM outbox WHERE dedupe_key = 'order-confirmed:' || (SELECT id FROM orders WHERE public_id = '${id}')`)[0].n;
+  const mail = sql(`SELECT COUNT(*) n FROM outbox WHERE dedupe_key = 'order-confirmed:${id}'`)[0].n;
   ok(mail === 1, 'confirmation email queued (it lists the 6 dates when sent)');
   ok(errs.length === 0, 'no errors', errs.join(' | '));
   await b.close();

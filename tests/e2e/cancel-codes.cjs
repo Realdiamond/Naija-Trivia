@@ -40,7 +40,7 @@ const T = String(Date.now() % 1000000);
     return sql(`INSERT INTO bookings (public_id, customer_id, order_id, service_id, date, start_time, end_time) VALUES ('cc-b-${T}-${tag}', ${cls.customer_id}, ${o}, ${studio}, '${date}', '18:00', '20:00') RETURNING id`)[0].id;
   };
   const status = (id) => sql(`SELECT status FROM bookings WHERE id = ${id}`)[0].status;
-  const jobs = (id) => sql(`SELECT kind FROM outbox WHERE dedupe_key IN ('cancel:${id}', 'gcal-del:${id}') ORDER BY kind`).map((x) => x.kind).join(',');
+  const jobs = (id) => sql(`SELECT kind FROM outbox WHERE dedupe_key IN (SELECT 'cancel:' || public_id FROM bookings WHERE id = ${id} UNION SELECT 'gcal-del:' || public_id FROM bookings WHERE id = ${id}) ORDER BY kind`).map((x) => x.kind).join(',');
 
   const A = await book('a');
   ok(A.codes.length > 0 && A.codes.every((x) => x.status === 'active') && A.shown === A.codes.length, 'paid booking gets free studio codes, shown to the customer', `${A.codes.length} codes`);

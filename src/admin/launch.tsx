@@ -39,7 +39,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
           </div>
         )}
         {users.some((u) => !u.totp_on_at) && <div class="wpa-notice is-warning"><p><strong>Recommended:</strong> everyone should switch on 2-step login (Settings → Your account), so a stolen password alone cannot open the admin. The table shows who has.</p></div>}
-        <p class="wpa-intro">People who can sign in to this admin. <strong>Owners</strong> can do everything. <strong>Staff</strong> can manage bookings, classes and website content, but cannot refund payments, change settings, import data or manage users.</p>
+        <p class="wpa-intro">People who can sign in to this admin. <strong>Owners</strong> can do everything. <strong>Staff</strong> can manage bookings, classes, customers and website content, but cannot see payments or takings, refund, change settings, import data or manage users.</p>
         <div class="wpa-table-wrap"><table class="wpa-table">
           <thead><tr><th class="primary">Name</th><th>Email</th><th>Role</th><th>Teaches as</th><th>2-step login</th><th>Last sign-in</th><th>Signed in on</th></tr></thead>
           <tbody>

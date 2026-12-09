@@ -50,6 +50,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(await p.locator('.kh-h1 em').count() === 1 && /Fraunces/.test(await p.locator('.kh-h1').evaluate((e) => getComputedStyle(e).fontFamily)), 'the greeting is in the serif font, name in italics');
     ok(await p.locator('.kh-kpi').count() === 4 && await p.locator('.kh-kpi .kh-kpi-ico').count() === 4, 'four key numbers, each with its icon');
     ok(await p.locator('.kh-next').count() === 1 && await p.locator('.kh-next .kh-btn-white').count() === 1, 'the big “up next” card with a check-in button');
+    ok(await p.locator('.kh-pays').count() === 1 && await p.locator('.kh-kpi[href="/admin/payments"]').count() === 1 && await p.locator('.wpa-top[href="/admin/payments"]').count() === 1, 'the owner sees the latest payments, the money box and Finance → Payments');
     ok(await p.locator('.kh-goal .kh-bars > span').count() === 6 && await p.locator('.kh-goal a[href="/admin/settings?tab=dashboard"]').innerText().then((t) => /Set a goal/.test(t)), 'no goal yet: takings show the last 6 months and offer “Set a goal”');
     ok(await p.locator('.kh-day').count() === 7 && (await p.locator('.kh-day.is-today .kh-day-w').innerText()) === 'Today', 'the next 7 days, starting today');
     const card = p.locator('.kh-cards .kh-sc', { hasText: '11:30 pm' });
@@ -258,6 +259,25 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(await s.locator('.kh-goal-h a').count() === 0, 'staff do not get the goal setting link');
     const sg = await s.request.post(`${BASE}/admin/settings?tab=dashboard`, { form: { monthly_goal: '1' }, headers: { Origin: BASE }, maxRedirects: 0 });
     ok(sg.status() === 403 && JSON.parse(sql("SELECT value FROM settings WHERE key = 'dashboard'")[0].value).monthly_goal === 1000000, 'staff cannot change the goal', String(sg.status()));
+    // money is for the owner only: no takings card, no money number, no payments box, no Payments page or link
+    ok(await s.locator('.kh-goal').count() === 0 && await s.locator('.kh-pays').count() === 0, 'staff do not see the takings card or the latest payments');
+    ok(!/taken so far|Taken today|takings/i.test(await s.locator('.kh').innerText()), 'staff see no takings words on the home page');
+    ok(await s.locator('.kh-kpi[href="/admin/messages"]').count() === 1 && await s.locator('.kh-kpis .kh-kpi').count() === 4, 'staff get an unread messages box in place of the money box');
+    ok(!/\$\s?\d/.test((await s.locator('.kh-top, .kh-kpis').allInnerTexts()).join(' ')), 'no dollar figure in the top of the staff home page');
+    ok(await s.locator('a[href="/admin/payments"]').count() === 0, 'staff have no link to Payments anywhere on the page');
+    ok(await s.locator('.wpa-top[href="/admin/gift-cards"]').count() === 1, 'the Finance menu opens Gift cards for staff');
+    const payId = sql('SELECT id FROM payments ORDER BY id DESC LIMIT 1')[0]?.id;
+    const shut = [];
+    for (const u of ['/admin/payments', '/admin/payments?page=2', `/admin/payments/${payId}`, `/admin/payments/${payId}/refund`]) { const r = await s.request.get(BASE + u, { maxRedirects: 0 }); if (r.status() !== 403) shut.push(`${u} ${r.status()}`); }
+    const rp = await s.request.post(`${BASE}/admin/payments/${payId}/refund`, { form: { amount: '1', reason: 'x' }, headers: { Origin: BASE }, maxRedirects: 0 });
+    if (rp.status() !== 403) shut.push('refund post ' + rp.status());
+    ok(payId > 0 && shut.length === 0, 'staff are refused the Payments list, each payment and refunds', shut.join(', '));
+    const st = await s.goto(`${BASE}/admin/settings?tab=dashboard`);
+    ok(st.status() === 200 && await s.locator('[name="monthly_goal"]').count() === 0 && await s.locator('.wpa-tabs a[href*="tab=dashboard"]').count() === 0, 'staff do not see the takings goal in settings');
+    const bkPaid = sql('SELECT id FROM bookings WHERE order_id IS NOT NULL ORDER BY id DESC LIMIT 1')[0]?.id;
+    await s.goto(`${BASE}/admin/bookings/${bkPaid}`);
+    ok(await s.locator('a[href="/admin/payments"]').count() === 0 && /Total CA\$/.test(await s.locator('body').innerText()), 'a booking still shows staff what is owed, without the Payments link');
+    await s.goto(BASE + '/admin');
     await s.goto(`${BASE}/admin/guests?date=${today}&time=23:30&service=${svc}`);
     ok(await s.locator('.kg-row').count() === 1, 'staff can open the guest list to check people in');
     ok(await s.locator('.wpa-bell').count() === 1, 'staff get the bell too');

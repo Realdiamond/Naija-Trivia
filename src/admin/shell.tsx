@@ -67,7 +67,7 @@ export const MENU: MenuItem[] = [
   ] },
   { key: 'staff', label: 'Staff', href: '/admin/staff', icon: 'staff', group: 'Studio' },
   { key: 'finance', label: 'Finance', href: '/admin/payments', icon: 'finance', group: 'Money', sub: [
-    { key: 'payments', label: 'Payments', href: '/admin/payments' },
+    { key: 'payments', label: 'Payments', href: '/admin/payments', owner: true },
     { key: 'gift-cards', label: 'Gift cards', href: '/admin/gift-cards' },
     { key: 'printed-cards', label: 'Printed gift cards', href: '/admin/printed-cards', owner: true },
     { key: 'coupons', label: 'Coupons', href: '/admin/coupons' },
@@ -186,9 +186,11 @@ export function Shell({ title, user, active, children, flash, actions, badges, b
                     const isOpen = open === m.key;
                     const badge = badges?.[m.key];
                     const subs = m.sub?.filter((s) => !s.owner || user.role === 'owner') ?? [];
+                    // a section whose own page is owner-only opens its first page this person can see
+                    const href = subs.length && !subs.some((s) => s.href === m.href) && m.sub?.some((s) => s.href === m.href) ? subs[0]!.href : m.href;
                     return (
                       <li class={`${isOpen ? 'is-open' : ''}${subs.length ? ' has-sub' : ''}`}>
-                        <a class="wpa-top" href={m.href} aria-current={isOpen && !subs.length ? 'page' : undefined} aria-label={badge ? `${m.label}, ${badge} new` : m.label}>
+                        <a class="wpa-top" href={href} aria-current={isOpen && !subs.length ? 'page' : undefined} aria-label={badge ? `${m.label}, ${badge} new` : m.label}>
                           <span class="wpa-ico">{ICONS[m.icon]}</span>
                           <span class="wpa-top-label">{m.label}</span>
                           {badge ? <span class="wpa-badge" aria-hidden="true">{badge}</span> : subs.length ? <span class="wpa-chev">{ICONS.chevron}</span> : null}

@@ -533,6 +533,7 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 .kh-quick { display: flex; flex-wrap: wrap; gap: 8px; }
 /* "Up next" + takings */
 .kh-top { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px; }
+.kh-top.is-solo { grid-template-columns: minmax(0, 1fr); }
 .kh-next { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; border-radius: 22px; padding: 24px 26px; color: #fff; background: linear-gradient(125deg, #D2421A 0%, #F2672F 58%, #FF8A50 100%); box-shadow: 0 18px 40px rgb(212 68 26 / .26); }
 .kh-next::before { content: ''; position: absolute; z-index: -1; right: -80px; top: -90px; width: 320px; height: 320px; border-radius: 50%; background: rgb(255 255 255 / .12); }
 .kh-next::after { content: ''; position: absolute; z-index: -1; right: 70px; bottom: -150px; width: 270px; height: 270px; border-radius: 50%; background: rgb(255 255 255 / .08); }

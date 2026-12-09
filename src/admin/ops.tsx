@@ -55,7 +55,7 @@ export function registerOps(admin: Hono<Ctx>) {
             <tr><th>When</th><td>{fd(b.date)}, {formatTime(b.start_time)} – {formatTime(b.end_time)}</td></tr>
             <tr><th>People</th><td>{b.seats}</td></tr>
             <tr><th>Status</th><td><Pill tone={tone}>{b.status.replace('_', ' ')}</Pill>{b.imported ? ' · brought over from the old website' : ''}</td></tr>
-            {b.total_cents != null && <tr><th>Payment</th><td>Total {money(b.total_cents)} · paid {money(b.paid_cents ?? 0)}{(b.paid_cents ?? 0) < b.total_cents ? ` · ${money(b.total_cents - (b.paid_cents ?? 0))} still to pay` : ''} — <a href="/admin/payments">Payments</a>{b.order_public && <> · <a href={`/order/${b.order_public}`} target="_blank" rel="noopener">Customer’s booking page ↗</a></>}</td></tr>}
+            {b.total_cents != null && <tr><th>Payment</th><td>Total {money(b.total_cents)} · paid {money(b.paid_cents ?? 0)}{(b.paid_cents ?? 0) < b.total_cents ? ` · ${money(b.total_cents - (b.paid_cents ?? 0))} still to pay` : ''}{c.get('admin').role === 'owner' && <> — <a href="/admin/payments">Payments</a></>}{b.order_public && <> · <a href={`/order/${b.order_public}`} target="_blank" rel="noopener">Customer’s booking page ↗</a></>}</td></tr>}
           </tbody></table>
         </Box>
         <form method="post" action={`/admin/bookings/${b.id}`} class="wpa-edit-main">
