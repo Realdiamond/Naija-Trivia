@@ -192,7 +192,7 @@ export function registerCalendar(admin: Hono<Ctx>) {
 }
 
 // ------------------------------------------------------------------ public side
-const Note = ({ title, children }: { title: string; children: any }) => <LoginShell title={title}><h1 class="wpa-login-title">{title}</h1>{children}</LoginShell>;
+const Note = ({ title, children }: { title: string; children: any }) => <LoginShell title={title}>{children}</LoginShell>;
 /** A page that moves on by itself. Used when leaving for Google and when Google sends the person back: the browser
  *  then treats the next page as opened from our own site, so the admin stays signed in. `to` is always built here. */
 const MoveOn = ({ to, title, text }: { to: string; title: string; text: string }) => (

@@ -284,7 +284,7 @@ export const customers: Resource<CustomerRow> = {
 type PaymentRow = { id: number; created_at: string; customer: string; amount_cents: number; provider: string; status: string; refunded_cents: number };
 export const payments: Resource<PaymentRow> = {
   key: 'payments', path: 'payments', title: 'Payments', singular: 'payment', table: 'payments',
-  intro: <p>Card payments from Square appear here once online booking is switched on, with refunds.</p>,
+  intro: <p>Every payment from the website (cards, Apple Pay and Google Pay through Square, and gift cards). Refund a card payment with its Refund button.</p>,
   empty: 'No payments yet.',
   list: async (env, { limit, offset }) => ({
     total: await count(env, 'SELECT COUNT(*) n FROM payments'),

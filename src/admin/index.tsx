@@ -21,11 +21,12 @@ import { registerVisual } from './visual';
 import { registerCalendar } from './calendar';
 import { registerOps } from './ops';
 import { registerPrinted } from './printed';
-import { MailWarning, mailHealth, problemCount, registerMail } from './mail';
+import { problemCount, registerMail } from './mail';
+import { FORM_LABEL, homeBody, searchBody } from './home';
 import { registerConnections } from './connections';
 import { registerDaysOff } from './daysoff';
 import { afterPassword, lockoutAlert, registerSecurity, registerSignIn } from './security';
-import { securityAlert, siteHealth } from '../lib/watch';
+import { securityAlert } from '../lib/watch';
 import { afterCancel, cancelFreeSessions, codeState } from '../booking/cancel';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser; badges: Record<string, number> } };
@@ -154,111 +155,13 @@ admin.use('*', async (c, next) => {
 });
 
 const unread = async (env: Env) => (await env.DB.prepare('SELECT COUNT(*) n FROM messages WHERE read_at IS NULL').first<{ n: number }>())?.n ?? 0;
-async function page(c: any, title: string, active: string, body: any, opts: { flash?: string; actions?: any } = {}, status = 200) {
-  return html(c, <Shell title={title} user={c.get('admin')} active={active} flash={opts.flash} actions={opts.actions} badges={{ messages: await unread(c.env), notifications: await problemCount(c.env) }}>{body}</Shell>, status);
+async function page(c: any, title: string, active: string, body: any, opts: { flash?: string; actions?: any; bare?: boolean } = {}, status = 200) {
+  return html(c, <Shell title={title} user={c.get('admin')} active={active} flash={opts.flash} actions={opts.actions} bare={opts.bare} badges={{ messages: await unread(c.env), notifications: await problemCount(c.env) }}>{body}</Shell>, status);
 }
 
-// ------------------------------------------------------------------ dashboard
-admin.get('/', async (c) => {
-  const env = c.env;
-  const today = todayIn(env.TIMEZONE);
-  const in30 = addDays(today, 30);
-  const month = today.slice(0, 7);
-  const q = <T,>(sql: string, ...b: unknown[]): Promise<T | null> => env.DB.prepare(sql).bind(...b).first<T>();
-  const [bk, seats, rev, msgs, gifts, cust] = await Promise.all([
-    q<{ n: number }>("SELECT COUNT(*) n FROM bookings WHERE date BETWEEN ? AND ? AND status IN ('confirmed','held')", today, in30),
-    q<{ booked: number; cap: number }>(`SELECT COALESCE(SUM((SELECT COALESCE(SUM(seats),0) FROM bookings b WHERE b.cohort_id = c.id AND b.status IN ('held','confirmed','attended'))),0) booked, COALESCE(SUM(capacity),0) cap FROM cohorts c WHERE start_date >= ? AND status <> 'cancelled'`, today),
-    q<{ s: number }>("SELECT COALESCE(SUM(amount_cents - refunded_cents),0) s FROM payments WHERE status IN ('completed','part_refunded') AND substr(created_at,1,7) = ?", month),
-    unread(env),
-    q<{ n: number }>("SELECT COUNT(*) n FROM gift_cards WHERE status = 'active'"),
-    q<{ n: number }>('SELECT COUNT(*) n FROM customers'),
-  ]);
-  const upcoming = (await env.DB.prepare(`SELECT c.id, s.name, c.start_date, c.start_time, c.capacity,
-      COALESCE((SELECT SUM(seats) FROM bookings b WHERE b.cohort_id = c.id AND b.status IN ('held','confirmed','attended')),0) booked
-      FROM cohorts c JOIN services s ON s.id = c.service_id WHERE c.start_date >= ? AND c.status <> 'cancelled' ORDER BY c.start_date, c.start_time LIMIT 6`).bind(today)
-    .all<{ id: number; name: string; start_date: string; start_time: string; capacity: number; booked: number }>()).results;
-  const nextBookings = (await env.DB.prepare(`SELECT b.id, b.date, b.start_time, cu.name customer, COALESCE(s.name, e.name) what, b.seats, b.status
-      FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id
-      LEFT JOIN event_occurrences o ON o.id = b.event_occurrence_id LEFT JOIN events e ON e.id = o.event_id
-      WHERE b.date >= ? AND b.status IN ('confirmed','held') ORDER BY b.date, b.start_time LIMIT 8`).bind(today)
-    .all<{ id: number; date: string; start_time: string; customer: string; what: string; seats: number; status: string }>()).results;
-  const latest = (await env.DB.prepare('SELECT id, form, name, body, created_at, read_at FROM messages ORDER BY created_at DESC LIMIT 5')
-    .all<{ id: number; form: string; name: string | null; body: string; created_at: string; read_at: string | null }>()).results;
-  const shortcuts = await listShortcuts(env);
-  const user = c.get('admin');
-  // a Google Calendar connection that stopped working needs the owner's attention
-  const calBroken = await env.DB.prepare("SELECT google_email FROM calendar_connections WHERE status = 'broken'").all<{ google_email: string }>().then((r) => r.results).catch(() => []);
-  const mail = await mailHealth(env);
-  const owner = user.role === 'owner';
-  const health = owner ? await siteHealth(env) : null;
-  const failed24 = owner ? (await env.DB.prepare("SELECT COUNT(*) n FROM login_attempts WHERE ok = 0 AND (result IS NULL OR result <> 'code_needed') AND created_at > ?")
-    .bind(new Date(Date.now() - 86400_000).toISOString()).first<{ n: number }>())?.n ?? 0 : 0;
-
-  return page(c, 'Dashboard', 'dashboard', (
-    <>
-      <MailWarning h={mail} />
-      {!user.totp && <div class="wpa-notice is-warning"><p><strong>Protect your account:</strong> switch on 2-step login, so a stolen password alone can't open the admin. It takes two minutes with a free app on your phone. <a href="/admin/account">Set it up</a></p></div>}
-      {health && (health.errors1 >= 5 || health.cronLate) && (
-        <div class="wpa-notice is-error"><p><strong>The website needs attention.</strong>{' '}
-          {health.errors1 >= 5 && `${health.errors1} errors in the last hour or two. `}
-          {health.cronLate && (health.cronLastRun ? `The scheduled job (reminders, emails, releasing unpaid seats) last ran ${new Date(health.cronLastRun).toLocaleString('en-CA', { timeZone: env.TIMEZONE, dateStyle: 'medium', timeStyle: 'short' })}. It should run every 5 minutes. ` : 'The scheduled job (reminders, emails, releasing unpaid seats) has not run yet. ')}
-          Please tell your web developer.</p></div>
-      )}
-      {calBroken.length > 0 && <div class="wpa-notice is-error"><p><strong>Google Calendar needs reconnecting</strong> ({calBroken.map((x) => x.google_email).join(', ')}). Bookings are safe here, but they are not reaching that calendar. <a href="/admin/google-calendar">Open Google Calendar settings</a></p></div>}
-      <div class="wpa-notice is-info"><p><strong>Online booking and card payments are not switched on yet.</strong> Everything else here works with the website now — changes show on the site straight away.</p></div>
-      <p class="wpa-welcome">Welcome back, {user.name.split(' ')[0]}. Here’s the studio at a glance.</p>
-      <div class="wpa-kpis">
-        <a class="wpa-kpi" href="/admin/bookings"><span>Bookings · next 30 days</span><strong>{bk?.n ?? 0}</strong></a>
-        <a class="wpa-kpi" href="/admin/cohorts"><span>Seats booked in upcoming classes</span><strong>{seats?.booked ?? 0}<small> / {seats?.cap ?? 0}</small></strong></a>
-        <a class="wpa-kpi" href="/admin/payments"><span>Revenue this month</span><strong>{money(rev?.s ?? 0)}</strong></a>
-        <a class="wpa-kpi" href="/admin/messages"><span>New messages</span><strong>{msgs}</strong></a>
-        <a class="wpa-kpi" href="/admin/gift-cards"><span>Active gift cards</span><strong>{gifts?.n ?? 0}</strong></a>
-        <a class="wpa-kpi" href="/admin/customers"><span>Customers</span><strong>{cust?.n ?? 0}</strong></a>
-      </div>
-      <div class="wpa-dash">
-        <Box title="Upcoming class start dates">
-          {upcoming.length === 0 ? <p class="wpa-muted">No start dates yet. <a href="/admin/cohorts/new">Add one</a>.</p> : (
-            <table class="wpa-mini"><tbody>
-              {upcoming.map((u) => <tr><td><a href={`/admin/cohorts/${u.id}`}>{u.name}</a></td><td>{formatDate(u.start_date, { weekday: 'short', month: 'short', day: 'numeric' })}, {formatTime(u.start_time)}</td><td class="num">{u.booked}/{u.capacity}</td></tr>)}
-            </tbody></table>
-          )}
-          <p class="wpa-box-foot"><a href="/admin/cohorts">All start dates</a> · <a href="/admin/cohorts/new">Add start date</a></p>
-        </Box>
-        <Box title="Next bookings">
-          {nextBookings.length === 0 ? <p class="wpa-muted">No upcoming bookings.</p> : (
-            <table class="wpa-mini"><tbody>
-              {nextBookings.map((b) => <tr><td>{formatDate(b.date, { weekday: 'short', month: 'short', day: 'numeric' })} {formatTime(b.start_time)}</td><td>{b.customer}</td><td>{b.what}{b.seats > 1 ? ` ×${b.seats}` : ''}</td></tr>)}
-            </tbody></table>
-          )}
-          <p class="wpa-box-foot"><a href="/admin/bookings">All bookings</a> · <a href="/admin/calendar">Calendar</a></p>
-        </Box>
-        {health && (
-          <Box title="Website health & security" class="sec-health">
-            <ul>
-              <li>Errors in the last 24 hours: <strong>{health.errors24}</strong>{health.lastError && <> (latest on {health.lastError.path})</>}</li>
-              <li>Pages slower than 4 seconds: <strong>{health.slow24}</strong></li>
-              <li>Scheduled job: {health.cronLastRun ? <>last ran {new Date(health.cronLastRun).toLocaleString('en-CA', { timeZone: env.TIMEZONE, timeStyle: 'short', dateStyle: 'medium' })}{health.cronLate ? <strong> — late</strong> : ' ✓'}</> : <strong>not run yet</strong>}</li>
-              <li>Failed sign-ins in the last 24 hours: <strong>{failed24}</strong></li>
-            </ul>
-            <p class="wpa-box-foot"><a href="/admin/activity">Activity log</a> · <a href="/admin/activity?tab=signins&failed=1">Failed sign-ins</a> · <a href="/admin/users">Who has 2-step login</a></p>
-          </Box>
-        )}
-        <Box title="Latest messages">
-          {latest.length === 0 ? <p class="wpa-muted">No messages yet.</p> : (
-            <ul class="wpa-msgs">{latest.map((m) => <li class={m.read_at ? '' : 'is-unread'}><a href={`/admin/messages/${m.id}`}><strong>{m.name ?? FORM_LABEL[m.form]}</strong> <span class="wpa-muted">· {FORM_LABEL[m.form]}</span><br /><span class="wpa-muted">{m.body.slice(0, 90)}</span></a></li>)}</ul>
-          )}
-          <p class="wpa-box-foot"><a href="/admin/messages">All messages</a></p>
-        </Box>
-        <Box title="Booking shortcuts & ads">
-          <table class="wpa-mini"><tbody>
-            {shortcuts.map((s) => <tr><td><a href={`/admin/shortcuts/${s.id}`}>{s.heading}</a></td><td class="num">{s.ad_visits} visits</td><td class="num">{s.book_clicks} taps</td></tr>)}
-          </tbody></table>
-          <p class="wpa-box-foot"><a href="/admin/shortcuts">Manage shortcuts</a></p>
-        </Box>
-      </div>
-    </>
-  ), { flash: FLASH[c.req.query('done') ?? ''] });
-});
+// ------------------------------------------------------------------ dashboard and search (see home.tsx)
+admin.get('/', async (c) => page(c, 'Dashboard', 'dashboard', await homeBody(c), { flash: FLASH[c.req.query('done') ?? ''], bare: true }));
+admin.get('/search', async (c) => page(c, 'Search', 'search', await searchBody(c)));
 
 // ------------------------------------------------------------------ calendar (month view)
 type CalItem = { date: string; time: string; label: string; href: string; kind: 'class' | 'event' | 'series' | 'booking' };
@@ -373,7 +276,6 @@ admin.get('/bookings', async (c) => {
 });
 
 // ------------------------------------------------------------------ messages (contact, feedback, glaze lab)
-const FORM_LABEL: Record<string, string> = { contact: 'Contact form', feedback: 'Anonymous feedback', glaze_lab: 'Glaze Lab sign-up', mentorship: 'Mentorship waiting list' };
 type MsgRow = { id: number; form: string; name: string | null; email: string | null; phone: string | null; body: string; read_at: string | null; created_at: string };
 admin.get('/messages', async (c) => {
   const env = c.env;
