@@ -491,9 +491,9 @@ admin.get('/shortcuts', async (c) => {
               <form method="post" action={`/admin/shortcuts/${s.id}/move`}><input type="hidden" name="dir" value="down" /><button class="wpa-btn-small" aria-label="Move down" disabled={list[list.length - 1]?.id === s.id}>↓</button></form>
             </span>
           ) },
-        ]} empty="No shortcuts yet." />
+        ]} empty="No shortcuts yet." addHref="/admin/shortcuts/new" addLabel="Add shortcut" />
     </>
-  ), { flash: FLASH[c.req.query('done') ?? ''], actions: <AddNew href="/admin/shortcuts/new" /> });
+  ), { flash: FLASH[c.req.query('done') ?? ''], actions: <AddNew href="/admin/shortcuts/new" label="Add shortcut" /> });
 });
 
 async function shortcutForm(c: any, id: number | null, v: ShortcutInput, errors: Record<string, string> = {}, status = 200) {

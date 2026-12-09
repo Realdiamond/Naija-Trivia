@@ -5,7 +5,7 @@ import type { Env } from '../env';
 import type { AdminUser } from '../lib/auth';
 import { eventsBy, servicesBy } from '../db/catalog';
 import { audit, slugify } from './crud';
-import { Box, Shell } from './shell';
+import { AddNew, Box, Pill, Shell } from './shell';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser } };
 const html = (c: any, node: any, status = 200) => c.html('<!doctype html>' + node, status);
@@ -75,17 +75,37 @@ export function registerPages(admin: Hono<Ctx>) {
     const { results } = await c.env.DB.prepare("SELECT p.slug, p.title, p.published FROM pages p ORDER BY CASE p.slug WHEN 'home' THEN 0 ELSE 1 END, p.slug").all<{ slug: string; title: string; published: number }>();
     const done = c.req.query('done');
     return html(c, (
-      <Shell title="Pages" user={c.get('admin')} active="pages"
+      <Shell title="Pages" user={c.get('admin')} active="pages" actions={<AddNew href="/admin/pages/new" label="Add a class or event page" />}
         flash={done === 'saved' ? 'Saved. The website shows the change straight away.' : done === 'deleted' ? 'Page removed.' : undefined}>
         <p class="wpa-intro">Click a page to open it in the editor: click any words or photo on the page and change them on the right. Changes stay a private draft until you press Publish.</p>
-        <div class="wpa-table-wrap"><table class="wpa-table"><thead><tr><th class="primary">Page</th><th>Address</th></tr></thead><tbody>
-          {results.map((p) => (
-            <tr><td class="primary"><strong><a class="row-title" href={`/admin/pages/${p.slug}/visual`}>{p.title}</a></strong>
-              <div class="row-actions"><a href={`/admin/pages/${p.slug}/visual`}>Edit</a> | <a href={`/admin/pages/${p.slug}`}>Form &amp; booking options</a> | <a href={`/${p.slug === 'home' ? '' : p.slug}`} target="_blank" rel="noopener">View</a>
-                {removable(p.slug) && <> | <form method="post" action={`/admin/pages/${p.slug}/delete`} data-confirm={`Remove the page “${p.title}” from the website? Bookings already made are not affected.`}><button class="link-delete">Remove</button></form></>}</div></td>
-            <td>/{p.slug === 'home' ? '' : p.slug}</td></tr>
-          ))}
-        </tbody></table></div>
+        {([['Main pages', (s: string) => !/^(classes|events)\//.test(s)], ['Class pages', (s: string) => s.startsWith('classes/')], ['Event pages', (s: string) => s.startsWith('events/')]] as const).map(([label, test]) => {
+          const list = results.filter((p) => test(p.slug));
+          if (!list.length) return null;
+          return (
+            <section class="wpa-pg-group">
+              <h2 class="wpa-pg-h">{label} <span>{list.length}</span></h2>
+              <ul class="wpa-pg-list">
+                {list.map((p) => {
+                  const url = `/${p.slug === 'home' ? '' : p.slug}`;
+                  return (
+                    <li class="wpa-pg">
+                      <div class="wpa-pg-main">
+                        <a class="wpa-pg-title" href={`/admin/pages/${p.slug}/visual`}>{p.title}</a>
+                        <span class="wpa-pg-url">{url}{!p.published && <> <Pill tone="grey">Hidden</Pill></>}</span>
+                      </div>
+                      <div class="wpa-pg-actions">
+                        <a class="wpa-btn-small is-accent" href={`/admin/pages/${p.slug}/visual`}>Edit</a>
+                        <a class="wpa-btn-small" href={`/admin/pages/${p.slug}`}>{/^(classes|events)\//.test(p.slug) ? 'Form & booking options' : 'Edit as a form'}</a>
+                        <a class="wpa-btn-small" href={url} target="_blank" rel="noopener">View ↗</a>
+                        {removable(p.slug) && <form method="post" action={`/admin/pages/${p.slug}/delete`} data-confirm={`Remove the page “${p.title}” from the website? Bookings already made are not affected.`}><button class="wpa-btn-small is-danger">Remove</button></form>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
       </Shell>
     ));
   });
