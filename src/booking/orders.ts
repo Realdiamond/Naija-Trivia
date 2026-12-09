@@ -12,7 +12,8 @@ import { giftConfig, printedOffered } from './printed';
 
 export const HOLD_MINUTES = 15;
 
-export type Contact = { name: string; email: string; phone: string };
+/** The details typed at checkout. `first` is the first-name box (emails say “Hi Ama”). */
+export type Contact = { name: string; first?: string; email: string; phone: string };
 export type ItemInput =
   | { kind: 'cohort'; cohortId: number; seats: number }
   | { kind: 'event'; eventSlug: string; date: string; seats: number }
@@ -244,17 +245,22 @@ export async function quoteOrder(env: Env, input: ItemInput, codeRaw: string): P
 export async function createOrder(env: Env, input: ItemInput, contact: Contact, codeRaw: string): Promise<CreatedOrder> {
   const { r, code, price } = await priced(env, input, codeRaw);
 
+  // one customer per email. A returning customer's saved name is not changed by what they type (anyone can type any
+  // email); the order keeps its own name and phone, and the studio can update the customer from "Also booked as".
+  // A missing phone is filled in, since that only adds a way to reach them.
   await env.DB.prepare('INSERT INTO customers (name, email, phone) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(contact.name, contact.email, contact.phone || null).run();
+  if (contact.phone) await env.DB.prepare("UPDATE customers SET phone = ? WHERE email = ? AND (phone IS NULL OR phone = '')").bind(contact.phone, contact.email).run();
   const cust = await env.DB.prepare('SELECT id FROM customers WHERE email = ?').bind(contact.email).first<{ id: number }>();
   const publicId = randomId();
   const expires = isoIn(HOLD_MINUTES);
   const order = await env.DB.prepare(
     `INSERT INTO orders (public_id, customer_id, status, subtotal_cents, discount_cents, tax_cents, total_cents, due_now_cents, idempotency_key,
-       kind, description, item, seats, deposit_percent, coupon_id, gift_card_id, gift_applied_cents, hold_expires_at)
-     VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+       kind, description, item, seats, deposit_percent, coupon_id, gift_card_id, gift_applied_cents, hold_expires_at, contact_name, contact_first, contact_phone)
+     VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
   ).bind(publicId, cust!.id, price.subtotal, price.discount, price.tax, price.total, price.dueNow, randomId(),
     r.kind, r.description, JSON.stringify({ ...r.item, contact, code: code.type === 'none' ? null : { type: code.type, code: code.code } }), r.seats, r.depositPercent,
-    code.type === 'coupon' ? code.id : null, code.type === 'gift' || code.type === 'reward' ? code.id : null, price.giftApplied, expires).first<{ id: number }>();
+    code.type === 'coupon' ? code.id : null, code.type === 'gift' || code.type === 'reward' ? code.id : null, price.giftApplied, expires,
+    contact.name, contact.first || contact.name.split(' ')[0] || null, contact.phone || null).first<{ id: number }>();
   const held = await r.hold(order!.id, cust!.id, randomId(), expires);
   if (!held) {
     await env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(order!.id).run();

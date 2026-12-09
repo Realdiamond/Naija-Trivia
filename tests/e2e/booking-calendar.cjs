@@ -100,6 +100,8 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
     const [t1, e1, left1] = data2.days[day].find((x) => x[2] > 1);
     await tapDay(p, day); await tapTime(p, t1);
     ok(await p.evaluate(() => window.__same === 1), 'changing month, tapping a day and a time: no page reload');
+    const tb = await p.locator('a.mc-t').first().evaluate((a) => [a.querySelector('b').textContent, a.querySelector('small').textContent]);
+    ok(/^\d{1,2}(:\d\d)? [ap]m – \d{1,2}(:\d\d)? [ap]m$/.test(tb[0]) && /spots? left$/.test(tb[1]) && !/[ap]m/.test(tb[1]), 'each time shows once: “1 pm – 4 pm” on top, the spots left underneath', tb.join(' / '));
     ok((await shownMonth(p)).length > 0 && p.url().includes(`date=${day}`) && p.url().includes(`time=${encodeURIComponent(t1)}`), 'the address keeps the choice (works with Back / sharing)');
     ok(await p.locator('form.co-form [data-h=date]').inputValue() === day && await p.locator('form.co-form [data-h=time]').inputValue() === t1, 'the form gets the picked date and time');
     ok(/:|am|pm/i.test(await p.locator('[data-picked]').innerText()), 'the “You picked” line shows the choice', await p.locator('[data-picked]').innerText());

@@ -89,6 +89,7 @@ export const MENU: MenuItem[] = [
     { key: 'calendar-connect', label: 'Google Calendar', href: '/admin/google-calendar', owner: true },
     { key: 'account', label: 'Your account', href: '/admin/account' },
     { key: 'users', label: 'Admin users', href: '/admin/users', owner: true },
+    { key: 'site-log', label: 'Site log', href: '/admin/site-log', owner: true },
     { key: 'activity', label: 'Activity log', href: '/admin/activity', owner: true },
     { key: 'import', label: 'Import', href: '/admin/import', owner: true },
     { key: 'export', label: 'Download spreadsheets', href: '/admin/export', owner: true },

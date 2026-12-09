@@ -3,11 +3,13 @@
 import type { Pool } from 'mysql2/promise';
 import base from '../schema/0001_base.sql';
 import daysOff from '../schema/0002_days_off.sql';
+import orderNamesSiteLog from '../schema/0003_order_names_site_log.sql';
 import { ensureSession } from './d1';
 
 export const MIGRATIONS: { name: string; sql: string }[] = [
   { name: '0001_base', sql: base },
   { name: '0002_days_off', sql: daysOff },
+  { name: '0003_order_names_site_log', sql: orderNamesSiteLog },
 ];
 
 /** Splits a migration file into statements. Rule for these files: no ";" or "--" inside a quoted text value. */

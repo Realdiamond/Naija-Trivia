@@ -8,6 +8,7 @@ import { Layout } from '../views/layout';
 import { Arrow } from '../views/home';
 import { addDays, classWeeks, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { clientIp, overLimit, rateLimited, sameOrigin as sameOriginReq, turnstileOk, turnstileOn } from '../lib/security';
+import { siteLog } from '../lib/sitelog';
 import {
   CheckoutError, bookPackageSession, createOrder, finalizeOrder, getOrder, packageState, redeemCode, restoreCode, type Contact, type ItemInput, type OrderRow,
 } from './orders';
@@ -468,9 +469,11 @@ book.post('/api/orders/:id/pay', async (c) => {
   if (!sameOrigin(c)) return c.json({ error: 'Forbidden' }, 403);
   if (!squareReady(c.env)) return c.json({ error: 'Online payment isn’t switched on yet.' }, 503);
   if (await rateLimited(c.env, `pay:${clientIp(c.req.raw)}`, 12, 600)) return c.json({ error: 'Too many attempts. Please wait a few minutes.' }, 429);
-  const ip = clientIp(c.req.raw);
-  if (await overLimit(c.env, `payfail:${ip}`, 6, 3600)) return c.json({ error: 'Too many declined cards. Please try again in an hour, or contact the studio.' }, 429);
-  if (await overLimit(c.env, 'payfail:all', 40, 3600)) return c.json({ error: 'Card payments are paused for a short while. Please try again in an hour, or contact the studio.' }, 503);
+  const ip = clientIp(c.req.raw), ua = c.req.header('user-agent'), orderRef = c.req.param('id');
+  const plog = (level: 'info' | 'warn' | 'error', event: string, message: string, o?: OrderRow | null, detail?: Record<string, unknown>) =>
+    siteLog(c.env, { level, area: 'payment', event, message, order: o?.public_id ?? orderRef, email: o ? (JSON.parse(o.item).contact?.email ?? null) : null, path: c.req.path, ua, detail });
+  if (await overLimit(c.env, `payfail:${ip}`, 6, 3600)) { await plog('warn', 'pay_blocked', 'Stopped: too many declined cards from this connection in the last hour'); return c.json({ error: 'Too many declined cards. Please try again in an hour, or contact the studio.' }, 429); }
+  if (await overLimit(c.env, 'payfail:all', 40, 3600)) { await plog('error', 'card_payments_paused', 'Card payments paused: too many declined cards on the whole site this hour (possible stolen-card testing)'); return c.json({ error: 'Card payments are paused for a short while. Please try again in an hour, or contact the studio.' }, 503); }
   let body: { sourceId?: unknown; verificationToken?: unknown };
   try { body = await c.req.json(); } catch { return c.json({ error: 'Bad request' }, 400); }
   const sourceId = typeof body.sourceId === 'string' && body.sourceId.length < 300 ? body.sourceId : '';
@@ -487,11 +490,16 @@ book.post('/api/orders/:id/pay', async (c) => {
     `UPDATE orders SET pay_lock_until = ?, pay_attempts = pay_attempts + 1
       WHERE id = ? AND status = 'pending' AND hold_expires_at > ? AND (pay_lock_until IS NULL OR pay_lock_until < ?) RETURNING pay_attempts`,
   ).bind(new Date(Date.now() + 90_000).toISOString(), o0.id, now, now).first<{ pay_attempts: number }>();
-  if (!lock) return c.json({ error: o0.hold_expires_at && o0.hold_expires_at < now ? 'Your 15-minute hold has expired. Please start again.' : 'A payment is already in progress for this order.' }, 409);
+  if (!lock) {
+    const expired = !!o0.hold_expires_at && o0.hold_expires_at < now;
+    await plog(expired ? 'warn' : 'info', expired ? 'hold_expired' : 'pay_in_progress', expired ? 'Pay pressed after the 15-minute hold ran out' : 'Pay pressed again while a payment was still going through', o0);
+    return c.json({ error: expired ? 'Your 15-minute hold has expired. Please start again.' : 'A payment is already in progress for this order.' }, 409);
+  }
   const o = (await getOrder(c.env, o0.public_id))!;
   const charge = o.due_now_cents - o.gift_applied_cents;
   if (!(await redeemCode(c.env, o))) {
     await c.env.DB.prepare('UPDATE orders SET pay_lock_until = NULL WHERE id = ?').bind(o.id).run();
+    await plog('warn', 'gift_balance_changed', 'The gift card or code no longer covered its part, so the payment was stopped', o);
     return c.json({ error: 'Your gift card balance changed. Please start again.' }, 409);
   }
   const item = JSON.parse(o.item);
@@ -502,8 +510,11 @@ book.post('/api/orders/:id/pay', async (c) => {
   if (res.ok) {
     if (res.amount !== charge) console.log(JSON.stringify({ event: 'amount_mismatch', order: o.public_id, expected: charge, got: res.amount }));
     await finalizeOrder(c.env, o.id, { provider: 'square', ref: res.paymentId, amount: res.amount });
+    await plog(res.amount !== charge ? 'error' : 'info', 'paid', res.amount !== charge ? `Paid, but Square took ${money(res.amount)} instead of ${money(charge)}` : `Paid ${money(res.amount)} by card or wallet`, o, { square_payment: res.paymentId, attempt: lock.pay_attempts });
     return c.json({ ok: true, redirect: `/order/${o.public_id}` });
   }
+  await plog(res.declined ? 'warn' : res.retryable ? 'warn' : 'error', res.declined ? 'card_declined' : res.retryable ? 'pay_unsure' : 'pay_failed',
+    `${res.declined ? 'Card declined' : res.retryable ? 'Payment not confirmed yet' : 'Payment failed'} (Square code ${res.code}). Customer was told: “${res.message}”`, o, { code: res.code, attempt: lock.pay_attempts, amount_cents: charge });
   // Only real card declines count (not junk sent by a script). Many from one address blocks that address;
   // many across the whole site in an hour = someone testing stolen cards → pause card payments.
   if (res.declined) {
@@ -527,6 +538,7 @@ book.post('/api/square/webhook', async (c) => {
   for (const u of urls) valid = valid || (await verifyWebhook(c.env, u, raw, sig));
   if (!valid) {
     console.log(JSON.stringify({ event: 'webhook_rejected' }));
+    await siteLog(c.env, { level: 'warn', area: 'payment', event: 'webhook_rejected', message: 'A payment notice claiming to be from Square had a wrong signature and was ignored (check the webhook signature key if this keeps happening)', path: c.req.path, ua: c.req.header('user-agent') });
     return c.text('invalid signature', 401);
   }
   let ev: any;
@@ -540,7 +552,10 @@ book.post('/api/square/webhook', async (c) => {
     const o = await getOrder(c.env, String(pay.reference_id));
     const amount = Number(pay.amount_money?.amount ?? 0);
     if (o) {
-      if (o.status === 'pending') await finalizeOrder(c.env, o.id, { provider: 'square', ref: pay.id, amount });
+      if (o.status === 'pending') {
+        await finalizeOrder(c.env, o.id, { provider: 'square', ref: pay.id, amount });
+        await siteLog(c.env, { level: 'info', area: 'payment', event: 'paid_by_notice', message: `Square confirmed the payment of ${money(amount)} afterwards (the customer’s page had not finished)`, order: o.public_id, email: JSON.parse(o.item).contact?.email ?? null, detail: { square_payment: pay.id } });
+      }
       const known = await c.env.DB.prepare('SELECT id, order_id FROM payments WHERE provider_ref = ?').bind(pay.id).first<{ id: number; order_id: number }>();
       if (!known) {
         // The card was charged but this order can't use the money (checkout expired, or a second charge for an
@@ -550,6 +565,7 @@ book.post('/api/square/webhook', async (c) => {
           const r = await refundPayment(c.env, { idempotencyKey: `late-${pay.id}`.slice(0, 45), paymentId: pay.id, amountCents: amount, reason: 'Checkout expired before payment completed' }).catch(() => ({ ok: false as const, message: 'unreachable' }));
           if (r.ok) await c.env.DB.prepare("UPDATE payments SET refunded_cents = amount_cents, status = 'refunded' WHERE id = ?").bind(ins.id).run();
           console.log(JSON.stringify({ event: 'late_payment', refunded: r.ok, amount }));
+          await siteLog(c.env, { level: r.ok ? 'warn' : 'error', area: 'payment', event: 'late_payment', message: `A card payment of ${money(amount)} arrived after the checkout had closed: ${r.ok ? 'refunded automatically' : 'the automatic refund FAILED, refund it in Square'}`, order: o.public_id, email: JSON.parse(o.item).contact?.email ?? null, detail: { square_payment: pay.id } });
           await c.env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`late-pay:${pay.id}`, JSON.stringify({
             template: 'admin.alert', subject: r.ok ? 'A late card payment was refunded automatically' : 'ACTION NEEDED: a card payment needs a manual refund',
             text: `A card payment of ${money(amount)} arrived for "${o.description}" after that checkout had already closed${o.status === 'paid' || o.status === 'part_paid' ? ' (the order was already paid, so this was a second charge)' : ''}. ${r.ok ? 'It was refunded to the card automatically. Nothing else to do — the customer may contact you to book again.' : 'The automatic refund did NOT go through. Please refund it in Square (Finance → Payments shows it).'}`,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addMinutes, formatTime, money, taxCents, todayIn } from './format';
+import { addDays, addMinutes, formatTime, joinName, money, normPhone, prettyPhone, splitName, taxCents, todayIn } from './format';
 
 describe('money', () => {
   it('drops cents on whole dollars and keeps them otherwise', () => {
@@ -31,5 +31,36 @@ describe('dates', () => {
     expect(formatTime('10:30')).toBe('10:30 am');
     expect(formatTime('12:00')).toBe('12 pm');
     expect(addMinutes('18:00', 150)).toBe('20:30');
+  });
+});
+
+describe('phone numbers (one standard form)', () => {
+  it('keeps the form the checkout sends', () => {
+    expect(normPhone('+12045550101')).toBe('+12045550101');
+    expect(normPhone('+447911123456')).toBe('+447911123456');
+    expect(normPhone('+2348031234567')).toBe('+2348031234567');
+  });
+  it('tidies Canadian/US numbers typed in other ways', () => {
+    expect(normPhone('(204) 555-0101')).toBe('+12045550101');
+    expect(normPhone('204.555.0101')).toBe('+12045550101');
+    expect(normPhone('1 204 555 0101')).toBe('+12045550101');
+    expect(normPhone('+1 204 555 0101')).toBe('+12045550101');
+  });
+  it('says empty for an empty box and refuses what is not a phone number', () => {
+    expect(normPhone('  ')).toBe('');
+    for (const bad of ['12345', 'call me', '555-0101', '+1 204 555 010', '+1 104 555 0101', '+0123456789', '08031234567', '2045550101x', '+1234567890123456']) expect(normPhone(bad)).toBeNull();
+  });
+  it('shows a Canadian number nicely and anything else as it is', () => {
+    expect(prettyPhone('+12045550101')).toBe('+1 (204) 555-0101');
+    expect(prettyPhone('+447911123456')).toBe('+447911123456');
+    expect(prettyPhone(null)).toBe('');
+  });
+});
+
+describe('names', () => {
+  it('joins the two boxes and splits one box at the first space', () => {
+    expect(joinName(' Ama ', ' Mensah ')).toBe('Ama Mensah');
+    expect(splitName('Ama Kofi Mensah')).toEqual({ first: 'Ama', last: 'Kofi Mensah' });
+    expect(splitName('Cher')).toEqual({ first: 'Cher', last: '' });
   });
 });

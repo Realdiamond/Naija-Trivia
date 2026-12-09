@@ -101,16 +101,18 @@
     head.append(el('h3', null, fmtDate(st.date, { weekday: 'short', month: 'short', day: 'numeric' })), el('span', null, list.length + ' time' + (list.length === 1 ? '' : 's') + (multi && !cfg.distinct ? ' · same day is fine' : '')));
     const grid = el('div', 'mc-tgrid');
     const done = multi && st.picked.length >= cfg.need;
+    // one line for the time ("1 pm – 4 pm"), one for what matters next (spots left, full, …)
+    const span = (t, e) => (e && e !== t ? fmtTime(t) + ' – ' + fmtTime(e) : fmtTime(t));
     for (const [t, e, left] of list) {
       const mineAt = st.picked.findIndex((p) => p.date === st.date && p.time === t);
       let b;
-      if (multi && mineAt >= 0) { b = el('span', 'mc-t is-mine'); b.append(el('b', null, fmtTime(t)), el('small', null, 'Your ' + cfg.word + ' ' + (mineAt + 1))); }
-      else if (left <= 0) { b = el('span', 'mc-t is-full'); b.append(el('b', null, fmtTime(t)), el('small', null, 'Full')); }
-      else if (done) { b = el('span', 'mc-t is-full'); b.append(el('b', null, fmtTime(t)), el('small', null, left + ' left')); }
-      else if (cfg.distinct && st.picked.some((p) => p.date === st.date)) { b = el('span', 'mc-t is-full'); b.append(el('b', null, fmtTime(t)), el('small', null, 'One ' + cfg.word + ' per day')); }
+      if (multi && mineAt >= 0) { b = el('span', 'mc-t is-mine'); b.append(el('b', null, span(t, e)), el('small', null, 'Your ' + cfg.word + ' ' + (mineAt + 1))); }
+      else if (left <= 0) { b = el('span', 'mc-t is-full'); b.append(el('b', null, span(t, e)), el('small', null, 'Full')); }
+      else if (done) { b = el('span', 'mc-t is-full'); b.append(el('b', null, span(t, e)), el('small', null, left + ' left')); }
+      else if (cfg.distinct && st.picked.some((p) => p.date === st.date)) { b = el('span', 'mc-t is-full'); b.append(el('b', null, span(t, e)), el('small', null, 'One ' + cfg.word + ' per day')); }
       else {
         b = el('a', 'mc-t' + (!multi && mineAt >= 0 ? ' is-sel' : '')); b.href = '#when'; b.dataset.t = t;
-        b.append(el('b', null, fmtTime(t)), el('small', null, fmtTime(t) + '–' + fmtTime(e) + ' · ' + left + ' spot' + (left === 1 ? '' : 's') + ' left'));
+        b.append(el('b', null, span(t, e)), el('small', null, (left <= 3 ? 'Only ' : '') + left + ' spot' + (left === 1 ? '' : 's') + ' left'));
       }
       grid.appendChild(b);
     }

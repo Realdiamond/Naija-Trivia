@@ -16,6 +16,7 @@ export type CalCfg = {
 
 const monthOf = (d: string) => d.slice(0, 7);
 const label = (m: string) => formatDate(`${m}-01`, { month: 'long', year: 'numeric' });
+const timeSpan = (t: string, e?: string | null) => (e && e !== t ? `${formatTime(t)} – ${formatTime(e)}` : formatTime(t)); // one line: "1 pm – 4 pm"
 
 /** Times for one month of a service (or the session service of a package) or an event. */
 export async function monthData(env: Env, what: { event?: number; service?: number; minHours: number }, m: string): Promise<MonthData | null> {
@@ -134,12 +135,12 @@ export function Calendar({ cal }: { cal: CalCfg }) {
             {day.map(([t, e, left]) => {
               const mine = cal.picked.some((p) => p.date === cal.date && p.time === t);
               const on = !multi && cal.picked[0]?.date === cal.date && cal.picked[0]?.time === t;
-              if (mine && multi) return <span class="mc-t is-mine"><b>{formatTime(t)}</b><small>Your {cal.word} {cal.picked.findIndex((p) => p.date === cal.date && p.time === t) + 1}</small></span>;
-              if (left <= 0) return <span class="mc-t is-full"><b>{formatTime(t)}</b><small>Full</small></span>;
-              if (multi && done) return <span class="mc-t is-full"><b>{formatTime(t)}</b><small>{left} left</small></span>;
-              if (cal.distinct && cal.picked.some((p) => p.date === cal.date)) return <span class="mc-t is-full"><b>{formatTime(t)}</b><small>One {cal.word} per day</small></span>;
+              if (mine && multi) return <span class="mc-t is-mine"><b>{timeSpan(t, e)}</b><small>Your {cal.word} {cal.picked.findIndex((p) => p.date === cal.date && p.time === t) + 1}</small></span>;
+              if (left <= 0) return <span class="mc-t is-full"><b>{timeSpan(t, e)}</b><small>Full</small></span>;
+              if (multi && done) return <span class="mc-t is-full"><b>{timeSpan(t, e)}</b><small>{left} left</small></span>;
+              if (cal.distinct && cal.picked.some((p) => p.date === cal.date)) return <span class="mc-t is-full"><b>{timeSpan(t, e)}</b><small>One {cal.word} per day</small></span>;
               const next = multi ? [...cal.picked, { date: cal.date!, time: t }] : [{ date: cal.date!, time: t }];
-              return <a class={`mc-t${on ? ' is-sel' : ''}`} href={href(cal, { picked: next })} data-t={t}><b>{formatTime(t)}</b><small>{formatTime(t)}–{formatTime(e)} · {left} spot{left === 1 ? '' : 's'} left</small></a>;
+              return <a class={`mc-t${on ? ' is-sel' : ''}`} href={href(cal, { picked: next })} data-t={t}><b>{timeSpan(t, e)}</b><small>{left <= 3 ? 'Only ' : ''}{left} spot{left === 1 ? '' : 's'} left</small></a>;
             })}
           </div>
         </>}

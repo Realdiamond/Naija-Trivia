@@ -63,8 +63,10 @@ async function spec(env: Env, q: (k: string) => string | undefined): Promise<Spe
 }
 
 const guests = async (env: Env, s: Spec) => (await env.DB.prepare(
-  `SELECT b.id, b.seats, b.status, b.notes, cu.name customer, cu.email, cu.phone FROM bookings b JOIN customers cu ON cu.id = b.customer_id
-   WHERE ${s.where} AND b.status IN ('held','confirmed','attended','no_show') ORDER BY cu.name COLLATE NOCASE, b.id LIMIT 200`).bind(...s.binds).all<Guest>()).results;
+  // the name and phone typed for this booking (someone booking for a friend), else the customer's saved ones
+  `SELECT b.id, b.seats, b.status, b.notes, COALESCE(od.contact_name, cu.name) customer, cu.email, COALESCE(od.contact_phone, cu.phone) phone
+     FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN orders od ON od.id = b.order_id
+   WHERE ${s.where} AND b.status IN ('held','confirmed','attended','no_show') ORDER BY COALESCE(od.contact_name, cu.name) COLLATE NOCASE, b.id LIMIT 200`).bind(...s.binds).all<Guest>()).results;
 
 const TONE: Record<string, [string, 'green' | 'red' | 'amber' | 'grey']> = {
   confirmed: ['Booked', 'grey'], attended: ['Came', 'green'], no_show: ['Did not come', 'red'], held: ['Waiting for payment', 'amber'],

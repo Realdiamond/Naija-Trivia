@@ -10,6 +10,11 @@ import adminThemeJs from '../public/js/admin-theme.js';
 import notifyJs from '../public/js/notify.js';
 import bookJs from '../public/js/book.js';
 import checkoutJs from '../public/js/checkout.js';
+import phoneJs from '../public/js/phone.js';
+import phoneUtilsJs from '../public/js/phone-utils.js';
+import phoneCss from '../public/phone.css';
+import flags from '../public/brand/flags.webp';
+import flags2x from '../public/brand/flags@2x.webp';
 import logo from '../public/brand/logo.webp';
 import fraunces from '../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2';
 import frauncesItalic from '../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-italic.woff2';
@@ -37,6 +42,12 @@ export const STATIC: Record<string, File> = {
   '/js/notify.js': { body: notifyJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/admin-theme.js': { body: adminThemeJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/brand/logo.webp': { body: logo, type: 'image/webp', immutable: false },
+  // the phone number box on the checkout (intl-tel-input, served from this site, never from another server)
+  '/js/phone.js': { body: phoneJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
+  '/js/phone-utils.js': { body: phoneUtilsJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
+  '/phone.css': { body: phoneCss, type: 'text/css; charset=utf-8', immutable: false },
+  '/brand/flags.webp': { body: flags, type: 'image/webp', immutable: false },
+  '/brand/flags@2x.webp': { body: flags2x, type: 'image/webp', immutable: false },
   '/fonts/fraunces-latin-full-normal.woff2': { body: fraunces, type: 'font/woff2', immutable: true },
   '/fonts/fraunces-latin-full-italic.woff2': { body: frauncesItalic, type: 'font/woff2', immutable: true },
   '/fonts/italiana-latin-400-normal.woff2': { body: italiana, type: 'font/woff2', immutable: true },

@@ -6,7 +6,7 @@ const { _test } = await import('./outbox');
 const studio = { name: 'Pottery by Tolu', phone: '+1 204', email: 'tolu@example.com', address: { line1: '1 Main St', city: 'Winnipeg', region: 'MB' } } as any;
 const env = { SITE_URL: 'https://example.com' } as any;
 const ctx = (sessions: { date: string; start: string }[]) => ({
-  bookingId: 1, orderPublic: 'abc', customer: { name: 'Ana <b>Sample</b>', email: 'ana@example.com' }, what: 'Open Studio — 4 hours — session', isEvent: false,
+  bookingId: 1, orderPublic: 'abc', customer: { name: 'Ana <b>Sample</b>', first: 'Ana', email: 'ana@example.com' }, what: 'Open Studio — 4 hours — session', isEvent: false,
   serviceId: 1, date: sessions[0].date, start: sessions[0].start, end: '13:00', weeks: 1, seats: 1, staff: null, total: 4000, paid: 4000,
   codes: [], packageName: 'Open Studio — 4 hours', cohortId: null, sessions,
 });
