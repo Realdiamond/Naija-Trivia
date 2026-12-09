@@ -27,7 +27,7 @@ const liveField = (label = 'Show on website'): Field => ({ name: 'live', label: 
 // ------------------------------------------------------------------ class start dates (cohorts)
 type CohortRow = { id: number; service: string; start_date: string; start_time: string; weeks: number; capacity: number; booked: number; status: string; staff: string | null };
 export const cohorts: Resource<CohortRow> = {
-  key: 'cohorts', path: 'cohorts', title: 'Class start dates', singular: 'start date', table: 'cohorts', canCreate: true, canDelete: true,
+  key: 'cohorts', path: 'cohorts', title: 'Class start dates', singular: 'start date', table: 'cohorts', empty: 'No class start dates yet. Add one when a new class session is planned.', canCreate: true, canDelete: true,
   searchPlaceholder: 'Search classes',
   intro: <p>Each row is one run of a class. A 6-week class repeats every 7 days from the start date. These rows feed the homepage and class pages.</p>,
   filters: async (env, cur) => {
@@ -80,7 +80,7 @@ const KINDS: Option[] = [
   { value: 'pass', label: 'Pass' }, { value: 'open_studio_session', label: 'Open studio session (used by packages)' },
 ];
 export const services: Resource<ServiceRow> = {
-  key: 'services', path: 'services', title: 'Classes & services', singular: 'service', table: 'services', canCreate: true, canDelete: true,
+  key: 'services', path: 'services', title: 'Classes & services', singular: 'service', table: 'services', empty: 'No classes or services yet.', canCreate: true, canDelete: true,
   searchPlaceholder: 'Search services',
   filters: async (env) => [
     { label: 'On website', key: '', count: await count(env, 'SELECT COUNT(*) n FROM services WHERE live = 1') },
@@ -121,7 +121,7 @@ export const services: Resource<ServiceRow> = {
 // ------------------------------------------------------------------ weekly times (availability)
 type AvailRow = { id: number; service: string; staff: string | null; weekday: number; start_time: string; end_time: string };
 export const availability: Resource<AvailRow> = {
-  key: 'availability', path: 'availability', title: 'Weekly times', singular: 'weekly time', table: 'availability', canCreate: true, canDelete: true,
+  key: 'availability', path: 'availability', title: 'Weekly times', singular: 'weekly time', table: 'availability', empty: 'No weekly times yet. Add the days and hours people can book.', canCreate: true, canDelete: true,
   searchPlaceholder: 'Search services',
   intro: <p>When drop-in, kids, paint-your-own, private classes and open studio sessions can be booked each week.</p>,
   list: async (env, { q, limit, offset }) => {
@@ -152,7 +152,7 @@ export const availability: Resource<AvailRow> = {
 // ------------------------------------------------------------------ open studio packages
 type PackageRow = { id: number; name: string; price_cents: number; sessions: number; sessions_within_days: number | null; shelf_days_after_last: number | null; expires_after_days: number | null; live: number };
 export const packages: Resource<PackageRow> = {
-  key: 'packages', path: 'packages', title: 'Open studio packages', singular: 'package', table: 'packages',
+  key: 'packages', path: 'packages', title: 'Open studio packages', singular: 'package', table: 'packages', empty: 'No open studio packages yet.',
   intro: <p>Prices and rules for open studio. The 4-hour packages use the “second session within” window for both morning and evening.</p>,
   list: async (env, { limit, offset }) => ({
     total: await count(env, 'SELECT COUNT(*) n FROM packages'),
@@ -180,7 +180,7 @@ export const packages: Resource<PackageRow> = {
 // ------------------------------------------------------------------ events & event dates
 type EventRow = { id: number; name: string; price_cents: number; deposit_percent: number; capacity: number; recurrence: string | null; recurrence_weekday: number | null; recurrence_time: string | null; live: number; upcoming: number };
 export const events: Resource<EventRow> = {
-  key: 'events', path: 'events', title: 'Events', singular: 'event', table: 'events', canCreate: true, canDelete: true,
+  key: 'events', path: 'events', title: 'Events', singular: 'event', table: 'events', empty: 'No events yet.', canCreate: true, canDelete: true,
   searchPlaceholder: 'Search events',
   list: async (env, { q, limit, offset }) => ({
     total: await count(env, 'SELECT COUNT(*) n FROM events WHERE name LIKE ?', like(q)),
@@ -218,7 +218,7 @@ export const events: Resource<EventRow> = {
 
 type OccRow = { id: number; event: string; date: string; start_time: string; capacity: number; booked: number; status: string };
 export const occurrences: Resource<OccRow> = {
-  key: 'occurrences', path: 'occurrences', title: 'Event dates', singular: 'event date', table: 'event_occurrences', canCreate: true, canDelete: true,
+  key: 'occurrences', path: 'occurrences', title: 'Event dates', singular: 'event date', table: 'event_occurrences', empty: 'No event dates yet. Add a date so people can book an event.', canCreate: true, canDelete: true,
   searchPlaceholder: 'Search events',
   intro: <p>Add the actual dates people can book (for example a Nerikomi workshop on Dec 6). Weekly birthday sessions can also be added here one by one.</p>,
   filters: async (env) => [
@@ -254,7 +254,7 @@ export const occurrences: Resource<OccRow> = {
 // ------------------------------------------------------------------ customers
 type CustomerRow = { id: number; name: string; email: string; phone: string | null; bookings: number; last: string | null; created_at: string };
 export const customers: Resource<CustomerRow> = {
-  key: 'customers', path: 'customers', title: 'Customers', singular: 'customer', table: 'customers', canCreate: true, canDelete: true,
+  key: 'customers', path: 'customers', title: 'Customers', singular: 'customer', table: 'customers', empty: 'No customers yet. They appear here when someone books.', canCreate: true, canDelete: true,
   searchPlaceholder: 'Search name, email or phone',
   list: async (env, { q, limit, offset }) => {
     const w = 'WHERE name LIKE ? OR email LIKE ? OR phone LIKE ?';
@@ -381,7 +381,7 @@ export const coupons: Resource<CouponRow> = {
 // ------------------------------------------------------------------ website: marquee, portfolio
 type MarqueeRow = { id: number; text: string; sort: number; visible: number };
 export const marquee: Resource<MarqueeRow> = {
-  key: 'marquee', path: 'marquee', title: 'Marquee items', singular: 'marquee item', table: 'marquee_items', canCreate: true, canDelete: true,
+  key: 'marquee', path: 'marquee', title: 'Marquee items', singular: 'marquee item', table: 'marquee_items', empty: 'No marquee words yet. Add a few short phrases for the homepage strip.', canCreate: true, canDelete: true,
   intro: <p>The words that scroll across the terracotta strip on the homepage.</p>,
   list: async (env, { limit, offset }) => ({
     total: await count(env, 'SELECT COUNT(*) n FROM marquee_items'),
@@ -402,7 +402,14 @@ export const marquee: Resource<MarqueeRow> = {
 
 type PortfolioRow = { id: number; title: string; key: string; sort: number; visible: number };
 export const portfolio: Resource<PortfolioRow> = {
-  key: 'portfolio', path: 'portfolio', title: 'Portfolio', singular: 'portfolio item', table: 'portfolio_items', canDelete: true,
+  key: 'portfolio', path: 'portfolio', title: 'Portfolio', singular: 'photo', table: 'portfolio_items', empty: 'No photos in the portfolio yet. Open the Media library and press “Add to portfolio” on a photo.', canDelete: true,
+  intro: <p>The photos on the website’s Portfolio page, in the order shown here. To add one, open the Media library and press “Add to portfolio” on a photo.</p>,
+  topAction: { href: '/admin/media', label: 'Add photos' },
+  gallery: {
+    img: (r) => `/media/${r.key}`,
+    title: (r) => r.title || <em class="wpa-muted">No title yet</em>,
+    meta: (r) => <Pill tone={r.visible ? 'green' : 'grey'}>{r.visible ? 'Shown' : 'Hidden'}</Pill>,
+  },
   list: async (env, { limit, offset }) => ({
     total: await count(env, 'SELECT COUNT(*) n FROM portfolio_items'),
     rows: await all<PortfolioRow>(env, 'SELECT p.id, p.title, COALESCE(m.thumb_key, m.r2_key) key, p.sort, p.visible FROM portfolio_items p JOIN media m ON m.id = p.media_id ORDER BY p.sort LIMIT ? OFFSET ?', limit, offset),
@@ -423,7 +430,7 @@ export const portfolio: Resource<PortfolioRow> = {
 // ------------------------------------------------------------------ staff & notifications
 type StaffRow = { id: number; name: string; email: string | null; active: number; services: number };
 export const staff: Resource<StaffRow> = {
-  key: 'staff', path: 'staff', title: 'Staff', singular: 'staff member', table: 'staff', canCreate: true,
+  key: 'staff', path: 'staff', title: 'Staff', singular: 'staff member', table: 'staff', empty: 'No staff yet.', canCreate: true,
   list: async (env, { limit, offset }) => ({
     total: await count(env, 'SELECT COUNT(*) n FROM staff'),
     rows: await all<StaffRow>(env, 'SELECT id, name, email, active, (SELECT COUNT(*) FROM service_staff WHERE staff_id = staff.id) services FROM staff ORDER BY id LIMIT ? OFFSET ?', limit, offset),
@@ -443,43 +450,4 @@ export const staff: Resource<StaffRow> = {
   defaults: { active: 1 },
 };
 
-type TemplateRow = { id: number; name: string; trigger: string; audience: string; subject: string; enabled: number };
-const TRIGGER_LABEL: Record<string, string> = {
-  'booking.confirmed': 'Booking confirmed', 'booking.cancelled': 'Booking cancelled', 'booking.rescheduled': 'Booking rescheduled',
-  'booking.updated': 'Booking updated', 'booking.reminder': 'Reminder (day before)', 'booking.follow_up': 'Follow-up after class',
-  'booking.waitlist_joined': 'Joined waiting list', 'booking.waitlist_spot_open': 'Spot opened (waiting list)',
-  'event.confirmed': 'Event booked', 'event.cancelled': 'Event cancelled', 'event.rescheduled': 'Event rescheduled', 'event.updated': 'Event updated',
-  'event.reminder': 'Event reminder (day before)', 'event.follow_up': 'Event follow-up', 'event.waitlist_joined': 'Event waiting list',
-  'package.purchased': 'Open studio package bought', 'package.cancelled': 'Package cancelled',
-  'gift_card.pickup_ready': 'Printed gift card — ready to collect',
-};
-export const notifications: Resource<TemplateRow> = {
-  key: 'notifications', path: 'notifications', title: 'Notifications', singular: 'email', table: 'email_templates',
-  intro: <p>Emails sent automatically. Placeholders like <code>%customer_full_name%</code> are filled in when each email is sent.</p>,
-  filters: async (env) => [
-    { label: 'To customers', key: '', count: await count(env, "SELECT COUNT(*) n FROM email_templates WHERE audience = 'customer'") },
-    { label: 'To staff', key: 'staff', count: await count(env, "SELECT COUNT(*) n FROM email_templates WHERE audience = 'staff'") },
-  ],
-  list: async (env, { filter, limit, offset }) => {
-    const aud = filter === 'staff' ? 'staff' : 'customer';
-    return {
-      total: await count(env, 'SELECT COUNT(*) n FROM email_templates WHERE audience = ?', aud),
-      rows: await all<TemplateRow>(env, 'SELECT id, name, trigger, audience, subject, enabled FROM email_templates WHERE audience = ? ORDER BY trigger, id LIMIT ? OFFSET ?', aud, limit, offset),
-    };
-  },
-  columns: [
-    { key: 'name', label: 'Email', primary: true, render: (r) => `${TRIGGER_LABEL[r.trigger] ?? r.trigger}${r.name.includes('6-week') ? ' — 6-week classes' : ''}` },
-    { key: 'subject', label: 'Subject', render: (r) => r.subject },
-    { key: 'enabled', label: 'Status', render: (r) => <Pill tone={r.enabled ? 'green' : 'grey'}>{r.enabled ? 'On' : 'Off'}</Pill> },
-    { key: 'pv', label: '', render: (r) => <a class="wpa-btn-small" href={`/admin/notifications/${r.id}/preview`}>Preview</a> },
-  ],
-  fields: [
-    { name: 'subject', label: 'Subject', type: 'text', required: true },
-    { name: 'html', label: 'Message', type: 'textarea', rows: 14, required: true },
-    { name: 'send_time', label: 'Send at', type: 'time', help: 'Reminders only, e.g. 17:00 the day before.' },
-    { name: 'send_after_minutes', label: 'Send after (minutes)', type: 'number', min: 0, help: 'Follow-ups only.' },
-    { name: 'enabled', label: 'Enabled', type: 'checkbox', help: 'Send this email' },
-  ],
-};
-
-export const RESOURCES = [cohorts, services, availability, packages, events, occurrences, customers, payments, giftCards, coupons, marquee, portfolio, staff, notifications];
+export const RESOURCES = [cohorts, services, availability, packages, events, occurrences, customers, payments, giftCards, coupons, marquee, portfolio, staff];

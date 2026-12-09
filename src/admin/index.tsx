@@ -27,6 +27,7 @@ import { FORM_LABEL, homeBody, searchBody } from './home';
 import { registerConnections } from './connections';
 import { registerDaysOff } from './daysoff';
 import { afterPassword, lockoutAlert, registerSecurity, registerSignIn } from './security';
+import { registerNotifications } from './notifications';
 import { securityAlert } from '../lib/watch';
 import { afterCancel, cancelFreeSessions, codeState } from '../booking/cancel';
 
@@ -490,9 +491,9 @@ admin.get('/shortcuts', async (c) => {
               <form method="post" action={`/admin/shortcuts/${s.id}/move`}><input type="hidden" name="dir" value="down" /><button class="wpa-btn-small" aria-label="Move down" disabled={list[list.length - 1]?.id === s.id}>↓</button></form>
             </span>
           ) },
-        ]} empty="No shortcuts yet." />
+        ]} empty="No shortcuts yet." addHref="/admin/shortcuts/new" addLabel="Add shortcut" />
     </>
-  ), { flash: FLASH[c.req.query('done') ?? ''], actions: <AddNew href="/admin/shortcuts/new" /> });
+  ), { flash: FLASH[c.req.query('done') ?? ''], actions: <AddNew href="/admin/shortcuts/new" label="Add shortcut" /> });
 });
 
 async function shortcutForm(c: any, id: number | null, v: ShortcutInput, errors: Record<string, string> = {}, status = 200) {
@@ -683,6 +684,7 @@ registerMail(admin as any);
 registerConnections(admin as any);
 registerDaysOff(admin as any);
 registerSecurity(admin as any);
+registerNotifications(admin as any); // Settings → Notifications (before the generic sections)
 for (const r of RESOURCES) register(admin as any, r as any);
 
 export default admin;

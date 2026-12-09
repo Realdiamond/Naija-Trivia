@@ -146,6 +146,14 @@ async function build(env: Env, payload: any): Promise<Built> {
       then: [{ dedupe: `gift-deliver:${payload.orderId}`, payload: { template: 'gift_card.deliver', orderId: payload.orderId }, at }],
     };
   }
+  // "Send me a test" in Settings → Notifications: the text being edited, filled with sample details, to the admin who asked
+  if (T === 'template.test') {
+    const to = typeof payload.to === 'string' && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(payload.to) ? payload.to : null;
+    if (!to) return { mails: [] };
+    const vars = sampleVars(String(payload.trigger ?? ''), st, env);
+    return { mails: [{ from, to, subject: `[Test] ${subjectOf(String(payload.subject ?? ''), vars)}`.slice(0, 200), html: wrap(
+      `<p style="background:#fdf3e7;border:1px solid #e6d7cb;border-radius:8px;padding:8px 12px;font-size:13px;color:#6b5b52">This is a test, filled in with sample details.</p>${fill(String(payload.html ?? ''), vars)}`, st, env) }] };
+  }
   if (T === 'admin.alert') {
     // security alerts name one admin address (src/lib/watch.ts); everything else goes to the studio
     const to = typeof payload.to === 'string' && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(payload.to) ? payload.to : st.email;
@@ -351,11 +359,19 @@ export async function enqueueFollowUps(env: Env) {
   }
 }
 
-/** Day-before reminders at 5 pm studio time (once per booking, thanks to the dedupe key). */
+/** The "Send at" time of the day-before reminders (Settings → Notifications), 5 pm unless changed. One time for all reminders. */
+export async function reminderTime(env: Env) {
+  const t = (await env.DB.prepare("SELECT send_time FROM email_templates WHERE trigger = 'booking.reminder' AND audience = 'customer' ORDER BY id LIMIT 1").first<{ send_time: string | null }>())?.send_time ?? '';
+  return /^(0[7-9]|1\d|2[01]):[03]0$/.test(t) ? t : '17:00';
+}
+const plus30 = (hm: string) => { const m = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3)) + 30; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+
+/** Day-before reminders at the "Send at" time, studio time (once per booking, thanks to the dedupe key). */
 export async function enqueueReminders(env: Env) {
   if (!autoEmails(env)) return;
   const hm = new Intl.DateTimeFormat('en-CA', { timeZone: env.TIMEZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
-  if (hm < '17:00' || hm > '17:30') return;
+  const from = await reminderTime(env);
+  if (hm < from || hm > plus30(from)) return;
   const tomorrow = addDays(todayIn(env.TIMEZONE), 1);
   const { results } = await env.DB.prepare(
     `SELECT b.id FROM bookings b LEFT JOIN cohorts c ON c.id = b.cohort_id
@@ -365,6 +381,35 @@ export async function enqueueReminders(env: Env) {
   for (const r of results) {
     await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`reminder:${r.id}:${tomorrow}`, JSON.stringify({ template: 'booking.reminder', bookingId: r.id, date: tomorrow })).run();
   }
+}
+
+// ------------------------------------------------------------------ sample details (admin preview and test emails)
+const inDays = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
+/** The placeholders of an email, filled with made-up details that look like a real booking of that kind. */
+export function sampleVars(trigger: string, st: Studio, env: Env): Record<string, string> {
+  const kind = trigger.split('.')[0];
+  if (kind === 'gift_card') {
+    return {
+      customer_full_name: 'Ana Sample', customer_first_name: 'Ana', customer_email: 'ana@example.com', gift_card_amount: esc(money(10000)), order_number: 'A1B2C3D4',
+      location_address: esc(`${st.address.line1}, ${st.address.city}, ${st.address.region}`), company_name: esc(st.name), company_phone: esc(st.phone), company_email: esc(st.email),
+      booking_link: `${site(env)}/order/sample`, printed_cards_link: `${site(env)}/admin/printed-cards`,
+    };
+  }
+  const day = inDays(14);
+  const codes = [{ code: 'PBT-OS-AB12CD', tod: 'morning', expires_at: `${addDays(day, 51)}T23:59:59Z` }, { code: 'PBT-OS-EF34GH', tod: 'morning', expires_at: `${addDays(day, 51)}T23:59:59Z` }, { code: 'PBT-OS-JK56LM', tod: 'evening', expires_at: `${addDays(day, 51)}T23:59:59Z` }];
+  const base = { bookingId: 0, orderPublic: 'sample', customer: { name: 'Ana Sample', email: 'ana@example.com' }, serviceId: null, cohortId: 1, seats: 1, staff: 'Tolu', codes: [] as typeof codes };
+  const ctx: BookingCtx = kind === 'event'
+    ? { ...base, what: 'Christmas Ornament Workshop', isEvent: true, date: day, start: '13:00', end: '16:00', weeks: 1, total: 8500, paid: 8500, packageName: null, sessions: [{ date: day, start: '13:00' }] }
+    : kind === 'package'
+      ? { ...base, what: 'Open Studio — 4 hours', isEvent: false, date: day, start: '10:00', end: '12:00', weeks: 1, total: 6000, paid: 6000, packageName: 'Open Studio — 4 hours', sessions: [{ date: day, start: '10:00' }, { date: addDays(day, 3), start: '18:00' }] }
+      : { ...base, what: 'Wheel Throwing – Monday (Beginner/Intermediate)', isEvent: false, date: day, start: '18:00', end: '20:30', weeks: 6, total: 36750, paid: 36750, packageName: null, sessions: [{ date: day, start: '18:00' }], codes };
+  return placeholders(ctx, st, env);
+}
+/** What the admin preview needs: the studio's email frame (top and bottom around the text). */
+export async function previewFrame(env: Env) {
+  const { studio } = await studioSettings(env);
+  const [top, bottom] = wrap('\u0000', studio, env).split('\u0000');
+  return { studio, top, bottom };
 }
 
 export const _test = { fill, placeholders };

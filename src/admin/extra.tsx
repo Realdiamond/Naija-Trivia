@@ -8,7 +8,6 @@ import { formatDate, formatTime, money, todayIn } from '../lib/format';
 import { CheckoutError, abandonOrder, createOrder, finalizeOrder, getOrder, redeemCode, type ItemInput } from '../booking/orders';
 import { afterCancel, cancelFreeSessions, codeState, type FreeSession } from '../booking/cancel';
 import { audit } from './crud';
-import { _test as mailTest } from '../notify/outbox';
 import { Box, Shell } from './shell';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser } };
@@ -155,26 +154,8 @@ export function registerExtra(admin: Hono<Ctx>) {
     return c.redirect('/admin/bookings?done=saved');
   });
 
-  // ================================================================ email preview (sample data)
-  admin.get('/notifications/:id{[0-9]+}/preview', async (c) => {
-    const t = await c.env.DB.prepare('SELECT subject, html FROM email_templates WHERE id = ?').bind(Number(c.req.param('id'))).first<{ subject: string; html: string }>();
-    if (!t) return c.notFound();
-    const st = JSON.parse((await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'studio'").first<{ value: string }>())!.value);
-    const vars = mailTest.placeholders({ bookingId: 0, orderPublic: 'sample', customer: { name: 'Ana Sample', email: 'ana@example.com' }, what: 'Wheel Throwing – Monday (Beginner/Intermediate)', isEvent: false, cohortId: 1,
-      serviceId: 1, date: '2027-01-11', start: '18:00', end: '20:30', weeks: 6, seats: 1, staff: 'Tolu', total: 36750, paid: 36750, packageName: null, sessions: [{ date: '2027-01-11', start: '18:00' }],
-      codes: [{ code: 'PBT-OS-AB12CD', tod: 'morning', expires_at: '2027-01-27T23:59:59Z' }, { code: 'PBT-OS-EF34GH', tod: 'morning', expires_at: '2027-01-27T23:59:59Z' }, { code: 'PBT-OS-JK56LM', tod: 'evening', expires_at: '2027-01-27T23:59:59Z' }] }, st, c.env);
-    // Rendered inside a sandboxed iframe (no scripts) so template HTML can't affect the admin.
-    const doc = `<!doctype html><meta charset="utf-8"><body style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#2c2520;padding:16px">${mailTest.fill(t.html, vars)}</body>`;
-    return html(c, (
-      <Shell title="Email preview" user={c.get('admin')} active="notifications">
-        <p class="wpa-back"><a href={`/admin/notifications/${c.req.param('id')}`}>← Back to the email</a></p>
-        <Box title={`Subject: ${mailTest.fill(t.subject, vars).replace(/<[^>]+>/g, '')}`}>
-          <iframe sandbox="" srcdoc={doc} title="Email preview" style="width:100%;min-height:520px;border:1px solid #dcdcde;background:#fff" />
-          <p class="description">Shown with sample details. Real emails also include a calendar file and a link to the booking.</p>
-        </Box>
-      </Shell>
-    ));
-  });
+  // the old preview page: the editor now shows a live preview
+  admin.get('/notifications/:id{[0-9]+}/preview', (c) => c.redirect(`/admin/notifications/${c.req.param('id')}`));
 
   // ================================================================ media library
   const MAX_BYTES = 8 * 1024 * 1024;

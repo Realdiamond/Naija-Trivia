@@ -9,7 +9,7 @@ import { audit } from './crud';
 import { clientIp, rateLimited } from '../lib/security';
 import { securityAlert } from '../lib/watch';
 import { requirePassword } from './security';
-import { Box, Pill, Shell } from './shell';
+import { Box, ICONS, Pill, Shell } from './shell';
 import { BookingEmails, MAIL_FLASH, emailsFor } from './mail';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser } };
@@ -183,13 +183,26 @@ export function registerOps(admin: Hono<Ctx>) {
     'gift-cards': { title: 'Gift cards', cols: ['code', 'type', 'original', 'balance', 'status', 'recipient', 'recipient_email', 'expires', 'created'], money: ['original', 'balance'],
       sql: `SELECT code, CASE kind WHEN 'reward' THEN 'free studio code (' || COALESCE(reward_time_of_day, '') || ')' ELSE 'gift card' END type, initial_cents original, balance_cents balance, status, recipient_name recipient, recipient_email, expires_at expires, created_at created FROM gift_cards ORDER BY id DESC LIMIT 20000` },
   };
+  const EXPORT_ICON: Record<string, string> = { bookings: 'bookings', customers: 'customers', payments: 'money', 'gift-cards': 'gift' };
+  const EXPORT_NOTE: Record<string, string> = {
+    bookings: 'Every booking: date, time, class or event, people, customer and what they paid.',
+    customers: 'Names, emails and phone numbers, and how many times each person booked.',
+    payments: 'Every payment with its date, customer, method, amount and any refund. Handy for your accountant.',
+    'gift-cards': 'All gift cards and free studio codes, with what is left on each and its status.',
+  };
   admin.get('/export', async (c) => {
     if (c.get('admin').role !== 'owner') return html(c, <Shell title="Owner only" user={c.get('admin')} active="dashboard"><div class="wpa-notice is-error"><p>Only the studio owner can download spreadsheets.</p></div></Shell>, 403);
     const need = await requirePassword(c, '/admin/export'); if (need) return need;
     return html(c, (
       <Shell title="Download spreadsheets" user={c.get('admin')} active="export">
         <p class="wpa-intro">Download your data as a spreadsheet (CSV) — it opens in Excel, Numbers and Google Sheets. Useful for your accountant or for mailing lists. These files contain customers’ personal details: keep them safe.</p>
-        <div class="wpa-cards">{Object.entries(EXPORTS).map(([k, e]) => <a class="wpa-card" href={`/admin/export/${k}`}><strong>{e.title}</strong><span>Download {e.title.toLowerCase()}.csv</span></a>)}</div>
+        <div class="wpa-dl">{Object.entries(EXPORTS).map(([k, e]) => (
+          <a class="wpa-dl-card" href={`/admin/export/${k}`}>
+            <span class="wpa-dl-ico" aria-hidden="true">{ICONS[EXPORT_ICON[k]]}</span>
+            <span class="wpa-dl-txt"><strong>{e.title}</strong><span>{EXPORT_NOTE[k]}</span></span>
+            <span class="wpa-dl-btn">{ICONS.down}<span>{k}.csv</span></span>
+          </a>
+        ))}</div>
       </Shell>
     ));
   });

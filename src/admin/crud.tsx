@@ -21,6 +21,10 @@ export type Resource<T extends { id: number }> = {
   fields?: Field[];
   canCreate?: boolean; canDelete?: boolean; searchPlaceholder?: string; intro?: Child; empty?: string;
   defaults?: Record<string, unknown>;
+  /** show the list as a photo grid instead of a table */
+  gallery?: { img: (row: T) => string; title: (row: T) => Child; meta: (row: T) => Child };
+  /** extra button at the top of the list (e.g. where to add new items from) */
+  topAction?: { href: string; label: string };
   /** extra columns written on insert (e.g. slug) */
   onInsert?: (v: Record<string, unknown>) => Record<string, unknown>;
   validate?: (v: Record<string, unknown>) => Record<string, string>;
@@ -108,6 +112,33 @@ export async function FormTable({ env, fields, values, errors }: { env: Env; fie
   return <table class="wpa-form-table"><tbody>{fields.map((f, i) => <FieldInput f={f} value={values[f.name]} options={options[i]} error={errors[f.name]} />)}</tbody></table>;
 }
 
+function Gallery<T extends { id: number }>({ r, rows, base, total, page }: { r: Resource<T>; rows: T[]; base: string; total: number; page: number }) {
+  const g = r.gallery!;
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  return (
+    <>
+      <ul class="wpa-gallery">
+        {rows.map((x, i) => (
+          <li class="wpa-gallery-item">
+            <a class="wpa-gallery-img" href={r.fields ? `/admin${base}/${x.id}` : undefined}><img src={g.img(x)} alt="" loading="lazy" /><span class="wpa-gallery-n">{(page - 1) * PER_PAGE + i + 1}</span></a>
+            <div class="wpa-gallery-body">
+              <strong>{g.title(x)}</strong>
+              <div class="wpa-gallery-meta">{g.meta(x)}</div>
+              <div class="wpa-gallery-actions">
+                {r.fields && <a class="wpa-btn-small" href={`/admin${base}/${x.id}`}>Edit</a>}
+                {r.canDelete && <form method="post" action={`/admin${base}/${x.id}/delete`} data-confirm={`Remove this ${r.singular}? This can’t be undone.`}><button class="wpa-btn-small is-danger">Remove</button></form>}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div class="wpa-tablenav"><span class="wpa-items">{total} photo{total === 1 ? '' : 's'}</span>
+        {pages > 1 && <span class="wpa-pager">{page > 1 ? <a href={`/admin${base}?paged=${page - 1}`}>‹</a> : <span>‹</span>}<span class="wpa-pager-cur">{page} of {pages}</span>{page < pages ? <a href={`/admin${base}?paged=${page + 1}`}>›</a> : <span>›</span>}</span>}
+      </div>
+    </>
+  );
+}
+
 export function register<T extends { id: number }>(app: Hono<Ctx>, r: Resource<T>) {
   const base = `/${r.path}`;
 
@@ -119,11 +150,12 @@ export function register<T extends { id: number }>(app: Hono<Ctx>, r: Resource<T
     const filters = r.filters ? (await r.filters(c.env, filter)).map((f) => ({ label: f.label, count: f.count, href: `/admin${base}${f.key ? `?filter=${f.key}` : ''}`, current: f.key === filter })) : undefined;
     return html(c, (
       <Shell title={r.title} user={c.get('admin')} active={r.key} flash={FLASH[c.req.query('done') ?? '']}
-        actions={r.canCreate && r.fields ? <AddNew href={`/admin${base}/new`} /> : undefined}>
+        actions={r.canCreate && r.fields ? <AddNew href={`/admin${base}/new`} label={`Add ${r.singular}`} /> : r.topAction ? <AddNew href={r.topAction.href} label={r.topAction.label} /> : undefined}>
         {r.intro && <div class="wpa-intro">{r.intro}</div>}
-        <ListTable rows={rows} columns={r.columns} total={total} page={page} perPage={PER_PAGE} baseHref={`/admin${base}${filter ? `?filter=${filter}` : ''}`}
+        {r.gallery && rows.length > 0 ? <Gallery r={r} rows={rows} base={base} total={total} page={page} /> : <ListTable rows={rows} columns={r.columns} total={total} page={page} perPage={PER_PAGE} baseHref={`/admin${base}${filter ? `?filter=${filter}` : ''}`}
           filters={filters} search={r.searchPlaceholder ? { name: 's', value: q, placeholder: r.searchPlaceholder } : undefined}
-          editHref={r.fields ? (x) => `/admin${base}/${x.id}` : undefined} deleteAction={r.canDelete ? (x) => `/admin${base}/${x.id}/delete` : undefined} empty={r.empty} />
+          editHref={r.fields ? (x) => `/admin${base}/${x.id}` : undefined} deleteAction={r.canDelete ? (x) => `/admin${base}/${x.id}/delete` : undefined} empty={r.empty}
+          addHref={r.canCreate && r.fields ? `/admin${base}/new` : r.topAction?.href} addLabel={r.canCreate && r.fields ? `Add ${r.singular}` : r.topAction?.label} />}
       </Shell>
     ));
   });
@@ -134,7 +166,7 @@ export function register<T extends { id: number }>(app: Hono<Ctx>, r: Resource<T
   const form = async (c: any, id: number | null, values: Record<string, unknown>, errors: Record<string, string> = {}, status = 200) =>
     html(c, (
       <Shell title={id ? `Edit ${r.singular}` : `Add ${r.singular}`} user={c.get('admin')} active={r.key}
-        actions={id && r.canCreate ? <AddNew href={`/admin${base}/new`} /> : undefined}>
+        actions={id && r.canCreate ? <AddNew href={`/admin${base}/new`} label={`Add ${r.singular}`} /> : undefined}>
         <p class="wpa-back"><a href={`/admin${base}`}>← Back to {r.title.toLowerCase()}</a></p>
         {Object.keys(errors).length > 0 && <div class="wpa-notice is-error" role="alert"><p>{errors._ ?? 'Please fix the highlighted fields.'}</p></div>}
         <div class="wpa-edit">

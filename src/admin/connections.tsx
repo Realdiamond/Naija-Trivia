@@ -16,7 +16,17 @@ import { oauthReady } from '../notify/gconnect';
 import { squareCheck, squareReady } from '../booking/square';
 import { APPLE_PAY_PATH, applePayFile, checkApplePayFile, clearApplePayFile, saveApplePayFile } from '../booking/applepay';
 import { audit } from './crud';
-import { Box, Pill, Shell } from './shell';
+import { ICONS, Pill, Shell } from './shell';
+import { raw } from 'hono/html';
+
+const svg = (d: string) => raw(`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`);
+const IC = {
+  mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+  card: svg('<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/>'),
+  wallet: svg('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>'),
+  shield: svg('<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/>'),
+  lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+};
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser } };
 const html = (c: any, node: any, status = 200) => c.html('<!doctype html>' + node, status);
@@ -54,114 +64,145 @@ export function registerConnections(admin: Hono<Ctx>) {
     const hook = `${env.PUBLIC_URL || new URL(c.req.url).origin}/api/square/webhook`;
     const sq = c.get('squareCheck') as Awaited<ReturnType<typeof squareCheck>> | undefined;
     const tone = notice ? ({ success: 'is-success', error: 'is-error', info: 'is-info' } as const)[notice.tone] : '';
+    // one line per service for the overview at the top
+    const mailState = login.broken ? 'bad' : login.pass ? 'ok' : 'bad';
+    const payState = !squareReady(env) ? 'bad' : !env.SQUARE_WEBHOOK_SIGNATURE_KEY ? 'warn' : 'ok';
+    const overview: { id: string; name: string; icon: any; state: 'ok' | 'warn' | 'bad'; text: string }[] = [
+      { id: 'cn-email', name: 'Email', icon: IC.mail, state: mailState, text: login.broken ? 'Password needs entering again' : login.pass ? 'Sending' : 'Not set up — emails are waiting' },
+      { id: 'cn-square', name: 'Card payments', icon: IC.card, state: payState, text: !squareReady(env) ? 'Keys missing' : `${live ? 'Live' : 'Test mode'}${env.SQUARE_WEBHOOK_SIGNATURE_KEY ? '' : ' · updates not set'}` },
+      { id: 'cn-wallets', name: 'Apple Pay & Google Pay', icon: IC.wallet, state: apple ? 'ok' : 'warn', text: apple ? 'Both on' : 'Google Pay on · Apple Pay not yet' },
+      { id: 'cn-calendar', name: 'Google Calendar', icon: ICONS.calendar, state: oauthReady(env) ? 'ok' : 'bad', text: oauthReady(env) ? 'Ready' : 'Google keys missing' },
+      { id: 'cn-spam', name: 'Spam protection', icon: IC.shield, state: turnstileOn(env) ? 'ok' : 'warn', text: turnstileOn(env) ? 'On' : 'Off' },
+    ];
+    const Card = ({ id, icon, title, sub, status, children }: { id: string; icon: any; title: string; sub: string; status: any; children: any }) => (
+      <section class="cn-card" id={id} aria-labelledby={`${id}-h`}>
+        <header class="cn-card-head">
+          <span class="cn-card-ico" aria-hidden="true">{icon}</span>
+          <div class="cn-card-title"><h2 id={`${id}-h`}>{title}</h2><p>{sub}</p></div>
+          <div class="cn-card-status">{status}</div>
+        </header>
+        <div class="cn-card-body">{children}</div>
+      </section>
+    );
+    const Fact = ({ k, children }: { k: string; children: any }) => <div class="cn-fact"><dt>{k}</dt><dd>{children}</dd></div>;
     return html(c, (
       <Shell title="Connections" user={user} active="connections">
         <p class="wpa-intro">The outside services the website uses, and whether each one is working.</p>
         {notice && <div class={`wpa-notice ${tone}`}><p>{notice.text}</p>{notice.detail && <details><summary>Technical details</summary><p><code>{notice.detail}</code></p></details>}</div>}
 
-        <Box title="Email (Hostinger)">
-          <div class="wpa-conn-row">
-            {login.pass ? <Pill tone="green">Connected</Pill> : <Pill tone="red">No email password</Pill>}
-            <span>Mailbox: <strong>{mailbox || '—'}</strong></span>
-          </div>
+        <nav class="cn-overview" aria-label="Status of each service">
+          {overview.map((o) => (
+            <a class={`cn-tile is-${o.state}`} href={`#${o.id}`}>
+              <span class="cn-tile-ico" aria-hidden="true">{o.icon}</span>
+              <span class="cn-tile-text"><strong>{o.name}</strong><span class="cn-state"><i aria-hidden="true" />{o.text}</span></span>
+            </a>
+          ))}
+        </nav>
+
+        <Card id="cn-email" icon={IC.mail} title="Email (Hostinger)" sub="Booking confirmations, reminders and notices to the studio."
+          status={login.pass ? <Pill tone="green">Connected</Pill> : <Pill tone="red">No email password</Pill>}>
           {login.broken && <div class="wpa-notice is-error"><p>The password saved here can no longer be read (the website’s encryption key changed — for example after moving to another Cloudflare account). Enter it again below.</p></div>}
-          <p class="description" style="margin-top:0">
-            {login.source === 'admin' && <>Password saved here by {login.updatedBy} on {stamp(login.updatedAt, env.TIMEZONE)}. </>}
-            {login.source === 'cloudflare' && <>Password set in Cloudflare (SMTP_PASSWORD). A password saved below is used instead. </>}
-            {login.source === 'none' && <>Emails wait safely until the password is added{waiting?.n ? ` (${waiting.n} waiting now)` : ''}. </>}
-            {lastSent?.t ? <>Last email sent: {stamp(lastSent.t, env.TIMEZONE)} · </> : null}
-            <a href="/admin/deliveries">Open the email log</a>
-          </p>
-
-          {login.pass && (
-            <form method="post" action={`${PAGE}/test-email`} class="wpa-conn-row">
-              <label for="tt">Send a test email to</label>
-              <input id="tt" type="email" name="to" value={user.email} required maxlength={200} style="min-width:260px" />
-              <button class="wpa-btn-secondary">Send test email</button>
-            </form>
-          )}
-
-          <h3 class="wpa-h3">{login.pass ? 'Change the email password' : 'Add the email password'}</h3>
-          {!canStore ? (
-            <div class="wpa-notice is-error"><p>This site can’t store passwords yet (its encryption key, GOOGLE_TOKEN_KEY, is missing in Cloudflare).</p></div>
-          ) : (
-            <form method="post" action={`${PAGE}/mail-password`} autocomplete="off">
-              <table class="wpa-form-table"><tbody>
-                <tr><th><label for="mu">Mailbox (login)</label></th><td><input id="mu" type="email" name="user" value={mailbox} required maxlength={200} autocomplete="off" />
-                  <p class="description">The Hostinger email address the website sends from (emails show this as the sender). Customers’ replies still go to {st.studio.email || 'the studio’s address'}.</p></td></tr>
-                <tr><th><label for="mp">Mailbox password</label></th><td><input id="mp" type="password" name="pass" required maxlength={200} autocomplete="new-password" />
-                  <p class="description">The password of that mailbox in Hostinger (hPanel → Emails). If you change it in Hostinger, change it here too.</p></td></tr>
-                <tr><th><label for="ap">Your admin password</label></th><td><input id="ap" type="password" name="confirm" required maxlength={200} autocomplete="current-password" />
-                  <p class="description">To make sure it’s really you.</p></td></tr>
-              </tbody></table>
-              <p><button class="wpa-btn-primary">Check with Hostinger and save</button></p>
-              <p class="description">The password is checked with Hostinger first, then stored encrypted. It is never shown again, and the studio gets an email saying it was changed.</p>
-            </form>
-          )}
-          {login.source === 'admin' && (
-            <form method="post" action={`${PAGE}/mail-password/remove`} data-confirm={env.SMTP_PASSWORD ? 'Remove the password saved here? The website goes back to the one set in Cloudflare.' : 'Remove the password saved here? Emails stop going out until a password is added again.'}>
-              <p><button class="link-delete">Remove the password saved here</button></p>
-            </form>
-          )}
-        </Box>
-
-        <Box title="Card payments (Square)">
-          <div class="wpa-conn-row">
-            {squareReady(env) ? <Pill tone="green">Keys set</Pill> : <Pill tone="red">Keys missing</Pill>}
-            {live ? <Pill tone="blue">Live — real payments</Pill> : <Pill tone="amber">Test mode (sandbox) — no real money</Pill>}
-            {env.SQUARE_WEBHOOK_SIGNATURE_KEY ? <Pill tone="green">Payment updates (webhook) on</Pill> : <Pill tone="amber">Payment updates (webhook) not set</Pill>}
+          <dl class="cn-facts">
+            <Fact k="Mailbox"><strong>{mailbox || '—'}</strong></Fact>
+            <Fact k="Password">{login.source === 'admin' ? <>Saved here by {login.updatedBy}, {stamp(login.updatedAt, env.TIMEZONE)}</> : login.source === 'cloudflare' ? <>Set in Cloudflare (SMTP_PASSWORD). One saved here is used instead.</> : <>Not added yet</>}</Fact>
+            <Fact k="Last email sent">{lastSent?.t ? stamp(lastSent.t, env.TIMEZONE) : '—'}</Fact>
+            <Fact k="Waiting to send">{waiting?.n ? <>{waiting.n} email{waiting.n === 1 ? '' : 's'}{login.pass ? '' : ' (they go out once the password is added)'}</> : 'None'}</Fact>
+          </dl>
+          <div class="cn-actions">
+            {login.pass && (
+              <form method="post" action={`${PAGE}/test-email`} class="cn-inline">
+                <label for="tt">Send a test email to</label>
+                <input id="tt" type="email" name="to" value={user.email} required maxlength={200} />
+                <button class="wpa-btn-secondary">Send test email</button>
+              </form>
+            )}
+            <a class="wpa-btn-secondary" href="/admin/deliveries">Open the email log</a>
+            <a class="wpa-btn-secondary" href="/admin/notifications">Edit the email texts</a>
+            {login.source === 'admin' && (
+                <form method="post" action={`${PAGE}/mail-password/remove`} data-confirm={env.SMTP_PASSWORD ? 'Remove the password saved here? The website goes back to the one set in Cloudflare.' : 'Remove the password saved here? Emails stop going out until a password is added again.'}>
+                  <button class="link-delete">Remove the password saved here</button>
+                </form>
+              )}
           </div>
+          <details class="cn-fold" open={!login.pass || login.broken}>
+            <summary>{login.pass ? 'Change the email password' : 'Add the email password'}</summary>
+            <div class="cn-fold-body">
+              {!canStore ? (
+                <div class="wpa-notice is-error"><p>This site can’t store passwords yet (its encryption key, GOOGLE_TOKEN_KEY, is missing in Cloudflare).</p></div>
+              ) : (
+                <form method="post" action={`${PAGE}/mail-password`} autocomplete="off" class="cn-form">
+                  <div class="cn-field"><label for="mu">Mailbox (login)</label><input id="mu" type="email" name="user" value={mailbox} required maxlength={200} autocomplete="off" />
+                    <p class="description">The Hostinger email address the website sends from (emails show this as the sender). Customers’ replies still go to {st.studio.email || 'the studio’s address'}.</p></div>
+                  <div class="cn-field"><label for="mp">Mailbox password</label><input id="mp" type="password" name="pass" required maxlength={200} autocomplete="new-password" />
+                    <p class="description">The password of that mailbox in Hostinger (hPanel → Emails). If you change it in Hostinger, change it here too.</p></div>
+                  <div class="cn-field"><label for="ap">Your admin password</label><input id="ap" type="password" name="confirm" required maxlength={200} autocomplete="current-password" />
+                    <p class="description">To make sure it’s really you.</p></div>
+                  <p><button class="wpa-btn-primary">Check with Hostinger and save</button></p>
+                  <p class="description">The password is checked with Hostinger first, then stored encrypted. It is never shown again, and the studio gets an email saying it was changed.</p>
+                </form>
+              )}
+            </div>
+          </details>
+        </Card>
+
+        <Card id="cn-square" icon={IC.card} title="Card payments (Square)" sub="Takes the card payments for bookings and gift cards."
+          status={<>{squareReady(env) ? <Pill tone="green">Keys set</Pill> : <Pill tone="red">Keys missing</Pill>}{live ? <Pill tone="blue">Live — real payments</Pill> : <Pill tone="amber">Test mode (sandbox) — no real money</Pill>}</>}>
           {sq && (sq.ok
             ? <div class="wpa-notice is-success"><p>Square answered: location <strong>{sq.name}</strong> ({sq.status.toLowerCase()}, {sq.currency}).</p></div>
             : <div class="wpa-notice is-error"><p>{sq.message}</p></div>)}
-          <p class="description">Application ID: <code>{env.SQUARE_APP_ID || '—'}</code> · Location ID: <code>{env.SQUARE_LOCATION_ID || '—'}</code><br />
-            Webhook address to enter in Square: <code>{hook}</code></p>
-          <p class="description">For safety these keys are kept in Cloudflare (Workers → Settings → Variables and Secrets), not here: even someone who got into the admin could never send customers’ payments to another Square account.</p>
-          {squareReady(env) && <form method="post" action={`${PAGE}/check-square`}><button class="wpa-btn-secondary">Check Square</button></form>}
-        </Box>
+          <dl class="cn-facts">
+            <Fact k="Payment updates (webhook)">{env.SQUARE_WEBHOOK_SIGNATURE_KEY ? <Pill tone="green">On</Pill> : <Pill tone="amber">Not set</Pill>}</Fact>
+            <Fact k="Application ID"><code>{env.SQUARE_APP_ID || '—'}</code></Fact>
+            <Fact k="Location ID"><code>{env.SQUARE_LOCATION_ID || '—'}</code></Fact>
+            <Fact k="Webhook address to enter in Square"><code class="cn-copy">{hook}</code></Fact>
+          </dl>
+          {squareReady(env) && <div class="cn-actions"><form method="post" action={`${PAGE}/check-square`}><button class="wpa-btn-secondary">Check Square</button></form></div>}
+          <p class="cn-note">{IC.lock}<span>For safety these keys are kept in Cloudflare (Workers → Settings → Variables and Secrets), not here: even someone who got into the admin could never send customers’ payments to another Square account.</span></p>
+        </Card>
 
-        <Box title="Apple Pay and Google Pay">
-          <div class="wpa-conn-row">
-            <Pill tone="green">Google Pay: on (nothing to set up)</Pill>
-            {apple ? <Pill tone="green">Apple Pay file uploaded</Pill> : <Pill tone="amber">Apple Pay: file not uploaded yet</Pill>}
-          </div>
-          <p class="description" style="margin-top:0">Customers see the Apple Pay button only in Safari on an iPhone, iPad or Mac with Apple Pay set up, and only once Square has checked this website’s address.
+        <Card id="cn-wallets" icon={IC.wallet} title="Apple Pay and Google Pay" sub="One-tap payment buttons on the checkout page."
+          status={<><Pill tone="green">Google Pay: on (nothing to set up)</Pill>{apple ? <Pill tone="green">Apple Pay file uploaded</Pill> : <Pill tone="amber">Apple Pay: file not uploaded yet</Pill>}</>}>
+          <p class="cn-text">Customers see the Apple Pay button only in Safari on an iPhone, iPad or Mac with Apple Pay set up, and only once Square has checked this website’s address.
             Google Pay shows in Chrome for customers who have a card saved with Google. Card payments always work.</p>
           {apple && <p class="description">Uploaded by {apple.by} on {stamp(apple.at, env.TIMEZONE)} · <a href={APPLE_PAY_PATH} target="_blank" rel="noopener">See the file on the website</a></p>}
-          <h3 class="wpa-h3">How to switch on Apple Pay</h3>
-          <ol class="wpa-steps">
-            <li>Open <strong>developer.squareup.com</strong> → your application → <strong>Apple Pay</strong> ({live ? 'Production' : 'Sandbox'} mode, the same mode as the website now).</li>
-            <li>Click <strong>Add {live ? '' : 'Sandbox '}Domain</strong>, type <code>{host}</code>, and download the verification file.</li>
-            <li>Upload that file below and save.</li>
-            <li>Back in Square, click <strong>Verify</strong>. Square reads the file from <code>{site.replace(/\/$/, '')}{APPLE_PAY_PATH}</code>.</li>
-          </ol>
-          <form method="post" action={`${PAGE}/apple-pay`} enctype="multipart/form-data" autocomplete="off">
-            <table class="wpa-form-table"><tbody>
-              <tr><th><label for="apf">Verification file</label></th><td><input id="apf" type="file" name="file" required />
-                <p class="description">The file named <code>apple-developer-merchantid-domain-association</code>, exactly as Square gave it.</p></td></tr>
-              <tr><th><label for="apc">Your admin password</label></th><td><input id="apc" type="password" name="confirm" required maxlength={200} autocomplete="current-password" />
-                <p class="description">To make sure it’s really you.</p></td></tr>
-            </tbody></table>
-            <p><button class="wpa-btn-primary">{apple ? 'Replace the file' : 'Upload the file'}</button></p>
-          </form>
+          <details class="cn-fold" open={!apple}>
+            <summary>{apple ? 'Replace the Apple Pay file' : 'How to switch on Apple Pay (4 steps)'}</summary>
+            <div class="cn-fold-body">
+              <ol class="cn-steps">
+                <li>Open <strong>developer.squareup.com</strong> → your application → <strong>Apple Pay</strong> ({live ? 'Production' : 'Sandbox'} mode, the same mode as the website now).</li>
+                <li>Click <strong>Add {live ? '' : 'Sandbox '}Domain</strong>, type <code>{host}</code>, and download the verification file.</li>
+                <li>Upload that file below and save.</li>
+                <li>Back in Square, click <strong>Verify</strong>. Square reads the file from <code>{site.replace(/\/$/, '')}{APPLE_PAY_PATH}</code>.</li>
+              </ol>
+              <form method="post" action={`${PAGE}/apple-pay`} enctype="multipart/form-data" autocomplete="off" class="cn-form">
+                <div class="cn-field"><label for="apf">Verification file</label><input id="apf" type="file" name="file" required />
+                  <p class="description">The file named <code>apple-developer-merchantid-domain-association</code>, exactly as Square gave it.</p></div>
+                <div class="cn-field"><label for="apc">Your admin password</label><input id="apc" type="password" name="confirm" required maxlength={200} autocomplete="current-password" />
+                  <p class="description">To make sure it’s really you.</p></div>
+                <p><button class="wpa-btn-primary">{apple ? 'Replace the file' : 'Upload the file'}</button></p>
+              </form>
+            </div>
+          </details>
           {apple && (
-            <details class="wpa-remove"><summary>Remove the file…</summary>
-              <form method="post" action={`${PAGE}/apple-pay/remove`} autocomplete="off" data-confirm="Remove the Apple Pay file? Square can no longer check the website, and Apple Pay may stop showing.">
-                <p><label for="apr">Your admin password</label><br /><input id="apr" type="password" name="confirm" required maxlength={200} autocomplete="current-password" /></p>
+            <details class="wpa-remove cn-fold"><summary>Remove the file…</summary>
+              <form method="post" action={`${PAGE}/apple-pay/remove`} autocomplete="off" class="cn-fold-body cn-form" data-confirm="Remove the Apple Pay file? Square can no longer check the website, and Apple Pay may stop showing.">
+                <div class="cn-field"><label for="apr">Your admin password</label><input id="apr" type="password" name="confirm" required maxlength={200} autocomplete="current-password" /></div>
                 <p><button class="link-delete">Remove the file</button></p>
               </form>
             </details>
           )}
-        </Box>
+        </Card>
 
-        <Box title="Google Calendar">
-          <div class="wpa-conn-row">{oauthReady(env) ? <Pill tone="green">Ready</Pill> : <Pill tone="red">Google keys missing</Pill>} <a href="/admin/google-calendar">Manage calendar connections</a></div>
-        </Box>
-
-        <Box title="Spam protection on forms (Cloudflare Turnstile)">
-          <div class="wpa-conn-row">{turnstileOn(env) ? <Pill tone="green">On</Pill> : <Pill tone="amber">Off</Pill>}
-            <span class="description">{turnstileOn(env) ? 'Booking and contact forms check that the visitor is a person.' : 'Add TURNSTILE_SITE_KEY and TURNSTILE_SECRET in Cloudflare to switch it on.'}</span></div>
-        </Box>
+        <div class="cn-pair">
+          <Card id="cn-calendar" icon={ICONS.calendar} title="Google Calendar" sub="Puts every booking in the studio’s and instructors’ calendars."
+            status={oauthReady(env) ? <Pill tone="green">Ready</Pill> : <Pill tone="red">Google keys missing</Pill>}>
+            <div class="cn-actions"><a class="wpa-btn-secondary" href="/admin/google-calendar">Manage calendar connections</a></div>
+          </Card>
+          <Card id="cn-spam" icon={IC.shield} title="Spam protection" sub="Cloudflare Turnstile on the booking and contact forms."
+            status={turnstileOn(env) ? <Pill tone="green">On</Pill> : <Pill tone="amber">Off</Pill>}>
+            <p class="cn-text">{turnstileOn(env) ? 'Booking and contact forms check that the visitor is a person.' : 'Add TURNSTILE_SITE_KEY and TURNSTILE_SECRET in Cloudflare to switch it on.'}</p>
+          </Card>
+        </div>
       </Shell>
     ), status);
   };

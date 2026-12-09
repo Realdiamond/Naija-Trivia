@@ -273,15 +273,24 @@ export function LoginShell({ title, children }: { title: string; children: Child
   );
 }
 
-export const AddNew = ({ href, label = 'Add New' }: { href: string; label?: string }) => <a class="wpa-btn-secondary" href={href}>{label}</a>;
+export const AddNew = ({ href, label = 'Add new' }: { href: string; label?: string }) => <a class="wpa-btn-primary wpa-add" href={href}>{ICONS.plus}{label}</a>;
+
+/** A friendly "nothing here yet" panel with an optional add button. */
+export const Empty = ({ text, addHref, addLabel }: { text: Child; addHref?: string; addLabel?: string }) => (
+  <div class="wpa-emptybox">
+    <span class="wpa-emptybox-ico" aria-hidden="true">{ICONS.spark}</span>
+    <p>{text}</p>
+    {addHref && <AddNew href={addHref} label={addLabel} />}
+  </div>
+);
 
 export type Column<T> = { key: string; label: string; render: (row: T) => Child; primary?: boolean; sort?: string; width?: string };
 
 /** WordPress list table: filter links, search, rows with Edit / Delete actions, pagination. */
-export function ListTable<T extends { id: number | string }>({ rows, columns, editHref, deleteAction, filters, search, total, page, perPage, baseHref, empty }: {
+export function ListTable<T extends { id: number | string }>({ rows, columns, editHref, deleteAction, filters, search, total, page, perPage, baseHref, empty, addHref, addLabel }: {
   rows: T[]; columns: Column<T>[]; editHref?: (r: T) => string; deleteAction?: (r: T) => string;
   filters?: { label: string; href: string; count?: number; current?: boolean }[]; search?: { name: string; value: string; placeholder: string };
-  total: number; page: number; perPage: number; baseHref: string; empty?: string;
+  total: number; page: number; perPage: number; baseHref: string; empty?: string; addHref?: string; addLabel?: string;
 }) {
   const pages = Math.max(1, Math.ceil(total / perPage));
   const link = (p: number) => `${baseHref}${baseHref.includes('?') ? '&' : '?'}paged=${p}${search?.value ? `&${search.name}=${encodeURIComponent(search.value)}` : ''}`;
@@ -300,12 +309,13 @@ export function ListTable<T extends { id: number | string }>({ rows, columns, ed
           </form>
         )}
       </div>
-      <div class="wpa-tablenav"><span class="wpa-items">{total} item{total === 1 ? '' : 's'}</span>{pages > 1 && <Pager page={page} pages={pages} link={link} />}</div>
+      {rows.length === 0 && !search?.value ? (filters && filters.findIndex((f) => f.current) > 0 ? <Empty text="Nothing in this list right now." /> : <Empty text={empty ?? 'Nothing here yet.'} addHref={addHref} addLabel={addLabel} />) : <>
+      {pages > 1 && <div class="wpa-tablenav"><span class="wpa-items">{total} item{total === 1 ? '' : 's'}</span><Pager page={page} pages={pages} link={link} /></div>}
       <div class="wpa-table-wrap">
         <table class="wpa-table">
           <thead><tr>{columns.map((c) => <th scope="col" style={c.width ? `width:${c.width}` : undefined} class={c.primary ? 'primary' : ''}>{c.label}</th>)}</tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colspan={columns.length} class="wpa-empty">{empty ?? 'No items found.'}</td></tr>}
+            {rows.length === 0 && <tr><td colspan={columns.length} class="wpa-empty">Nothing matches “{search?.value}”.</td></tr>}
             {rows.map((r) => (
               <tr>
                 {columns.map((c) => (
@@ -326,6 +336,7 @@ export function ListTable<T extends { id: number | string }>({ rows, columns, ed
         </table>
       </div>
       <div class="wpa-tablenav"><span class="wpa-items">{total} item{total === 1 ? '' : 's'}</span>{pages > 1 && <Pager page={page} pages={pages} link={link} />}</div>
+      </>}
     </>
   );
 }
