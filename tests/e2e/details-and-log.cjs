@@ -207,7 +207,8 @@ async function payFor(made, tag) {
       addedMailPw = sql('SELECT COUNT(*) n FROM site_secrets')[0].n > 0;
       ok(addedMailPw, 'email password added for this check');
     }
-    for (let i = 0; i < 10 && !logRows(`order_code = '${made.order}' AND area = 'email'`).length; i++) await tick();
+    // the email job sends 15 at a time, oldest first: emails left waiting by earlier tests (no password) go first
+    for (let i = 0; i < 60 && !logRows(`order_code = '${made.order}' AND area = 'email'`).length; i++) await tick();
     const mailEv = logRows(`order_code = '${made.order}' AND area = 'email'`).map((r) => r.event);
     ok(mailEv.some((e) => /^email_(sent|retry|skipped)$/.test(e)), 'the confirmation email (sent, or waiting to retry) is in the log under the booking number', mailEv.join(','));
     if (mailEv.includes('email_sent')) {
