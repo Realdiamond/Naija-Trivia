@@ -41,14 +41,25 @@ async function typeCard(page, card = '4111 1111 1111 1111') {
   await f.locator('#cardNumber').fill(card);
   await f.locator('#expirationDate').fill('12/30');
   await f.locator('#cvv').fill('111');
-  await f.locator('#postalCode').fill('R3T 2N2').catch(() => {});
+  // the test cards are US cards, so Square asks for a US ZIP
+  const zip = f.locator('#postalCode');
+  if (await zip.count()) await zip.fill(/zip/i.test((await zip.getAttribute('placeholder')) || '') ? '12345' : 'R3T 2N2');
+}
+
+/** Press Pay the way a person does: the button is on screen first (the page scrolls smoothly, so a robot click
+ *  during the scroll can land beside it). */
+async function clickPay(page) {
+  const btn = page.locator('[data-pay]');
+  await btn.evaluate((b) => b.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.waitForTimeout(150);
+  await btn.click();
 }
 
 async function payByCard(page, card) {
   await page.waitForSelector('input[data-fake-card], iframe.sq-card-component', { timeout: 20000 });
   await typeCard(page, card);
   await page.waitForFunction(HUMAN, null, { timeout: 20000 });
-  await page.click('[data-pay]');
+  await clickPay(page);
 }
 
 /** SQL that removes test customers (`where` picks them, e.g. "email LIKE 'x-%'") and everything their held or paid
@@ -70,4 +81,4 @@ function cleanupSql(where) {
   ];
 }
 
-module.exports = { cleanupSql, toCheckout, fillDetails, pageOrder, checkoutApi, typeCard, payByCard, HUMAN };
+module.exports = { cleanupSql, toCheckout, fillDetails, pageOrder, checkoutApi, typeCard, payByCard, clickPay, HUMAN };
