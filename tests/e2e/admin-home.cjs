@@ -1,5 +1,5 @@
 // Browser test of the admin layout ("Kiln") and its home page: the dashboard, search, colours (light / dark),
-// the "/" key, the phone's bottom bar and menu drawer, no sideways scrolling on phones, staff vs owner, and that
+// the "/" key, the menu that closes to a slim icon bar, the guest list (check-in), the takings goal, the phone's bottom bar and menu drawer, no sideways scrolling on phones, staff vs owner, and that
 // names typed by customers are shown as text, never as page code.
 // Needs the site running (wrangler dev, or the Hostinger server). Usage: node tests/e2e/admin-home.cjs
 const { chromium, devices } = require('playwright');
@@ -18,7 +18,13 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
   sql("DELETE FROM rate_limits WHERE key LIKE 'login%'");
   const cust = sql(`INSERT INTO customers (name, email, phone) VALUES ('Kiln <i>Tester</i>', '${CUST}', '+1 204 555 0199') RETURNING id`)[0].id;
   const svc = sql("SELECT id FROM services WHERE slug = 'paint-your-own-pottery'")[0].id;
-  sql(`INSERT INTO bookings (public_id, customer_id, service_id, date, start_time, end_time, seats, status) VALUES ('kiln-${T}', ${cust}, ${svc}, '${today}', '23:30', '23:45', 2, 'confirmed')`);
+  const bk = sql(`INSERT INTO bookings (public_id, customer_id, service_id, date, start_time, end_time, seats, status) VALUES ('kiln-${T}', ${cust}, ${svc}, '${today}', '23:30', '23:45', 2, 'confirmed') RETURNING id`)[0].id;
+  const other = sql(`INSERT INTO bookings (public_id, customer_id, service_id, date, start_time, end_time, seats, status) VALUES ('kiln2-${T}', ${cust}, ${svc}, '${today}', '23:50', '23:59', 1, 'confirmed') RETURNING id`)[0].id;
+  const early = sql(`INSERT INTO bookings (public_id, customer_id, service_id, date, start_time, end_time, seats, status) VALUES ('kiln3-${T}', ${cust}, ${svc}, '${today}', '00:05', '00:30', 1, 'confirmed') RETURNING id`)[0].id;
+  const tomorrow = new Date(Date.parse(today + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+  const future = sql(`INSERT INTO bookings (public_id, customer_id, service_id, date, start_time, end_time, seats, status) VALUES ('kiln4-${T}', ${cust}, ${svc}, '${tomorrow}', '10:00', '11:00', 1, 'confirmed') RETURNING id`)[0].id;
+  const goalRow = sql("SELECT value FROM settings WHERE key = 'dashboard'")[0];
+  sql("DELETE FROM settings WHERE key = 'dashboard'");
 
   const b = await chromium.launch();
   const errs = [];
@@ -41,11 +47,15 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     const p = await login('owner@example.com', 'clay-and-glaze-2027');
     await p.goto(BASE + '/admin');
     ok(/^Good (morning|afternoon|evening), /.test(await p.locator('.kh-h1').innerText()), 'the home page greets the owner by name', await p.locator('.kh-h1').innerText());
-    ok(await p.locator('.kh-kpi').count() === 4 && await p.locator('.kh-kpi.is-hero .kh-num').count() === 1, 'four key numbers, revenue first and biggest');
-    ok(await p.locator('.kh-bars > span').count() === 6, 'revenue shows the last 6 months');
+    ok(await p.locator('.kh-h1 em').count() === 1 && /Fraunces/.test(await p.locator('.kh-h1').evaluate((e) => getComputedStyle(e).fontFamily)), 'the greeting is in the serif font, name in italics');
+    ok(await p.locator('.kh-kpi').count() === 4 && await p.locator('.kh-kpi .kh-kpi-ico').count() === 4, 'four key numbers, each with its icon');
+    ok(await p.locator('.kh-next').count() === 1 && await p.locator('.kh-next .kh-btn-white').count() === 1, 'the big “up next” card with a check-in button');
+    ok(await p.locator('.kh-goal .kh-bars > span').count() === 6 && await p.locator('.kh-goal a[href="/admin/settings?tab=dashboard"]').innerText().then((t) => /Set a goal/.test(t)), 'no goal yet: takings show the last 6 months and offer “Set a goal”');
     ok(await p.locator('.kh-day').count() === 7 && (await p.locator('.kh-day.is-today .kh-day-w').innerText()) === 'Today', 'the next 7 days, starting today');
-    const todayBox = await p.locator('.kh-today').innerText();
-    ok(todayBox.includes('Kiln <i>Tester</i>') && todayBox.includes('2 people'), 'today’s schedule lists the booking made for today', todayBox.slice(0, 160));
+    const card = p.locator('.kh-cards .kh-sc', { hasText: '11:30 pm' });
+    ok(await card.count() === 1 && (await card.innerText()).includes('Kiln <i>Tester</i>') && /2 people/.test(await card.innerText()) && /11:30 pm/i.test(await card.locator('.kh-sc-time').innerText()), 'today’s sessions show a card for the booking made for today', (await p.locator('.kh-today').innerText()).slice(0, 200));
+    ok(await p.locator('.kh-cards .kh-sc', { hasText: '11:50' }).count() === 1, 'a booking at another time gets its own card');
+    ok(await p.locator('.kh-cards .kh-sc .kh-sc-time').evaluateAll((els) => els.every((e) => /Fraunces/.test(getComputedStyle(e).fontFamily))), 'session times are in the serif font');
     const html = await p.content();
     ok(!html.includes('<i>Tester</i>') && html.includes('&lt;i&gt;Tester&lt;/i&gt;'), 'a name with page code in it is shown as text');
     ok(await p.locator('.sec-health').count() === 1, 'the owner sees website health');
@@ -53,6 +63,76 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(await p.locator('nav.wpa-side a[href="/admin/calendar"]').count() === 1, 'the menu’s Calendar opens the studio calendar');
     ok(await p.locator('nav.wpa-side .wpa-group-h').count() >= 3, 'the menu is grouped');
     ok(await p.locator('nav.wpa-side li.is-open > a[href="/admin"]').count() === 1, 'Home is marked as the current page');
+
+    // the menu closes to a slim icon bar, and the choice is remembered
+    ok(await p.locator('[data-nav-fold]').getAttribute('aria-expanded') === 'true', 'the menu starts open');
+    await p.click('[data-nav-fold]'); await p.waitForTimeout(350);
+    const sideW = async () => Math.round((await p.locator('nav.wpa-side').boundingBox()).width);
+    ok(await p.evaluate(() => document.documentElement.dataset.nav) === 'folded' && await sideW() === 80, '“Close menu” shrinks it to icons', String(await sideW()));
+    ok(await p.locator('[data-nav-fold]').getAttribute('aria-expanded') === 'false' && await p.locator('[data-nav-fold]').getAttribute('aria-label') === 'Open the menu', 'the button then says it opens the menu');
+    ok(Math.round((await p.locator('.wpa-main').boundingBox()).x) === 80, 'the page widens to use the space');
+    await p.reload();
+    ok(await p.evaluate(() => document.documentElement.dataset.nav) === 'folded' && await sideW() === 80, 'still closed on the next page');
+    await p.hover('nav.wpa-side a[href="/admin/calendar"]'); await p.waitForTimeout(200);
+    const tip = p.locator('nav.wpa-side a[href="/admin/calendar"] .wpa-top-label');
+    ok(await tip.isVisible() && (await tip.innerText()).trim() === 'Calendar', 'pointing at an icon shows its name');
+    await p.click('[data-nav-fold]'); await p.waitForTimeout(350);
+    ok(await p.evaluate(() => document.documentElement.dataset.nav) !== 'folded' && await sideW() === 252 && await p.evaluate(() => localStorage.getItem('pbt-admin-nav')) === 'open', '“Open menu” brings the names back');
+    await p.mouse.move(700, 500);
+
+    // copy the booking link: the button says Copied and keeps its icon
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+    await p.click('.kh-quick [data-copy]'); await p.waitForTimeout(150);
+    const copied = await p.evaluate(() => navigator.clipboard.readText());
+    ok(/\/classes$/.test(copied) && await p.locator('.kh-quick [data-copy] [data-copy-label]').innerText() === 'Copied' && await p.locator('.kh-quick [data-copy] svg').count() === 1, 'Copy booking link copies the Classes link and keeps its icon', copied);
+    await p.waitForTimeout(1700);
+    ok(await p.locator('.kh-quick [data-copy] [data-copy-label]').innerText() === 'Copy booking link', 'then goes back to its words');
+
+    // guest list from the session card: mark who came
+    await card.locator('a').click(); await p.waitForURL(/\/admin\/(bookings|guests)/);
+    await p.goto(`${BASE}/admin/guests?date=${today}&time=23:30&service=${svc}`);
+    const row = p.locator('.kg-row', { hasText: 'Kiln <i>Tester</i>' });
+    ok(await row.count() === 1 && await p.locator('.kg-row').count() === 1, 'the guest list shows only the people at that time');
+    ok(!(await p.content()).includes('<i>Tester</i>'), 'names on the guest list are shown as text');
+    await Promise.all([p.waitForURL(/done=1/), row.locator('button', { hasText: 'Came' }).click()]);
+    ok(sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'attended' && await p.locator('.kg-row .kg-btn.is-on', { hasText: 'Came' }).count() === 1, '“Came” marks them as came');
+    await Promise.all([p.waitForURL(/done=1/), p.locator('.kg-row button', { hasText: 'Came' }).click()]);
+    ok(sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'confirmed', 'pressing it again undoes it');
+    const audited = sql(`SELECT detail FROM audit_log WHERE entity = 'booking' AND entity_id = '${bk}' ORDER BY id DESC LIMIT 1`)[0];
+    ok(audited && /"was":"attended"/.test(audited.detail) && /guest list/.test(audited.detail), 'each change is in the activity log with what it was before', audited && audited.detail);
+    const post = (qs, form) => p.request.post(`${BASE}/admin/guests?${qs}`, { form, headers: { Origin: BASE }, maxRedirects: 0 });
+    // 11:30 pm has not started yet: “Didn’t come” would free the seat for someone else, so it waits
+    const nowHm = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Winnipeg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+    if (nowHm < '23:29') {
+      ok(await p.locator('.kg-row button', { hasText: 'Didn' }).isDisabled(), '“Didn’t come” waits until the session has started');
+      const early1 = await post(`date=${today}&time=23:30&service=${svc}`, { id: String(bk), status: 'no_show' });
+      ok(/done=0/.test(early1.headers().location || '') && sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'confirmed', 'and the server refuses it too', early1.headers().location);
+    }
+    await p.goto(`${BASE}/admin/guests?date=${today}&time=00:05&service=${svc}`);
+    await Promise.all([p.waitForURL(/done=1/), p.locator('.kg-row button', { hasText: 'Didn' }).click()]);
+    ok(sql(`SELECT status FROM bookings WHERE id = ${early}`)[0].status === 'no_show', '“Didn’t come” marks a no-show once it has started');
+    const fut = await post(`date=${tomorrow}&time=10:00&service=${svc}`, { id: String(future), status: 'attended' });
+    ok(sql(`SELECT status FROM bookings WHERE id = ${future}`)[0].status === 'confirmed', 'tomorrow’s guests cannot be checked in today', fut.headers().location);
+    await p.goto(`${BASE}/admin/guests?date=${tomorrow}&time=10:00&service=${svc}`);
+    ok(await p.locator('.kg-row .kg-btn').count() === 0 && /opens on the day/.test(await p.locator('main').innerText()), 'and the list says check-in opens on the day');
+    await post(`date=${today}&time=23:30&service=${svc}`, { id: String(other), status: 'attended' });
+    ok(sql(`SELECT status FROM bookings WHERE id = ${other}`)[0].status === 'confirmed', 'a booking from another time cannot be changed through this list');
+    await post(`date=${today}&time=23:30&service=${svc}`, { id: String(bk), status: 'cancelled' });
+    ok(sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'confirmed', 'the list cannot cancel a booking');
+    const forged = await p.request.post(`${BASE}/admin/guests?date=${today}&time=23:30&service=${svc}`, { form: { id: String(bk), status: 'attended' }, headers: { Origin: 'https://evil.example' }, maxRedirects: 0 });
+    ok(forged.status() === 403 && sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'confirmed', 'a form sent from another website is refused', String(forged.status()));
+    for (const q of [`date=${today}&time=25:99&service=${svc}`, 'class=abc&date=2026-01-01', "event=1%20OR%201=1", 'date=not-a-date&time=10:00', `date=2026-02-30&time=10:00&service=${svc}`, `date=2026-13-45&time=10:00&service=${svc}`, `class=1&date=2026-99-99`, `date=${today}&time=10:00&service=999999999`]) {
+      await p.goto(`${BASE}/admin/guests?${q}`);
+      ok(new URL(p.url()).pathname === '/admin', `a bad guest-list link goes back to the dashboard: ${q.slice(0, 24)}`);
+    }
+
+    // a monthly goal turns the takings card into a ring
+    await p.goto(BASE + '/admin/settings?tab=dashboard');
+    await p.fill('input[name=monthly_goal]', '1000000');
+    await Promise.all([p.waitForURL(/done=saved/), p.click('main form button[type=submit], main form .wpa-btn-primary')]);
+    await p.goto(BASE + '/admin');
+    ok(await p.locator('.kh-goal .kh-ring').count() === 1 && /%/.test(await p.locator('.kh-ring text').textContent()) && /To go/.test(await p.locator('.kh-goal-foot').innerText()), 'with a goal the takings card shows a ring, what is left and days left');
+    ok(/Change goal/.test(await p.locator('.kh-goal-h a').innerText()), 'and offers to change it');
 
     // search from the top bar, and the "/" key
     await p.keyboard.press('/');
@@ -103,19 +183,49 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(await sideX() < 0, 'Escape closes it');
     await m.click('.wpa-tabbar a[href="/admin/bookings"]'); await m.waitForURL(/\/admin\/bookings$/);
     ok(await m.locator('.wpa-tabbar a.is-on[href="/admin/bookings"]').count() === 1, 'the Bookings tab opens bookings and lights up');
-    for (const path of ['/admin', '/admin/bookings', '/admin/customers', '/admin/calendar', '/admin/payments', '/admin/settings', '/admin/cohorts/new', `/admin/search?q=kiln`, '/admin/account']) {
+    for (const path of [`/admin/guests?date=${today}&time=23:30&service=${svc}`, '/admin', '/admin/bookings', '/admin/customers', '/admin/calendar', '/admin/payments', '/admin/settings', '/admin/cohorts/new', `/admin/search?q=kiln`, '/admin/account']) {
       await m.goto(BASE + path);
-      const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      // phones widen the page instead of scrolling sideways, so also check the page is still the phone's own width (390)
+      const over = await m.evaluate(() => Math.max(document.documentElement.scrollWidth, window.innerWidth) - 390);
       ok(over <= 0, `no sideways scrolling on a phone: ${path}`, String(over));
     }
     const btn = await m.locator('.wpa-tabbar a').first().boundingBox();
     ok(btn.height >= 44, 'bottom bar buttons are big enough to tap', String(btn.height));
+    await m.goto(BASE + '/admin');
+    ok(!(await m.locator('[data-nav-fold]').isVisible()), 'phones do not get the close-menu button');
+    ok(await m.locator('.kh-cards').evaluate((e) => getComputedStyle(e).overflowX) === 'auto', 'session cards swipe sideways on a phone');
+    // nothing in the takings card sits on top of something else, with a goal (ring) and without one (month bars)
+    const clash = () => m.evaluate(() => {
+      const card = document.querySelector('.kh-goal').getBoundingClientRect();
+      const parts = [...document.querySelectorAll('.kh-goal-main > *, .kh-goal-num > *, .kh-goal-foot > div')].map((e) => [e.className.baseVal ?? e.className, e.getBoundingClientRect()]);
+      const bad = [];
+      for (const [n, r] of parts) if (r.left < card.left - 0.5 || r.right > card.right + 0.5) bad.push(n + ' leaves the card');
+      // each month bar (and its label) or the ring, against the amount block, which is checked at its text's real width
+      const chart = [...document.querySelectorAll('.kh-goal .kh-bars > span, .kh-goal .kh-ring')].map((e) => e.getBoundingClientRect());
+      const amt = [...document.querySelectorAll('.kh-goal-num > *')].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); });
+      for (const a of chart) for (const b of amt) if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) { bad.push('chart and amount overlap'); break; }
+      for (const a of chart) if (a.left < card.left - 0.5 || a.right > card.right + 0.5) bad.push('chart leaves the card');
+      return bad.join(', ');
+    });
+    ok(await clash() === '', 'phone takings card with a goal: nothing overlaps', await clash());
+    sql(`UPDATE settings SET value = json_set(value, '$.monthly_goal', 0) WHERE key = 'dashboard'`);
+    await m.reload();
+    ok(await m.locator('.kh-goal .kh-bars').count() === 1 && await clash() === '', 'phone takings card without a goal: the month bars do not overlap the amount', await clash());
+    sql(`UPDATE settings SET value = json_set(value, '$.monthly_goal', 1000000) WHERE key = 'dashboard'`);
+    await m.goto(`${BASE}/admin/guests?date=${today}&time=23:30&service=${svc}`);
+    const gb = await m.locator('.kg-row .kg-btn').first().boundingBox();
+    ok(gb && gb.height >= 44, 'guest list buttons are big enough to tap', String(gb && gb.height));
 
     // ---- staff
     const s = await login(STAFF, 'staff-password-123');
     await s.goto(BASE + '/admin');
     const shtml = await s.content();
     ok(await s.locator('.kh-h1').count() === 1 && await s.locator('.sec-health').count() === 0, 'staff get the home page without website health');
+    ok(await s.locator('.kh-goal-h a').count() === 0, 'staff do not get the goal setting link');
+    const sg = await s.request.post(`${BASE}/admin/settings?tab=dashboard`, { form: { monthly_goal: '1' }, headers: { Origin: BASE }, maxRedirects: 0 });
+    ok(sg.status() === 403 && JSON.parse(sql("SELECT value FROM settings WHERE key = 'dashboard'")[0].value).monthly_goal === 1000000, 'staff cannot change the goal', String(sg.status()));
+    await s.goto(`${BASE}/admin/guests?date=${today}&time=23:30&service=${svc}`);
+    ok(await s.locator('.kg-row').count() === 1, 'staff can open the guest list to check people in');
     const leaks = ['Printed gift cards', '/admin/connections', '/admin/google-calendar', '/admin/activity'].filter((x) => shtml.includes(x));
     ok(leaks.length === 0, 'staff see no owner-only links', leaks.join(', '));
     const cal = await s.goto(BASE + '/admin/calendar');
@@ -129,7 +239,9 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
   } catch (e) {
     ok(false, 'test ran to the end', String(e && e.message).slice(0, 300));
   } finally {
-    sql(`DELETE FROM bookings WHERE public_id = 'kiln-${T}'`);
+    sql(`DELETE FROM bookings WHERE public_id IN ('kiln-${T}', 'kiln2-${T}', 'kiln3-${T}', 'kiln4-${T}')`);
+    sql("DELETE FROM settings WHERE key = 'dashboard'");
+    if (goalRow) sql(`INSERT INTO settings (key, value) VALUES ('dashboard', '${goalRow.value.replace(/'/g, "''")}')`);
     sql(`DELETE FROM customers WHERE email = '${CUST}'`);
     sql(`DELETE FROM admin_sessions WHERE user_id IN (SELECT id FROM admin_users WHERE email = '${STAFF}')`);
     sql(`DELETE FROM login_attempts WHERE email = '${STAFF}'`);
