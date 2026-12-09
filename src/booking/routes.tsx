@@ -9,10 +9,13 @@ import { Arrow } from '../views/home';
 import { addDays, classWeeks, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { clientIp, overLimit, rateLimited, sameOrigin as sameOriginReq, turnstileOk, turnstileOn } from '../lib/security';
 import {
-  CheckoutError, bookPackageSession, createOrder, eventDates, finalizeOrder, getOrder, packageState, redeemCode, restoreCode, slotsFor, type Contact, type ItemInput, type OrderRow,
+  CheckoutError, bookPackageSession, createOrder, finalizeOrder, getOrder, packageState, redeemCode, restoreCode, type Contact, type ItemInput, type OrderRow,
 } from './orders';
 import { createPayment, refundPayment, sdkUrl, squareReady, verifyWebhook } from './square';
 import { giftConfig, giftWords, printedOffered, type CheckoutWords } from './printed';
+import { Calendar, firstMonth, monthData, type CalCfg, type Pick } from './calendar';
+import { serviceSlots } from './avail';
+import { isDate, isTime } from './time';
 
 type C = Context<{ Bindings: Env }>;
 const book = new Hono<{ Bindings: Env }>();
@@ -38,10 +41,41 @@ type Ctx = { weeks?: { week: number; date: string }[]; kind: ItemInput['kind']; 
   pick?: { label: string; options: { value: string; label: string; sub?: string; disabled?: boolean; href: string; on: boolean }[] };
   pick2?: { label: string; options: { value: string; label: string; sub?: string; disabled?: boolean; href: string; on: boolean }[] };
   hidden: Record<string, string>; ready: boolean; full?: boolean;
+  /** month calendar (drop-in style classes, events, Open Studio) and, for packages, the sessions picked */
+  cal?: CalCfg; slots?: string[];
   /** gift cards: this amount can also be a printed card collected at the studio */
   printed?: { words: CheckoutWords } };
 
-async function context(c: C, kind: string, ref: string): Promise<Ctx | null> {
+/** The month calendar for a booking page, with the choices from the address (or from a form sent back). */
+async function calFor(c: C, o: Omit<CalCfg, 'month' | 'picked' | 'date'> & { what: { event?: number; service?: number; minHours: number } }, pre?: Pre): Promise<CalCfg | null> {
+  const q = (k: string) => c.req.query(k) ?? '';
+  let picked: Pick[] = pre?.picked ?? (o.kind === 'package' ? (c.req.queries('s') ?? []).map(parsePick).filter((x): x is Pick => !!x) : []);
+  let date = pre?.date !== undefined ? pre.date : isDate(q('date')) ? q('date') : null;
+  if (!pre?.picked && o.kind !== 'package' && date && isTime(q('time'))) picked = [{ date, time: q('time') }];
+  if (!pre?.picked && o.kind === 'package' && o.need === 1 && date && isTime(q('time'))) picked = [{ date, time: q('time') }];
+  picked = picked.slice(0, o.need);
+  const month = await firstMonth(c.env, o.what, pre ? '' : q('m'), date ?? picked[0]?.date ?? null);
+  if (!month) return null;
+  const free = (p: Pick) => (month.days[p.date] ?? []).some((t) => t[0] === p.time && t[2] > 0);
+  // a pick in the month shown must still be free; picks in other months are checked again at "Continue"
+  picked = picked.filter((p) => p.date.slice(0, 7) !== month.m || free(p));
+  if (date && date.slice(0, 7) !== month.m) date = null;
+  // one time only that day (most events): choosing the day chooses the time — but never after a refused booking,
+  // so a customer whose time just filled up is not silently given a different one
+  if (o.need === 1 && date && !picked.length && !pre) { const ts = (month.days[date] ?? []).filter((t) => t[2] > 0); if (ts.length === 1) picked = [{ date, time: ts[0][0] }]; }
+  return { ...o, month, picked, date };
+}
+
+/** Choices that come back with the form after a mistake (instead of from the address). */
+type Pre = { date?: string | null; picked?: Pick[] };
+const parsePick = (v: string): Pick | null => { const [date, time] = v.split('_'); return isDate(date) && isTime(time) ? { date, time } : null; };
+const minHoursFor = async (env: Env) => {
+  const rules = await env.DB.prepare("SELECT value FROM settings WHERE key = 'booking_rules'").first<{ value: string }>();
+  return Number(rules ? JSON.parse(rules.value).open_studio_min_hours_ahead : 48);
+};
+const pickText = (ps: Pick[]) => ps.map((p) => `${fd(p.date)} · ${formatTime(p.time)}`).join(' & ');
+
+async function context(c: C, kind: string, ref: string, pre?: Pre): Promise<Ctx | null> {
   const env = c.env;
   const q = (k: string) => c.req.query(k) ?? '';
   const today = todayIn(env.TIMEZONE);
@@ -58,41 +92,33 @@ async function context(c: C, kind: string, ref: string): Promise<Ctx | null> {
       deposit: co.deposit_percent, maxSeats: Math.max(1, Math.min(7, left)), back: `/${co.page_slug}`, hidden: { cohortId: String(co.id) }, ready: left > 0 && co.status === 'open', full: left <= 0 || co.status !== 'open' };
   }
   if (kind === 'event') {
-    const ev = await env.DB.prepare('SELECT id, slug, name, price_cents, deposit_percent, page_slug FROM events WHERE slug = ? AND live = 1').bind(ref).first<{ id: number; slug: string; name: string; price_cents: number; deposit_percent: number; page_slug: string }>();
+    const ev = await env.DB.prepare('SELECT id, slug, name, price_cents, deposit_percent, page_slug, capacity FROM events WHERE slug = ? AND live = 1').bind(ref).first<{ id: number; slug: string; name: string; price_cents: number; deposit_percent: number; page_slug: string; capacity: number }>();
     if (!ev) return null;
-    const dates = await eventDates(env, ev.id);
-    const sel = dates.find((d) => d.date === q('date') && d.left > 0);
-    return { kind: 'event', title: ev.name, sub: sel ? `${fd(sel.date)} · ${formatTime(sel.time)}` : 'Choose a date', unit: ev.price_cents, unitLabel: 'per guest', deposit: ev.deposit_percent,
-      maxSeats: Math.max(1, Math.min(20, sel?.left ?? 20)), back: `/${ev.page_slug}`, hidden: { eventSlug: ev.slug, date: sel?.date ?? '' }, ready: !!sel,
-      pick: { label: 'Date', options: dates.map((d) => ({ value: d.date, label: fd(d.date), sub: d.left > 0 ? `${formatTime(d.time)} · ${d.left} left` : 'Full', disabled: d.left <= 0, href: `?date=${d.date}`, on: d.date === sel?.date })) } };
+    const cal = await calFor(c, { kind: 'event', what: { event: ev.id, minHours: 0 }, src: `/book/event/${encodeURIComponent(ev.slug)}/month`, need: 1, word: 'time', within: null, by: null, distinct: false }, pre);
+    const sel = cal?.picked[0] ? cal.month.days[cal.picked[0].date]?.find((t) => t[0] === cal.picked[0].time) : undefined;
+    return { kind: 'event', title: ev.name, sub: cal?.picked.length ? pickText(cal.picked) : 'Choose a date', unit: ev.price_cents, unitLabel: 'per guest', deposit: ev.deposit_percent,
+      maxSeats: Math.max(1, Math.min(20, sel?.[2] ?? ev.capacity)), back: `/${ev.page_slug}`,
+      hidden: { eventSlug: ev.slug, date: cal?.picked[0]?.date ?? '', time: cal?.picked[0]?.time ?? '' }, ready: !!cal?.picked.length, cal: cal ?? undefined };
   }
-  if (kind === 'service' || kind === 'package') {
-    let svcId: number; let title: string; let unit: number; let deposit = 0; let back: string; let minHours = 2; let maxSeats = 1; let label = 'per person';
-    if (kind === 'service') {
-      const s = await env.DB.prepare("SELECT id, name, price_cents, deposit_percent, capacity, page_slug FROM services WHERE slug = ? AND live = 1 AND kind IN ('drop_in','private','pass')").bind(ref).first<{ id: number; name: string; price_cents: number; deposit_percent: number; capacity: number; page_slug: string }>();
-      if (!s) return null;
-      svcId = s.id; title = s.name; unit = s.price_cents; deposit = s.deposit_percent; back = `/${s.page_slug}`; maxSeats = s.capacity; label = s.capacity === 1 ? 'per booking' : 'per person';
-    } else {
-      const p = await env.DB.prepare('SELECT name, price_cents, session_service_id FROM packages WHERE slug = ? AND live = 1').bind(ref).first<{ name: string; price_cents: number; session_service_id: number }>();
-      if (!p) return null;
-      const rules = await env.DB.prepare("SELECT value FROM settings WHERE key = 'booking_rules'").first<{ value: string }>();
-      minHours = Number(rules ? JSON.parse(rules.value).open_studio_min_hours_ahead : 48);
-      svcId = p.session_service_id; title = p.name; unit = p.price_cents; back = '/open-studio'; label = 'package';
-    }
-    // next 21 days that have at least one free slot
-    const days: { date: string; slots: Awaited<ReturnType<typeof slotsFor>> }[] = [];
-    for (let i = 0; i < 28 && days.length < 14; i++) {
-      const d = addDays(today, i);
-      const sl = (await slotsFor(env, svcId, d, minHours)).filter((x) => x.left > 0);
-      if (sl.length) days.push({ date: d, slots: sl });
-    }
-    const day = days.find((d) => d.date === q('date')) ?? null;
-    const slot = day?.slots.find((s) => s.time === q('time')) ?? null;
-    return { kind: kind as 'service' | 'package', title, sub: slot ? `${fd(slot.date)} · ${formatTime(slot.time)} – ${formatTime(slot.end)}` : kind === 'package' ? 'Choose your first session' : 'Choose a date and time',
-      unit, unitLabel: label, deposit, maxSeats: kind === 'package' ? 1 : Math.max(1, Math.min(10, slot?.left ?? maxSeats)), back,
-      hidden: { [kind === 'service' ? 'serviceSlug' : 'packageSlug']: ref, date: day?.date ?? '', time: slot?.time ?? '' }, ready: !!slot,
-      pick: { label: kind === 'package' ? 'First session — date' : 'Date', options: days.map((d) => ({ value: d.date, label: fd(d.date), sub: `${d.slots.length} time${d.slots.length > 1 ? 's' : ''}`, href: `?date=${d.date}`, on: d.date === day?.date })) },
-      pick2: day ? { label: 'Time', options: day.slots.map((s) => ({ value: s.time, label: formatTime(s.time), sub: s.left < 4 ? `${s.left} left` : undefined, href: `?date=${day.date}&time=${s.time}`, on: s.time === slot?.time })) } : undefined };
+  if (kind === 'service') {
+    const sv = await env.DB.prepare("SELECT id, name, price_cents, deposit_percent, capacity, page_slug FROM services WHERE slug = ? AND live = 1 AND kind IN ('drop_in','private','pass')").bind(ref).first<{ id: number; name: string; price_cents: number; deposit_percent: number; capacity: number; page_slug: string }>();
+    if (!sv) return null;
+    const cal = await calFor(c, { kind: 'service', what: { service: sv.id, minHours: 2 }, src: `/book/service/${encodeURIComponent(ref)}/month`, need: 1, word: 'time', within: null, by: null, distinct: false }, pre);
+    const sel = cal?.picked[0] ? cal.month.days[cal.picked[0].date]?.find((t) => t[0] === cal.picked[0].time) : undefined;
+    return { kind: 'service', title: sv.name, sub: cal?.picked.length ? pickText(cal.picked) : 'Choose a date and time', unit: sv.price_cents, unitLabel: sv.capacity === 1 ? 'per booking' : 'per person',
+      deposit: sv.deposit_percent, maxSeats: Math.max(1, Math.min(10, sel?.[2] ?? sv.capacity)), back: `/${sv.page_slug}`,
+      hidden: { serviceSlug: ref, date: cal?.picked[0]?.date ?? '', time: cal?.picked[0]?.time ?? '' }, ready: !!cal?.picked.length, cal: cal ?? undefined };
+  }
+  if (kind === 'package') {
+    const p = await env.DB.prepare('SELECT name, price_cents, session_service_id, sessions, line, sessions_within_days, expires_after_days FROM packages WHERE slug = ? AND live = 1').bind(ref)
+      .first<{ name: string; price_cents: number; session_service_id: number; sessions: number; line: string; sessions_within_days: number | null; expires_after_days: number | null }>();
+    if (!p) return null;
+    const word = p.line === 'access' ? 'day' : 'session';
+    const cal = await calFor(c, { kind: 'package', what: { service: p.session_service_id, minHours: await minHoursFor(env) }, src: `/book/package/${encodeURIComponent(ref)}/month`, need: p.sessions, word,
+      within: p.sessions_within_days, by: p.expires_after_days != null ? addDays(today, p.expires_after_days) : null, distinct: p.line === 'access' }, pre);
+    const picked = cal?.picked ?? [];
+    return { kind: 'package', title: p.name, sub: picked.length ? pickText(picked) : p.sessions > 1 ? `Choose your ${p.sessions} ${word}s` : 'Choose your session', unit: p.price_cents, unitLabel: 'package',
+      deposit: 0, maxSeats: 1, back: '/open-studio', hidden: { packageSlug: ref }, slots: picked.map((x) => `${x.date}_${x.time}`), ready: picked.length === p.sessions, cal: cal ?? undefined };
   }
   if (kind === 'gift-card') {
     const raw = q('amount');
@@ -103,7 +129,7 @@ async function context(c: C, kind: string, ref: string): Promise<Ctx | null> {
   return null;
 }
 
-function Pick({ p }: { p: NonNullable<Ctx['pick']> }) {
+function Pills({ p }: { p: NonNullable<Ctx['pick']> }) {
   return (
     <div class="co-pick">
       <p class="bk-label">{p.label}</p>
@@ -124,7 +150,8 @@ function CheckoutForm({ ctx, action, values, errors, settings, siteKey }: { ctx:
     <form class="site-form co-form" method="post" action={action} novalidate>
       {errors._ && <p class="form-error" role="alert">{errors._}</p>}
       {errors.delivery && !ctx.printed && <p class="form-error" role="alert">{errors.delivery}</p>}
-      {Object.entries(ctx.hidden).map(([k, v]) => <input type="hidden" name={k} value={v} />)}
+      {Object.entries(ctx.hidden).map(([k, v]) => <input type="hidden" name={k} value={v} data-h={k} />)}
+      {ctx.cal && <div data-slots>{(ctx.slots ?? []).map((v) => <input type="hidden" name="slot" value={v} />)}</div>}
       {gift && ctx.printed && <>
         <p class="co-step">{ctx.printed.words.heading}</p>
         <div class="co-how" role="radiogroup" aria-label={ctx.printed.words.heading}>
@@ -162,6 +189,7 @@ function CheckoutForm({ ctx, action, values, errors, settings, siteKey }: { ctx:
       <label class="co-check"><input type="checkbox" name="agree" checked={values.agree === 'on'} /> <span>I agree to the <a href="/refund-policy" target="_blank" rel="noopener">refund policy</a> and <a href="/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>{err('agree')}
       {siteKey && <><div class="cf-turnstile" data-sitekey={siteKey} data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></>}
       <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex={-1} autocomplete="off" /></label></div>
+      {ctx.cal && <p class="co-picked" data-picked aria-live="polite">{ctx.ready ? <>You picked: <b>{ctx.sub}</b></> : <>{ctx.cal.need > 1 ? `Pick all ${ctx.cal.need} ${ctx.cal.word}s above to continue.` : 'Pick a date and time above to continue.'}</>}</p>}
       <button class="bk-cta" type="submit"><span>Continue to payment</span><Arrow /></button>
       <p class="co-note">Your spot is held for 15 minutes while you pay. Prices before {settings.tax.name}; {settings.tax.name} is added on the next step{gift ? ' (gift cards have no GST)' : ''}.</p>
     </form>
@@ -194,22 +222,28 @@ function Summary({ ctx, settings }: { ctx: Ctx; settings: { tax: { name: string 
 
 // ------------------------------------------------------------------ GET /book/:kind/:ref
 const KINDS = ['cohort', 'event', 'service', 'package'];
-async function bookPage(c: C, kind: string, ref: string, values: Record<string, string> = {}, errors: Record<string, string> = {}, status = 200) {
-  const ctx = await context(c, kind, ref);
+async function bookPage(c: C, kind: string, ref: string, values: Record<string, string> = {}, errors: Record<string, string> = {}, status = 200, pre?: Pre) {
+  const ctx = await context(c, kind, ref, pre);
   if (!ctx) return page(c, 'Not available', <div class="co-msg"><h1>This isn’t available any more</h1><p>It may be full or no longer scheduled.</p><a class="bk-cta" href="/classes"><span>See all classes</span><Arrow /></a></div>, 404);
   const settings = await getSettings(c.env);
   if (kind === 'cohort' && (ctx.full || c.req.query('waitlist') === '1')) return waitlistPage(c, ctx, ref, values, errors, status);
   // The amount travels in the address too, so the form keeps it when it comes back with a mistake to fix.
-  const action = kind === 'gift-card' ? `/book/gift-card?amount=${encodeURIComponent(ctx.hidden.amount ?? '')}` : `/book/${kind}/${encodeURIComponent(ref)}${c.req.query('date') ? `?date=${encodeURIComponent(c.req.query('date')!)}${c.req.query('time') ? `&time=${encodeURIComponent(c.req.query('time')!)}` : ''}` : ''}`;
+  const action = kind === 'gift-card' ? `/book/gift-card?amount=${encodeURIComponent(ctx.hidden.amount ?? '')}` : `/book/${kind}/${encodeURIComponent(ref)}`;
+  const siteKey = turnstileOn(c.env) ? c.env.TURNSTILE_SITE_KEY : undefined;
   return page(c, `Book — ${ctx.title}`, (
     <>
       <Summary ctx={ctx} settings={settings} />
       <div class="co-main">
-        {/* the time filled up while they were filling in the form: the form is gone, so say why above the dates */}
-        {!ctx.ready && errors._ && <p class="form-error" role="alert">{errors._}</p>}
-        {ctx.pick && <><p class="co-step">1 · When</p><Pick p={ctx.pick} />{ctx.pick2 && <Pick p={ctx.pick2} />}</>}
-        {ctx.ready ? <CheckoutForm siteKey={turnstileOn(c.env) ? c.env.TURNSTILE_SITE_KEY : undefined} ctx={ctx} action={action} values={values} errors={errors} settings={settings} />
-          : <p class="co-hint">{ctx.pick?.options.length ? 'Choose a date' + (ctx.pick2 ? ' and time' : '') + ' to continue.' : ''}</p>}
+        {ctx.cal ? <>
+          {/* the calendar, then the details form (kept when a time fills up, so nobody types it all again) */}
+          <Calendar cal={ctx.cal} />
+          <CheckoutForm siteKey={siteKey} ctx={ctx} action={action} values={values} errors={errors} settings={settings} />
+          <script src="/js/book.js" defer />
+        </> : <>
+          {/* the time filled up while they were filling in the form: the form is gone, so say why above the dates */}
+          {!ctx.ready && errors._ && <p class="form-error" role="alert">{errors._}</p>}
+          {ctx.ready ? <CheckoutForm siteKey={siteKey} ctx={ctx} action={action} values={values} errors={errors} settings={settings} /> : null}
+        </>}
       </div>
     </>
   ), status);
@@ -256,7 +290,13 @@ function readContact(b: Record<string, unknown>, requirePhone: boolean) {
 async function handleBook(c: C, kind: string, ref: string) {
   if (!sameOrigin(c)) return c.text('Forbidden', 403);
   if (await rateLimited(c.env, `book:${clientIp(c.req.raw)}`, 20, 600)) return c.text('Too many attempts. Please wait a few minutes.', 429);
-  const b = await c.req.parseBody();
+  const b = await c.req.parseBody({ all: true });
+  const str = (k: string) => { const x = b[k]; const v = Array.isArray(x) ? x[0] : x; return typeof v === 'string' ? v : ''; };
+  // the times chosen in the calendar come back with the form if something needs fixing
+  const posted: Pick[] = kind === 'package'
+    ? (Array.isArray(b.slot) ? b.slot : [b.slot]).filter((x): x is string => typeof x === 'string').slice(0, 10).map(parsePick).filter((x): x is Pick => !!x)
+    : isDate(str('date')) && isTime(str('time')) ? [{ date: str('date'), time: str('time') }] : [];
+  const pre: Pre | undefined = kind === 'cohort' || kind === 'gift-card' ? undefined : { date: posted[posted.length - 1]?.date ?? null, picked: posted };
   if (typeof b.website === 'string' && b.website) return c.redirect('/', 303);
   const gift = kind === 'gift-card';
   const { v, e } = readContact(b, !gift);
@@ -264,18 +304,17 @@ async function handleBook(c: C, kind: string, ref: string) {
   const pickup = gift && v.delivery === 'pickup';
   const forSelf = gift && v.giftFor === 'me';
   if (gift && !forSelf && !pickup) { if (!v.recipientName) e.recipientName = 'Who is it for?'; if (!EMAIL.test(v.recipientEmail)) e.recipientEmail = 'Please enter the recipient’s email.'; }
-  if (Object.keys(e).length) return bookPage(c, kind, ref, v, e, 400);
+  if (Object.keys(e).length) return bookPage(c, kind, ref, v, e, 400, pre);
   const ip = clientIp(c.req.raw);
-  if (!(await turnstileOk(c.env, b['cf-turnstile-response'], ip))) return bookPage(c, kind, ref, v, { _: 'Please complete the “I’m human” check and try again.' }, 400);
+  if (!(await turnstileOk(c.env, b['cf-turnstile-response'], ip))) return bookPage(c, kind, ref, v, { _: 'Please complete the “I’m human” check and try again.' }, 400, pre);
   // guessing codes: a few wrong tries per address, then a pause
-  if (v.code && (await overLimit(c.env, `codefail:${ip}`, 6, 900))) return bookPage(c, kind, ref, v, { code: 'Too many wrong codes. Please wait 15 minutes, or contact the studio.' }, 429);
-  const str = (k: string) => (typeof b[k] === 'string' ? (b[k] as string) : '');
+  if (v.code && (await overLimit(c.env, `codefail:${ip}`, 6, 900))) return bookPage(c, kind, ref, v, { code: 'Too many wrong codes. Please wait 15 minutes, or contact the studio.' }, 429, pre);
   const seats = Number(v.seats);
   let input: ItemInput;
   if (kind === 'cohort') input = { kind: 'cohort', cohortId: Number(ref), seats };
   else if (kind === 'event') input = { kind: 'event', eventSlug: ref, date: str('date'), seats };
   else if (kind === 'service') input = { kind: 'service', serviceSlug: ref, date: str('date'), time: str('time'), seats };
-  else if (kind === 'package') input = { kind: 'package', packageSlug: ref, date: str('date'), time: str('time') };
+  else if (kind === 'package') input = { kind: 'package', packageSlug: ref, slots: posted };
   // "For myself": the buyer is the recipient — no message, no delivery date, one email with the code.
   else input = pickup
     ? { kind: 'gift_card', amountCents: Number(str('amount')) * 100, recipientName: '', recipientEmail: '', message: '', deliverOn: null, delivery: 'pickup' }
@@ -290,11 +329,29 @@ async function handleBook(c: C, kind: string, ref: string) {
     if (err instanceof CheckoutError) {
       if (err.code === 'code_invalid') await rateLimited(c.env, `codefail:${ip}`, 6, 900);
       const field = err.code.startsWith('code') ? 'code' : err.code === 'seats' ? 'seats' : err.code === 'deliver_on' ? 'deliverOn' : err.code === 'delivery' ? 'delivery' : '_';
-      return bookPage(c, kind, ref, v, { [field]: err.message }, err.status);
+      // a time filled up: the details stay; the calendar drops times that are now full and shows that day again
+      return bookPage(c, kind, ref, v, { [field]: err.message }, err.status, pre);
     }
     throw err;
   }
 }
+// One month of times as JSON, for the calendar (fetched when the customer moves to another month, the next month
+// in the background, and again quietly when the page has been open a while). Reads only; nothing is held.
+book.get('/book/:kind{service|package|event}/:ref{[A-Za-z0-9-]{1,80}}/month', async (c) => {
+  const env = c.env; const kind = c.req.param('kind'); const ref = c.req.param('ref');
+  c.header('Cache-Control', 'no-store');
+  c.header('X-Robots-Tag', 'noindex');
+  const m = c.req.query('m') ?? '';
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return c.json({ error: 'month' }, 400);
+  let what: { event?: number; service?: number; minHours: number } | null = null;
+  if (kind === 'event') { const r = await env.DB.prepare('SELECT id FROM events WHERE slug = ? AND live = 1').bind(ref).first<{ id: number }>(); if (r) what = { event: r.id, minHours: 0 }; }
+  else if (kind === 'service') { const r = await env.DB.prepare("SELECT id FROM services WHERE slug = ? AND live = 1 AND kind IN ('drop_in','private','pass')").bind(ref).first<{ id: number }>(); if (r) what = { service: r.id, minHours: 2 }; }
+  else { const r = await env.DB.prepare('SELECT session_service_id id FROM packages WHERE slug = ? AND live = 1').bind(ref).first<{ id: number }>(); if (r) what = { service: r.id, minHours: await minHoursFor(env) }; }
+  if (!what) return c.json({ error: 'not_found' }, 404);
+  const md = await monthData(env, what, m);
+  return md ? c.json(md) : c.json({ error: 'outside' }, 404);
+});
+
 for (const k of KINDS) book.post(`/book/${k}/:ref{[A-Za-z0-9-]{1,80}}`, (c) => handleBook(c, k, c.req.param('ref')));
 book.post('/book/gift-card', (c) => handleBook(c, 'gift-card', 'gift'));
 
@@ -435,13 +492,13 @@ async function PackageSessions({ c, o }: { c: C; o: OrderRow }) {
   const rules = await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'booking_rules'").first<{ value: string }>();
   const minHours = Number(rules ? JSON.parse(rules.value).open_studio_min_hours_ahead : 48);
   const today = todayIn(c.env.TIMEZONE);
-  const days: { date: string; slots: Awaited<ReturnType<typeof slotsFor>> }[] = [];
+  const days: { date: string; slots: { date: string; time: string; end: string; left: number }[] }[] = [];
   if (left > 0 && st.status === 'active') {
-    for (let i = 0; i < 40 && days.length < 10; i++) {
-      const d = addDays(today, i);
-      if (st.deadline && d > st.deadline) break;
-      const sl = (await slotsFor(c.env, st.serviceId, d, minHours)).filter((x) => x.left > 0 && !st.sessions.some((s) => s.date === x.date && s.start_time === x.time));
-      if (sl.length) days.push({ date: d, slots: sl });
+    // one look at the next 40 days (up to the package's last day), not one per day
+    const end = st.deadline && st.deadline < addDays(today, 40) ? st.deadline : addDays(today, 40);
+    for (const [d, list] of await serviceSlots(c.env, st.serviceId, today, end, minHours)) {
+      const sl = list.filter((x) => x.left > 0 && !st.sessions.some((s) => s.date === x.date && s.start_time === x.time));
+      if (sl.length && days.length < 10) days.push({ date: d, slots: sl });
     }
   }
   const day = days.find((d) => d.date === c.req.query('date'));
@@ -456,8 +513,8 @@ async function PackageSessions({ c, o }: { c: C; o: OrderRow }) {
         <>
           <p class="co-note">Book your {st.used === 0 ? 'first' : 'next'} session{st.deadline ? ` — by ${fd(st.deadline)}` : ''}. Bookings need {minHours} hours’ notice.</p>
           {err && <p class="form-error" role="alert">{err}</p>}
-          <Pick p={{ label: 'Date', options: days.map((d) => ({ value: d.date, label: fd(d.date), sub: `${d.slots.length} time${d.slots.length > 1 ? 's' : ''}`, href: `?date=${d.date}#sessions`, on: d.date === day?.date })) }} />
-          {day && <Pick p={{ label: 'Time', options: day.slots.map((s) => ({ value: s.time, label: formatTime(s.time), href: `?date=${day.date}&time=${s.time}#sessions`, on: s.time === slot?.time })) }} />}
+          <Pills p={{ label: 'Date', options: days.map((d) => ({ value: d.date, label: fd(d.date), sub: `${d.slots.length} time${d.slots.length > 1 ? 's' : ''}`, href: `?date=${d.date}#sessions`, on: d.date === day?.date })) }} />
+          {day && <Pills p={{ label: 'Time', options: day.slots.map((s) => ({ value: s.time, label: formatTime(s.time), href: `?date=${day.date}&time=${s.time}#sessions`, on: s.time === slot?.time })) }} />}
           {slot && (
             <form method="post" action={`/order/${o.public_id}/session`}>
               <input type="hidden" name="date" value={slot.date} /><input type="hidden" name="time" value={slot.time} />

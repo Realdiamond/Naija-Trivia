@@ -29,3 +29,7 @@ export function weekdayOf(date: string): number {
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const TIME_RE = /^\d{2}:\d{2}$/;
+/** A real calendar date "YYYY-MM-DD" (not just the right shape: 2026-99-99 or Feb 30 are refused). */
+export const isDate = (s: unknown): s is string => typeof s === 'string' && DATE_RE.test(s) && !isNaN(Date.parse(s + 'T12:00:00Z')) && new Date(s + 'T12:00:00Z').toISOString().slice(0, 10) === s;
+/** A real time "HH:MM" (00:00–23:59). */
+export const isTime = (s: unknown): s is string => typeof s === 'string' && TIME_RE.test(s) && Number(s.slice(0, 2)) < 24 && Number(s.slice(3)) < 60;

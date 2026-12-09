@@ -23,6 +23,7 @@ import { registerOps } from './ops';
 import { registerPrinted } from './printed';
 import { MailWarning, mailHealth, problemCount, registerMail } from './mail';
 import { registerConnections } from './connections';
+import { registerDaysOff } from './daysoff';
 import { afterPassword, lockoutAlert, registerSecurity, registerSignIn } from './security';
 import { securityAlert, siteHealth } from '../lib/watch';
 import { afterCancel, cancelFreeSessions, codeState } from '../booking/cancel';
@@ -476,6 +477,9 @@ const SETTINGS: { key: string; title: string; intro?: string; fields: SettingFie
     { path: 'open_studio_min_hours_ahead', name: 'open_studio_min_hours_ahead', label: 'Open studio: book at least (hours ahead)', type: 'number', min: 0, max: 720, required: true },
     { path: 'full_refund_days_before', name: 'full_refund_days_before', label: 'Full refund if cancelled (days before)', type: 'number', min: 0, max: 365, required: true },
   ] },
+  { key: 'days_off', title: 'Days off', intro: 'Who can add days off in Classes → Days off. The studio owner can always add and change every day off.', fields: [
+    { path: 'staff_can_manage', name: 'staff_can_manage', label: 'Employees manage their own days off', type: 'checkbox', help: 'Staff can add, change and delete their own days off (never the whole studio’s or other people’s). Link each staff login to its staff profile in Settings → Admin users.' },
+  ] },
   { key: 'gift_cards', title: 'Gift cards', intro: 'Gift card amounts, printed cards and the activation safety net. The words on the printed card are changed in Website → Pages & text → Printed gift card design.', fields: [
     { path: 'amounts', name: 'amounts', label: 'Amounts to choose from ($)', type: 'text', list: true, required: true, help: 'Separate with commas, for example 50, 75, 100, 150, 200.' },
     { path: 'custom_min', name: 'custom_min', label: '“Other” amount: lowest ($)', type: 'number', min: 5, max: 10000, required: true },
@@ -770,6 +774,7 @@ registerOps(admin as any);
 registerPrinted(admin as any);
 registerMail(admin as any);
 registerConnections(admin as any);
+registerDaysOff(admin as any);
 registerSecurity(admin as any);
 for (const r of RESOURCES) register(admin as any, r as any);
 

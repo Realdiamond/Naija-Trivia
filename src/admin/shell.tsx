@@ -34,7 +34,7 @@ export const MENU: MenuItem[] = [
     { key: 'cohorts', label: 'Start dates', href: '/admin/cohorts' },
     { key: 'services', label: 'Classes & services', href: '/admin/services' },
     { key: 'availability', label: 'Weekly times', href: '/admin/availability' },
-    { key: 'closures', label: 'Closed days', href: '/admin/closures' },
+    { key: 'days-off', label: 'Days off', href: '/admin/days-off' },
   ] },
   { key: 'open-studio', label: 'Open Studio', href: '/admin/packages', icon: 'catalog', sub: [
     { key: 'packages', label: 'Packages & rules', href: '/admin/packages' },

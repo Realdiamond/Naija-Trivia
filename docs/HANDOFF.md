@@ -153,7 +153,7 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
         it needs the developer's go-ahead (`npm run deploy`), then a real Turnstile widget + secret, then the owner's invite.
 - [x] Admin coverage pass (Nov 19): Website → Pages now edits words, **photos** (shared photo window), **links** and
       **lists** (add/remove cards, FAQ items…), chooses **what each class/event page sells**, and can **add or remove a
-      class/event page** (copy of an existing one; also adds/removes its card on the list page). Classes → **Closed days**.
+      class/event page** (copy of an existing one; also adds/removes its card on the list page). Classes → **Closed days** (now **Days off**, Dec 9).
       Bookings → open a booking: notes, attendance (came / did not come), **move to another date** (emails the customer,
       updates the calendar). Settings → **Download spreadsheets** (bookings, customers, payments, gift cards; owner only).
       Media library → "Add to portfolio". Not editable in the admin: the top menu and footer links, colours/fonts/layout,
@@ -201,6 +201,24 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
       sign out, password change), Settings → Activity log (owners), owner emails for sensitive changes, sessions end
       after 3 idle days, download limit, error / slow-page / scheduled-job health with dashboard box and emails.
       Migration 0021_security.sql. Tests: tests/e2e/security.cjs (57 checks) and all older tests pass.
+- [x] Dec 9: **days off, holiday shortcuts, month calendar, packages pick all their sessions, fast booking pages.**
+      - Classes → **Days off** (replaces "Closed days"; old closed days were moved over by migration 0023): the whole
+        studio, one employee or one service; one day or a range; all day or certain hours; once, every week, every month
+        or every year (with "stop repeating after"). The reason is shown only in the admin. Each saved day off lists the
+        bookings already on those days (they are **not** cancelled) and warns about 6-week class weeks (never moved
+        automatically). An employee day off closes a time only when every instructor who could teach it is off.
+      - **Holidays** tab: 19 Canadian / Manitoba holidays (Easter, Thanksgiving… worked out each year), all off until the
+        owner switches them on; open one for certain hours, one service, or "use my own date every year".
+      - Employees manage only their own days off (Settings → **Days off** switch, on by default). Link each staff login
+        to its staff profile in Settings → Admin users → "Teaches as". Staff never see other employees' days off.
+      - Booking pages: a **month calendar** (`src/booking/calendar.tsx`, `public/js/book.js`). One month is loaded at a
+        time (`/book/<kind>/<slug>/month?m=YYYY-MM`, about 7 queries per month in `src/booking/avail.ts`), the next month
+        is fetched ahead, taps never reload the page, the times refresh quietly every few minutes, and "Continue" does a
+        final all-or-nothing check. If a time fills up meanwhile: "Sorry — those spots were just taken", details kept.
+      - **4-hour Open Studio** packages pick both sessions in the form (same day allowed; within the package's window);
+        **Access** packages pick all their days (one per day, within the expiry). All sessions are held together or none.
+        Package emails list every session (`%package_appointments_details%`).
+      - Tests: tests/e2e/days-off.cjs, tests/e2e/booking-calendar.cjs, src/lib/daysoff.test.ts, src/notify/outbox.test.ts.
 
 ## Next steps
 1. ~~Scaffold the project~~ (done).

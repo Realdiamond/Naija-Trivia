@@ -135,7 +135,7 @@ tr:hover .row-actions, .row-actions:focus-within { visibility: visible; }
 .wpa-form-table td { min-width: 0; overflow-wrap: anywhere; }
 .wpa-form-table th { width: 220px; text-align: left; vertical-align: top; padding: 14px 10px 14px 0; font-weight: 600; font-size: 14px; }
 .wpa-form-table td { padding: 10px 0; }
-.wpa-form-table input:not([type=checkbox]), .wpa-form-table select, .wpa-form-table textarea { width: 100%; max-width: 480px; min-height: 32px; border: 1px solid #8c8f94; border-radius: 4px; padding: 3px 8px; font: inherit; font-size: 14px; background: #fff; }
+.wpa-form-table input:not([type=checkbox]):not([type=radio]), .wpa-form-table select, .wpa-form-table textarea { width: 100%; max-width: 480px; min-height: 32px; border: 1px solid #8c8f94; border-radius: 4px; padding: 3px 8px; font: inherit; font-size: 14px; background: #fff; }
 .wpa-form-table textarea { max-width: 720px; font-family: inherit; }
 .wpa-form-table input[hidden] { display: none; }
 .wpa-form-table select + input { margin-top: 6px; }
@@ -343,3 +343,5 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 .wpa-free-sessions p { margin: 0 0 6px; }
 .wpa-free-sessions .description { margin: 8px 0 0; }
 .wpa-cancel-cell:has(input[name=cancel]:not(:checked)) .wpa-free-sessions { display: none; }
+/* days off: holiday on/off switch */
+.wpa-btn-small.is-on { background: #00a32a; border-color: #00a32a; color: #fff; }

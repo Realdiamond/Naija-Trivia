@@ -51,3 +51,19 @@ document.querySelectorAll('[data-select-all]').forEach(function(el){el.addEventL
 
 // printed gift cards: the print sheet's button
 document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => window.print()));
+
+// days off form: show only the fields that apply (who is off, dates, "stop repeating", hours)
+(() => {
+  const f = document.querySelector('form[data-dayoff]'); if (!f) return;
+  const sync = () => {
+    const scope = (f.querySelector('input[name=scope]:checked') || f.querySelector('input[name=scope]') || {}).value;
+    f.querySelectorAll('[data-for]').forEach((r) => { r.hidden = r.dataset.for !== scope; });
+    const auto = f.querySelector('input[name=auto]:checked');
+    f.querySelectorAll('[data-dates]').forEach((r) => { r.hidden = !!(auto && auto.value === 'on'); });
+    const rep = f.querySelector('select[name=repeats]');
+    f.querySelectorAll('[data-until]').forEach((r) => { r.hidden = !rep || rep.value === 'none'; });
+    const hours = f.querySelector('input[name=hours]');
+    f.querySelectorAll('input[name=start_time], input[name=end_time]').forEach((i) => { i.disabled = !hours.checked; });
+  };
+  f.addEventListener('change', sync); sync();
+})();

@@ -2,12 +2,12 @@
 // Capacity is enforced by a single conditional INSERT per hold (D1/SQLite runs writes one at a time,
 // so two customers cannot both take the last seat).
 import type { Env } from '../env';
-import { busyCheck } from '../notify/gconnect';
+import { bookAheadDays, eventSlots, serviceSlots, slotsFor, type Slot } from './avail';
 import { addDays, addMinutes, formatDate, formatTime, todayIn } from '../lib/format';
 
 const when = (date: string, time?: string) => `${formatDate(date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}${time ? `, ${formatTime(time)}` : ''}`;
 import { priceOrder, type Discount, type Price } from './pricing';
-import { DATE_RE, TIME_RE, isoIn, weekdayOf, zonedToUtc } from './time';
+import { isDate, isTime, isoIn } from './time';
 import { giftConfig, printedOffered } from './printed';
 
 export const HOLD_MINUTES = 15;
@@ -17,7 +17,8 @@ export type ItemInput =
   | { kind: 'cohort'; cohortId: number; seats: number }
   | { kind: 'event'; eventSlug: string; date: string; seats: number }
   | { kind: 'service'; serviceSlug: string; date: string; time: string; seats: number }
-  | { kind: 'package'; packageSlug: string; date: string; time: string }
+  // all of the package's sessions are picked at checkout (`partial`: the admin may book only some, the rest later)
+  | { kind: 'package'; packageSlug: string; slots: { date: string; time: string }[]; partial?: boolean }
   | { kind: 'gift_card'; amountCents: number; recipientName: string; recipientEmail: string; message: string; deliverOn: string | null; delivery?: 'email' | 'pickup' };
 
 export class CheckoutError extends Error {
@@ -37,63 +38,8 @@ async function settings(env: Env) {
   };
 }
 
-// ------------------------------------------------------------------ what can be booked
-export type Slot = { date: string; time: string; end: string; left: number };
-
-/** Bookable time slots for a weekly-availability service on one date (respects closures, past times, min notice). */
-export async function slotsFor(env: Env, serviceId: number, date: string, minHoursAhead = 0): Promise<Slot[]> {
-  if (!DATE_RE.test(date)) return [];
-  const svc = await env.DB.prepare('SELECT duration_minutes d, capacity c FROM services WHERE id = ? AND live = 1').bind(serviceId).first<{ d: number; c: number }>();
-  if (!svc) return [];
-  const closed = await env.DB.prepare('SELECT 1 FROM availability_exceptions WHERE date = ? AND closed = 1 AND (service_id IS NULL OR service_id = ?)').bind(date, serviceId).first();
-  if (closed) return [];
-  const { results: wins } = await env.DB.prepare(
-    `SELECT start_time s, end_time e FROM availability WHERE service_id = ? AND weekday = ?
-     UNION SELECT start_time, end_time FROM availability_exceptions WHERE service_id = ? AND date = ? AND closed = 0 AND start_time IS NOT NULL`,
-  ).bind(serviceId, weekdayOf(date), serviceId, date).all<{ s: string; e: string }>();
-  const earliest = Date.now() + minHoursAhead * 3600_000;
-  const out: Slot[] = [];
-  // times when the instructor is busy in their connected Google Calendar are not offered
-  const dayStart = zonedToUtc(date, '00:00', env.TIMEZONE).getTime();
-  const busy = wins.length ? await busyCheck(env, serviceId, new Date(dayStart).toISOString(), new Date(dayStart + 26 * 3600_000).toISOString()) : () => false;
-  for (const w of wins) {
-    for (let t = w.s; addMinutes(t, svc.d) <= w.e && t < w.e; t = addMinutes(t, svc.d)) {
-      const startMs = zonedToUtc(date, t, env.TIMEZONE).getTime();
-      if (startMs < earliest) continue;
-      if (busy(startMs, startMs + svc.d * 60_000)) continue;
-      const taken = await env.DB.prepare(
-        `SELECT COALESCE(SUM(seats),0) n FROM bookings WHERE service_id = ? AND date = ? AND start_time = ? AND cohort_id IS NULL
-          AND (status IN ('confirmed','attended') OR (status = 'held' AND hold_expires_at > ?))`,
-      ).bind(serviceId, date, t, new Date().toISOString()).first<{ n: number }>();
-      out.push({ date, time: t, end: addMinutes(t, svc.d), left: svc.c - (taken?.n ?? 0) });
-    }
-  }
-  return out.sort((a, b) => a.time.localeCompare(b.time));
-}
-
-/** Upcoming dates for an event: listed dates plus generated weekly dates for the next 10 weeks. */
-export async function eventDates(env: Env, eventId: number): Promise<{ date: string; time: string; left: number }[]> {
-  const ev = await env.DB.prepare('SELECT capacity, recurrence, recurrence_weekday wd, recurrence_time t FROM events WHERE id = ? AND live = 1').bind(eventId).first<{ capacity: number; recurrence: string | null; wd: number | null; t: string | null }>();
-  if (!ev) return [];
-  const today = todayIn(env.TIMEZONE);
-  const map = new Map<string, { date: string; time: string; cap: number; status: string }>();
-  if (ev.recurrence === 'weekly' && ev.wd != null && ev.t) {
-    for (let i = 1; i <= 70; i++) { const d = addDays(today, i); if (weekdayOf(d) === ev.wd) map.set(`${d} ${ev.t}`, { date: d, time: ev.t, cap: ev.capacity, status: 'open' }); }
-  }
-  const { results: occ } = await env.DB.prepare('SELECT date, start_time, capacity, status FROM event_occurrences WHERE event_id = ? AND date > ?').bind(eventId, today).all<{ date: string; start_time: string; capacity: number; status: string }>();
-  for (const o of occ) map.set(`${o.date} ${o.start_time}`, { date: o.date, time: o.start_time, cap: o.capacity, status: o.status });
-  // whole-studio closed days (Classes → Closed days) take those dates off the list
-  const shut = new Set((await env.DB.prepare('SELECT date FROM availability_exceptions WHERE closed = 1 AND service_id IS NULL AND date > ?').bind(today).all<{ date: string }>()).results.map((r) => r.date));
-  const out = [];
-  for (const v of [...map.values()].filter((x) => x.status === 'open' && !shut.has(x.date)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 12)) {
-    const taken = await env.DB.prepare(
-      `SELECT COALESCE(SUM(b.seats),0) n FROM bookings b JOIN event_occurrences o ON o.id = b.event_occurrence_id
-        WHERE o.event_id = ? AND o.date = ? AND o.start_time = ? AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))`,
-    ).bind(eventId, v.date, v.time, new Date().toISOString()).first<{ n: number }>();
-    out.push({ date: v.date, time: v.time, left: v.cap - (taken?.n ?? 0) });
-  }
-  return out;
-}
+// ------------------------------------------------------------------ what can be booked (see avail.ts)
+export { eventDates, slotsFor, type Slot } from './avail';
 
 // ------------------------------------------------------------------ codes (coupon / gift card / reward)
 export type AppliedCode =
@@ -143,6 +89,27 @@ type Resolved = {
   codeCtx: { kind: string; packageLine?: string; packageHours?: number; tod?: string };
 };
 
+const FULL = 'Sorry — those spots were just taken. Please choose another date or time.';
+
+/**
+ * Holds seats at one or more times of a service for an order — all of them or none. Each hold is one
+ * "insert only if seats are left" statement; the statements run together in one transaction, and if any time
+ * was already full the others are released again straight away.
+ */
+async function holdSlots(env: Env, serviceId: number, slots: Slot[], seats: number, orderId: number, customerId: number, expires: string): Promise<boolean> {
+  const now = new Date().toISOString();
+  const res = await env.DB.batch(slots.map((s) => env.DB.prepare(
+    `INSERT INTO bookings (public_id, customer_id, order_id, service_id, date, start_time, end_time, seats, status, hold_expires_at)
+     SELECT ?, ?, ?, s.id, ?, ?, ?, ?, 'held', ? FROM services s
+      WHERE s.id = ? AND s.capacity >= ? + COALESCE((SELECT SUM(b.seats) FROM bookings b WHERE b.service_id = s.id AND b.date = ? AND b.start_time = ?
+            AND b.cohort_id IS NULL AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))), 0)
+     RETURNING id`,
+  ).bind(randomId(), customerId, orderId, s.date, s.time, s.end, seats, expires, serviceId, seats, s.date, s.time, now)));
+  if (res.every((r) => (r.results ?? []).length > 0)) return true;
+  await env.DB.prepare("DELETE FROM bookings WHERE order_id = ? AND status = 'held'").bind(orderId).run();
+  return false;
+}
+
 async function resolve(env: Env, input: ItemInput, cfg: Awaited<ReturnType<typeof settings>>): Promise<Resolved> {
   const now = () => new Date().toISOString();
   const seatsOk = (n: number, max = 20) => Number.isInteger(n) && n >= 1 && n <= max;
@@ -169,8 +136,10 @@ async function resolve(env: Env, input: ItemInput, cfg: Awaited<ReturnType<typeo
     if (!seatsOk(input.seats, 20)) throw new CheckoutError('seats', 'Choose between 1 and 20 guests.');
     const ev = await env.DB.prepare('SELECT id, name, price_cents, deposit_percent, capacity, duration_minutes, staff_id FROM events WHERE slug = ? AND live = 1').bind(input.eventSlug).first<{ id: number; name: string; price_cents: number; deposit_percent: number; capacity: number; duration_minutes: number; staff_id: number | null }>();
     if (!ev) throw new CheckoutError('not_available', 'This event isn’t available.', 404);
-    const date = (await eventDates(env, ev.id)).find((d) => d.date === input.date);
+    if (!(await withinBookAhead(env, input.date))) throw new CheckoutError('date', 'Choose one of the listed dates.');
+    const date = (await eventSlots(env, ev.id, input.date, input.date)).get(input.date)?.[0];
     if (!date) throw new CheckoutError('date', 'Choose one of the listed dates.');
+    if (date.left < input.seats) throw new CheckoutError('full', date.left > 0 ? `Sorry — only ${date.left} spot${date.left > 1 ? 's are' : ' is'} left on that date.` : FULL, 409);
     return {
       kind: 'event', description: `${ev.name} — ${when(input.date, date.time)}`, unitCents: ev.price_cents, seats: input.seats, depositPercent: ev.deposit_percent, taxable: true,
       item: { eventId: ev.id, date: input.date, time: date.time }, codeCtx: { kind: 'event' },
@@ -187,34 +156,50 @@ async function resolve(env: Env, input: ItemInput, cfg: Awaited<ReturnType<typeo
       },
     };
   }
-  if (input.kind === 'service' || input.kind === 'package') {
-    let svcId: number; let unit = 0; let deposit = 0; let name = ''; let seats = 1; let line = ''; let hours = 0; let tod = '';
-    let pkg: { id: number; sessions: number } | null = null;
-    if (input.kind === 'service') {
-      if (!seatsOk(input.seats, 10)) throw new CheckoutError('seats', 'Choose between 1 and 10 people.');
-      const s = await env.DB.prepare("SELECT id, name, price_cents, deposit_percent, kind FROM services WHERE slug = ? AND live = 1 AND kind IN ('drop_in','private','pass')").bind(input.serviceSlug).first<{ id: number; name: string; price_cents: number; deposit_percent: number }>();
-      if (!s) throw new CheckoutError('not_available', 'This class isn’t available.', 404);
-      svcId = s.id; unit = s.price_cents; deposit = s.deposit_percent; name = s.name; seats = input.seats;
-    } else {
-      const p = await env.DB.prepare('SELECT id, name, price_cents, session_service_id, sessions, line, hours, time_of_day FROM packages WHERE slug = ? AND live = 1').bind(input.packageSlug).first<{ id: number; name: string; price_cents: number; session_service_id: number; sessions: number; line: string; hours: number; time_of_day: string }>();
-      if (!p) throw new CheckoutError('not_available', 'This package isn’t available.', 404);
-      svcId = p.session_service_id; unit = p.price_cents; name = p.name; line = p.line; hours = p.hours; tod = p.time_of_day; pkg = { id: p.id, sessions: p.sessions };
-    }
-    if (!DATE_RE.test(input.date) || !TIME_RE.test(input.time)) throw new CheckoutError('date', 'Choose a date and time.');
-    const slots = await slotsFor(env, svcId, input.date, input.kind === 'package' ? cfg.minHoursAhead : 2);
-    const slot = slots.find((x) => x.time === input.time);
-    if (!slot) throw new CheckoutError('date', input.kind === 'package' ? `Choose an available time at least ${cfg.minHoursAhead} hours ahead.` : 'That time isn’t available. Please choose another.');
+  if (input.kind === 'service') {
+    if (!seatsOk(input.seats, 10)) throw new CheckoutError('seats', 'Choose between 1 and 10 people.');
+    const sv = await env.DB.prepare("SELECT id, name, price_cents, deposit_percent, kind FROM services WHERE slug = ? AND live = 1 AND kind IN ('drop_in','private','pass')").bind(input.serviceSlug).first<{ id: number; name: string; price_cents: number; deposit_percent: number }>();
+    if (!sv) throw new CheckoutError('not_available', 'This class isn’t available.', 404);
+    if (!isDate(input.date) || !isTime(input.time)) throw new CheckoutError('date', 'Choose a date and time.');
+    if (!(await withinBookAhead(env, input.date))) throw new CheckoutError('date', 'That time isn’t available. Please choose another.');
+    const slot = (await serviceSlots(env, sv.id, input.date, input.date, 2)).get(input.date)?.find((x) => x.time === input.time);
+    if (!slot) throw new CheckoutError('date', 'That time isn’t available. Please choose another.');
+    if (slot.left < input.seats) throw new CheckoutError('full', slot.left > 0 ? `Sorry — only ${slot.left} spot${slot.left > 1 ? 's are' : ' is'} left at that time.` : FULL, 409);
     return {
-      kind: input.kind, description: `${name} — ${when(input.date, input.time)}`, unitCents: unit, seats, depositPercent: deposit, taxable: true,
-      item: { serviceId: svcId, date: input.date, time: input.time, ...(pkg ? { packageId: pkg.id, sessions: pkg.sessions } : {}) },
-      codeCtx: { kind: input.kind, packageLine: line, packageHours: hours, tod },
-      hold: async (orderId, customerId, publicId, expires) => !!(await env.DB.prepare(
-        `INSERT INTO bookings (public_id, customer_id, order_id, service_id, date, start_time, end_time, seats, status, hold_expires_at)
-         SELECT ?, ?, ?, s.id, ?, ?, ?, ?, 'held', ? FROM services s
-          WHERE s.id = ? AND s.capacity >= ? + COALESCE((SELECT SUM(b.seats) FROM bookings b WHERE b.service_id = s.id AND b.date = ? AND b.start_time = ?
-                AND b.cohort_id IS NULL AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))), 0)
-         RETURNING id`,
-      ).bind(publicId, customerId, orderId, input.date, input.time, slot.end, seats, expires, svcId, seats, input.date, input.time, now()).first()),
+      kind: 'service', description: `${sv.name} — ${when(input.date, input.time)}`, unitCents: sv.price_cents, seats: input.seats, depositPercent: sv.deposit_percent, taxable: true,
+      item: { serviceId: sv.id, date: input.date, time: input.time }, codeCtx: { kind: 'service' },
+      hold: (orderId, customerId, _publicId, expires) => holdSlots(env, sv.id, [slot], input.seats, orderId, customerId, expires),
+    };
+  }
+  if (input.kind === 'package') {
+    const p = await env.DB.prepare('SELECT id, name, price_cents, session_service_id, sessions, line, hours, time_of_day, sessions_within_days, expires_after_days FROM packages WHERE slug = ? AND live = 1')
+      .bind(input.packageSlug).first<{ id: number; name: string; price_cents: number; session_service_id: number; sessions: number; line: string; hours: number; time_of_day: string; sessions_within_days: number | null; expires_after_days: number | null }>();
+    if (!p) throw new CheckoutError('not_available', 'This package isn’t available.', 404);
+    const want = (input.slots ?? []).slice(0, 20).filter((x) => x && isDate(x.date) && isTime(x.time)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const word = p.line === 'access' ? 'day' : 'session';
+    if (!want.length || want.length !== (input.slots ?? []).length) throw new CheckoutError('date', p.sessions > 1 ? `Choose your ${p.sessions} ${word}s.` : 'Choose a date and time.');
+    if (want.length > p.sessions || (!input.partial && want.length < p.sessions)) throw new CheckoutError('date', `Choose ${p.sessions} ${word}s (you chose ${want.length}).`);
+    if (new Set(want.map((x) => `${x.date} ${x.time}`)).size !== want.length) throw new CheckoutError('date', 'You picked the same time twice. Please choose another time.');
+    if (p.line === 'access' && new Set(want.map((x) => x.date)).size !== want.length) throw new CheckoutError('date', 'Choose a different day for each studio day.');
+    const first = want[0].date, last = want[want.length - 1].date;
+    // only dates the calendar offers (today … the book-ahead limit): keeps every lookup to a short, bounded range
+    if (!(await withinBookAhead(env, first)) || !(await withinBookAhead(env, last))) throw new CheckoutError('date', 'One of the times you picked isn’t available. Please choose another.');
+    if (p.sessions_within_days != null && last > addDays(first, p.sessions_within_days)) {
+      throw new CheckoutError('date', `All ${word}s must be within ${p.sessions_within_days} days of the first one (by ${when(addDays(first, p.sessions_within_days))}).`);
+    }
+    if (p.expires_after_days != null && last > addDays(todayIn(env.TIMEZONE), p.expires_after_days)) {
+      throw new CheckoutError('date', `All ${word}s must be within ${p.expires_after_days} days (by ${when(addDays(todayIn(env.TIMEZONE), p.expires_after_days))}).`);
+    }
+    const days = await serviceSlots(env, p.session_service_id, first, last, cfg.minHoursAhead);
+    const slots = want.map((x) => days.get(x.date)?.find((s) => s.time === x.time));
+    if (slots.some((s) => !s)) throw new CheckoutError('date', `One of the times you picked isn’t available. Choose times at least ${cfg.minHoursAhead} hours ahead.`);
+    if (slots.some((s) => s!.left < 1)) throw new CheckoutError('full', FULL, 409);
+    const list = want.map((x) => when(x.date, x.time)).join(' & ');
+    return {
+      kind: 'package', description: `${p.name} — ${list}`, unitCents: p.price_cents, seats: 1, depositPercent: 0, taxable: true,
+      item: { serviceId: p.session_service_id, date: want[0].date, time: want[0].time, slots: want, packageId: p.id, sessions: p.sessions },
+      codeCtx: { kind: 'package', packageLine: p.line, packageHours: p.hours, tod: p.time_of_day },
+      hold: (orderId, customerId, _publicId, expires) => holdSlots(env, p.session_service_id, slots as Slot[], 1, orderId, customerId, expires),
     };
   }
   // gift card
@@ -222,12 +207,18 @@ async function resolve(env: Env, input: ItemInput, cfg: Awaited<ReturnType<typeo
   if (!Number.isInteger(amt) || amt < cfg.giftMin * 100 || amt > cfg.giftMax * 100) throw new CheckoutError('amount', `Choose an amount from $${cfg.giftMin} to $${cfg.giftMax}.`);
   const pickup = input.delivery === 'pickup';
   if (pickup && !printedOffered(await giftConfig(env), amt / 100)) throw new CheckoutError('delivery', 'A printed card isn’t available for this amount. Please choose the e-gift card.');
-  if (!pickup && input.deliverOn && (!DATE_RE.test(input.deliverOn) || input.deliverOn < todayIn(env.TIMEZONE) || input.deliverOn > addDays(todayIn(env.TIMEZONE), 365))) throw new CheckoutError('deliver_on', 'Choose a delivery date within the next year.');
+  if (!pickup && input.deliverOn && (!isDate(input.deliverOn) || input.deliverOn < todayIn(env.TIMEZONE) || input.deliverOn > addDays(todayIn(env.TIMEZONE), 365))) throw new CheckoutError('deliver_on', 'Choose a delivery date within the next year.');
   return {
     kind: 'gift_card', description: pickup ? `Printed gift card $${amt / 100} — collect at the studio` : `Gift card $${amt / 100}`, unitCents: amt, seats: 1, depositPercent: 0, taxable: false,
     item: pickup ? { delivery: 'pickup' } : { delivery: 'email', recipientName: input.recipientName, recipientEmail: input.recipientEmail, message: input.message, deliverOn: input.deliverOn }, codeCtx: { kind: 'gift_card' },
     hold: async () => true,
   };
+}
+
+/** Is this a real date from today up to the book-ahead limit (Settings → booking rules)? */
+async function withinBookAhead(env: Env, date: string): Promise<boolean> {
+  const today = todayIn(env.TIMEZONE);
+  return isDate(date) && date >= today && date <= addDays(today, await bookAheadDays(env));
 }
 
 export type CreatedOrder = { publicId: string; price: Price };
@@ -253,7 +244,7 @@ export async function createOrder(env: Env, input: ItemInput, contact: Contact, 
   const held = await r.hold(order!.id, cust!.id, randomId(), expires);
   if (!held) {
     await env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(order!.id).run();
-    throw new CheckoutError('full', 'Sorry — those spots were just taken. Please choose another date or time.', 409);
+    throw new CheckoutError('full', FULL, 409);
   }
   return { publicId, price };
 }
@@ -437,6 +428,7 @@ export async function packageState(env: Env, orderId: number): Promise<PackageSt
 
 /** Books one more session of a package. Enforces: sessions left, the 7/9-day window (or expiry), 48h notice, slot capacity. */
 export async function bookPackageSession(env: Env, o: OrderRow, date: string, time: string): Promise<void> {
+  if (!isDate(date) || !isTime(time) || !(await withinBookAhead(env, date))) throw new CheckoutError('date', 'Choose one of the listed times.');
   const st = await packageState(env, o.id);
   if (!st || st.status !== 'active') throw new CheckoutError('package', 'This package has no sessions left.', 409);
   if (st.used >= st.sessionsTotal) throw new CheckoutError('package', 'All sessions in this package are booked.', 409);
