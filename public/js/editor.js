@@ -387,7 +387,8 @@
     const first = mine.find((e) => e.el.getClientRects().length);
     if (first && scroll) {
       const r = first.el.getBoundingClientRect(), h = doc.defaultView.innerHeight;
-      if (r.top < 70 || r.bottom > h - 40) first.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // scroll only the preview itself: scrollIntoView would also scroll the editor page (on a phone, off the box being typed in)
+      if (r.top < 70 || r.bottom > h - 40) doc.defaultView.scrollTo({ top: doc.defaultView.scrollY + r.top - (h - r.height) / 2, behavior: 'smooth' });
     }
   }
 
@@ -407,6 +408,24 @@
       }
     } else panel.scrollTop = 0;
   }
+  // ---- phones: while typing, the edit box sits just above the on-screen keyboard, with the page preview still showing above it
+  const narrow = matchMedia('(max-width: 820px)'), vv = window.visualViewport;
+  const typing = (el) => !!el && panel.contains(el) && (el.matches('textarea, select') || (el.matches('input') && !/^(checkbox|radio|file|button|submit|range|color)$/.test(el.type)));
+  function aboveKeyboard() {
+    const el = document.activeElement, rs = document.documentElement.style;
+    const kb = vv ? Math.max(0, Math.round(innerHeight - vv.offsetTop - vv.height)) : 0;
+    const on = narrow.matches && typing(el) && kb > 120;
+    if (on && !document.body.classList.contains('ve-kb')) rs.setProperty('--ve-panel-h', panel.offsetHeight + 'px'); // keeps the page from jumping
+    document.body.classList.toggle('ve-kb', on);
+    if (!on) return;
+    rs.setProperty('--ve-kb', kb + 'px'); rs.setProperty('--ve-vh', Math.round(vv.height) + 'px');
+    const box = el.closest('.ve-field') || el;
+    const off = box.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    if (off < 8 || off + Math.min(box.offsetHeight, panel.clientHeight - 16) > panel.clientHeight - 8) panel.scrollTop += off - 12;
+  }
+  if (vv) { vv.addEventListener('resize', aboveKeyboard); vv.addEventListener('scroll', aboveKeyboard); }
+  panel.addEventListener('focusin', () => requestAnimationFrame(aboveKeyboard));
+  panel.addEventListener('focusout', () => setTimeout(aboveKeyboard, 60)); // focus may just be moving to the next box
   const fpAttr = (p) => `data-fp="${esc(JSON.stringify(p.map(String)))}"`;
   const pathAttr = (sid, p) => `data-sid="${esc(String(sid))}" data-path="${esc(JSON.stringify(p))}"`;
   function head(eyebrow, title, extra = '') {
