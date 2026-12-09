@@ -223,7 +223,7 @@ export function GlazeLabPage({ c, media, sent, errors, values }: { c: any; media
               <ul class="ticklist">{c.focus.map((x: string) => <li>{x}</li>)}</ul>
             </div>
             <ContactForm id="form" action="/glaze-lab" title="Reserve a spot" intro="Leave your details and we’ll contact you when the next season opens." sent={sent} sentText="Thanks — you’re on the list. We’ll be in touch about the next season."
-              fields={[['name', 'Name', 'text', true], ['email', 'Email', 'email', true], ['phone', 'Phone', 'tel', true]]} errors={errors} values={values} button="Reserve my spot" />
+              fields={[['name', 'Name', 'names', true], ['email', 'Email', 'email', true], ['phone', 'Phone', 'tel', true]]} errors={errors} values={values} button="Reserve my spot" />
           </div>
         </div>
       </section>
@@ -344,19 +344,39 @@ export function ContactForm({ id, action, title, intro, fields, errors, values, 
       <h3>{title}</h3>
       {intro && <p class="muted">{intro}</p>}
       {Object.keys(errors).length > 0 && <p class="form-error" role="alert">Please check the highlighted fields.</p>}
-      {fields.map(([name, label, type, req]) => (
-        <label>
-          <span>{label}{req ? ' *' : <span class="opt"> (optional)</span>}</span>
-          {type === 'textarea'
-            ? <textarea name={name} rows={6} required={req} maxlength={4000}>{values[name] ?? ''}</textarea>
-            : <input type={type} name={name} value={values[name] ?? ''} required={req} maxlength={200} autocomplete={name === 'phone' ? 'tel' : name} />}
-          {errors[name] && <span class="field-error">{errors[name]}</span>}
-        </label>
-      ))}
+      {fields.map(([name, label, type, req]) => {
+        const tag = <span>{label}{req ? ' *' : <span class="opt"> (optional)</span>}</span>;
+        const err = (k: string) => errors[k] && <span class="field-error">{errors[k]}</span>;
+        // the name in two boxes, side by side (also on phones)
+        if (type === 'names') return (
+          <div class="co-names">
+            <label><span>First name *</span><input name="firstName" value={values.firstName ?? ''} required maxlength={60} autocomplete="given-name" />{err('firstName')}</label>
+            <label><span>Last name *</span><input name="lastName" value={values.lastName ?? ''} required maxlength={60} autocomplete="family-name" />{err('lastName')}</label>
+          </div>
+        );
+        // the phone box (flag, +1 to start, spaced as typed): not wrapped in its label, or a tap on the label would open the country list
+        if (type === 'tel') return (
+          <div class="site-field phone-box" data-phone-holder>
+            <label for={`${id}-${name}`}>{tag}</label>
+            <input id={`${id}-${name}`} type="tel" name={name} value={values[name] ?? ''} required={req} maxlength={40} autocomplete="tel" inputmode="tel" data-phone-box />
+            {err(name)}
+          </div>
+        );
+        return (
+          <label>
+            {tag}
+            {type === 'textarea'
+              ? <textarea name={name} rows={6} required={req} maxlength={4000}>{values[name] ?? ''}</textarea>
+              : <input type={type} name={name} value={values[name] ?? ''} required={req} maxlength={200} autocomplete={name} />}
+            {err(name)}
+          </label>
+        );
+      })}
       {extra}
       {/* spam trap: real people never see or fill this */}
       <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex={-1} autocomplete="off" /></label></div>
       <button class="btn btn-primary btn-lg">{button} <Arrow /></button>
+      {fields.some((f) => f[2] === 'tel') && <script src="/js/phone-field.js" defer></script>}
     </form>
   );
 }
@@ -369,7 +389,7 @@ export function ContactPage({ c, settings, sent, errors, values }: { c: any; set
       <section class="section section-tight">
         <div class="wrap two-col two-col-wide">
           <ContactForm id="form" action="/contact" title="Send us a message" intro={c.formNote} sent={sent} sentText="Thanks — we’ll reply within one business day."
-            fields={[['name', 'Name', 'text', true], ['email', 'Email', 'email', true], ['phone', 'Phone', 'tel', false], ['message', 'Your message', 'textarea', true]]}
+            fields={[['name', 'Name', 'names', true], ['email', 'Email', 'email', true], ['phone', 'Phone', 'tel', false], ['message', 'Your message', 'textarea', true]]}
             errors={errors} values={values} button="Send message" />
           <div class="visit-card">
             <h3>Studio hours</h3>

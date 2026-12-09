@@ -10,7 +10,7 @@ import { Layout } from './views/layout';
 import { pagePrices } from './db/prices';
 import { DetailPage } from './views/detail';
 import { GiftCardsPage2, ListPage2, OpenStudioPage2 } from './views/booking-pages';
-import { formatDate, formatTime, todayIn } from './lib/format';
+import { formatDate, formatTime, joinName, normPhone, splitName, todayIn } from './lib/format';
 import { clientIp, rateLimited, sameOrigin } from './lib/security';
 import { currentAdmin } from './lib/auth';
 import { CARD_CSS, CardFace, giftConfig, giftWords } from './booking/printed';
@@ -214,23 +214,34 @@ site.get('/privacy-policy', (c) => c.redirect('/privacy', 301));
 
 // ------------------------------------------------------------------ forms (contact, feedback, glaze lab)
 type FormSpec = { fields: [string, boolean, number][]; form: 'contact' | 'feedback' | 'glaze_lab' };
+// the name comes in two boxes (firstName, lastName); a single "name" from an older page is split into the two
 const FORMS: Record<string, FormSpec> = {
-  contact: { form: 'contact', fields: [['name', true, 120], ['email', true, 200], ['phone', false, 40], ['message', true, 4000]] },
+  contact: { form: 'contact', fields: [['firstName', true, 60], ['lastName', true, 60], ['email', true, 200], ['phone', false, 40], ['message', true, 4000]] },
   feedback: { form: 'feedback', fields: [['message', true, 4000]] },
-  'glaze-lab': { form: 'glaze_lab', fields: [['name', true, 120], ['email', true, 200], ['phone', true, 40]] },
+  'glaze-lab': { form: 'glaze_lab', fields: [['firstName', true, 60], ['lastName', true, 60], ['email', true, 200], ['phone', true, 40]] },
 };
 const EMAIL = { test: isEmail };
+const NEEDS: Record<string, string> = { firstName: 'Please enter your first name.', lastName: 'Please enter your last name.', phone: 'Please enter a phone number.' };
+const PHONE_BAD = 'Please check the phone number. For a number outside Canada and the US, start with + and the country code.';
 
 function validate(spec: FormSpec, body: Record<string, unknown>) {
   const values: Record<string, string> = {};
   const errors: Record<string, string> = {};
+  if (typeof body.firstName !== 'string' && typeof body.lastName !== 'string' && typeof body.name === 'string') {
+    const one = splitName(body.name.trim().slice(0, 120));
+    body = { ...body, firstName: one.first, lastName: one.last };
+  }
   for (const [name, required, max] of spec.fields) {
     const v = typeof body[name] === 'string' ? (body[name] as string).trim() : '';
     values[name] = v.slice(0, max);
-    if (required && !v) errors[name] = 'Please fill this in.';
+    if (required && !v) errors[name] = NEEDS[name] ?? 'Please fill this in.';
     else if (v.length > max) errors[name] = `Please keep this under ${max} characters.`;
     else if (name === 'email' && v && !EMAIL.test(v)) errors[name] = 'Please enter a valid email address.';
-    else if (name === 'phone' && v && !/^[+\d][\d\s().-]{6,}$/.test(v)) errors[name] = 'Please enter a valid phone number.';
+    else if (name === 'phone' && v) {
+      // kept in one standard form, "+12045550101", like the checkout
+      const p = normPhone(v);
+      if (p === null) errors[name] = PHONE_BAD; else values[name] = p;
+    }
   }
   return { values, errors };
 }
@@ -259,7 +270,7 @@ for (const slug of Object.keys(FORMS)) {
     const { values, errors } = validate(spec, body);
     if (Object.keys(errors).length) return pageFor(slug, c, { sent: false, errors, values }, 400);
     await saveMessage(c.env, spec.form, {
-      name: values.name, email: values.email, phone: values.phone,
+      name: values.firstName !== undefined ? joinName(values.firstName, values.lastName ?? '').slice(0, 120) : undefined, email: values.email, phone: values.phone || undefined,
       body: values.message ?? (spec.form === 'glaze_lab' ? 'Glaze Research Lab sign-up' : ''),
     });
     return c.redirect(`/${slug}?sent=1#form`, 303);

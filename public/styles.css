@@ -472,6 +472,18 @@ small { font-size: .75em; font-weight: 500; color: var(--umber); }
 .site-form { display: grid; gap: 16px; }
 .site-form h3 { margin: 0; }
 .site-form label { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
+/* first and last name side by side (waiting list), on phones too */
+.co-names { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 12px; align-items: start; }
+/* the phone box on the site's forms (Contact, Glaze Lab, waiting list): its label sits above it, not around it */
+.site-field { display: grid; gap: 6px; }
+.site-field > label { font-weight: 600; font-size: .95rem; }
+.phone-box .iti { display: block; width: 100%; --iti-border-color: #D9C9BC; --iti-hover-color: rgb(163 83 47 / .08); --iti-dialcode-color: var(--umber); --iti-arrow-color: var(--umber); --iti-dropdown-bg: #fff; }
+.phone-box .iti__country-container { padding: 1px; }
+.phone-box .iti__selected-country { border-radius: 9px 0 0 9px; }
+.phone-box .iti__selected-country-primary { padding: 0 6px 0 12px; }
+.phone-box .iti__dropdown-content { border-radius: 12px; border: 1px solid #D9C9BC; box-shadow: 0 12px 32px rgb(42 34 30 / .14); }
+.site-form .phone-box .iti__search-input { min-height: 44px; padding: 10px 12px; font: 400 16px/1.4 var(--font-sans); border: 0; border-radius: 0; border-bottom: 1px solid #EFE5DC; outline: 0; }
+.phone-box .iti__country { padding: 10px 12px; font-size: 15px; font-weight: 400; }
 .site-form input, .site-form textarea { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid #D9C9BC; border-radius: 10px; font: inherit; font-weight: 400; background: #fff; color: var(--espresso); }
 .site-form textarea { resize: vertical; }
 .site-form input:focus, .site-form textarea:focus { outline: 2px solid var(--clay-ink); outline-offset: 1px; border-color: transparent; }
@@ -1205,6 +1217,8 @@ a.mc-t:hover { border-color: var(--clay); }
 .ck-or { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--umber); font-size: .86rem; }
 .ck-or::before, .ck-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .ck-cardbox { min-height: 92px; }
+/* Square keeps an empty line under the card box for its messages: no gap until there is something to say */
+.ck-cardbox .sq-card-message:empty { display: none; }
 .ck-loading { margin: 0; display: grid; place-items: center; min-height: 92px; border: 1px dashed var(--line); border-radius: 12px; color: var(--umber); font-size: .9rem; }
 .ck-off, .ck-free { margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--sand); }
 .ck-free { background: #EEF4EA; color: #2F6A39; font-weight: 600; }
@@ -1221,7 +1235,7 @@ a.mc-t:hover { border-color: var(--clay); }
 .ck-who { margin: 0; color: var(--umber); }
 .ck-who { display: grid; gap: 2px; }
 .ck-who b { color: var(--espresso); }
-.ck .cf-turnstile { min-height: 65px; }
+/* the “I’m human” check (interaction-only) takes no room unless it needs the customer to tap it */
 
 @media (max-width: 959px) {
   .ck { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "sum" "main"; gap: 16px; }

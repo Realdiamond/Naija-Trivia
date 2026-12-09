@@ -4,7 +4,7 @@ import type { Hono } from 'hono';
 import type { Child } from 'hono/jsx';
 import type { Env } from '../env';
 import type { AdminUser } from '../lib/auth';
-import { formatDate, formatTime, money, todayIn } from '../lib/format';
+import { formatDate, formatTime, joinName, money, normPhone, todayIn } from '../lib/format';
 import { CheckoutError, abandonOrder, createOrder, finalizeOrder, getOrder, redeemCode, type ItemInput } from '../booking/orders';
 import { afterCancel, cancelFreeSessions, codeState, type FreeSession } from '../booking/cancel';
 import { audit } from './crud';
@@ -43,9 +43,10 @@ export function registerExtra(admin: Hono<Ctx>) {
             <tr><th><label for="d">Date</label></th><td><input type="date" id="d" name="date" value={v('date')} /><p class="description">For events, drop-in, private classes and packages.</p></td></tr>
             <tr><th><label for="t">Time</label></th><td><input type="time" id="t" name="time" value={v('time')} /><p class="description">For drop-in, private classes and packages (must match a weekly time).</p></td></tr>
             <tr><th><label for="seats">People</label></th><td><input type="number" id="seats" name="seats" min="1" max="20" value={v('seats', '1')} /></td></tr>
-            <tr><th><label for="n">Customer name *</label></th><td><input id="n" name="name" value={v('name')} maxlength={120} /></td></tr>
+            <tr><th><label for="n">First name *</label></th><td><input id="n" name="firstName" value={v('firstName', v('name'))} maxlength={60} autocomplete="off" /></td></tr>
+            <tr><th><label for="ln">Last name</label></th><td><input id="ln" name="lastName" value={v('lastName')} maxlength={60} autocomplete="off" /></td></tr>
             <tr><th><label for="e">Customer email *</label></th><td><input type="email" id="e" name="email" value={v('email')} maxlength={200} /></td></tr>
-            <tr><th><label for="p">Phone</label></th><td><input id="p" name="phone" value={v('phone')} maxlength={40} /></td></tr>
+            <tr><th><label for="p">Phone</label></th><td><span class="wpa-phone" data-phone-holder><input id="p" name="phone" type="tel" value={v('phone')} maxlength={40} autocomplete="off" inputmode="tel" data-phone-box /></span><script src="/js/phone-field.js" defer></script></td></tr>
             <tr><th><label for="code">Code</label></th><td><input id="code" name="code" value={v('code')} maxlength={32} /><p class="description">Optional coupon, gift card or free studio code.</p></td></tr>
             <tr><th><label for="paid">Paid at the studio</label></th><td><span class="wpa-money"><input id="paid" name="paid" inputmode="decimal" value={v('paid')} /></span><p class="description">Cash or e-transfer received. Leave empty to record it as unpaid for now.</p></td></tr>
           </tbody></table></div></div>
@@ -60,7 +61,12 @@ export function registerExtra(admin: Hono<Ctx>) {
     const values = Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === 'string' ? v.trim().slice(0, 200) : '']));
     const [kind, ref] = (values.what ?? '').split(':');
     if (!kind || !ref) return bookingForm(c, values, 'Choose what is being booked.', 400);
-    if (!values.name || !EMAIL.test(values.email ?? '')) return bookingForm(c, values, 'Enter the customer’s name and a valid email.', 400);
+    // the name in two boxes (a single "name" still works); the phone kept in one standard form, "+12045550101"
+    const first = (values.firstName ?? '').slice(0, 60), last = (values.lastName ?? '').slice(0, 60);
+    const name = first || last ? joinName(first, last).slice(0, 120) : (values.name ?? '').slice(0, 120);
+    if (!name || !EMAIL.test(values.email ?? '')) return bookingForm(c, values, 'Enter the customer’s first name and a valid email.', 400);
+    const phone = normPhone(values.phone ?? '');
+    if (phone === null) return bookingForm(c, values, 'Please check the phone number. For a number outside Canada and the US, start with + and the country code.', 400);
     const seats = Number(values.seats || 1);
     let input: ItemInput;
     if (kind === 'cohort') input = { kind: 'cohort', cohortId: Number(ref), seats };
@@ -73,7 +79,7 @@ export function registerExtra(admin: Hono<Ctx>) {
     const paid = paidRaw ? Math.round(Number(paidRaw) * 100) : 0;
     if (!Number.isFinite(paid) || paid < 0) return bookingForm(c, values, 'Enter the amount paid, e.g. 350 or 367.50.', 400);
     try {
-      const { publicId, price } = await createOrder(c.env, input, { name: values.name, email: values.email.toLowerCase(), phone: values.phone ?? '' }, values.code ?? '');
+      const { publicId, price } = await createOrder(c.env, input, { name, first: first || name.split(' ')[0], email: values.email.toLowerCase(), phone }, values.code ?? '');
       const o = (await getOrder(c.env, publicId))!;
       if (paid > price.total) { await abandonOrder(c.env, o); throw new CheckoutError('paid', `That is more than the total (${money(price.total)}).`); }
       // take the coupon use / gift card money / free code exactly as the website checkout does

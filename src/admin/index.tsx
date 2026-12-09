@@ -10,7 +10,7 @@ import {
   deleteShortcut, getShortcut, linkChoices, listShortcuts, mediaChoices, moveShortcut, saveShortcut, shortcutStatus, validateShortcut,
   type Shortcut, type ShortcutInput,
 } from '../db/shortcuts';
-import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
+import { addDays, formatDate, formatTime, money, prettyPhone, todayIn } from '../lib/format';
 import { AddNew, Box, ListTable, LoginShell, Pill, Shell } from './shell';
 import { audit, FormTable, register, type Field } from './crud';
 import { RESOURCES } from './resources';
@@ -329,7 +329,7 @@ admin.get('/messages/:id{[0-9]+}', async (c) => {
           <Box title="Details">
             <p><strong>Received:</strong> {m.created_at.replace('T', ' ').slice(0, 16)} UTC</p>
             {m.email && <p><strong>Email:</strong> <a href={`mailto:${m.email}`}>{m.email}</a></p>}
-            {m.phone && <p><strong>Phone:</strong> <a href={`tel:${m.phone}`}>{m.phone}</a></p>}
+            {m.phone && <p><strong>Phone:</strong> <a href={`tel:${m.phone.replace(/[^\d+]/g, '')}`}>{prettyPhone(m.phone)}</a></p>}
             {m.email && <p><a class="wpa-btn-primary" href={`mailto:${m.email}?subject=${encodeURIComponent('Re: your message to Pottery by Tolu')}`}>Reply by email</a></p>}
             <form method="post" action={`/admin/messages/${m.id}/delete`} data-confirm="Delete this message?"><button class="wpa-btn-danger">Delete</button></form>
           </Box>
