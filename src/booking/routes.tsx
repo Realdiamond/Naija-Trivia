@@ -205,6 +205,8 @@ async function bookPage(c: C, kind: string, ref: string, values: Record<string, 
     <>
       <Summary ctx={ctx} settings={settings} />
       <div class="co-main">
+        {/* the time filled up while they were filling in the form: the form is gone, so say why above the dates */}
+        {!ctx.ready && errors._ && <p class="form-error" role="alert">{errors._}</p>}
         {ctx.pick && <><p class="co-step">1 · When</p><Pick p={ctx.pick} />{ctx.pick2 && <Pick p={ctx.pick2} />}</>}
         {ctx.ready ? <CheckoutForm siteKey={turnstileOn(c.env) ? c.env.TURNSTILE_SITE_KEY : undefined} ctx={ctx} action={action} values={values} errors={errors} settings={settings} />
           : <p class="co-hint">{ctx.pick?.options.length ? 'Choose a date' + (ctx.pick2 ? ' and time' : '') + ' to continue.' : ''}</p>}
