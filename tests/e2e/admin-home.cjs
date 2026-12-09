@@ -193,6 +193,10 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(btn.height >= 44, 'bottom bar buttons are big enough to tap', String(btn.height));
     await m.goto(BASE + '/admin');
     ok(!(await m.locator('[data-nav-fold]').isVisible()), 'phones do not get the close-menu button');
+    // the top bar stays at the very top while scrolling, and nothing shows through it
+    const bar = await m.evaluate(async () => { const el = document.querySelector('.wpa-bar'); scrollTo(0, 1500); await new Promise((r) => setTimeout(r, 80)); scrollTo(0, 700); await new Promise((r) => setTimeout(r, 80)); const cs = getComputedStyle(el); return { top: el.getBoundingClientRect().top, pos: cs.position, bg: cs.backgroundColor }; });
+    ok(bar.top === 0 && bar.pos === 'sticky' && !/rgba\(.*, 0?\.\d+\)$/.test(bar.bg), 'phone: the top bar stays at the top while scrolling and is solid', JSON.stringify(bar));
+    await m.evaluate(() => scrollTo(0, 0));
     ok(await m.locator('.kh-cards').evaluate((e) => getComputedStyle(e).overflowX) === 'auto', 'session cards swipe sideways on a phone');
     // nothing in the takings card sits on top of something else, with a goal (ring) and without one (month bars)
     const clash = () => m.evaluate(() => {
