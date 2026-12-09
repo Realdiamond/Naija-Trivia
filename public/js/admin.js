@@ -67,3 +67,48 @@ document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('cli
   };
   f.addEventListener('change', sync); sync();
 })();
+
+// ---------------------------------------------------------------- layout: colours, pop-up menus, search key, phone menu
+(() => {
+  const root = document.documentElement;
+  const mark = () => document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === (root.dataset.theme || 'light'))));
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-theme-set]');
+    if (t) { root.dataset.theme = t.dataset.themeSet; try { localStorage.setItem('pbt-admin-theme', t.dataset.themeSet); } catch (err) { /* storage blocked: this page only */ } mark(); return; }
+    // a click outside an open menu (+ New, account) closes it
+    document.querySelectorAll('details.wpa-pop[open]').forEach((d) => { if (!d.contains(e.target)) d.removeAttribute('open'); });
+  });
+  mark();
+  const toggle = document.getElementById('wpa-nav-toggle');
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('details.wpa-pop[open]').forEach((d) => { d.removeAttribute('open'); d.querySelector('summary').focus(); });
+      if (toggle && toggle.checked) toggle.checked = false;
+    }
+    // "/" jumps to the search box (not while typing)
+    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) {
+      const s = document.querySelector('.wpa-find input'); if (s && s.offsetParent) { e.preventDefault(); s.focus(); }
+    }
+  });
+  // the phone's Menu tab is a label: Enter / Space open it too
+  document.querySelectorAll('.wpa-tab-menu').forEach((l) => l.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle.checked = !toggle.checked; } }));
+  // the drawer shows the open section (long menus scroll)
+  const cur = document.querySelector('.wpa-side li.is-open'); if (cur && cur.scrollIntoView) { const box = document.querySelector('.wpa-side-scroll'); if (box && cur.offsetTop > box.clientHeight - 80) box.scrollTop = cur.offsetTop - 120; }
+})();
+
+// dashboard numbers count up once (skipped when the device asks for less motion)
+(() => {
+  const els = document.querySelectorAll('[data-count]');
+  if (!els.length || !window.requestAnimationFrame || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fmt = (n, money) => (money ? 'CA$' + Math.round(n / 100).toLocaleString('en-CA') : String(Math.round(n)));
+  els.forEach((el) => {
+    const end = Number(el.dataset.count); if (!Number.isFinite(end) || end <= 0) return;
+    const finalText = el.textContent, money = !!el.dataset.money, t0 = performance.now(), dur = 600;
+    const step = (t) => {
+      const p = Math.min(1, (t - t0) / dur), v = end * (1 - Math.pow(1 - p, 3));
+      el.textContent = p < 1 ? fmt(v, money) : finalText;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+})();

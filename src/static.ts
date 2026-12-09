@@ -6,6 +6,7 @@ import editorCss from '../public/editor.css';
 import editorJs from '../public/js/editor.js';
 import siteJs from '../public/js/site.js';
 import adminJs from '../public/js/admin.js';
+import adminThemeJs from '../public/js/admin-theme.js';
 import bookJs from '../public/js/book.js';
 import checkoutJs from '../public/js/checkout.js';
 import logo from '../public/brand/logo.webp';
@@ -18,6 +19,7 @@ import cormorant600 from '../node_modules/@fontsource/cormorant-garamond/files/c
 import dmSans400 from '../node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2';
 import dmSans500 from '../node_modules/@fontsource/dm-sans/files/dm-sans-latin-500-normal.woff2';
 import dmSans600 from '../node_modules/@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff2';
+import bricolage from '../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2';
 
 type File = { body: string | ArrayBuffer; type: string; immutable: boolean };
 
@@ -31,6 +33,7 @@ export const STATIC: Record<string, File> = {
   '/js/book.js': { body: bookJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/checkout.js': { body: checkoutJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/admin.js': { body: adminJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
+  '/js/admin-theme.js': { body: adminThemeJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/brand/logo.webp': { body: logo, type: 'image/webp', immutable: false },
   '/fonts/fraunces-latin-full-normal.woff2': { body: fraunces, type: 'font/woff2', immutable: true },
   '/fonts/fraunces-latin-full-italic.woff2': { body: frauncesItalic, type: 'font/woff2', immutable: true },
@@ -41,6 +44,7 @@ export const STATIC: Record<string, File> = {
   '/fonts/dm-sans-latin-400-normal.woff2': { body: dmSans400, type: 'font/woff2', immutable: true },
   '/fonts/dm-sans-latin-500-normal.woff2': { body: dmSans500, type: 'font/woff2', immutable: true },
   '/fonts/dm-sans-latin-600-normal.woff2': { body: dmSans600, type: 'font/woff2', immutable: true },
+  '/fonts/bricolage-grotesque-latin-wght-normal.woff2': { body: bricolage, type: 'font/woff2', immutable: true },
 };
 
 const etags = new Map<string, string>();

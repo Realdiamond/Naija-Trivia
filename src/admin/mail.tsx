@@ -133,13 +133,13 @@ export const problemCount = async (env: Env) => {
 };
 
 /** Shown at the top of the dashboard when emails are not going out. */
-export function MailWarning({ h }: { h: Awaited<ReturnType<typeof mailHealth>> }) {
+export function MailWarning({ h, owner = true }: { h: Awaited<ReturnType<typeof mailHealth>>; owner?: boolean }) {
   if (!h.ready) {
     return (
       <div class={`wpa-notice ${h.waitingEmails ? 'is-error' : 'is-info'}`}><p>
         <strong>Emails are not being sent yet:</strong> the website has no email password.{' '}
         {h.waitingEmails ? `${h.waitingEmails} email${h.waitingEmails === 1 ? ' is' : 's are'} waiting and will go out as soon as it is added. ` : ''}
-        <a href="/admin/connections">Add it in Settings → Connections</a>.
+        {owner ? <><a href="/admin/connections">Add it in Settings → Connections</a>.</> : 'Please tell the owner.'}
       </p></div>
     );
   }
