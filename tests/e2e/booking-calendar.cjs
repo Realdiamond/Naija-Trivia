@@ -131,7 +131,9 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
     const left2 = (await monthJson(r, 'service', SLUG, m2)).days[day2].find((x) => x[0] === t2)[2];
     fillUp(svc, day2, t2, e2, left2);
     await r.clock.fastForward('06:00');
-    await r.waitForTimeout(1200);
+    // the refresh asks the server again; over a real network (the preview site) that can take a few seconds
+    await r.waitForFunction(() => /just filled up/i.test((document.querySelector('[data-cal-note]') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+    await r.waitForTimeout(300);
     const note = await r.locator('[data-cal-note]').innerText();
     ok(/just filled up/i.test(note) && await r.locator('form.co-form [data-h=time]').inputValue() === '', 'after a few minutes the calendar refreshes quietly and drops a pick that filled up', note);
 
