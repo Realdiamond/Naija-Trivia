@@ -143,8 +143,11 @@ const monthOf = (d) => d.slice(0, 7);
     await cust.goto(`${B}/book/service/${SLUG}?date=${addDays(D, 7)}&time=${(await times(addDays(D, 7)))[0]}`);
     await cust.fill('[name=name]', 'Day Off Test'); await cust.fill('[name=email]', `${TAG}@example.com`); await cust.fill('[name=phone]', '+1 204 555 0199');
     await cust.check('[name=agree]');
+    // where the “I’m human” check is on (preview), let it finish first so the days-off rule is what refuses
+    await cust.waitForFunction(() => !document.querySelector('.cf-turnstile') || !!document.querySelector('[name="cf-turnstile-response"]')?.value, null, { timeout: 20000 });
     await Promise.all([cust.waitForNavigation(), cust.evaluate(([d, t]) => { const f = document.querySelector('form.co-form'); f.querySelector('[data-h=date]').value = d; f.querySelector('[data-h=time]').value = t; f.submit(); }, [D, before[0]])]);
-    ok(!/\/order\//.test(cust.url()) && await cust.locator('.form-error, .field-error').count() > 0, 'a forced booking on the closed day is refused', cust.url());
+    const forcedMsg = (await cust.locator('.form-error, .field-error').allInnerTexts()).join(' | ');
+    ok(!/\/order\//.test(cust.url()) && forcedMsg.length > 0 && !/human/i.test(forcedMsg), 'a forced booking on the closed day is refused', forcedMsg);
     ok(sql(`SELECT COUNT(*) n FROM bookings WHERE customer_id = ${made.customer} AND date = '${D}' AND public_id <> '${TAG}'`)[0].n === 0, 'no booking was made for the closed day');
     await remove(studio);
     ok((await times(D)).length === before.length, 'deleting the day off opens the day again');
