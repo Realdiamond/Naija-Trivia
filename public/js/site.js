@@ -1,7 +1,25 @@
 // Pottery by Tolu — site scripts (no inline scripts, so the Content-Security-Policy can forbid them).
 
 // menu
-document.querySelectorAll('.mobile-nav').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){const h=d.closest('.header-inner').getBoundingClientRect();document.documentElement.style.setProperty('--menu-top',Math.max(56,Math.round(h.bottom))+'px')}}));
+// the menu opens right under the header (measured before it opens, so it never jumps), and fades out when closed
+document.querySelectorAll('.mobile-nav').forEach((d) => {
+  const sum = d.querySelector('summary'), head = d.closest('.site-header') || d.closest('.header-inner');
+  const place = () => document.documentElement.style.setProperty('--menu-top', Math.max(56, Math.round(head.getBoundingClientRect().bottom)) + 'px');
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const close = () => {
+    if (!d.open || d.classList.contains('is-closing')) return;
+    if (calm()) { d.open = false; return; }
+    d.classList.add('is-closing');
+    setTimeout(() => { d.open = false; d.classList.remove('is-closing'); }, 170);
+  };
+  sum.addEventListener('click', (e) => { if (d.open) { e.preventDefault(); close(); } else place(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && d.open) { close(); sum.focus(); } });
+  addEventListener('resize', () => { if (d.open) place(); });
+  // keep the page behind still while the menu is open (only the menu's own list scrolls)
+  const still = (e) => { if (d.open && !e.target.closest?.('.mobile-nav nav ul')) e.preventDefault(); };
+  addEventListener('wheel', still, { passive: false });
+  addEventListener('touchmove', still, { passive: false });
+});
 
 // class/event booking card
 (()=>{const card=document.querySelector('[data-booking]');if(!card)return;

@@ -848,20 +848,29 @@ h3, .sc-title, .lp-title, .bk-sum-title, .pack h3, .price, .pcard h2, .dp-about 
   .mobile-nav nav li:last-child { margin-top: auto; padding-top: 20px; }
   .mobile-nav nav li a:not(.btn) { padding: 16px 0; font: 400 1.7rem/1.2 var(--font-display); }
   .mobile-nav .btn { min-height: 56px; font-size: 1.05rem; margin-top: 0; }
-  body:has(.mobile-nav[open]) { overflow: hidden; }
 }
 .site-header:has(.mobile-nav[open]) { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--cream); }
 @media (max-width: 1100px) {
-  body:has(.mobile-nav[open]) { overflow: visible; overflow-x: clip; }
+  /* the menu sits right under the header (banner and header stay visible above it) down to the bottom of the screen;
+     the page behind doesn't scroll while it is open */
   .brand, .mobile-nav summary { position: relative; z-index: 80; }
-  .mobile-nav nav { top: 0; padding-top: calc(var(--menu-top, 77px) + 4px); }
-  .mobile-nav nav ul { overflow-y: auto; min-height: 0; }
+  .mobile-nav nav { top: var(--menu-top, 77px); padding-top: 4px; border-top: 1px solid var(--line); overscroll-behavior: contain; }
+  .mobile-nav nav ul { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
   .mobile-nav nav li a:not(.btn) { padding: 13px 0; font-size: 1.4rem; }
   .mobile-nav nav li:last-child { position: sticky; bottom: 0; background: var(--cream); padding-bottom: 2px; }
-  /* open menu: the header jumps to the very top (over the banner), so the menu fills the screen from the top edge */
-  .site-header:has(.mobile-nav[open]) { position: fixed; top: 0; left: 0; right: 0; }
-  body:has(.mobile-nav[open]) { padding-top: var(--menu-top, 77px); } /* keeps the page the same height, so closing the menu doesn't move it */
+  /* opening: the panel fades in with a small drop, the links rise in one after another; closing: a quick fade up */
+  .mobile-nav[open] nav { animation: mnav-in .26s cubic-bezier(.2, .7, .2, 1) both; }
+  .mobile-nav[open] nav li { animation: mnav-item .34s cubic-bezier(.2, .7, .2, 1) both; }
+  .mobile-nav[open] nav li:nth-child(2) { animation-delay: .03s; } .mobile-nav[open] nav li:nth-child(3) { animation-delay: .06s; }
+  .mobile-nav[open] nav li:nth-child(4) { animation-delay: .09s; } .mobile-nav[open] nav li:nth-child(5) { animation-delay: .12s; }
+  .mobile-nav[open] nav li:nth-child(6) { animation-delay: .15s; } .mobile-nav[open] nav li:nth-child(7) { animation-delay: .18s; }
+  .mobile-nav[open] nav li:nth-child(8) { animation-delay: .21s; } .mobile-nav[open] nav li:nth-child(n+9) { animation-delay: .24s; }
+  .mobile-nav.is-closing nav { animation: mnav-out .18s ease-in both; }
+  .mobile-nav.is-closing nav li { animation: none; }
 }
+@keyframes mnav-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@keyframes mnav-item { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes mnav-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
 
 /* ===================================================== checkout */
 .co { padding: 28px 0 80px; }
