@@ -25,7 +25,7 @@ const T = String(Date.now() % 1000000);
   await a.goto(B + '/admin/settings?tab=gift_cards');
   ok(await a.inputValue('[name=printed_amounts]') !== '', 'Settings → Gift cards shows the printed amounts', await a.inputValue('[name=printed_amounts]'));
   await a.fill('[name=printed_amounts]', '50, 100, abc');
-  await a.click('button.wpa-btn-primary');
+  await Promise.all([a.waitForNavigation(), a.click('button.wpa-btn-primary')]);
   ok(/whole dollar amounts/.test(await a.content()), 'a wrong amount is refused with a clear message');
   await a.fill('[name=amounts]', '50, 75, 100, 150, 200'); await a.fill('[name=printed_amounts]', '$200, 50, 100');
   await a.check('[name=printed_enabled]'); await a.check('[name=require_activation]');
