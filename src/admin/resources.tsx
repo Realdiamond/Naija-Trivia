@@ -1,6 +1,6 @@
 // Admin sections built on the generic list/add/edit screens.
 import type { Env } from '../env';
-import { addDays, formatDate, formatTime, money, todayIn } from '../lib/format';
+import { addDays, formatDate, formatTime, money, normPhone, prettyPhone, todayIn } from '../lib/format';
 import { Pill } from './shell';
 import { slugify, type Field, type Option, type Resource } from './crud';
 
@@ -268,7 +268,7 @@ export const customers: Resource<CustomerRow> = {
   columns: [
     { key: 'name', label: 'Name', primary: true, render: (r) => r.name },
     { key: 'email', label: 'Email', render: (r) => <a href={`mailto:${r.email}`}>{r.email}</a> },
-    { key: 'phone', label: 'Phone', render: (r) => r.phone ?? '—' },
+    { key: 'phone', label: 'Phone', render: (r) => prettyPhone(r.phone) || '—' },
     { key: 'bookings', label: 'Bookings', render: (r) => r.bookings },
     { key: 'last', label: 'Last booking', render: (r) => d(r.last) },
   ],
@@ -278,6 +278,38 @@ export const customers: Resource<CustomerRow> = {
     { name: 'phone', label: 'Phone', type: 'text', nullable: true },
     { name: 'notes', label: 'Private notes', type: 'textarea', rows: 4, help: 'Only you can see these.' },
   ],
+  validate: (v): Record<string, string> => (v.phone && normPhone(String(v.phone)) === null ? { phone: 'Please check the phone number. For a number outside Canada and the US, start with + and the country code.' } : {}),
+  side: async (c, id) => {
+    const env: Env = c.env;
+    const cu = await env.DB.prepare('SELECT name, email, phone FROM customers WHERE id = ?').bind(id).first<{ name: string; email: string; phone: string | null }>();
+    if (!cu) return null;
+    // names and phones typed on this customer's paid bookings that are not the saved ones (booked for a friend, a new
+    // name, a new number). The saved details only change when the studio presses "Use these details".
+    const { results } = await env.DB.prepare(
+      `SELECT contact_name name, contact_phone phone, COUNT(*) n, MAX(created_at) last FROM orders
+        WHERE customer_id = ? AND contact_name IS NOT NULL AND status IN ('paid','part_paid','part_refunded','refunded')
+        GROUP BY contact_name, contact_phone ORDER BY MAX(created_at) DESC LIMIT 10`).bind(id).all<{ name: string; phone: string | null; n: number; last: string }>();
+    const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+    const other = results.filter((o) => !same(o.name, cu.name) || (!!o.phone && o.phone !== cu.phone));
+    return (
+      <>
+        {other.length > 0 && (
+          <div class="wpa-box wpa-also"><h2 class="wpa-box-h">Also booked as</h2><div class="wpa-box-in">
+            <p class="wpa-muted">Details typed on this customer’s bookings that differ from the saved ones. They may have booked for a friend, so nothing changes unless you choose.</p>
+            <ul class="wpa-also-list">
+              {other.map((o) => (
+                <li>
+                  <span><strong>{o.name}</strong>{o.phone && <> · {prettyPhone(o.phone)}</>}<small>{o.n} booking{o.n === 1 ? '' : 's'}, last on {d(o.last.slice(0, 10))}</small></span>
+                  <form method="post" action={`/admin/customers/${id}/use-details`}><input type="hidden" name="name" value={o.name} /><input type="hidden" name="phone" value={o.phone ?? ''} /><button class="wpa-btn-small">Use these details</button></form>
+                </li>
+              ))}
+            </ul>
+          </div></div>
+        )}
+        {c.get('admin').role === 'owner' && <div class="wpa-box"><h2 class="wpa-box-h">Site log</h2><div class="wpa-box-in"><p>See everything that happened for this customer: bookings, payments, emails and any problems.</p><p><a class="wpa-btn-small" href={`/admin/site-log?q=${encodeURIComponent(cu.email)}`}>Open the site log for {cu.email}</a></p></div></div>}
+      </>
+    );
+  },
 };
 
 // ------------------------------------------------------------------ finance

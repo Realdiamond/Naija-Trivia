@@ -90,8 +90,8 @@ export async function homeBody(c: any) {
     first<{ n: number }>(env, 'SELECT COUNT(*) n FROM messages WHERE read_at IS NULL'),
     // single bookings (not a class or an event) over the next 7 days
     rows<{ id: number; date: string; start_time: string; end_time: string; seats: number; status: string; customer: string; service_id: number | null; what: string }>(env,
-      `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.status, cu.name customer, b.service_id, COALESCE(s.name, 'Booking') what
-       FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id
+      `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.status, COALESCE(od.contact_name, cu.name) customer, b.service_id, COALESCE(s.name, 'Booking') what
+       FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id LEFT JOIN orders od ON od.id = b.order_id
        WHERE b.date BETWEEN ? AND ? AND b.status IN ${LIVE} AND b.cohort_id IS NULL AND b.event_occurrence_id IS NULL ORDER BY b.date, b.start_time, b.id LIMIT 300`, today, in7),
     rows<{ id: number; name: string; start_date: string; start_time: string; weeks: number; capacity: number; booked: number; dur: number }>(env,
       `SELECT c.id, s.name, c.start_date, c.start_time, c.weeks, c.capacity, s.duration_minutes dur,
@@ -158,7 +158,7 @@ export async function homeBody(c: any) {
   if (next) {
     const where = next.kind === 'class' ? ['b.cohort_id = ?', Number(next.href.split('/').pop())] : next.kind === 'event' ? ['b.event_occurrence_id = ?', Number(next.href.split('/').pop())] : null;
     nextNames = where
-      ? (await rows<{ name: string }>(env, `SELECT cu.name FROM bookings b JOIN customers cu ON cu.id = b.customer_id WHERE ${where[0]} AND b.status IN ${LIVE} ORDER BY b.id LIMIT 4`, where[1])).map((x) => x.name)
+      ? (await rows<{ name: string }>(env, `SELECT COALESCE(od.contact_name, cu.name) name FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN orders od ON od.id = b.order_id WHERE ${where[0]} AND b.status IN ${LIVE} ORDER BY b.id LIMIT 4`, where[1])).map((x) => x.name)
       : singles.filter((b) => b.date === next.date && b.start_time === next.time && b.what === next.title).slice(0, 4).map((b) => b.customer);
   }
   const startsIn = (() => {

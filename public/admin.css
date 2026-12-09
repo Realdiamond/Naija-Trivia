@@ -1162,3 +1162,56 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
   .wpa-alerts-menu { width: auto; }
   .wpa-bell { width: 40px; height: 40px; }
 }
+
+/* ---------------------------------------------------------------- Site log (Settings → Site log) */
+.sl-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 4px 0 16px; }
+.sl-stat { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); color: var(--text); text-decoration: none; box-shadow: var(--shadow-sm); }
+.sl-stat b { font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sl-stat span { color: var(--muted); font-size: 13px; }
+.sl-stat.is-red { border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); } .sl-stat.is-red b { color: var(--bad); }
+.sl-stat.is-amber b { color: var(--warn); }
+a.sl-stat:hover { border-color: var(--line-2); }
+.sl-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.sl-filters .sl-q { flex: 1 1 260px; }
+.sl-filters input[type=search], .sl-filters select { width: 100%; min-height: 40px; }
+.sl-clear { font-size: 13px; }
+.sl-box { padding: 0; overflow: hidden; }
+.sl-count { margin: 0; padding: 12px 16px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
+.sl-none { padding: 18px; margin: 0; }
+.sl-list { list-style: none; margin: 0; padding: 0; }
+.sl-line + .sl-line { border-top: 1px solid var(--line); }
+.sl-line summary { display: grid; grid-template-columns: 10px 150px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 16px; cursor: pointer; list-style: none; }
+.sl-line summary::-webkit-details-marker { display: none; }
+.sl-line summary:hover { background: var(--card-2); }
+.sl-line summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.sl-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: var(--faint); }
+.sl-line.is-warn .sl-dot { background: var(--warn); } .sl-line.is-error .sl-dot { background: var(--bad); }
+.sl-line.is-error summary { background: color-mix(in srgb, var(--bad-bg) 45%, transparent); }
+.sl-when { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.sl-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.sl-msg { overflow-wrap: anywhere; }
+.sl-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; color: var(--muted); font-size: 12.5px; }
+.sl-who, .sl-code { overflow-wrap: anywhere; }
+.sl-detail { margin: 0; padding: 4px 16px 14px 188px; display: grid; gap: 6px; font-size: 13px; }
+.sl-detail div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
+.sl-detail dt { color: var(--muted); text-transform: capitalize; }
+.sl-detail dd { margin: 0; overflow-wrap: anywhere; }
+.sl-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+@media (max-width: 782px) {
+  .sl-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .sl-stat { padding: 10px 12px; } .sl-stat b { font-size: 20px; } .sl-stat span { font-size: 12px; }
+  .sl-filters > label:not(.sl-q) { flex: 1 1 140px; }
+  .sl-filters button { flex: 1 1 100%; min-height: 44px; }
+  .sl-line summary { grid-template-columns: 10px minmax(0, 1fr); gap: 4px 10px; padding: 12px; }
+  .sl-when { grid-column: 2; order: -1; }
+  .sl-main { grid-column: 2; }
+  .sl-detail { padding: 4px 12px 14px 32px; }
+  .sl-detail div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+/* a customer's "Also booked as" and a booking made under another name */
+.wpa-also-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.wpa-also-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card-2); }
+.wpa-also-list li > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.wpa-also-list small { color: var(--muted); }
+.wpa-booked-as { margin: 6px 0 0; font-size: 13px; }

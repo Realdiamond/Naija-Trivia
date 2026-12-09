@@ -9,7 +9,8 @@ import type { Child } from 'hono/jsx';
 import type { Env } from '../env';
 import { getSettings } from '../db/content';
 import { Arrow } from '../views/home';
-import { formatDate, formatTime, money } from '../lib/format';
+import { formatDate, formatTime, joinName, money, normPhone, splitName } from '../lib/format';
+import { siteLog } from '../lib/sitelog';
 import { isEmail } from '../notify/mime';
 import { clientIp, rateLimited, releaseLimit, sameOrigin as sameOriginReq, turnstileOk, turnstileOn } from '../lib/security';
 import { CheckoutError, abandonOrder, createOrder, getOrder, quoteOrder, type Contact, type ItemInput, type Quote } from './orders';
@@ -31,16 +32,25 @@ const isKind = (k: unknown): k is Kind => typeof k === 'string' && (KINDS as rea
 const BAD_REQUEST = 'Something went wrong. Please refresh the page and try again.';
 
 // ------------------------------------------------------------------ the customer's details
+export const PHONE_BAD = 'Please check the phone number. For a number outside Canada and the US, start with + and the country code.';
 export function readContact(b: Record<string, unknown>, requirePhone: boolean) {
   const s = (k: string, max: number) => (typeof b[k] === 'string' ? (b[k] as string).trim().slice(0, max) : '');
-  const v = { name: s('name', 120), email: s('email', 200).toLowerCase(), phone: s('phone', 40), code: s('code', 32), seats: s('seats', 3) || '1', agree: b.agree === 'on' || b.agree === true ? 'on' : '',
+  // the checkout has first and last name boxes; older forms (the waiting list) one "name" box
+  const twoBoxes = typeof b.firstName === 'string' || typeof b.lastName === 'string';
+  const one = splitName(s('name', 120));
+  const first = twoBoxes ? s('firstName', 60) : one.first, last = twoBoxes ? s('lastName', 60) : one.last;
+  const rawPhone = s('phone', 40), phone = normPhone(rawPhone);
+  const v = { name: joinName(first, last).slice(0, 120), first, last, email: s('email', 200).toLowerCase(), phone: phone ?? rawPhone, code: s('code', 32), seats: s('seats', 3) || '1', agree: b.agree === 'on' || b.agree === true ? 'on' : '',
     recipientName: s('recipientName', 80), recipientEmail: s('recipientEmail', 200).toLowerCase(), message: s('message', 400), deliverOn: s('deliverOn', 10),
     giftFor: b.giftFor === 'me' ? 'me' : 'someone', delivery: b.delivery === 'pickup' ? 'pickup' : 'email' };
   const e: Record<string, string> = {};
-  if (!v.name) e.name = 'Please enter your name.';
+  if (twoBoxes) {
+    if (!first) e.firstName = 'Please enter your first name.';
+    if (!last) e.lastName = 'Please enter your last name.';
+  } else if (!v.name) e.name = 'Please enter your name.';
   if (!isEmail(v.email)) e.email = 'Please enter a valid email.';
-  if (requirePhone && !/^[+\d][\d\s().-]{6,}$/.test(v.phone)) e.phone = 'Please enter a phone number.';
-  else if (v.phone && !/^[+\d][\d\s().-]{6,}$/.test(v.phone)) e.phone = 'Please enter a valid phone number.';
+  if (phone === null) e.phone = PHONE_BAD;
+  else if (requirePhone && !phone) e.phone = 'Please enter a phone number.';
   return { v, e };
 }
 
@@ -160,6 +170,17 @@ export function PayBox({ charge, ready, siteKey, agree = true, free }: { charge:
   );
 }
 
+// The phone box: a flag and country code in front (Canada, +1, to start), the number formatted as it is typed, and
+// checked before Pay. Sent as "+12045550101". Without JavaScript it is a plain box and the server tidies the number.
+const PhoneField = ({ opt, help }: { opt?: boolean; help?: string }) => (
+  <div class="ck-field ck-phone">
+    <label class="ck-label" for="ck-phone">Phone{opt && <span class="opt"> (optional)</span>}</label>
+    <input id="ck-phone" name="phone" type="tel" maxlength={40} autocomplete="tel" inputmode="tel" data-phone aria-describedby={help ? 'phone-help' : undefined} />
+    <span class="field-error" data-err="phone" hidden />
+    {help && <small class="ck-help" id="phone-help">{help}</small>}
+  </div>
+);
+
 const Field = ({ label, name, type = 'text', auto, opt, max, wide, help, inputmode }: { label: string; name: string; type?: string; auto?: string; opt?: boolean; max: number; wide?: boolean; help?: string; inputmode?: string }) => (
   <label class={`ck-field${wide ? ' is-wide' : ''}`}>
     <span class="ck-label">{label}{opt && <span class="opt"> (optional)</span>}</span>
@@ -221,15 +242,20 @@ function CheckoutPage(m: PageModel) {
         <section class="ck-card" aria-labelledby="ck-you-h">
           <h2 id="ck-you-h">Your details</h2>
           <div class="ck-grid">
-            <Field label="Full name" name="name" auto="name" max={120} wide />
+            <div class="ck-names">
+              <Field label="First name" name="firstName" auto="given-name" max={60} />
+              <Field label="Last name" name="lastName" auto="family-name" max={60} />
+            </div>
             <Field label="Email" name="email" type="email" auto="email" inputmode="email" max={200} help="Your confirmation is sent here." />
-            <Field label="Phone" name="phone" type="tel" auto="tel" inputmode="tel" max={40} opt={gift} help={gift ? undefined : 'In case we need to reach you about your booking.'} />
+            <PhoneField opt={gift} help={gift ? undefined : 'In case we need to reach you about your booking.'} />
           </div>
         </section>
         <PayBox charge={view.charge} ready={pay.ready} siteKey={m.siteKey} />
         <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex={-1} autocomplete="off" /></label></div>
       </form>
       {pay.script}
+      <link rel="stylesheet" href="/phone.css" />
+      <script src="/js/phone.js" defer />
       <script src="/js/checkout.js" defer />
     </div>
   );
@@ -356,24 +382,34 @@ export function registerCheckout(book: Hono<{ Bindings: Env }>, deps: Deps) {
     const pickup = gift && v.delivery === 'pickup', forSelf = gift && v.giftFor === 'me';
     if (gift && !forSelf && !pickup) { if (!v.recipientName) e.recipientName = 'Who is it for?'; if (!isEmail(v.recipientEmail)) e.recipientEmail = 'Please enter their email.'; }
     if (Object.keys(e).length) return json(c, { ok: false, errors: e }, 400);
-    if (!(await turnstileOk(c.env, r.b.turnstile, ip))) return json(c, { ok: false, errors: { _: 'Please complete the “I’m human” check and try again.' }, human: true }, 400);
+    const ua = c.req.header('user-agent');
+    if (!(await turnstileOk(c.env, r.b.turnstile, ip))) {
+      await siteLog(c.env, { level: 'warn', area: 'checkout', event: 'human_check_refused', message: 'The “I’m human” check was refused, so no booking was made', email: v.email, path: c.req.path, ua, detail: { kind: r.kind, ref: r.ref } });
+      return json(c, { ok: false, errors: { _: 'Please complete the “I’m human” check and try again.' }, human: true }, 400);
+    }
     // stops one person holding many places at once with unpaid checkouts (each hold lasts 15 minutes)
     const open = await c.env.DB.prepare(
       "SELECT COUNT(*) AS n FROM orders o JOIN customers cu ON cu.id = o.customer_id WHERE cu.email = ? AND o.status = 'pending' AND o.hold_expires_at > ?",
     ).bind(v.email, new Date().toISOString()).first<{ n: number }>();
-    if ((open?.n ?? 0) >= MAX_OPEN_CHECKOUTS) return json(c, { ok: false, errors: { _: 'You already have a few unfinished checkouts. Please finish one, or wait 15 minutes and try again.' } }, 429);
+    if ((open?.n ?? 0) >= MAX_OPEN_CHECKOUTS) {
+      await siteLog(c.env, { level: 'warn', area: 'checkout', event: 'too_many_open', message: `Stopped: ${open?.n} unfinished checkouts with this email`, email: v.email, path: c.req.path, ua });
+      return json(c, { ok: false, errors: { _: 'You already have a few unfinished checkouts. Please finish one, or wait 15 minutes and try again.' } }, 429);
+    }
     if (v.code && (await codeTry(c.env, ip))) return json(c, { ok: false, errors: { code: TOO_MANY_CODES } }, 429);
     const g: Gift = { delivery: pickup ? 'pickup' : 'email', forSelf, name: v.name, email: v.email, recipientName: v.recipientName, recipientEmail: v.recipientEmail, message: v.message, deliverOn: v.deliverOn };
     try {
-      const contact: Contact = { name: v.name, email: v.email, phone: v.phone };
+      const contact: Contact = { name: v.name, first: v.first, email: v.email, phone: v.phone };
       const { publicId, price } = await createOrder(c.env, buildInput(r.kind, r.ref, r.picks, g), contact, v.code);
       if (v.code) await codeOk(c.env, ip);
+      await siteLog(c.env, { level: 'info', area: 'checkout', event: 'order_started', message: `Pay pressed: places held for “${r.kind}” (${r.picks.seats} ${r.picks.seats === 1 ? 'person' : 'people'}), ${price.chargeNow > 0 ? 'waiting for payment' : 'nothing to pay'}`,
+        order: publicId, email: v.email, path: c.req.path, ua, detail: { kind: r.kind, ref: r.ref, date: r.picks.date || null, time: r.picks.time || null, code: v.code ? 'yes' : 'no', charge_cents: price.chargeNow } });
       return json(c, { ok: true, order: publicId, charge: price.chargeNow, total: price.total, confirm: price.chargeNow <= 0 ? `/order/${publicId}/confirm` : null });
     } catch (err) {
       if (!(err instanceof CheckoutError)) throw err;
       if (v.code && !err.code.startsWith('code_')) await codeOk(c.env, ip);
       const field = codeField(err.code);
       const gone = err.code === 'full' || err.code === 'date' || err.code === 'not_available';
+      await siteLog(c.env, { level: gone ? 'warn' : 'info', area: 'checkout', event: `refused_${err.code}`.slice(0, 60), message: `Booking refused: ${err.message}`, email: v.email, path: c.req.path, ua, detail: { kind: r.kind, ref: r.ref, date: r.picks.date || null, time: r.picks.time || null } });
       return json(c, { ok: false, errors: { [field]: err.message }, gone, back: gone ? bookingUrl(r.kind, r.ref, r.picks, 'gone=1') : undefined }, err.status);
     }
   });

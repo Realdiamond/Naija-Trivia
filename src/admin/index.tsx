@@ -23,6 +23,7 @@ import { registerOps } from './ops';
 import { registerGuests } from './guests';
 import { registerPrinted } from './printed';
 import { problemCount, registerMail } from './mail';
+import { registerSiteLog } from './sitelog';
 import { getAlerts } from './alerts';
 import { FORM_LABEL, homeBody, searchBody } from './home';
 import { registerConnections } from './connections';
@@ -247,11 +248,11 @@ admin.get('/bookings', async (c) => {
   const where = filter === 'past' ? "b.date < ? AND b.status <> 'cancelled'" : filter === 'cancelled' ? "b.status = 'cancelled' AND ? = ?" : "b.date >= ? AND b.status <> 'cancelled'";
   const binds = filter === 'cancelled' ? [1, 1] : [today];
   const from = `FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id
-    LEFT JOIN event_occurrences o ON o.id = b.event_occurrence_id LEFT JOIN events e ON e.id = o.event_id
-    WHERE ${where} AND (cu.name LIKE ? OR cu.email LIKE ?)`;
-  const all = [...binds, `%${qs}%`, `%${qs}%`];
+    LEFT JOIN event_occurrences o ON o.id = b.event_occurrence_id LEFT JOIN events e ON e.id = o.event_id LEFT JOIN orders od ON od.id = b.order_id
+    WHERE ${where} AND (cu.name LIKE ? OR cu.email LIKE ? OR od.contact_name LIKE ?)`;
+  const all = [...binds, `%${qs}%`, `%${qs}%`, `%${qs}%`];
   const total = (await env.DB.prepare(`SELECT COUNT(*) n ${from}`).bind(...all).first<{ n: number }>())?.n ?? 0;
-  const rows = (await env.DB.prepare(`SELECT b.id, b.date, b.start_time, cu.name customer, cu.email, COALESCE(s.name, e.name, 'Booking') what, b.seats, b.status,
+  const rows = (await env.DB.prepare(`SELECT b.id, b.date, b.start_time, COALESCE(od.contact_name, cu.name) customer, cu.email, COALESCE(s.name, e.name, 'Booking') what, b.seats, b.status,
       CASE WHEN b.cohort_id IS NOT NULL THEN 'Class' WHEN b.event_occurrence_id IS NOT NULL THEN 'Event' WHEN b.customer_package_id IS NOT NULL THEN 'Package' ELSE 'Single' END kind,
       (SELECT COUNT(*) FROM gift_cards g WHERE g.kind = 'reward' AND g.reward_source_booking_id = b.id) codes
       ${from} ORDER BY b.date ${filter === 'past' ? 'DESC' : 'ASC'}, b.start_time LIMIT 20 OFFSET ?`).bind(...all, (pageN - 1) * 20).all<BookingRow>()).results;
@@ -691,6 +692,7 @@ registerOps(admin as any);
 registerGuests(admin as any);
 registerPrinted(admin as any);
 registerMail(admin as any);
+registerSiteLog(admin as any);
 registerConnections(admin as any);
 registerDaysOff(admin as any);
 registerSecurity(admin as any);

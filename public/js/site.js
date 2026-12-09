@@ -1,5 +1,29 @@
 // Pottery by Tolu — site scripts (no inline scripts, so the Content-Security-Policy can forbid them).
 
+// Problems a customer would never tell us about go to the site log (Admin → Site log), so a phone call can be traced.
+// At most 5 reports per page, each kind once. Other scripts call window.pbtLog(kind, message, { order, email, detail }).
+window.pbtLog = (() => {
+  let sent = 0; const seen = new Set();
+  return (event, message, extra) => {
+    try {
+      const key = event + '|' + (message || '');
+      if (sent >= 5 || seen.has(key)) return;
+      seen.add(key); sent++;
+      const body = Object.assign({ event, message: String(message || '').slice(0, 300), page: location.pathname }, extra || {});
+      fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true, body: JSON.stringify(body) }).catch(() => {});
+    } catch (e) { /* reporting must never break the page */ }
+  };
+})();
+window.addEventListener('error', (e) => {
+  const file = (e.filename || '').replace(location.origin, '');
+  if (!e.message || e.message === 'Script error.' || (e.filename && !e.filename.startsWith(location.origin))) return; // other sites' scripts and browser add-ons
+  window.pbtLog('js_error', e.message + (file ? ' (' + file + ':' + e.lineno + ')' : ''));
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const r = e.reason; const m = r && r.message ? r.message : String(r || '');
+  if (m) window.pbtLog('js_error', 'Unfinished task: ' + m.slice(0, 200));
+});
+
 // menu
 // the menu opens right under the header (measured before it opens, so it never jumps), and fades out when closed
 document.querySelectorAll('.mobile-nav').forEach((d) => {

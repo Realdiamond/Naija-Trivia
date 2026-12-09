@@ -8,6 +8,7 @@ import { Disconnected, connections, deleteEvent as gDelete, oauthReady, upsertEv
 import { smtpSend } from './smtp';
 import { deleteEvent, gcalReady, upsertEvent } from './gcal';
 import { emailReady, mailLogin, smtpServer } from './mailbox';
+import { siteLog } from '../lib/sitelog';
 
 export { emailReady };
 
@@ -23,7 +24,7 @@ const site = (env: Env) => env.PUBLIC_URL || env.SITE_URL;
 
 // ------------------------------------------------------------------ booking context
 type BookingCtx = {
-  bookingId: number; orderPublic: string | null; customer: { name: string; email: string }; what: string; isEvent: boolean; serviceId: number | null;
+  bookingId: number; orderPublic: string | null; customer: { name: string; first: string; email: string }; what: string; isEvent: boolean; serviceId: number | null;
   date: string; start: string; end: string; weeks: number; seats: number; staff: string | null; total: number | null; paid: number | null;
   codes: { code: string; tod: string; expires_at: string }[]; packageName: string | null; cohortId: number | null;
   /** every session of the order (a 4-hour or Access package books several at once); one entry otherwise */
@@ -31,7 +32,7 @@ type BookingCtx = {
 };
 async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }): Promise<BookingCtx | null> {
   const b = await env.DB.prepare(
-    `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.service_id, b.order_id, b.cohort_id, c.weeks, cu.name, cu.email, st.name staff,
+    `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.service_id, b.order_id, b.cohort_id, c.weeks, COALESCE(o.contact_name, cu.name) name, o.contact_first first_name, cu.email, st.name staff,
             COALESCE(s.name, e.name) what, e.id event_id, o.public_id, o.total_cents, o.paid_cents, p.name package_name
        FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id LEFT JOIN cohorts c ON c.id = b.cohort_id
        LEFT JOIN event_occurrences eo ON eo.id = b.event_occurrence_id LEFT JOIN events e ON e.id = eo.event_id LEFT JOIN staff st ON st.id = b.staff_id
@@ -45,7 +46,7 @@ async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }
     : [];
   const codes = (await env.DB.prepare("SELECT code, reward_time_of_day tod, expires_at FROM gift_cards WHERE kind = 'reward' AND reward_source_booking_id = ? AND status <> 'void'").bind(b.id).all<{ code: string; tod: string; expires_at: string }>()).results;
   return {
-    bookingId: b.id, orderPublic: b.public_id, customer: { name: b.name, email: b.email }, what: b.package_name ? `${b.package_name} — session` : b.what, isEvent: !!b.event_id,
+    bookingId: b.id, orderPublic: b.public_id, customer: { name: b.name, first: b.first_name || b.name.split(' ')[0], email: b.email }, what: b.package_name ? `${b.package_name} — session` : b.what, isEvent: !!b.event_id,
     serviceId: b.service_id, date: b.date, start: b.start_time, end: b.end_time, weeks: b.weeks ?? 1, seats: b.seats, staff: b.staff,
     total: b.total_cents, paid: b.paid_cents, codes, packageName: b.package_name, cohortId: b.cohort_id,
     sessions: sessions.length ? sessions : [{ date: b.date, start: b.start_time }],
@@ -60,7 +61,7 @@ function placeholders(ctx: BookingCtx, st: Studio, env: Env): Record<string, str
   const when = (x: { date: string; start: string }) => `${formatDate(x.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}, ${formatTime(x.start)}`;
   const dateTime = ctx.sessions.length > 1 ? ctx.sessions.map(when).join(' and ') : `${d}, ${formatTime(ctx.start)}`;
   return {
-    customer_full_name: esc(ctx.customer.name), customer_first_name: esc(ctx.customer.name.split(' ')[0]), customer_email: esc(ctx.customer.email),
+    customer_full_name: esc(ctx.customer.name), customer_first_name: esc(ctx.customer.first), customer_email: esc(ctx.customer.email),
     service_name: esc(ctx.what), event_name: esc(ctx.what), package_name: esc(ctx.packageName ?? ctx.what), company_name: esc(st.name), company_phone: esc(st.phone), company_email: esc(st.email),
     location_address: esc(addr), event_location: esc(addr), employee_full_name: esc(ctx.staff ?? 'Tolu'),
     appointment_date: esc(d), appointment_start_time: esc(formatTime(ctx.start)), appointment_end_time: esc(formatTime(ctx.end)), appointment_date_time: esc(dateTime),
@@ -101,12 +102,12 @@ async function build(env: Env, payload: any): Promise<Built> {
   const T = String(payload.template ?? '');
   // Printed gift card to collect at the studio: no code by email, just "ready to collect" (+ a note to the studio).
   if (T === 'gift_card.confirmed') {
-    const po = await env.DB.prepare('SELECT o.public_id, o.subtotal_cents, o.item, cu.name, cu.email FROM orders o JOIN customers cu ON cu.id = o.customer_id WHERE o.id = ?')
-      .bind(payload.orderId).first<{ public_id: string; subtotal_cents: number; item: string; name: string; email: string }>();
+    const po = await env.DB.prepare('SELECT o.public_id, o.subtotal_cents, o.item, COALESCE(o.contact_name, cu.name) name, COALESCE(o.contact_first, cu.name) first_name, cu.email FROM orders o JOIN customers cu ON cu.id = o.customer_id WHERE o.id = ?')
+      .bind(payload.orderId).first<{ public_id: string; subtotal_cents: number; item: string; name: string; first_name: string; email: string }>();
     if (po && JSON.parse(po.item).delivery === 'pickup') {
       const addr = `${st.address.line1}, ${st.address.city}, ${st.address.region}`;
       const vars: Record<string, string> = {
-        customer_full_name: esc(po.name), customer_first_name: esc(po.name.split(' ')[0]), customer_email: esc(po.email),
+        customer_full_name: esc(po.name), customer_first_name: esc(po.first_name.split(' ')[0]), customer_email: esc(po.email),
         gift_card_amount: esc(money(po.subtotal_cents)), order_number: esc(po.public_id.slice(0, 8).toUpperCase()), location_address: esc(addr),
         company_name: esc(st.name), company_phone: esc(st.phone), company_email: esc(st.email),
         booking_link: `${site(env)}/order/${po.public_id}`, printed_cards_link: `${site(env)}/admin/printed-cards`,
@@ -123,7 +124,7 @@ async function build(env: Env, payload: any): Promise<Built> {
   // Gift cards: receipt to the buyer now; the card itself to the recipient on the chosen day.
   if (T === 'gift_card.confirmed' || T === 'gift_card.deliver') {
     const g = await env.DB.prepare(
-      `SELECT g.code, g.initial_cents, g.recipient_name, g.recipient_email, g.message, g.deliver_on, cu.name buyer, cu.email buyer_email
+      `SELECT g.code, g.initial_cents, g.recipient_name, g.recipient_email, g.message, g.deliver_on, COALESCE(o.contact_name, cu.name) buyer, cu.email buyer_email
          FROM gift_cards g JOIN orders o ON o.id = g.order_id JOIN customers cu ON cu.id = o.customer_id WHERE g.order_id = ? AND g.kind = 'purchased'`,
     ).bind(payload.orderId).first<any>();
     if (!g) return { mails: [] };
@@ -309,6 +310,9 @@ export async function processOutbox(env: Env, opts: { limit?: number; ids?: numb
       }
       await env.DB.prepare("UPDATE outbox SET status = 'sent', attempts = attempts + 1, last_error = NULL, lease_until = NULL, sent_at = ?, sent_info = ? WHERE id = ?")
         .bind(new Date().toISOString(), info ? JSON.stringify(info) : null, row.id).run();
+      const ref = await jobRef(env, row.payload);
+      if (info) for (const m of info) await siteLog(env, { level: m.skipped ? 'warn' : 'info', area: 'email', event: m.skipped ? 'email_skipped' : 'email_sent', message: m.skipped ? `Email not sent (${m.skipped}): “${m.subject}”` : `Email sent: “${m.subject}”`, email: m.to, order: ref.order });
+      else await siteLog(env, { level: 'info', area: 'calendar', event: row.kind === 'gcal_delete' ? 'calendar_removed' : 'calendar_saved', message: row.kind === 'gcal_delete' ? 'Removed from Google Calendar' : 'Saved to Google Calendar', email: ref.email, order: ref.order });
     } catch (e) {
       const attempts = row.attempts + 1;
       const msg = String((e as Error)?.message ?? e).slice(0, 300);
@@ -316,6 +320,10 @@ export async function processOutbox(env: Env, opts: { limit?: number; ids?: numb
       await env.DB.prepare('UPDATE outbox SET attempts = ?, last_error = ?, status = ?, next_attempt_at = ?, lease_until = NULL WHERE id = ?')
         .bind(attempts, msg, attempts >= 8 ? 'failed' : 'pending', new Date(Date.now() + wait).toISOString(), row.id).run();
       console.log(JSON.stringify({ event: 'outbox_failed', id: row.id, kind: row.kind, attempts, error: msg }));
+      const ref = await jobRef(env, row.payload).catch(() => ({ order: null, email: null }));
+      const what = row.kind === 'email' ? 'An email' : 'A Google Calendar update';
+      await siteLog(env, { level: attempts >= 8 ? 'error' : 'warn', area: row.kind === 'email' ? 'email' : 'calendar', event: attempts >= 8 ? `${row.kind === 'email' ? 'email' : 'calendar'}_gave_up` : `${row.kind === 'email' ? 'email' : 'calendar'}_retry`,
+        message: attempts >= 8 ? `${what} failed 8 times and was given up: ${msg}` : `${what} failed (try ${attempts} of 8), trying again later: ${msg}`, email: ref.email, order: ref.order, detail: { job: row.id } });
     }
   }
 }
@@ -399,7 +407,7 @@ export function sampleVars(trigger: string, st: Studio, env: Env): Record<string
   }
   const day = inDays(14);
   const codes = [{ code: 'PBT-OS-AB12CD', tod: 'morning', expires_at: `${addDays(day, 51)}T23:59:59Z` }, { code: 'PBT-OS-EF34GH', tod: 'morning', expires_at: `${addDays(day, 51)}T23:59:59Z` }, { code: 'PBT-OS-JK56LM', tod: 'evening', expires_at: `${addDays(day, 51)}T23:59:59Z` }];
-  const base = { bookingId: 0, orderPublic: 'sample', customer: { name: 'Ana Sample', email: 'ana@example.com' }, serviceId: null, cohortId: 1, seats: 1, staff: 'Tolu', codes: [] as typeof codes };
+  const base = { bookingId: 0, orderPublic: 'sample', customer: { name: 'Ana Sample', first: 'Ana', email: 'ana@example.com' }, serviceId: null, cohortId: 1, seats: 1, staff: 'Tolu', codes: [] as typeof codes };
   const ctx: BookingCtx = kind === 'event'
     ? { ...base, what: 'Christmas Ornament Workshop', isEvent: true, date: day, start: '13:00', end: '16:00', weeks: 1, total: 8500, paid: 8500, packageName: null, sessions: [{ date: day, start: '13:00' }] }
     : kind === 'package'
@@ -415,3 +423,15 @@ export async function previewFrame(env: Env) {
 }
 
 export const _test = { fill, placeholders };
+
+/** The order code and customer email a queued job is about, so its log lines can be found by either. */
+async function jobRef(env: Env, payloadText: string): Promise<{ order: string | null; email: string | null }> {
+  let p: { orderId?: unknown; bookingId?: unknown; to?: unknown };
+  try { p = JSON.parse(payloadText); } catch { return { order: null, email: null }; }
+  const row = typeof p.orderId === 'number'
+    ? await env.DB.prepare('SELECT o.public_id code, cu.email FROM orders o JOIN customers cu ON cu.id = o.customer_id WHERE o.id = ?').bind(p.orderId).first<{ code: string | null; email: string }>()
+    : typeof p.bookingId === 'number'
+      ? await env.DB.prepare('SELECT o.public_id code, cu.email FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN orders o ON o.id = b.order_id WHERE b.id = ?').bind(p.bookingId).first<{ code: string | null; email: string }>()
+      : null;
+  return { order: row?.code ?? null, email: row?.email ?? (typeof p.to === 'string' ? p.to : null) };
+}

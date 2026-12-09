@@ -13,11 +13,12 @@ import { enqueueFollowUps, enqueueReminders, notifyWaitlist, processOutbox } fro
 import { serveStatic } from './static';
 import { refreshBusy } from './notify/gconnect';
 import { registerCalendarPublic } from './admin/calendar';
-import { clientIp, rateLimited, securityHeaders } from './lib/security';
+import { clientIp, rateLimited, sameOrigin, securityHeaders } from './lib/security';
 import { activeShortcuts, countVisit, getShortcutBySlug, nextDates } from './db/shortcuts';
 import { currentAdmin } from './lib/auth';
 import { cleanCode } from './booking/printed';
 import { noteProblem, watchHealth } from './lib/watch';
+import { BROWSER_EVENTS, siteLog, trimSiteLog } from './lib/sitelog';
 
 const app = new Hono<{ Bindings: Env }>();
 app.use('*', securityHeaders);
@@ -69,6 +70,7 @@ app.get('/robots.txt', (c) =>
 app.get('/styles.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/admin.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/editor.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
+app.get('/phone.css', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/fonts/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/js/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
 app.get('/brand/:file', (c) => serveStatic(c.req.path, c.req.raw).then((r) => r ?? c.notFound()));
@@ -153,6 +155,33 @@ app.get('/sitemap.xml', async (c) => {
   return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`, 200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
 });
 
+// A customer's phone or computer reporting a problem nobody would otherwise see (the card box did not load, a script
+// error, a declined card, ...). Only known kinds are accepted, only from this site's own pages, at most 20 per
+// 10 minutes from one address, and small. Stored in the site log (Admin → Site log).
+app.post('/api/log', async (c) => {
+  if (!sameOrigin(c.req.raw)) return c.json({ ok: false }, 403);
+  if (await rateLimited(c.env, `log:${clientIp(c.req.raw)}`, 20, 600)) return c.json({ ok: false }, 429);
+  const text = await c.req.text().catch(() => '');
+  if (!text || text.length > 4000) return c.json({ ok: false }, 413);
+  let b: Record<string, unknown>;
+  try { b = JSON.parse(text); } catch { return c.json({ ok: false }, 400); }
+  const kind = typeof b?.event === 'string' ? BROWSER_EVENTS[b.event] : undefined;
+  if (!kind || !Object.hasOwn(BROWSER_EVENTS, b.event as string)) return c.json({ ok: false }, 400);
+  const detail: Record<string, string | number | boolean> = {};
+  if (b.detail && typeof b.detail === 'object') {
+    for (const [k, v] of Object.entries(b.detail as Record<string, unknown>).slice(0, 10)) {
+      if (/^[a-zA-Z_]{1,30}$/.test(k) && ['string', 'number', 'boolean'].includes(typeof v)) detail[k] = typeof v === 'string' ? v.slice(0, 200) : (v as number | boolean);
+    }
+  }
+  const msg = typeof b.message === 'string' ? b.message.slice(0, 300) : '';
+  await siteLog(c.env, {
+    source: 'browser', level: kind.level, area: kind.area, event: b.event as string, message: msg ? `${kind.text}: ${msg}` : kind.text,
+    order: b.order as string, email: b.email as string, path: typeof b.page === 'string' && b.page.startsWith('/') ? b.page : null,
+    ua: c.req.header('user-agent'), detail: Object.keys(detail).length ? detail : null,
+  });
+  return c.json({ ok: true });
+});
+
 // Friendly "page not found" and error pages.
 app.notFound(async (c) => {
   if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/media/')) return c.text('Not found', 404);
@@ -167,6 +196,9 @@ app.onError(async (err, c) => {
   const message = String((err as Error)?.message ?? err).slice(0, 300);
   console.log(JSON.stringify({ event: 'unhandled_error', path: c.req.path, method: c.req.method, error: message }));
   await noteProblem(c.env, 'error', c.req.path, message); // counted for the dashboard and the owners' alert
+  await siteLog(c.env, { level: 'error', area: c.req.path.startsWith('/admin') ? 'admin' : c.req.path.startsWith('/api/') || c.req.path.startsWith('/book') || c.req.path.startsWith('/order') ? 'checkout' : 'site',
+    event: 'server_error', message: `The page failed: ${message}`, path: c.req.path, ua: c.req.header('user-agent'),
+    order: /^\/(?:api\/)?orders?\/([A-Za-z0-9_-]{8,32})/.exec(c.req.path)?.[1] ?? null, detail: { method: c.req.method, stack: String((err as Error)?.stack ?? '').split('\n').slice(1, 4).join(' | ').slice(0, 400) } });
   if (c.req.path.startsWith('/api/')) return c.json({ error: 'Something went wrong. Please try again.' }, 500);
   return c.html('<!doctype html><html lang="en-CA"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Something went wrong</title><link rel="stylesheet" href="/styles.css"><body><section class="section"><div class="wrap narrow"><p class="eyebrow">Sorry</p><h1>Something went wrong</h1><p class="lead">Please try again in a moment. If you were paying, check your email before trying again — you will not be charged twice.</p><a class="btn btn-primary" href="/">Back to the homepage</a></div></section></body></html>', 500);
 });
@@ -185,8 +217,11 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
       // each step isolated: one failing never stops the others
-      for (const step of [watchHealth, expireHolds, notifyWaitlist, enqueueReminders, enqueueFollowUps, processOutbox, refreshBusy]) {
-        try { await step(env); } catch (e) { console.log(JSON.stringify({ event: 'cron_step_failed', step: step.name, error: String(e).slice(0, 300) })); }
+      for (const step of [watchHealth, expireHolds, notifyWaitlist, enqueueReminders, enqueueFollowUps, processOutbox, refreshBusy, trimSiteLog]) {
+        try { await step(env); } catch (e) {
+          console.log(JSON.stringify({ event: 'cron_step_failed', step: step.name, error: String(e).slice(0, 300) }));
+          await siteLog(env, { level: 'error', area: 'site', event: 'job_step_failed', message: `The scheduled job step “${step.name}” failed: ${String(e).slice(0, 300)}` });
+        }
       }
     })());
   },

@@ -13,11 +13,13 @@ const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
 
 export async function getAlerts(env: Env, user: AdminUser): Promise<Alert[]> {
   const owner = user.role === 'owner';
-  const [mail, unread, calBroken, health] = await Promise.all([
+  const dayAgo = new Date(Date.now() - 86400_000).toISOString().slice(0, 19) + 'Z';
+  const [mail, unread, calBroken, health, logErrors] = await Promise.all([
     safe(mailHealth(env), null),
     safe(env.DB.prepare('SELECT COUNT(*) n FROM messages WHERE read_at IS NULL').first<{ n: number }>().then((r) => r?.n ?? 0), 0),
     safe(env.DB.prepare("SELECT google_email FROM calendar_connections WHERE status = 'broken'").all<{ google_email: string }>().then((r) => r.results), []),
     owner ? safe(siteHealth(env), null) : Promise.resolve(null),
+    owner ? safe(env.DB.prepare("SELECT COUNT(*) n FROM site_log WHERE level = 'error' AND at >= ?").bind(dayAgo).first<{ n: number }>().then((r) => r?.n ?? 0), 0) : Promise.resolve(0),
   ]);
   const out: Alert[] = [];
   const s = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -34,6 +36,10 @@ export async function getAlerts(env: Env, user: AdminUser): Promise<Alert[]> {
     out.push({ tone: 'red', title: 'The website needs attention',
       text: health.cronLate ? 'The scheduled job (reminders, emails, releasing unpaid seats) has stopped running. Please tell your web developer.' : `${health.errors1} errors in the last hour or two. Please tell your web developer.`,
       href: '/admin#kh-attn-h', link: 'See details' });
+  }
+  if (logErrors > 0 && !(health && (health.errors1 >= 5 || health.cronLate))) {
+    out.push({ tone: 'amber', title: `${s(logErrors, 'problem', 'problems')} in the site log today`, text: 'Something went wrong for a visitor or a scheduled job (for example a card box that did not load).',
+      href: '/admin/site-log?level=error', link: 'Open the site log' });
   }
   if (calBroken.length) {
     out.push({ tone: 'red', title: 'Google Calendar needs reconnecting', text: 'Bookings are safe here, but they are not reaching the calendar.',

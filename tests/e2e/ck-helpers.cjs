@@ -1,6 +1,7 @@
 // Shared by the e2e suites: the two-step booking (booking page → checkout page), done the way a customer does it.
 //  - toCheckout(page): press Continue on a booking page and wait for the checkout page
-//  - fillDetails(page, {name, email, phone}): the customer's details and the agree box (on the checkout page)
+//  - fillDetails(page, {name, email, phone}): the customer's details and the agree box (on the checkout page); the name
+//    goes in the First name and Last name boxes, the phone in the phone box (Canada, +1, unless it starts with +)
 //  - checkoutApi(page, body): make the order exactly as the checkout page does when Pay is pressed (POST /api/checkout),
 //    with the "I'm human" token where that check is on. The places are held, nothing is charged. Used where a suite
 //    checks what is held; the paying itself is covered by checkout.cjs.
@@ -13,7 +14,9 @@ async function toCheckout(page) {
 }
 
 async function fillDetails(page, d) {
-  await page.fill('[name=name]', d.name ?? 'Checkout Test');
+  const [first, ...rest] = (d.name ?? 'Checkout Test').split(' ');
+  await page.fill('[name=firstName]', first);
+  await page.fill('[name=lastName]', rest.join(' ') || 'Test');
   await page.fill('[name=email]', d.email);
   if (d.phone !== undefined || await page.locator('[name=phone]').count()) await page.fill('[name=phone]', d.phone ?? '+1 204 555 0177');
   if (d.agree !== false) await page.check('[name=agree]');

@@ -2,7 +2,7 @@
 import type { Hono } from 'hono';
 import type { Env } from '../env';
 import type { AdminUser } from '../lib/auth';
-import { addMinutes, formatDate, formatTime, money, todayIn } from '../lib/format';
+import { addMinutes, formatDate, formatTime, money, prettyPhone, todayIn } from '../lib/format';
 import { eventDates, slotsFor } from '../booking/orders';
 import { DATE_RE, TIME_RE } from '../booking/time';
 import { audit } from './crud';
@@ -19,12 +19,12 @@ const fd = (d: string) => formatDate(d, { weekday: 'short', month: 'short', day:
 type B = {
   id: number; date: string; start_time: string; end_time: string; seats: number; status: string; notes: string; imported: number; created_at: string;
   service_id: number | null; cohort_id: number | null; event_occurrence_id: number | null; customer_package_id: number | null;
-  customer: string; email: string; phone: string | null; what: string; event_id: number | null; duration: number; weeks: number | null;
+  customer: string; email: string; phone: string | null; saved_name: string; saved_phone: string | null; customer_id: number; what: string; event_id: number | null; duration: number; weeks: number | null;
   order_public: string | null; total_cents: number | null; paid_cents: number | null; order_status: string | null; order_id: number | null;
 };
 const load = (env: Env, id: number) => env.DB.prepare(
   `SELECT b.id, b.order_id, b.date, b.start_time, b.end_time, b.seats, b.status, b.notes, b.imported, b.created_at, b.service_id, b.cohort_id, b.event_occurrence_id, b.customer_package_id,
-          cu.name customer, cu.email, cu.phone, COALESCE(s.name, e.name, 'Booking') what, e.id event_id, COALESCE(s.duration_minutes, e.duration_minutes, 120) duration, c.weeks,
+          COALESCE(o.contact_name, cu.name) customer, cu.email, COALESCE(o.contact_phone, cu.phone) phone, cu.name saved_name, cu.phone saved_phone, cu.id customer_id, COALESCE(s.name, e.name, 'Booking') what, e.id event_id, COALESCE(s.duration_minutes, e.duration_minutes, 120) duration, c.weeks,
           o.public_id order_public, o.total_cents, o.paid_cents, o.status order_status
      FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id LEFT JOIN cohorts c ON c.id = b.cohort_id
      LEFT JOIN event_occurrences eo ON eo.id = b.event_occurrence_id LEFT JOIN events e ON e.id = eo.event_id LEFT JOIN orders o ON o.id = b.order_id WHERE b.id = ?`).bind(id).first<B>();
@@ -50,7 +50,8 @@ export function registerOps(admin: Hono<Ctx>) {
         {error && <div class="wpa-notice is-error"><p>{error}</p></div>}
         <Box title="Details">
           <table class="wpa-form-table"><tbody>
-            <tr><th>Customer</th><td><strong>{b.customer}</strong><br /><a href={`mailto:${b.email}`}>{b.email}</a>{b.phone && <> · {b.phone}</>}</td></tr>
+            <tr><th>Customer</th><td><strong>{b.customer}</strong><br /><a href={`mailto:${b.email}`}>{b.email}</a>{b.phone && <> · {prettyPhone(b.phone)}</>}
+              {(b.customer.trim().toLowerCase() !== b.saved_name.trim().toLowerCase() || (b.phone ?? '') !== (b.saved_phone ?? '')) && <p class="wpa-muted wpa-booked-as">Booked under this name{b.phone !== b.saved_phone ? ' and phone' : ''}. The saved customer is <a href={`/admin/customers/${b.customer_id}`}>{b.saved_name}{b.saved_phone ? ` · ${prettyPhone(b.saved_phone)}` : ''}</a>.</p>}</td></tr>
             <tr><th>What</th><td>{b.what}{b.weeks && b.weeks > 1 ? ` — ${b.weeks} weeks` : ''}{b.customer_package_id ? ' (open studio package session)' : ''}</td></tr>
             <tr><th>When</th><td>{fd(b.date)}, {formatTime(b.start_time)} – {formatTime(b.end_time)}</td></tr>
             <tr><th>People</th><td>{b.seats}</td></tr>

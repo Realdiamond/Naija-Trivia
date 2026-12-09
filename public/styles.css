@@ -1161,9 +1161,20 @@ a.mc-t:hover { border-color: var(--clay); }
 .ck-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .ck-field { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .ck-field.is-wide { grid-column: 1 / -1; }
+/* first and last name side by side, on phones too */
+.ck-names { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; }
+/* the phone box (intl-tel-input): full width, flag button the same height as the box, colours of the site */
+.ck-phone .iti { display: block; width: 100%; --iti-border-color: #D9C9BC; --iti-hover-color: rgb(163 83 47 / .08); --iti-dialcode-color: var(--umber); --iti-arrow-color: var(--umber); --iti-dropdown-bg: #fff; }
+.ck-phone .iti__country-container { padding: 1px; }
+.ck-phone .iti__selected-country { border-radius: 11px 0 0 11px; }
+.ck-phone .iti__selected-country-primary { padding: 0 6px 0 12px; }
+.ck-phone .iti__dropdown-content { border-radius: 12px; border: 1px solid #D9C9BC; box-shadow: 0 12px 32px rgb(42 34 30 / .14); }
+.ck-phone .iti__search-input { min-height: 44px; padding: 10px 12px; font: 400 16px/1.4 var(--font-sans); border: 0; border-bottom: 1px solid #EFE5DC; }
+.ck-phone .iti__country { padding: 10px 12px; font-size: 15px; }
+.iti--fullscreen-popup .iti__search-input { font-size: 16px; }
 .ck-label { font-size: .9rem; font-weight: 600; }
 .ck-label .opt { font-weight: 400; color: var(--umber); }
-.ck-field input, .ck-field textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid #D9C9BC; border-radius: 12px; background: var(--cream); font: 400 16px/1.4 var(--font-sans); color: var(--espresso); transition: border-color .15s, box-shadow .15s, background .15s; }
+.ck-field input:not(.iti__search-input), .ck-field textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid #D9C9BC; border-radius: 12px; background: var(--cream); font: 400 16px/1.4 var(--font-sans); color: var(--espresso); transition: border-color .15s, box-shadow .15s, background .15s; }
 .ck-field textarea { resize: vertical; min-height: 90px; }
 .ck-field input:focus, .ck-field textarea:focus { outline: none; background: #fff; border-color: var(--clay-ink); box-shadow: 0 0 0 3px rgb(163 83 47 / .15); }
 .ck-field input[aria-invalid="true"] { border-color: #B8453A; background: #FDF3F2; }

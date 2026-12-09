@@ -28,6 +28,8 @@ export type Resource<T extends { id: number }> = {
   /** extra columns written on insert (e.g. slug) */
   onInsert?: (v: Record<string, unknown>) => Record<string, unknown>;
   validate?: (v: Record<string, unknown>) => Record<string, string>;
+  /** extra boxes beside an existing item's form (e.g. a customer's "Also booked as") */
+  side?: (c: any, id: number) => Promise<Child>;
 };
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser } };
@@ -163,8 +165,9 @@ export function register<T extends { id: number }>(app: Hono<Ctx>, r: Resource<T
   if (!r.fields) return;
   const fields = r.fields;
 
-  const form = async (c: any, id: number | null, values: Record<string, unknown>, errors: Record<string, string> = {}, status = 200) =>
-    html(c, (
+  const form = async (c: any, id: number | null, values: Record<string, unknown>, errors: Record<string, string> = {}, status = 200) => {
+    const extra = id && r.side ? await r.side(c, id) : null;
+    return html(c, (
       <Shell title={id ? `Edit ${r.singular}` : `Add ${r.singular}`} user={c.get('admin')} active={r.key}
         actions={id && r.canCreate ? <AddNew href={`/admin${base}/new`} label={`Add ${r.singular}`} /> : undefined}>
         <p class="wpa-back"><a href={`/admin${base}`}>← Back to {r.title.toLowerCase()}</a></p>
@@ -174,16 +177,18 @@ export function register<T extends { id: number }>(app: Hono<Ctx>, r: Resource<T
             <div class="wpa-box"><div class="wpa-box-in">{await FormTable({ env: c.env, fields, values, errors })}</div></div>
             <p><button class="wpa-btn-primary">{id ? 'Update' : `Add ${r.singular}`}</button></p>
           </form>
-          {id && r.canDelete && (
+          {id && (r.canDelete || extra) && (
             <aside class="wpa-edit-side">
-              <div class="wpa-box"><h2 class="wpa-box-h">Delete</h2><div class="wpa-box-in">
+              {extra}
+              {r.canDelete && <div class="wpa-box"><h2 class="wpa-box-h">Delete</h2><div class="wpa-box-in">
                 <form method="post" action={`/admin${base}/${id}/delete`} data-confirm={`Delete this ${r.singular}? This can’t be undone.`}><button class="wpa-btn-danger">Delete {r.singular}</button></form>
-              </div></div>
+              </div></div>}
             </aside>
           )}
         </div>
       </Shell>
     ), status);
+  };
 
   if (r.canCreate) {
     app.get(`${base}/new`, (c) => form(c, null, { ...(r.defaults ?? {}) }));

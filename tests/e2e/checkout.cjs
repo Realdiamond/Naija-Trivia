@@ -113,7 +113,7 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
     // ---- 2. empty details, then a card payment
     await clickPay(p);
     const shown = await p.$$eval('[data-err]:not([hidden])', (a) => a.map((x) => x.dataset.err));
-    ok(['name', 'email', 'phone', 'agree'].every((k) => shown.includes(k)) && orders('a').length === 0, 'Pay with nothing filled in: each missing detail is pointed out, nothing is held', shown.join(','));
+    ok(['firstName', 'lastName', 'email', 'phone', 'agree'].every((k) => shown.includes(k)) && orders('a').length === 0, 'Pay with nothing filled in: each missing detail is pointed out, nothing is held', shown.join(','));
     await fillDetails(p, { email: `${TAG}-a@example.com` });
     await payByCard(p);
     await waitResult(p);
