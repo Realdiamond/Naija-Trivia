@@ -12,13 +12,15 @@
 //  9. odd or hostile requests: a polite answer, never a server error; other websites can't post
 // 10. Apple Pay file: only the owner with their password can upload it, a wrong file is refused, it is served as text
 // 11. phones: no sideways scrolling on the checkout pages
+// 12. safety locks: an order can't be dropped or confirmed twice while a payment runs; code guessing is limited even
+//     when sent all at once; one email can't hold many places; junk card tokens don't pause card payments
 // Run:  Cloudflare local:  node tests/e2e/checkout.cjs   (with tests/e2e/fake-square.cjs running and SQUARE_TEST_BASE set)
 //       Hostinger local:   BASE=http://localhost:8788 SQL_CMD="node hostinger/.test-build/sql-cli.mjs" node tests/e2e/checkout.cjs
 //       Preview:           BASE=https://…workers.dev D1_REMOTE=<database id> node tests/e2e/checkout.cjs  (Square sandbox cards)
 const { chromium, devices } = require('playwright');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { toCheckout, fillDetails, checkoutApi, typeCard, payByCard, HUMAN } = require('./ck-helpers.cjs');
+const { cleanupSql, toCheckout, fillDetails, checkoutApi, typeCard, payByCard, HUMAN } = require('./ck-helpers.cjs');
 
 const B = process.env.BASE || 'http://localhost:8787';
 const REMOTE = process.env.D1_REMOTE || '';
@@ -73,7 +75,7 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
   const waitResult = (p) => p.waitForFunction(() => /\/order\//.test(location.pathname) || (!document.querySelector('[data-pay-error]')?.hidden && !document.getElementById('ck')?.getAttribute('aria-busy')?.includes('true')), null, { timeout: 30000 });
   const customer = sql(`INSERT INTO customers (name, email) VALUES ('Checkout Filler', '${TAG}-filler@example.com') RETURNING id`)[0].id;
   const fillers = [];
-  const giftCode = `CKT-${T}`;
+  const giftCode = `CKT-${T}`, giftCode2 = `CKU-${T}`;
   let appleSet = false;
 
   try {
@@ -289,6 +291,7 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
     const apple = `${B}/.well-known/apple-developer-merchantid-domain-association`;
     const before = sql("SELECT value FROM settings WHERE key = 'apple_pay_domain'");
     if (ADMIN && before.length === 0) {
+      sql("DELETE FROM rate_limits WHERE key LIKE 'applepay:%'"); // tries left over from an earlier run in the same 15 minutes
       ok((await z.request.get(apple)).status() === 404, 'no Apple Pay file yet: the address answers “not found”');
       const a = await newPage({ pc: true });
       await a.goto(B + '/admin/login'); await a.fill('input[name=email]', EMAIL); await a.fill('input[name=password]', PASS);
@@ -303,13 +306,20 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
       };
       ok(/not correct/i.test(await upload(good, 'wrong-password')) && sql("SELECT 1 FROM settings WHERE key = 'apple_pay_domain'").length === 0, 'a wrong admin password: nothing saved');
       ok(/doesn.t look like/i.test(await upload('<html><script>alert(1)</script></html>' + 'x'.repeat(40), PASS)), 'a web page instead of the Apple file is refused');
-      ok(/Verify/.test(await upload(good, PASS)), 'the right file with the password: saved');
+      const saved = await upload(good, PASS);
+      ok(/Verify/.test(saved), 'the right file with the password: saved', saved);
       appleSet = true;
       const res = await z.request.get(apple);
       ok(res.status() === 200 && (await res.text()) === good && /text\/plain/.test(res.headers()['content-type']) && res.headers()['x-content-type-options'] === 'nosniff', 'the file is served exactly, as plain text');
-      a.once('dialog', (dl) => dl.accept());
-      await Promise.all([a.waitForNavigation(), a.click('form[action="/admin/connections/apple-pay/remove"] button')]);
-      ok((await z.request.get(apple)).status() === 404, 'removed: “not found” again');
+      const remove = async (pw) => {
+        await a.click('.wpa-remove > summary');
+        await a.fill('#apr', pw);
+        a.once('dialog', (dl) => dl.accept());
+        await Promise.all([a.waitForNavigation(), a.click('form[action="/admin/connections/apple-pay/remove"] button')]);
+        return a.locator('.wpa-notice').first().innerText();
+      };
+      ok(/not correct/i.test(await remove('wrong-password')) && (await z.request.get(apple)).status() === 200, 'removing it also needs the password: a wrong one changes nothing');
+      ok(/removed/i.test(await remove(PASS)) && (await z.request.get(apple)).status() === 404, 'removed with the password: “not found” again');
       appleSet = false;
       const audit = sql("SELECT action FROM audit_log WHERE entity_id = 'apple_pay_domain' ORDER BY id DESC LIMIT 4").map((r) => r.action);
       ok(audit.includes('update') && audit.includes('denied') && audit.includes('delete'), 'each change (and the wrong password) is in the activity log', audit.join(','));
@@ -323,6 +333,91 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
       ok(wide <= 0, 'phone: no sideways scrolling on ' + u.replace(B, ''), String(wide));
     }
 
+    // ---- 12. safety locks
+    const post = (pg, url, body) => pg.evaluate(async ([u, bd]) => { const r = await fetch(u, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bd) }); return r.type === 'opaqueredirect' ? 303 : r.status; }, [url, body]);
+    const lockFor = (id) => sql(`UPDATE orders SET pay_lock_until = '${new Date(Date.now() + 60000).toISOString()}' WHERE id = ${id}`);
+    const unlock = (id) => sql(`UPDATE orders SET pay_lock_until = NULL WHERE id = ${id}`);
+    const s4 = { kind: 'service', ref: SLUG, date: slot(4).date, time: slot(4).time };
+    const L = await newPage();
+    await L.goto(ckUrl(slot(4)));
+    await checkoutApi(L, { ...s4, seats: 1, name: 'Lock Test', email: `${TAG}-lock@example.com`, phone: '+1 204 555 0100' }, B);
+    const lo = orders('lock')[0];
+    lockFor(lo.id);
+    const ab1 = await post(L, `/api/orders/${lo.public_id}/abandon`, {});
+    ok(ab1 === 409 && orders('lock')[0].status === 'pending' && bookingsOf(lo.id).every((r) => r.status === 'held'), 'while a payment is running, the order can’t be dropped (its places stay held)', String(ab1));
+    unlock(lo.id);
+    const ab2 = await post(L, `/api/orders/${lo.public_id}/abandon`, {});
+    ok(ab2 === 200 && orders('lock')[0].status === 'expired' && bookingsOf(lo.id).every((r) => r.status === 'cancelled'), 'with no payment running, it is dropped and the places are freed', String(ab2));
+
+    sql(`INSERT INTO gift_cards (code, kind, initial_cents, balance_cents, status) VALUES ('${giftCode2}', 'manual', 50000, 50000, 'active')`);
+    const bal2 = () => sql(`SELECT balance_cents FROM gift_cards WHERE code = '${giftCode2}'`)[0].balance_cents;
+    const lc = await checkoutApi(L, { ...s4, seats: 1, name: 'Lock Test', email: `${TAG}-lockc@example.com`, phone: '+1 204 555 0100', code: giftCode2 }, B);
+    const oc = orders('lockc')[0];
+    ok(!!(lc.ok && lc.confirm && oc), 'a gift card that covers it all gives a “confirm” step', JSON.stringify(lc));
+    if (oc) {
+      lockFor(oc.id);
+      await post(L, lc.confirm, {});
+      ok(orders('lockc')[0].status === 'pending' && bal2() === 50000, 'confirming while another confirmation runs does nothing twice (the gift card is not touched)');
+      unlock(oc.id);
+      await post(L, lc.confirm, {});
+      const paidBal = bal2();
+      ok(orders('lockc')[0].status === 'paid' && paidBal === 50000 - oc.total_cents, 'then it confirms once, and the gift card pays', `${orders('lockc')[0].status} ${paidBal}`);
+      const ab3 = await post(L, `/api/orders/${oc.public_id}/abandon`, {});
+      ok(ab3 === 200 && orders('lockc')[0].status === 'paid' && bal2() === paidBal, '“abandon” on a paid order changes nothing and gives no gift card money back', `${ab3} ${bal2()}`);
+    }
+
+    const rlSnap = sql("SELECT key, window, count FROM rate_limits WHERE key LIKE 'codefail:%' OR key LIKE 'payfail:%'");
+    try {
+      const C1 = await newPage();
+      await C1.goto(ckUrl(slot(2)));
+      const k2 = { kind: 'service', ref: SLUG, date: slot(2).date, time: slot(2).time };
+      const burst = await C1.evaluate((k) => Promise.all(Array.from({ length: 10 }, (_, i) => fetch('/api/checkout/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...k, code: 'WRONG-' + i }) }).then((r) => r.status))), k2);
+      ok(burst.filter((x) => x === 400).length <= 6 && burst.includes(429), '10 wrong codes sent at the same moment: at most 6 are checked, the rest are refused', burst.join(','));
+
+      const C2 = await newPage();
+      await C2.goto(`${B}/book/gift-card/checkout?amount=50`);
+      const sc = [];
+      for (let i = 0; i < 7; i++) sc.push(await post(C2, '/api/checkout/quote', { kind: 'gift-card', ref: 'gift', amount: 50, code: giftCode }));
+      ok(sc.slice(0, 6).every((x) => x === 400) && sc[6] === 429, 'a real code tried where it can’t be used also counts (so codes can’t be fished for)', sc.join(','));
+
+      const C3 = await newPage();
+      await C3.goto(ckUrl(slot(2)));
+      const good = [];
+      for (let i = 0; i < 8; i++) good.push(await post(C3, '/api/checkout/quote', { ...k2, code: giftCode }));
+      ok(good.every((x) => x === 200), 'a right code applied many times is never blocked', good.join(','));
+
+      const C4 = await newPage();
+      await C4.goto(`${B}/book/gift-card/checkout?amount=50`);
+      const cap = [];
+      for (let i = 0; i < 4; i++) cap.push((await checkoutApi(C4, { kind: 'gift-card', ref: 'gift', amount: 50, giftFor: 'me', name: 'Cap Test', email: `${TAG}-cap@example.com`, phone: '' }, B)).status);
+      ok(cap.slice(0, 3).every((x) => x === 200) && cap[3] === 429, 'one email can have at most 3 unfinished checkouts at a time', cap.join(','));
+
+      if (FAKE) {
+        const pf = await newPage();
+        await pf.goto(`${B}/book/gift-card/checkout?amount=50`);
+        const mk = async (n) => (await checkoutApi(pf, { kind: 'gift-card', ref: 'gift', amount: 50, giftFor: 'me', name: 'Pay Fail', email: `${TAG}-pf${n}@example.com`, phone: '' }, B)).order;
+        const o1 = await mk(1), o2 = await mk(2);
+        const fails = () => sql("SELECT COALESCE(SUM(count), 0) AS n FROM rate_limits WHERE key LIKE 'payfail:%'")[0].n;
+        const f0 = fails();
+        const junk = [await post(pf, `/api/orders/${o1}/pay`, { sourceId: 'cnon:junk-1' }), await post(pf, `/api/orders/${o1}/pay`, { sourceId: 'cnon:junk-2' })];
+        ok(junk.every((x) => x === 402) && fails() === f0, 'junk sent instead of a card is refused and does not count towards pausing card payments', junk.join(','));
+        const pend = await post(pf, `/api/orders/${o1}/pay`, { sourceId: 'cnon:pending-1' });
+        const po = sql(`SELECT status, pay_lock_until FROM orders WHERE public_id = '${o1}'`)[0];
+        ok(pend === 402 && po.status === 'pending' && po.pay_lock_until > new Date().toISOString(), 'Square says “still checking”: the payment stays locked (no second charge, nothing given back)', JSON.stringify(po));
+        const dec = [];
+        for (let i = 0; i < 7; i++) dec.push(await post(pf, `/api/orders/${o2}/pay`, { sourceId: 'cnon:declined-' + i }));
+        ok(dec.slice(0, 6).every((x) => x === 402) && dec[6] === 429, 'many declined cards from one visitor: that visitor is paused', dec.join(','));
+      } else console.log('SKIP | junk / pending / declined card counts | local stand-in only');
+    } finally {
+      // put the limit counters back as they were, so this run doesn't pause anything for real use or the next run
+      const was = new Map(rlSnap.map((r) => [r.key + '|' + r.window, r.count]));
+      for (const r of sql("SELECT key, window, count FROM rate_limits WHERE key LIKE 'codefail:%' OR key LIKE 'payfail:%'")) {
+        const w = was.get(r.key + '|' + r.window);
+        if (w === undefined) sql(`DELETE FROM rate_limits WHERE key = '${r.key.replace(/'/g, "''")}' AND window = ${r.window}`);
+        else if (r.count !== w) sql(`UPDATE rate_limits SET count = ${w} WHERE key = '${r.key.replace(/'/g, "''")}' AND window = ${r.window}`);
+      }
+    }
+
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
   } catch (e) {
     ok(false, 'test ran to the end', String(e).slice(0, 500));
@@ -330,17 +425,9 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
     if (FAKE) await fake('/__set', { declineAll: false, delayMs: 0 }).catch(() => {});
     if (appleSet) try { sql("DELETE FROM settings WHERE key = 'apple_pay_domain'"); } catch {}
     const emails = `SELECT id FROM customers WHERE email LIKE '${TAG}-%@example.com'`;
-    const ord = `SELECT id FROM orders WHERE customer_id IN (${emails})`;
-    const cards = `SELECT id FROM gift_cards WHERE order_id IN (${ord}) OR code = '${giftCode}'`;
-    for (const q of [
-      `UPDATE orders SET gift_card_id = NULL, collected_card_id = NULL WHERE customer_id IN (${emails})`,
-      `DELETE FROM gift_card_ledger WHERE gift_card_id IN (${cards}) OR order_id IN (${ord})`,
-      `DELETE FROM gift_cards WHERE id IN (${cards})`,
-      `DELETE FROM bookings WHERE customer_id IN (${emails})`,
-      `DELETE FROM payments WHERE order_id IN (${ord})`,
-      `DELETE FROM orders WHERE customer_id IN (${emails})`,
-      `DELETE FROM customers WHERE email LIKE '${TAG}-%@example.com'`,
-    ]) { try { sql(q); } catch (e) { console.log('cleanup', String(e).slice(0, 200)); } }
+    for (const q of [...cleanupSql(`email LIKE '${TAG}-%@example.com'`), `DELETE FROM gift_card_ledger WHERE gift_card_id IN (SELECT id FROM gift_cards WHERE code IN ('${giftCode}', '${giftCode2}'))`, `DELETE FROM gift_cards WHERE code IN ('${giftCode}', '${giftCode2}')`]) {
+      try { sql(q); } catch (e) { console.log('cleanup', String(e).slice(0, 200)); }
+    }
     const leftOver = sql(`SELECT COUNT(*) n FROM customers WHERE email LIKE '${TAG}-%@example.com'`)[0].n;
     ok(leftOver === 0, 'clean-up: no test customers, orders or bookings left', String(leftOver));
     await b.close();

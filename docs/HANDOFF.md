@@ -94,7 +94,25 @@ Media · Staff & hours · Email templates · Settings (studio details, tax, poli
 - [x] Old-site catch-up (Nov 30): class names/instructors as on the old site, unused duplicate services switched off,
       bookings copied again (`scripts/live-sync`, batch import with `apply-sql.cjs`).
 - [x] Booking engine (milestone 3), `src/booking/`:
-      - Checkout `/book/{cohort|event|service|package}/…` and `/book/gift-card` → order page `/order/<random id>` → Square card form.
+      - Two steps: the booking page (calendar, then Continue) → the checkout `/book/<kind>/<ref>/checkout?date=&time=`
+        (`src/booking/checkout.tsx`, `public/js/checkout.js`): details, live total (people, gift card / coupon / free
+        studio code) and payment (Apple Pay, Google Pay, card) on one page. Places are held only when Pay is pressed
+        (`POST /api/checkout` = `createOrder`), then the card is charged (`POST /api/orders/<id>/pay`). A declined card keeps
+        the order for another try; changed details make a new order and free the old one (`/api/orders/<id>/abandon`).
+        The total shown comes from `quoteOrder` (same rules as the order). `/order/<id>` still pays orders made elsewhere.
+      - Apple Pay needs the domain file from Square (owner uploads it on Settings → Connections with their password;
+        removing it also needs the password; served at `/.well-known/apple-developer-merchantid-domain-association`).
+        Google Pay needs nothing.
+      - Safety rules (each has a test in `checkout.cjs` section 12): "abandon" and the free "confirm" take the same
+        payment lock as card payments (`pay_lock_until`), and abandon is one atomic `UPDATE … WHERE status='pending' AND
+        no lock`; a code is only given back for an expired/cancelled order, or after a decline while the lock is held
+        (`restoreCode(…, 'declined')`). Code tries are counted *before* checking and given back when the code is fine
+        (`releaseLimit`), and a real code used in the wrong place counts too. One email can have at most 3 unfinished
+        checkouts. Only real card declines (Square category `PAYMENT_METHOD_ERROR`) count towards pausing payments: 6 per
+        visitor per hour pauses that visitor, 40 site-wide pauses card payments for the hour. A `PENDING` or busy answer
+        from Square keeps the lock (like a network error); the webhook settles it.
+      - Tests use a stand-in Square (`tests/e2e/fake-square.cjs`, `SQUARE_TEST_BASE=http://localhost:8796` in `.dev.vars`,
+        honoured only when `ENVIRONMENT=development` and the address is localhost). Suite: `tests/e2e/checkout.cjs`.
       - Seat holds 15 min. Capacity enforced by one conditional INSERT per hold (D1 runs writes one at a time) —
         tested: 12 simultaneous buyers for 2 seats → exactly 2 holds. A cron every 5 min releases unpaid holds
         (never while that order's payment is in progress).

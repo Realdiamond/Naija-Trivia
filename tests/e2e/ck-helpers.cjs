@@ -51,4 +51,23 @@ async function payByCard(page, card) {
   await page.click('[data-pay]');
 }
 
-module.exports = { toCheckout, fillDetails, pageOrder, checkoutApi, typeCard, payByCard, HUMAN };
+/** SQL that removes test customers (`where` picks them, e.g. "email LIKE 'x-%'") and everything their held or paid
+ *  orders made, in a safe order. No statement reads the table it deletes from (MySQL refuses that). */
+function cleanupSql(where) {
+  const cust = `SELECT id FROM customers WHERE ${where}`;
+  const ord = `SELECT id FROM orders WHERE customer_id IN (${cust})`, bk = `SELECT id FROM bookings WHERE customer_id IN (${cust})`;
+  const cardWhere = `order_id IN (${ord}) OR reward_source_booking_id IN (${bk})`;
+  return [
+    `UPDATE orders SET gift_card_id = NULL, collected_card_id = NULL WHERE customer_id IN (${cust})`,
+    `DELETE FROM gift_card_ledger WHERE gift_card_id IN (SELECT id FROM gift_cards WHERE ${cardWhere}) OR order_id IN (${ord})`,
+    `DELETE FROM gift_cards WHERE ${cardWhere}`,
+    `DELETE FROM calendar_events WHERE booking_id IN (${bk})`,
+    `DELETE FROM payments WHERE order_id IN (${ord})`,
+    `DELETE FROM bookings WHERE customer_id IN (${cust})`,
+    `DELETE FROM customer_packages WHERE customer_id IN (${cust})`,
+    `DELETE FROM orders WHERE customer_id IN (${cust})`,
+    `DELETE FROM customers WHERE ${where}`,
+  ];
+}
+
+module.exports = { cleanupSql, toCheckout, fillDetails, pageOrder, checkoutApi, typeCard, payByCard, HUMAN };

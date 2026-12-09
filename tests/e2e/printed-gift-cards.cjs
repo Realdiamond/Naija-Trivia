@@ -2,21 +2,15 @@
 // cards → give one to the buyer → activation safety net → QR code → cancel → edit the card's words in the visual editor.
 // Run against the local test server (npm run dev, .dev.vars with test keys):  node tests/e2e/printed-gift-cards.cjs  (SHOTS=dir for screenshots)
 const { chromium, devices } = require('playwright');
-const { createHmac } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const B = process.env.BASE || 'http://localhost:8787';
-const KEY = process.env.WEBHOOK_KEY || 'local-test-signing-key';
+const { fillDetails, payByCard, checkoutApi } = require('./ck-helpers.cjs');
+const B = require('./db.cjs').BASE;
 const EMAIL = process.env.ADMIN_EMAIL || 'owner@example.com', PASS = process.env.ADMIN_PASSWORD || 'clay-and-glaze-2027';
 const SHOTS = process.env.SHOTS;
 const ok = (c, m, n = '') => { console.log(`${c ? 'PASS' : 'FAIL'} | ${m}${n ? ' | ' + n : ''}`); if (!c) process.exitCode = 1; };
-const sql = (q) => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', q], { stdio: ['ignore', 'pipe', 'ignore'] }).toString())[0].results;
+const { sql } = require('./db.cjs');
 const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full }); };
 const T = String(Date.now() % 1000000);
-const pay = async (id, cents) => {
-  const body = JSON.stringify({ event_id: `pgc-${T}-${id}`, type: 'payment.updated', data: { object: { payment: { id: `pgcpay-${T}-${id}`, status: 'COMPLETED', reference_id: id, amount_money: { amount: cents, currency: 'CAD' } } } } });
-  const sig = createHmac('sha256', KEY).update(B + '/api/square/webhook' + body).digest('base64');
-  return (await fetch(B + '/api/square/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-square-hmacsha256-signature': sig }, body })).status;
-};
 
 (async () => {
   const b = await chromium.launch();
@@ -49,26 +43,24 @@ const pay = async (id, cents) => {
   await p.goto(B + '/book/gift-card?amount=100');
   ok(await p.locator('[name=delivery]').count() === 2, '$100: e-gift card or printed card');
   await p.locator('label:has(input[name=delivery][value=pickup])').click();
-  ok(!(await p.locator('[name=recipientName]').isVisible()) && await p.locator('.co-pickup-note').isVisible(), 'choosing printed hides the recipient boxes and shows where to collect');
+  ok(!(await p.locator('[name=recipientName]').isVisible()) && await p.locator('.ck-note[data-show=pickup]').isVisible(), 'choosing printed hides the recipient boxes and shows where to collect');
   await shot(p, 'pgc-2-checkout', true);
-  await p.fill('[name=name]', 'Pickup Buyer'); await p.fill('[name=email]', `pickup-${T}@example.com`); await p.check('[name=agree]');
-  await Promise.all([p.waitForURL(/\/order\//), p.click('form.co-form button.bk-cta')]);
+  await fillDetails(p, { name: 'Pickup Buyer', email: `pickup-${T}@example.com`, phone: '' });
+  await Promise.all([p.waitForURL(/\/order\//, { timeout: 20000 }), payByCard(p)]);
   const oid = p.url().split('/').pop();
   const ord = sql(`SELECT id, subtotal_cents, description, json_extract(item, '$.delivery') d FROM orders WHERE public_id = '${oid}'`)[0];
   ok(ord.d === 'pickup' && ord.subtotal_cents === 10000 && /Printed gift card/.test(ord.description), 'order saved as a printed card to collect', ord.description);
-  ok(await pay(oid, 10000) === 200, 'payment accepted');
-  await p.reload();
+  ok(sql(`SELECT status, paid_cents FROM orders WHERE id = ${ord.id}`).every((o) => o.status === 'paid' && o.paid_cents === 10000), 'paid by card ($100)');
   const done = await p.locator('.co-done').innerText();
   ok(/ready to collect/i.test(done) && !/PBT-GIFT-/.test(done), 'confirmation says ready to collect — no code shown');
   ok(sql(`SELECT COUNT(*) n FROM gift_cards WHERE order_id = ${ord.id}`)[0].n === 0, 'no e-gift code was made for the printed order');
   ok(sql(`SELECT COUNT(*) n FROM outbox WHERE dedupe_key = 'order-confirmed:${ord.id}'`)[0].n === 1, '“ready to collect” email queued');
   await shot(p, 'pgc-3-paid', true);
   // a printed card for an amount that isn't offered is refused even if the form is changed by hand
-  const tamper = await p.evaluate(async () => {
-    const f = new FormData(); Object.entries({ amount: '75', delivery: 'pickup', name: 'X', email: 'x@example.com', agree: 'on' }).forEach(([k, v]) => f.append(k, v));
-    const r = await fetch('/book/gift-card?amount=75', { method: 'POST', body: f, redirect: 'manual' }); return [r.status, await r.text()];
-  });
-  ok(tamper[0] === 400 && /isn’t available for this amount/.test(tamper[1]), 'printed card for $75 is refused', String(tamper[0]));
+  const tp = await b.newPage();
+  const tamper = await checkoutApi(tp, { kind: 'gift-card', ref: 'gift', amount: 75, delivery: 'pickup', name: 'X', email: 'x@example.com' }, B);
+  await tp.close();
+  ok(tamper.status === 400 && /isn’t available for this amount/.test(Object.values(tamper.errors || {}).join(' ')), 'printed card for $75 is refused', JSON.stringify(tamper));
 
   // ---------------------------------------------------------------- admin: make, print, give
   await a.goto(B + '/admin/printed-cards');
@@ -100,18 +92,17 @@ const pay = async (id, cents) => {
 
   // ---------------------------------------------------------------- safety net: an unactivated card does not work
   const c2 = cards[1];
+  // the code typed on the checkout page of a 6-week class: is it accepted?
   const useCode = async (code) => {
     await p.goto(B + '/classes/wheel-throwing');
     await p.locator('[data-booking] a.bk-pill').first().click();
-    await Promise.all([p.waitForURL(/\/book\/cohort\//), p.locator('[data-booking] a.bk-cta[data-f="cta"]').click()]);
-    await p.fill('[name=name]', 'Card User'); await p.fill('[name=email]', `carduser-${T}@example.com`); await p.fill('[name=phone]', '+1 204 555 0199');
-    await p.fill('[name=code]', code); await p.check('[name=agree]');
-    await Promise.all([p.waitForLoadState(), p.click('form.co-form button.bk-cta')]);
-    await p.waitForLoadState('networkidle');
-    return p.url();
+    await Promise.all([p.waitForURL(/\/book\/cohort\/.*\/checkout/), p.locator('[data-booking] a.bk-cta[data-f="cta"]').click()]);
+    await p.fill('#ck-code', code); await p.click('[data-apply]');
+    await p.waitForFunction(() => { const m = document.querySelector('[data-code-msg]')?.textContent || ''; return m && !/Checking/.test(m); }, null, { timeout: 10000 });
+    return { msg: await p.locator('[data-code-msg]').innerText(), applied: await p.locator('[data-code-box].is-applied').count() === 1, lines: await p.locator('[data-lines]').innerText() };
   };
   let u = await useCode(c2.code);
-  ok(!/\/order\//.test(u) && /isn’t valid/.test(await p.content()), 'a printed card that was not activated is refused at checkout');
+  ok(!u.applied && /isn’t valid/.test(u.msg), 'a printed card that was not activated is refused at checkout', u.msg);
   ok(sql(`SELECT COUNT(*) n FROM outbox WHERE dedupe_key LIKE 'gc-activate:${c2.id}:%'`)[0].n === 1, 'the studio is emailed that the card needs activating');
   // QR code: the owner lands on the card
   await a.goto(`${B}/?pbt_card=${c2.code}`);
@@ -119,7 +110,7 @@ const pay = async (id, cents) => {
   await Promise.all([a.waitForNavigation(), a.click('form[action$="/activate"] button')]);
   ok(sql(`SELECT needs_activation n FROM gift_cards WHERE id = ${c2.id}`)[0].n === 0, 'Activate makes the card work');
   u = await useCode(c2.code);
-  ok(/\/order\//.test(u) && /Gift card/.test(await p.locator('.co-lines').first().innerText()), 'the activated card now pays at checkout');
+  ok(u.applied && /Gift card/.test(u.lines), 'the activated card now pays at checkout', u.msg);
   const anon = await fetch(`${B}/?pbt_card=${c2.code}`, { redirect: 'manual' });
   ok(anon.status === 302 && /\/classes$/.test(anon.headers.get('location')), 'scanning without signing in goes to the classes');
   // hand over in person and cancel
@@ -158,7 +149,7 @@ const pay = async (id, cents) => {
   ok((await fetch(`${B}/gift-card-design`)).status === 404, 'the design page is not public');
 
   // ---------------------------------------------------------------- staff accounts can't manage printed cards
-  const role = (r) => execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', `UPDATE admin_users SET role = '${r}' WHERE email = '${EMAIL}'`], { stdio: 'ignore' });
+  const role = (r) => sql(`UPDATE admin_users SET role = '${r}' WHERE email = '${EMAIL}'`);
   role('staff');
   try {
     const st = await a.evaluate(async () => [(await fetch('/admin/printed-cards')).status, (await fetch('/admin/printed-cards/make', { method: 'POST', body: new URLSearchParams({ amount: '100', qty: '1' }) })).status,
@@ -170,7 +161,7 @@ const pay = async (id, cents) => {
   } finally { role('owner'); }
 
   // put the settings back as they were
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', `UPDATE settings SET value = '${saved.replace(/'/g, "''")}' WHERE key = 'gift_cards'`], { stdio: 'ignore' });
+  sql(`UPDATE settings SET value = '${saved.replace(/'/g, "''")}' WHERE key = 'gift_cards'`);
   ok(errs.length === 0, 'no errors', errs.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

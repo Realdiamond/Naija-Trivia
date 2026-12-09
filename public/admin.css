@@ -346,3 +346,6 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 /* days off: holiday on/off switch */
 .wpa-btn-small.is-on { background: #00a32a; border-color: #00a32a; color: #fff; }
 .wpa-steps { margin: 0 0 14px; padding-left: 22px; list-style: decimal; display: grid; gap: 4px; }
+.wpa-remove { margin-top: 8px; }
+.wpa-remove > summary { cursor: pointer; color: #b32d2e; font-size: 13px; width: max-content; }
+.wpa-remove form { margin-top: 6px; padding: 10px 12px; border: 1px solid #f0c2c2; border-radius: 6px; background: #fff8f8; }

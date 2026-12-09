@@ -379,10 +379,17 @@ export async function redeemCode(env: Env, o: OrderRow): Promise<boolean> {
   return ok;
 }
 
-/** Gives the code back after a failed or abandoned payment — at most once per order. */
-export async function restoreCode(env: Env, o: OrderRow) {
+/**
+ * Gives the code back after a failed or abandoned payment — at most once per order, and never once the order is paid.
+ * 'closed' (the default): only for an order that has already been expired or cancelled.
+ * 'declined': a card was just declined while this request holds the order's payment lock, so it is still pending.
+ */
+export async function restoreCode(env: Env, o: OrderRow, why: 'closed' | 'declined' = 'closed') {
   if (!o.gift_card_id && !o.coupon_id) return;
-  const claim = await env.DB.prepare('UPDATE orders SET code_redeemed = 0 WHERE id = ? AND code_redeemed = 1 RETURNING id').bind(o.id).first();
+  const claim = await (why === 'declined'
+    ? env.DB.prepare("UPDATE orders SET code_redeemed = 0 WHERE id = ? AND code_redeemed = 1 AND status = 'pending' AND pay_lock_until > ? RETURNING id").bind(o.id, new Date().toISOString())
+    : env.DB.prepare("UPDATE orders SET code_redeemed = 0 WHERE id = ? AND code_redeemed = 1 AND status IN ('expired','cancelled') RETURNING id").bind(o.id)
+  ).first();
   if (!claim) return;
   const item = JSON.parse(o.item);
   if (o.coupon_id) { await env.DB.prepare('UPDATE coupons SET used = MAX(0, used - 1) WHERE id = ?').bind(o.coupon_id).run(); return; }
@@ -394,14 +401,20 @@ export async function restoreCode(env: Env, o: OrderRow) {
   ]);
 }
 
-/** Drops an unpaid order straight away and frees its seats (used when a checkout cannot continue). */
-export async function abandonOrder(env: Env, o: OrderRow) {
+/**
+ * Drops an unpaid order straight away and frees its seats (used when a checkout cannot continue).
+ * One atomic step decides it: only a pending order with no payment in progress can be dropped. If a payment
+ * or a free confirmation is running at the same moment, nothing is touched and this returns false.
+ */
+export async function abandonOrder(env: Env, o: OrderRow): Promise<boolean> {
   const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE order_id = ? AND status = 'held' AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'pending')").bind(now, o.id, o.id),
-    env.DB.prepare("UPDATE orders SET status = 'expired' WHERE id = ? AND status = 'pending'").bind(o.id),
-  ]);
+  const gone = await env.DB.prepare(
+    "UPDATE orders SET status = 'expired' WHERE id = ? AND status = 'pending' AND (pay_lock_until IS NULL OR pay_lock_until < ?) RETURNING id",
+  ).bind(o.id, now).first();
+  if (!gone) return false;
+  await env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE order_id = ? AND status = 'held'").bind(now, o.id).run();
   await restoreCode(env, o);
+  return true;
 }
 
 /** Releases seats from checkouts that were never paid. Run by the scheduled job. */

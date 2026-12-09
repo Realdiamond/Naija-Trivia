@@ -11,7 +11,7 @@ export const sdkUrl = (env: Env) => { const t = squareTestBase(env); return t ? 
 type SquareError = { category: string; code: string; detail?: string };
 export type PayResult =
   | { ok: true; paymentId: string; status: string; amount: number }
-  | { ok: false; retryable: boolean; message: string; code: string };
+  | { ok: false; retryable: boolean; message: string; code: string; declined?: boolean };
 
 async function call(env: Env, path: string, body: unknown): Promise<{ status: number; json: any }> {
   let lastErr: unknown;
@@ -60,11 +60,13 @@ export async function createPayment(env: Env, p: { idempotencyKey: string; sourc
     if (status === 200 && json.payment) {
       const pay = json.payment;
       if (pay.status === 'COMPLETED' || pay.status === 'APPROVED') return { ok: true, paymentId: pay.id, status: pay.status, amount: Number(pay.amount_money?.amount ?? 0) };
+      // PENDING = Square hasn't decided yet: treat like a network problem (the webhook confirms it later)
+      if (pay.status === 'PENDING') return { ok: false, retryable: true, code: 'PENDING', message: 'Your payment is still being checked. Please wait a minute before trying again — you won’t be charged twice.' };
       return { ok: false, retryable: false, code: pay.status, message: 'The payment wasn’t completed. Please try again.' };
     }
     const err: SquareError | undefined = json.errors?.[0];
     console.log(JSON.stringify({ event: 'square_payment_error', status, code: err?.code, category: err?.category }));
-    return { ok: false, retryable: status >= 500, code: err?.code ?? String(status), message: FRIENDLY[err?.code ?? ''] ?? 'The payment couldn’t be processed. Please check your card details or try another card.' };
+    return { ok: false, retryable: status >= 500 || status === 429, declined: err?.category === 'PAYMENT_METHOD_ERROR', code: err?.code ?? String(status), message: FRIENDLY[err?.code ?? ''] ?? 'The payment couldn’t be processed. Please check your card details or try another card.' };
   } catch {
     // Unknown outcome (network). The webhook will confirm if it went through; the customer is told to check before retrying.
     return { ok: false, retryable: true, code: 'NETWORK', message: 'We couldn’t reach the payment service. Please wait a moment and try again — you won’t be charged twice.' };

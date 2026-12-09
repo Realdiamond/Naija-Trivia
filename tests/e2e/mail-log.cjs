@@ -5,8 +5,8 @@
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
-const BASE = 'http://localhost:8787', FAKE = 'http://localhost:8797';
-const sql = (q) => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', q], { stdio: ['ignore', 'pipe', 'ignore'] }).toString())[0].results;
+const BASE = require('./db.cjs').BASE, FAKE = 'http://localhost:8797';
+const { sql } = require('./db.cjs');
 let failures = 0;
 const ok = (c, m, extra = '') => { console.log(`${c ? 'PASS' : 'FAIL'} | ${m}${extra ? ' | ' + extra : ''}`); if (!c) failures++; };
 const fake = async (path = '/__state', body) => (await fetch(FAKE + path, { method: body || path !== '/__state' ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined })).json();

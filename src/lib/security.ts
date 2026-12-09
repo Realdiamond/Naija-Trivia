@@ -94,6 +94,12 @@ export async function rateLimited(env: Env, key: string, limit: number, windowSe
   return (row?.count ?? 0) > limit;
 }
 
+/** Takes back one count from rateLimited() (e.g. the code turned out to be right, so it was not a wrong guess). */
+export async function releaseLimit(env: Env, key: string, windowSeconds: number) {
+  const window = Math.floor(Date.now() / 1000 / windowSeconds) * Math.max(1, Math.round(windowSeconds / 60));
+  await env.DB.prepare('UPDATE rate_limits SET count = count - 1 WHERE key = ? AND window = ? AND count > 0').bind(key, window).run();
+}
+
 export const clientIp = (req: Request) => req.headers.get('cf-connecting-ip') ?? 'local';
 
 

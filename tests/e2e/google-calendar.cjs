@@ -3,8 +3,8 @@
 // Usage: node tests/e2e/google-calendar.cjs
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
-const BASE = 'http://localhost:8787', FAKE = 'http://localhost:8799';
-const sql = (q) => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', q], { stdio: ['ignore', 'pipe', 'ignore'] }).toString())[0].results;
+const BASE = require('./db.cjs').BASE, FAKE = 'http://localhost:8799';
+const { sql } = require('./db.cjs');
 let failures = 0;
 const ok = (c, m, extra = '') => { console.log(`${c ? 'PASS' : 'FAIL'} | ${m}${extra ? ' | ' + extra : ''}`); if (!c) failures++; };
 const fake = async (set) => (set ? fetch(FAKE + '/__set', { method: 'POST', body: JSON.stringify(set) }) : (await fetch(FAKE + '/__state')).json());

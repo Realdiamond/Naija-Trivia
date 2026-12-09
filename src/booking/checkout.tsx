@@ -11,7 +11,7 @@ import { getSettings } from '../db/content';
 import { Arrow } from '../views/home';
 import { formatDate, formatTime, money } from '../lib/format';
 import { isEmail } from '../notify/mime';
-import { clientIp, overLimit, rateLimited, sameOrigin as sameOriginReq, turnstileOk, turnstileOn } from '../lib/security';
+import { clientIp, rateLimited, releaseLimit, sameOrigin as sameOriginReq, turnstileOk, turnstileOn } from '../lib/security';
 import { CheckoutError, abandonOrder, createOrder, getOrder, quoteOrder, type Contact, type ItemInput, type Quote } from './orders';
 import { sdkUrl, squareReady } from './square';
 import { isDate, isTime } from './time';
@@ -313,6 +313,13 @@ export function registerCheckout(book: Hono<{ Bindings: Env }>, deps: Deps) {
     return { b, kind, ref: kind === 'gift-card' ? 'gift' : ref, picks: readPicks(b as any) };
   }
 
+  // Codes: every try is counted BEFORE it is checked (so many tries sent at once can't slip past the limit),
+  // and the count is given back when the code was fine. Wrong codes and codes used in the wrong place both count.
+  const MAX_OPEN_CHECKOUTS = 3;
+  const TOO_MANY_CODES = 'Too many wrong codes. Please wait 15 minutes, or contact the studio.';
+  const codeTry = (env: Env, ip: string) => rateLimited(env, `codefail:${ip}`, 6, 900);
+  const codeOk = (env: Env, ip: string) => releaseLimit(env, `codefail:${ip}`, 900);
+
   // the live price while the customer types: reads only (wrong codes count towards the usual limit)
   book.post('/api/checkout/quote', async (c) => {
     if (!sameOriginReq(c.req.raw)) return json(c, { ok: false, error: 'Forbidden' }, 403);
@@ -321,15 +328,16 @@ export function registerCheckout(book: Hono<{ Bindings: Env }>, deps: Deps) {
     const r = await readBody(c);
     if (!r) return json(c, { ok: false, field: '_', error: BAD_REQUEST }, 400);
     const code = typeof r.b.code === 'string' ? r.b.code.trim().slice(0, 32) : '';
-    if (code && (await overLimit(c.env, `codefail:${ip}`, 6, 900))) return json(c, { ok: false, field: 'code', error: 'Too many wrong codes. Please wait 15 minutes, or contact the studio.' }, 429);
+    if (code && (await codeTry(c.env, ip))) return json(c, { ok: false, field: 'code', error: TOO_MANY_CODES }, 429);
     const gift: Gift = { ...NO_GIFT, delivery: r.b.delivery === 'pickup' ? 'pickup' : 'email' };
     try {
       const input = buildInput(r.kind, r.ref, r.picks, gift);
       const q = await quoteOrder(c.env, input, code);
+      if (code) await codeOk(c.env, ip);
       return json(c, { ok: true, ...quoteView(q, (await getSettings(c.env)).tax.name, input.kind) });
     } catch (e) {
       if (!(e instanceof CheckoutError)) throw e;
-      if (e.code === 'code_invalid') await rateLimited(c.env, `codefail:${ip}`, 6, 900);
+      if (code && !e.code.startsWith('code_')) await codeOk(c.env, ip);
       return json(c, { ok: false, field: codeField(e.code), code: e.code, error: e.message }, e.status);
     }
   });
@@ -349,15 +357,21 @@ export function registerCheckout(book: Hono<{ Bindings: Env }>, deps: Deps) {
     if (gift && !forSelf && !pickup) { if (!v.recipientName) e.recipientName = 'Who is it for?'; if (!isEmail(v.recipientEmail)) e.recipientEmail = 'Please enter their email.'; }
     if (Object.keys(e).length) return json(c, { ok: false, errors: e }, 400);
     if (!(await turnstileOk(c.env, r.b.turnstile, ip))) return json(c, { ok: false, errors: { _: 'Please complete the “I’m human” check and try again.' }, human: true }, 400);
-    if (v.code && (await overLimit(c.env, `codefail:${ip}`, 6, 900))) return json(c, { ok: false, errors: { code: 'Too many wrong codes. Please wait 15 minutes, or contact the studio.' } }, 429);
+    // stops one person holding many places at once with unpaid checkouts (each hold lasts 15 minutes)
+    const open = await c.env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM orders o JOIN customers cu ON cu.id = o.customer_id WHERE cu.email = ? AND o.status = 'pending' AND o.hold_expires_at > ?",
+    ).bind(v.email, new Date().toISOString()).first<{ n: number }>();
+    if ((open?.n ?? 0) >= MAX_OPEN_CHECKOUTS) return json(c, { ok: false, errors: { _: 'You already have a few unfinished checkouts. Please finish one, or wait 15 minutes and try again.' } }, 429);
+    if (v.code && (await codeTry(c.env, ip))) return json(c, { ok: false, errors: { code: TOO_MANY_CODES } }, 429);
     const g: Gift = { delivery: pickup ? 'pickup' : 'email', forSelf, name: v.name, email: v.email, recipientName: v.recipientName, recipientEmail: v.recipientEmail, message: v.message, deliverOn: v.deliverOn };
     try {
       const contact: Contact = { name: v.name, email: v.email, phone: v.phone };
       const { publicId, price } = await createOrder(c.env, buildInput(r.kind, r.ref, r.picks, g), contact, v.code);
+      if (v.code) await codeOk(c.env, ip);
       return json(c, { ok: true, order: publicId, charge: price.chargeNow, total: price.total, confirm: price.chargeNow <= 0 ? `/order/${publicId}/confirm` : null });
     } catch (err) {
       if (!(err instanceof CheckoutError)) throw err;
-      if (err.code === 'code_invalid') await rateLimited(c.env, `codefail:${ip}`, 6, 900);
+      if (v.code && !err.code.startsWith('code_')) await codeOk(c.env, ip);
       const field = codeField(err.code);
       const gone = err.code === 'full' || err.code === 'date' || err.code === 'not_available';
       return json(c, { ok: false, errors: { [field]: err.message }, gone, back: gone ? bookingUrl(r.kind, r.ref, r.picks, 'gone=1') : undefined }, err.status);
@@ -370,9 +384,8 @@ export function registerCheckout(book: Hono<{ Bindings: Env }>, deps: Deps) {
     if (await rateLimited(c.env, `abandon:${clientIp(c.req.raw)}`, 30, 600)) return json(c, { ok: false }, 429);
     const o = await getOrder(c.env, c.req.param('id'));
     if (!o || o.status !== 'pending') return json(c, { ok: true });
-    const lock = await c.env.DB.prepare('SELECT pay_lock_until FROM orders WHERE id = ?').bind(o.id).first<{ pay_lock_until: string | null }>();
-    if (lock?.pay_lock_until && lock.pay_lock_until > new Date().toISOString()) return json(c, { ok: false }, 409);
-    await abandonOrder(c.env, o);
+    // atomic: refused (409) while a payment for this order is in progress
+    if (!(await abandonOrder(c.env, o))) return json(c, { ok: false }, 409);
     return json(c, { ok: true });
   });
 }

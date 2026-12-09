@@ -7,12 +7,15 @@
 //  4. Access package: one session per day, N different days within the expiry window
 //  5. the server refuses: too few sessions, the same time twice, outside the window, the same day twice (Access)
 //  6. all or nothing: if one of the sessions fills up at the last moment, none is held
+// Since the two-step checkout: Continue opens the checkout page; the order (which holds the places) is made the way
+// the checkout page makes it when Pay is pressed. Paying itself is tested in checkout.cjs.
 // Run:  Cloudflare local:  node tests/e2e/booking-calendar.cjs
 //       Hostinger local:   BASE=http://localhost:8788 SQL_CMD="node hostinger/.test-build/sql-cli.mjs" node tests/e2e/booking-calendar.cjs
 //       Preview:           BASE=https://…workers.dev D1_REMOTE=<database id> node tests/e2e/booking-calendar.cjs
 const { chromium, devices } = require('playwright');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { toCheckout, pageOrder, checkoutApi } = require('./ck-helpers.cjs');
 
 const B = process.env.BASE || 'http://localhost:8787';
 const REMOTE = process.env.D1_REMOTE || '';
@@ -62,11 +65,10 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
     fillers.push(id);
   };
   const monthJson = async (p, kind, slug, m) => (await (await p.request.get(`${B}/book/${kind}/${slug}/month?m=${m}`)).json());
-  const details = async (p, n) => {
-    await p.fill('[name=name]', 'Calendar Test'); await p.fill('[name=email]', `${TAG}-${n}@example.com`); await p.fill('[name=phone]', '+1 204 555 0177');
-    await p.check('[name=agree]');
-  };
-  const submit = (p) => Promise.all([p.waitForNavigation(), p.click('form.co-form button.bk-cta')]);
+  const who = (n) => ({ name: 'Calendar Test', email: `${TAG}-${n}@example.com`, phone: '+1 204 555 0177' });
+  // Continue → checkout page → Pay pressed (the order is made and holds the places)
+  const book = async (p, n) => { await toCheckout(p); return checkoutApi(p, { ...(await pageOrder(p)), ...who(n) }, B); };
+  const cont = (p) => Promise.all([p.waitForNavigation(), p.click('form.ck-continue button[type=submit]')]);
   const orderBookings = (pub) => sql(`SELECT b.date, b.start_time, b.status FROM bookings b JOIN orders o ON o.id = b.order_id WHERE o.public_id = '${pub}' ORDER BY b.date, b.start_time`);
   const heldFor = (n) => sql(`SELECT COUNT(*) n FROM bookings b JOIN customers c ON c.id = b.customer_id WHERE c.email = '${TAG}-${n}@example.com' AND b.status = 'held'`)[0].n;
   // pick a day and a time on the calendar by tapping
@@ -86,8 +88,7 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
     ok(!!first.next && reqs.includes(first.next), 'the next month is fetched ahead in the background', `${first.m} → ${reqs.join(',')}`);
     // Continue before a pick: guarded, no page change
     const before = p.url();
-    await details(p, 's');
-    await p.click('form.co-form button.bk-cta');
+    await p.click('form.ck-continue button[type=submit]');
     await p.waitForTimeout(300);
     ok(p.url() === before && /pick/i.test(await p.locator('[data-picked]').innerText()), 'Continue waits until a date and time are picked');
     await p.evaluate(() => (window.__same = 1));
@@ -102,21 +103,19 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
     ok((await shownMonth(p)).length > 0 && p.url().includes(`date=${day}`) && p.url().includes(`time=${encodeURIComponent(t1)}`), 'the address keeps the choice (works with Back / sharing)');
     ok(await p.locator('form.co-form [data-h=date]').inputValue() === day && await p.locator('form.co-form [data-h=time]').inputValue() === t1, 'the form gets the picked date and time');
     ok(/:|am|pm/i.test(await p.locator('[data-picked]').innerText()), 'the “You picked” line shows the choice', await p.locator('[data-picked]').innerText());
-    await submit(p);
-    const pub1 = p.url().match(/\/order\/([^/?#]+)/)?.[1];
-    const ob1 = pub1 ? orderBookings(pub1) : [];
+    const rb1 = await book(p, 's');
+    ok(/\/checkout\?/.test(p.url()) && p.url().includes(`date=${day}`), 'Continue opens the checkout page with the pick', p.url());
+    const ob1 = rb1.order ? orderBookings(rb1.order) : [];
     ok(ob1.length === 1 && ob1[0].date === day && ob1[0].start_time === t1 && ob1[0].status === 'held', 'the booking is made (held while paying) for the picked time', JSON.stringify(ob1));
 
-    // ---- 2a. a time taken while typing: friendly message, details kept, pick dropped
+    // ---- 2a. a time taken before Continue: back on the calendar with a friendly message, pick dropped
     const q = await newPage();
     await q.goto(`${B}/book/service/${SLUG}?m=${m2}&date=${day}&time=${encodeURIComponent(t1)}`);
-    await details(q, 'q');
     const nowLeft = (await monthJson(q, 'service', SLUG, m2)).days[day].find((x) => x[0] === t1)[2];
     fillUp(svc, day, t1, e1, nowLeft);
-    await submit(q);
-    const msg = await q.locator('.form-error, .field-error').allInnerTexts();
-    ok(/just taken|filled up|spots? left/i.test(msg.join(' ')), 'someone took the last place meanwhile: a friendly message', msg.join(' | '));
-    ok(await q.inputValue('[name=name]') === 'Calendar Test' && await q.inputValue('[name=email]') === `${TAG}-q@example.com` && await q.inputValue('[name=phone]') === '+1 204 555 0177', 'the name, email and phone are kept');
+    await cont(q);
+    const msg = await q.locator('.form-error, .field-error, [data-cal-note]').allInnerTexts();
+    ok(!/\/checkout/.test(q.url()) && /just taken|filled up|spots? left/i.test(msg.join(' ')), 'someone took the last place meanwhile: back on the calendar with a friendly message', msg.join(' | '));
     const qt = await q.locator('form.co-form [data-h=time]').inputValue(), qa = await q.locator(`a.mc-t[data-t="${t1}"]`).count();
     ok(qt === '' && qa === 0, 'the full time is no longer picked or offered', `time="${qt}" offered=${qa} url=${q.url()}`);
     ok(heldFor('q') === 0, 'nothing is held for the customer who missed out');
@@ -152,13 +151,11 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
     else console.log('SKIP | window greying | no free day after the window this month');
     await k.locator(`a.mc-d[data-d="${twoTimes}"]`).click().catch(() => {});
     await tapTime(k, a2[0]);
-    const slotVals = await k.locator('[data-slots] input[name=slot]').evaluateAll((x) => x.map((i) => i.value));
+    const slotVals = await k.locator('[data-slots] input[name=s]').evaluateAll((x) => x.map((i) => i.value));
     ok(slotVals.length === 2 && slotVals.every((v) => v.startsWith(twoTimes)), 'two sessions on the same day are fine', slotVals.join(','));
     ok((await k.locator('.co-sum-sub, [data-picked]').allInnerTexts()).join(' ').includes('&'), 'the summary shows both sessions');
-    await details(k, 'k');
-    await submit(k);
-    const pubK = k.url().match(/\/order\/([^/?#]+)/)?.[1];
-    const obK = pubK ? orderBookings(pubK) : [];
+    const rk = await book(k, 'k');
+    const obK = rk.order ? orderBookings(rk.order) : [];
     ok(obK.length === 2 && obK.every((x) => x.status === 'held' && x.date === twoTimes), 'both sessions are held together for the order', JSON.stringify(obK));
 
     // ---- 4. Access: different days within the expiry window
@@ -180,28 +177,18 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
         ok(await x.locator('a.mc-t').count() === 0 && (!other || /per day/.test(await x.locator('.mc-times').innerText())), 'Access: once a day is picked, its other times cannot be added (one session per day)');
       }
     }
-    const aSlots = await x.locator('[data-slots] input[name=slot]').evaluateAll((s) => s.map((i) => i.value));
+    const aSlots = await x.locator('[data-slots] input[name=s]').evaluateAll((s) => s.map((i) => i.value));
     ok(aSlots.length === acc.sessions && new Set(aSlots.map((v) => v.slice(0, 10))).size === acc.sessions, `Access: ${acc.sessions} different days picked`, aSlots.join(','));
-    await details(x, 'x');
-    await submit(x);
-    const pubX = x.url().match(/\/order\/([^/?#]+)/)?.[1];
-    const obX = pubX ? orderBookings(pubX) : [];
+    const rx = await book(x, 'x');
+    const obX = rx.order ? orderBookings(rx.order) : [];
     ok(obX.length === acc.sessions && new Set(obX.map((y) => y.date)).size === acc.sessions, 'Access: all days are held for the order', JSON.stringify(obX));
 
     // ---- 5. the server refuses wrong picks (an old tab or a hand-made form)
+    // an old tab or a hand-made request sends the order straight to the server
     const forced = async (slug, slots, n) => {
       const f = await newPage();
-      await f.goto(`${B}/book/package/${slug}`);
-      await details(f, n);
-      // where the “I’m human” check is on (preview), let it finish first so the server's own refusal is what gets tested
-      await f.waitForFunction(() => !document.querySelector('.cf-turnstile') || !!document.querySelector('[name="cf-turnstile-response"]')?.value, null, { timeout: 20000 });
-      await Promise.all([f.waitForNavigation(), f.evaluate((vals) => {
-        const form = document.querySelector('form.co-form'), box = form.querySelector('[data-slots]');
-        box.textContent = '';
-        for (const v of vals) { const i = document.createElement('input'); i.type = 'hidden'; i.name = 'slot'; i.value = v; box.appendChild(i); }
-        form.submit();
-      }, slots)]);
-      return { url: f.url(), msg: (await f.locator('.form-error, .field-error').allInnerTexts()).join(' | '), held: heldFor(n) };
+      const r = await checkoutApi(f, { kind: 'package', ref: slug, s: slots, ...who(n) }, B);
+      return { url: r.ok ? `/order/${r.order}` : '', msg: Object.values(r.errors || {}).join(' | '), held: heldFor(n) };
     };
     const free4 = Object.keys(allDays).sort().flatMap((d) => allDays[d].filter((t) => t[2] > 0).map((t) => `${d}_${t[0]}`));
     const r1 = await forced(PKG4, [free4[0]], 'f1');
@@ -226,14 +213,16 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
     if (pair.length === 2 && pair[1] <= addDays(pair[0], pk.w)) {
       const s1 = allDays[pair[0]].find((t) => t[2] > 0), s2 = allDays[pair[1]].find((t) => t[2] > 0);
       await y.goto(`${B}/book/package/${PKG4}?s=${pair[0]}_${s1[0]}&s=${pair[1]}_${s2[0]}`);
-      ok((await y.locator('[data-slots] input[name=slot]').count()) === 2, 'both picks come back from the address');
-      await details(y, 'y');
+      ok((await y.locator('[data-slots] input[name=s]').count()) === 2, 'both picks come back from the address');
+      await toCheckout(y);
+      const order = await pageOrder(y);
       const nowLeft2 = (await monthJson(y, 'package', PKG4, pm.m)).days[pair[1]].find((t) => t[0] === s2[0])[2];
-      fillUp(pk.sid, pair[1], s2[0], s2[1], nowLeft2);
-      await submit(y);
-      const msgY = (await y.locator('.form-error, .field-error').allInnerTexts()).join(' | ');
-      ok(!/\/order\//.test(y.url()) && heldFor('y') === 0, 'one session filled at the last moment: neither is held', msgY);
-      ok(await y.locator('[data-slots] input[name=slot]').count() === 1 && await y.inputValue('[name=email]') === `${TAG}-y@example.com`, 'the other pick and the details are kept to choose again');
+      fillUp(pk.sid, pair[1], s2[0], s2[1], nowLeft2); // the second session fills up while the customer types
+      const ry = await checkoutApi(y, { ...order, ...who('y') }, B);
+      ok(!ry.ok && ry.gone && heldFor('y') === 0, 'one session filled at the last moment: neither is held', JSON.stringify(ry.errors));
+      await y.goto(B + ry.back);
+      await y.waitForTimeout(400);
+      ok(await y.locator('[data-slots] input[name=s]').count() === 1, 'back on the calendar, the other pick is kept to choose again', y.url());
     } else console.log('SKIP | all or nothing | not enough free days this month');
 
     // ---- 7. odd input from an old link or a hand-made form: answered politely, never a server error
@@ -249,10 +238,8 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
     const aheadDays = (ahead && JSON.parse(ahead.value).book_ahead_days) || 180;
     const tooFar = addDays(new Date().toISOString().slice(0, 10), aheadDays + 30);
     const w = await newPage();
-    await w.goto(`${B}/book/service/${SLUG}`);
-    await details(w, 'f6');
-    await Promise.all([w.waitForNavigation(), w.evaluate((d) => { const f = document.querySelector('form.co-form'); f.querySelector('[data-h=date]').value = d; f.querySelector('[data-h=time]').value = '17:00'; f.submit(); }, tooFar)]);
-    ok(!/\/order\//.test(w.url()) && heldFor('f6') === 0, `a drop-in more than ${aheadDays} days ahead is refused`, tooFar);
+    const rw = await checkoutApi(w, { kind: 'service', ref: SLUG, date: tooFar, time: '17:00', ...who('f6') }, B);
+    ok(!rw.ok && heldFor('f6') === 0, `a drop-in more than ${aheadDays} days ahead is refused`, tooFar);
 
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3).join(' | '));
   } catch (e) {

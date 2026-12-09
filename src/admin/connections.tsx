@@ -7,7 +7,7 @@
 import type { Hono } from 'hono';
 import type { Env } from '../env';
 import { verifyPassword, type AdminUser } from '../lib/auth';
-import { overLimit, rateLimited, turnstileOn } from '../lib/security';
+import { rateLimited, releaseLimit, turnstileOn } from '../lib/security';
 import { buildMime, isEmail } from '../notify/mime';
 import { smtpCheck, smtpSend } from '../notify/smtp';
 import { canStoreSecrets, clearMailLogin, explainError, mailLogin, saveMailLogin, smtpServer } from '../notify/mailbox';
@@ -145,9 +145,12 @@ export function registerConnections(admin: Hono<Ctx>) {
             <p><button class="wpa-btn-primary">{apple ? 'Replace the file' : 'Upload the file'}</button></p>
           </form>
           {apple && (
-            <form method="post" action={`${PAGE}/apple-pay/remove`} data-confirm="Remove the Apple Pay file? Square can no longer check the website, and Apple Pay may stop showing.">
-              <p><button class="link-delete">Remove the file</button></p>
-            </form>
+            <details class="wpa-remove"><summary>Remove the file…</summary>
+              <form method="post" action={`${PAGE}/apple-pay/remove`} autocomplete="off" data-confirm="Remove the Apple Pay file? Square can no longer check the website, and Apple Pay may stop showing.">
+                <p><label for="apr">Your admin password</label><br /><input id="apr" type="password" name="confirm" required maxlength={200} autocomplete="current-password" /></p>
+                <p><button class="link-delete">Remove the file</button></p>
+              </form>
+            </details>
           )}
         </Box>
 
@@ -172,32 +175,45 @@ export function registerConnections(admin: Hono<Ctx>) {
     return render(c);
   });
 
+  /**
+   * Apple Pay file changes need the admin password again. Every try is counted before the password is checked
+   * (so many tries sent at once can't get past the limit) and given back when the change goes through.
+   * Returns an error page to send, or null when the password was right.
+   */
+  const ownerPassword = async (c: any, b: Record<string, unknown>) => {
+    const env: Env = c.env, me = c.get('admin'), key = `applepay:${me.id}`;
+    if (await rateLimited(env, key, 5, 900)) return render(c, { tone: 'error', text: 'Too many tries. Wait 15 minutes and try again.' }, 429);
+    const row: { password_hash: string } | null = await env.DB.prepare('SELECT password_hash FROM admin_users WHERE id = ?').bind(me.id).first();
+    if (!row || !(await verifyPassword(String(b.confirm ?? ''), row.password_hash))) {
+      await audit(c, 'denied', 'settings', 'apple_pay_domain', { reason: 'wrong admin password' });
+      return render(c, { tone: 'error', text: 'Your admin password is not correct. Nothing was changed.' }, 403);
+    }
+    return null;
+  };
+  const passwordUsed = (c: any) => releaseLimit(c.env, `applepay:${c.get('admin').id}`, 900);
+
   admin.post('/connections/apple-pay', async (c) => {
     const no = ownerOnly(c); if (no) return no;
     const env = c.env, me = c.get('admin');
-    // a few wrong tries per 15 minutes: the form must not become a way to guess the admin password
-    const key = `applepay:${me.id}`;
-    if (await overLimit(env, key, 5, 900)) return render(c, { tone: 'error', text: 'Too many tries. Wait 15 minutes and try again.' }, 429);
-    const fail = async (text: string, status: number) => { await rateLimited(env, key, 5, 900); return render(c, { tone: 'error', text }, status); };
     const b = await c.req.parseBody();
-    const row = await env.DB.prepare('SELECT password_hash FROM admin_users WHERE id = ?').bind(me.id).first<{ password_hash: string }>();
-    if (!row || !(await verifyPassword(String(b.confirm ?? ''), row.password_hash))) {
-      await audit(c, 'denied', 'settings', 'apple_pay_domain', { reason: 'wrong admin password' });
-      return fail('Your admin password is not correct. Nothing was changed.', 403);
-    }
+    const denied = await ownerPassword(c, b); if (denied) return denied;
+    const fail = (text: string, status: number) => render(c, { tone: 'error', text }, status); // a bad file still counts as a try
     const f = b.file;
     if (!(f instanceof File) || !f.size) return fail('Choose the file from Square first.', 400);
     if (f.size > 20000) return fail('This file is too big to be the Apple Pay file. Upload the file named apple-developer-merchantid-domain-association.', 400);
     const checked = checkApplePayFile(await f.text());
     if (!checked.ok) return fail(checked.error, 400);
     await saveApplePayFile(env, checked.file, me.email);
+    await passwordUsed(c);
     await audit(c, 'update', 'settings', 'apple_pay_domain', { bytes: checked.file.length });
     return render(c, { tone: 'success', text: 'Saved. Now go back to Square and click Verify.' });
   });
 
   admin.post('/connections/apple-pay/remove', async (c) => {
     const no = ownerOnly(c); if (no) return no;
+    const denied = await ownerPassword(c, await c.req.parseBody()); if (denied) return denied;
     await clearApplePayFile(c.env);
+    await passwordUsed(c);
     await audit(c, 'delete', 'settings', 'apple_pay_domain', {});
     return render(c, { tone: 'info', text: 'The Apple Pay file was removed.' });
   });

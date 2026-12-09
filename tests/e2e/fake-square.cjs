@@ -2,11 +2,13 @@
 // declined cards and Apple Pay / Google Pay, can be tested on a developer machine. The site only uses it when
 // SQUARE_TEST_BASE is set and ENVIRONMENT is 'development' (never on preview or production).
 // Usage: node tests/e2e/fake-square.cjs [port]   (payments received at GET /__state, controls at POST /__set)
-//   card number field: any text; text containing "declined" is declined. /__set {"declineAll":true} declines everything,
+//   card number field: any text; text containing "declined" is declined, "junk" is refused as a bad token
+//   (not a card decline), "pending" comes back as a payment Square hasn't decided yet. /__set {"declineAll":true} declines everything,
 //   {"delayMs":800} slows every payment down (to test double taps).
 const http = require('http');
 const PORT = Number(process.argv[2] || 8796);
 const S = { payments: [], refunds: [], declineAll: false, delayMs: 0, n: 0 };
+const RUN = Date.now().toString(36); // payment ids stay unique across restarts (the site's database keeps old ones)
 const seen = new Map(); // idempotency key → answer (Square answers a repeated key with the first result)
 const body = (req) => new Promise((r) => { let d = ''; req.on('data', (c) => (d += c)); req.on('end', () => r(d)); });
 const send = (res, code, obj, type = 'application/json') => { res.writeHead(code, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*' }); res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); };
@@ -50,16 +52,19 @@ http.createServer(async (req, res) => {
     if (seen.has(b.idempotency_key)) return send(res, ...seen.get(b.idempotency_key));
     const declined = S.declineAll || String(b.source_id).includes('declined');
     S.payments.push({ source: b.source_id, amount: b.amount_money?.amount, ref: b.reference_id, key: b.idempotency_key, declined, verification: !!b.verification_token });
+    const src = String(b.source_id);
     const answer = declined
       ? [400, { errors: [{ code: 'CARD_DECLINED', category: 'PAYMENT_METHOD_ERROR', detail: 'Card declined.' }] }]
-      : [200, { payment: { id: 'pay_test_' + ++S.n, status: 'COMPLETED', amount_money: b.amount_money, reference_id: b.reference_id } }];
+      : src.includes('junk') ? [400, { errors: [{ code: 'NOT_FOUND', category: 'INVALID_REQUEST_ERROR', detail: 'Card nonce not found.' }] }]
+      : src.includes('pending') ? [200, { payment: { id: 'pay_test_' + RUN + '_' + ++S.n, status: 'PENDING', amount_money: b.amount_money, reference_id: b.reference_id } }]
+      : [200, { payment: { id: 'pay_test_' + RUN + '_' + ++S.n, status: 'COMPLETED', amount_money: b.amount_money, reference_id: b.reference_id } }];
     seen.set(b.idempotency_key, answer);
     return send(res, ...answer);
   }
   if (req.method === 'POST' && p === '/v2/refunds') {
     const b = JSON.parse((await body(req)) || '{}');
     S.refunds.push({ payment: b.payment_id, amount: b.amount_money?.amount });
-    return send(res, 200, { refund: { id: 'ref_test_' + ++S.n, status: 'COMPLETED' } });
+    return send(res, 200, { refund: { id: 'ref_test_' + RUN + '_' + ++S.n, status: 'COMPLETED' } });
   }
   if (req.method === 'GET' && p.startsWith('/v2/locations/')) return send(res, 200, { location: { name: 'Test studio', status: 'ACTIVE', currency: 'CAD' } });
   send(res, 404, { errors: [{ code: 'NOT_FOUND' }] });

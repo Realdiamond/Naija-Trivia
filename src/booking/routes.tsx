@@ -62,8 +62,8 @@ async function calFor(c: C, o: Omit<CalCfg, 'month' | 'picked' | 'date'> & { wha
   picked = picked.filter((p) => p.date.slice(0, 7) !== month.m || free(p));
   if (date && date.slice(0, 7) !== month.m) date = null;
   // one time only that day (most events): choosing the day chooses the time — but never after a refused booking,
-  // so a customer whose time just filled up is not silently given a different one
-  if (o.need === 1 && date && !picked.length && !pre) { const ts = (month.days[date] ?? []).filter((t) => t[2] > 0); if (ts.length === 1) picked = [{ date, time: ts[0][0] }]; }
+  // so a customer whose time just filled up (or was taken while on the checkout) is not silently given a different one
+  if (o.need === 1 && date && !picked.length && !pre && !isTime(q('time'))) { const ts = (month.days[date] ?? []).filter((t) => t[2] > 0); if (ts.length === 1) picked = [{ date, time: ts[0][0] }]; }
   return { ...o, month, picked, date };
 }
 
@@ -447,7 +447,14 @@ book.post('/order/:id/confirm', async (c) => {
   const o = await getOrder(c.env, c.req.param('id'));
   if (!o || o.status !== 'pending' || !o.hold_expires_at || o.hold_expires_at < new Date().toISOString()) return c.redirect(`/order/${c.req.param('id')}`, 303);
   if (o.due_now_cents - o.gift_applied_cents > 0) return c.text('Payment required', 400);
+  // same lock as card payments: one confirmation at a time, and "abandon" can't drop the order mid-way
+  const now = new Date().toISOString();
+  const lock = await c.env.DB.prepare(
+    `UPDATE orders SET pay_lock_until = ? WHERE id = ? AND status = 'pending' AND hold_expires_at > ? AND (pay_lock_until IS NULL OR pay_lock_until < ?) RETURNING id`,
+  ).bind(new Date(Date.now() + 90_000).toISOString(), o.id, now, now).first();
+  if (!lock) return c.redirect(`/order/${o.public_id}`, 303);
   const ok = await redeemCode(c.env, o);
+  if (!ok) await c.env.DB.prepare('UPDATE orders SET pay_lock_until = NULL WHERE id = ?').bind(o.id).run();
   if (!ok) return page(c, 'Code no longer valid', <div class="co-msg"><h1>That code was just used</h1><p>Please start again.</p><a class="bk-cta" href="/"><span>Back</span><Arrow /></a></div>, 409);
   await finalizeOrder(c.env, o.id, { provider: 'other', ref: null, amount: 0 });
   return c.redirect(`/order/${o.public_id}`, 303);
@@ -458,6 +465,8 @@ book.post('/api/orders/:id/pay', async (c) => {
   if (!sameOrigin(c)) return c.json({ error: 'Forbidden' }, 403);
   if (!squareReady(c.env)) return c.json({ error: 'Online payment isn’t switched on yet.' }, 503);
   if (await rateLimited(c.env, `pay:${clientIp(c.req.raw)}`, 12, 600)) return c.json({ error: 'Too many attempts. Please wait a few minutes.' }, 429);
+  const ip = clientIp(c.req.raw);
+  if (await overLimit(c.env, `payfail:${ip}`, 6, 3600)) return c.json({ error: 'Too many declined cards. Please try again in an hour, or contact the studio.' }, 429);
   if (await overLimit(c.env, 'payfail:all', 40, 3600)) return c.json({ error: 'Card payments are paused for a short while. Please try again in an hour, or contact the studio.' }, 503);
   let body: { sourceId?: unknown; verificationToken?: unknown };
   try { body = await c.req.json(); } catch { return c.json({ error: 'Bad request' }, 400); }
@@ -492,12 +501,16 @@ book.post('/api/orders/:id/pay', async (c) => {
     await finalizeOrder(c.env, o.id, { provider: 'square', ref: res.paymentId, amount: res.amount });
     return c.json({ ok: true, redirect: `/order/${o.public_id}` });
   }
-  // many declines across the whole site in an hour = someone testing stolen cards → pause card payments
-  if (await rateLimited(c.env, 'payfail:all', 40, 3600)) console.log(JSON.stringify({ event: 'card_payments_paused', reason: 'too many declined cards this hour' }));
-  if (res.code !== 'NETWORK') {
-    await restoreCode(c.env, o);
+  // Only real card declines count (not junk sent by a script). Many from one address blocks that address;
+  // many across the whole site in an hour = someone testing stolen cards → pause card payments.
+  if (res.declined) {
+    await rateLimited(c.env, `payfail:${ip}`, 6, 3600);
+    if (await rateLimited(c.env, 'payfail:all', 40, 3600)) console.log(JSON.stringify({ event: 'card_payments_paused', reason: 'too many declined cards this hour' }));
+  }
+  if (!res.retryable) {
+    await restoreCode(c.env, o, 'declined');
     await c.env.DB.prepare('UPDATE orders SET pay_lock_until = NULL WHERE id = ?').bind(o.id).run();
-  } // on NETWORK the lock stays for 90s; the webhook confirms if Square did charge
+  } // network trouble / Square busy / still pending: the lock stays for 90s and the code stays taken; the webhook confirms if Square did charge
   return c.json({ error: res.message }, 402);
 });
 
