@@ -162,8 +162,7 @@ img { max-width: 100%; }
 @media (max-width: 860px) { .wpa-fold-row { display: none; } }
 
 /* ================================================================ top bar */
-.wpa-bar { position: fixed; top: 0; right: 0; left: var(--side-w); height: var(--bar-h); z-index: 100; display: flex; align-items: center; gap: 8px; padding: 0 24px; background: color-mix(in srgb, var(--canvas) 92%, transparent); border-bottom: 1px solid var(--line); }
-@supports not (background: color-mix(in srgb, red, blue)) { .wpa-bar { background: var(--canvas); } }
+.wpa-bar { position: fixed; top: 0; right: 0; left: var(--side-w); height: var(--bar-h); z-index: 100; display: flex; align-items: center; gap: 8px; padding: 0 24px; background: var(--canvas); border-bottom: 1px solid var(--line); }
 .wpa-bar-logo { display: none; }
 .wpa-bar-logo img { display: block; border-radius: 50%; background: #FAF6F1; padding: 2px; }
 .wpa-find { position: relative; flex: 0 1 440px; display: flex; align-items: center; }
@@ -740,7 +739,8 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
   .wpa-side-close { display: grid; }
   .wpa-top { min-height: 46px; }
   .wpa-sub a { min-height: 42px; }
-  .wpa-bar { left: 0; padding: 0 12px; gap: 4px; padding-top: env(safe-area-inset-top); height: calc(var(--bar-h) + env(safe-area-inset-top)); }
+  /* sticky, not fixed, on phones: Chrome moves fixed bars partly off the screen while its address bar slides back in */
+  .wpa-bar { position: sticky; left: 0; padding: 0 12px; gap: 4px; padding-top: env(safe-area-inset-top); height: calc(var(--bar-h) + env(safe-area-inset-top)); }
   .wpa-bar-logo { display: block; margin-right: 4px; }
   .wpa-find { display: none; }
   .wpa-find-btn { display: inline-flex; width: 44px; height: 44px; padding: 0; justify-content: center; }
@@ -750,7 +750,7 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
   .wpa-me > summary { padding: 0 4px; }
   .wpa-pop-menu { position: fixed; left: 12px; right: 12px; top: calc(var(--bar-h) + env(safe-area-inset-top) + 6px); min-width: 0; }
   .wpa-pop-menu a, .wpa-me-out { min-height: 48px; }
-  .wpa-main { margin-left: 0; padding: calc(var(--bar-h) + env(safe-area-inset-top) + 20px) 16px calc(96px + env(safe-area-inset-bottom)); }
+  .wpa-main { margin-left: 0; padding: 20px 16px calc(96px + env(safe-area-inset-bottom)); }
   .wpa-head h1 { font-size: 24px; }
   /* the bottom bar */
   .wpa-tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 105; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgb(42 33 28 / .06); }
