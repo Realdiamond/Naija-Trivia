@@ -223,12 +223,26 @@ async function withinBookAhead(env: Env, date: string): Promise<boolean> {
 
 export type CreatedOrder = { publicId: string; price: Price };
 
-export async function createOrder(env: Env, input: ItemInput, contact: Contact, codeRaw: string): Promise<CreatedOrder> {
+/** What is being bought, the code, and the price, all checked exactly as for a real order. */
+async function priced(env: Env, input: ItemInput, codeRaw: string) {
   const cfg = await settings(env);
   const r = await resolve(env, input, cfg);
   const code = await lookupCode(env, codeRaw, r.codeCtx);
   const discount: Discount = code.type === 'coupon' ? { type: 'coupon', percent: code.percent, amountCents: code.amountCents } : code.type === 'reward' ? { type: 'reward' } : { type: 'none' };
   const price = priceOrder({ unitCents: r.unitCents, seats: r.seats, taxPercent: cfg.taxPercent, taxable: r.taxable, depositPercent: r.depositPercent, discount, giftBalanceCents: code.type === 'gift' ? code.balance : 0 });
+  return { cfg, r, code, price };
+}
+
+export type Quote = { description: string; unitCents: number; seats: number; taxPercent: number; depositPercent: number; price: Price; code: AppliedCode };
+
+/** The price the checkout shows while the customer types. Nothing is held and nothing is used up. */
+export async function quoteOrder(env: Env, input: ItemInput, codeRaw: string): Promise<Quote> {
+  const { cfg, r, code, price } = await priced(env, input, codeRaw);
+  return { description: r.description, unitCents: r.unitCents, seats: r.seats, taxPercent: cfg.taxPercent, depositPercent: r.depositPercent, price, code };
+}
+
+export async function createOrder(env: Env, input: ItemInput, contact: Contact, codeRaw: string): Promise<CreatedOrder> {
+  const { r, code, price } = await priced(env, input, codeRaw);
 
   await env.DB.prepare('INSERT INTO customers (name, email, phone) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(contact.name, contact.email, contact.phone || null).run();
   const cust = await env.DB.prepare('SELECT id FROM customers WHERE email = ?').bind(contact.email).first<{ id: number }>();
@@ -365,10 +379,17 @@ export async function redeemCode(env: Env, o: OrderRow): Promise<boolean> {
   return ok;
 }
 
-/** Gives the code back after a failed or abandoned payment — at most once per order. */
-export async function restoreCode(env: Env, o: OrderRow) {
+/**
+ * Gives the code back after a failed or abandoned payment — at most once per order, and never once the order is paid.
+ * 'closed' (the default): only for an order that has already been expired or cancelled.
+ * 'declined': a card was just declined while this request holds the order's payment lock, so it is still pending.
+ */
+export async function restoreCode(env: Env, o: OrderRow, why: 'closed' | 'declined' = 'closed') {
   if (!o.gift_card_id && !o.coupon_id) return;
-  const claim = await env.DB.prepare('UPDATE orders SET code_redeemed = 0 WHERE id = ? AND code_redeemed = 1 RETURNING id').bind(o.id).first();
+  const claim = await (why === 'declined'
+    ? env.DB.prepare("UPDATE orders SET code_redeemed = 0 WHERE id = ? AND code_redeemed = 1 AND status = 'pending' AND pay_lock_until > ? RETURNING id").bind(o.id, new Date().toISOString())
+    : env.DB.prepare("UPDATE orders SET code_redeemed = 0 WHERE id = ? AND code_redeemed = 1 AND status IN ('expired','cancelled') RETURNING id").bind(o.id)
+  ).first();
   if (!claim) return;
   const item = JSON.parse(o.item);
   if (o.coupon_id) { await env.DB.prepare('UPDATE coupons SET used = MAX(0, used - 1) WHERE id = ?').bind(o.coupon_id).run(); return; }
@@ -380,14 +401,20 @@ export async function restoreCode(env: Env, o: OrderRow) {
   ]);
 }
 
-/** Drops an unpaid order straight away and frees its seats (used when a checkout cannot continue). */
-export async function abandonOrder(env: Env, o: OrderRow) {
+/**
+ * Drops an unpaid order straight away and frees its seats (used when a checkout cannot continue).
+ * One atomic step decides it: only a pending order with no payment in progress can be dropped. If a payment
+ * or a free confirmation is running at the same moment, nothing is touched and this returns false.
+ */
+export async function abandonOrder(env: Env, o: OrderRow): Promise<boolean> {
   const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE order_id = ? AND status = 'held' AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'pending')").bind(now, o.id, o.id),
-    env.DB.prepare("UPDATE orders SET status = 'expired' WHERE id = ? AND status = 'pending'").bind(o.id),
-  ]);
+  const gone = await env.DB.prepare(
+    "UPDATE orders SET status = 'expired' WHERE id = ? AND status = 'pending' AND (pay_lock_until IS NULL OR pay_lock_until < ?) RETURNING id",
+  ).bind(o.id, now).first();
+  if (!gone) return false;
+  await env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE order_id = ? AND status = 'held'").bind(now, o.id).run();
   await restoreCode(env, o);
+  return true;
 }
 
 /** Releases seats from checkouts that were never paid. Run by the scheduled job. */

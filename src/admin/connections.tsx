@@ -7,13 +7,14 @@
 import type { Hono } from 'hono';
 import type { Env } from '../env';
 import { verifyPassword, type AdminUser } from '../lib/auth';
-import { rateLimited, turnstileOn } from '../lib/security';
+import { rateLimited, releaseLimit, turnstileOn } from '../lib/security';
 import { buildMime, isEmail } from '../notify/mime';
 import { smtpCheck, smtpSend } from '../notify/smtp';
 import { canStoreSecrets, clearMailLogin, explainError, mailLogin, saveMailLogin, smtpServer } from '../notify/mailbox';
 import { sendSoon } from './mail';
 import { oauthReady } from '../notify/gconnect';
 import { squareCheck, squareReady } from '../booking/square';
+import { APPLE_PAY_PATH, applePayFile, checkApplePayFile, clearApplePayFile, saveApplePayFile } from '../booking/applepay';
 import { audit } from './crud';
 import { Box, Pill, Shell } from './shell';
 
@@ -38,11 +39,14 @@ export function registerConnections(admin: Hono<Ctx>) {
 
   const render = async (c: any, notice?: Notice, status = 200) => {
     const env = c.env as Env;
-    const [login, st, canStore, lastSent, waiting] = await Promise.all([
+    const [login, st, canStore, lastSent, waiting, apple] = await Promise.all([
       mailLogin(env), settings(env), canStoreSecrets(env),
       env.DB.prepare("SELECT MAX(sent_at) t FROM outbox WHERE kind = 'email' AND status = 'sent' AND sent_info IS NOT NULL AND sent_info <> '[]'").first<{ t: string | null }>(),
       env.DB.prepare("SELECT COUNT(*) n FROM outbox WHERE kind = 'email' AND status = 'pending'").first<{ n: number }>(),
+      applePayFile(env),
     ]);
+    const site = env.PUBLIC_URL || new URL(c.req.url).origin;
+    const host = new URL(site).host;
     const sender = st.email.from_address || st.studio.email || '';
     const mailbox = login.user || sender;
     const user = c.get('admin') as AdminUser;
@@ -116,6 +120,40 @@ export function registerConnections(admin: Hono<Ctx>) {
           {squareReady(env) && <form method="post" action={`${PAGE}/check-square`}><button class="wpa-btn-secondary">Check Square</button></form>}
         </Box>
 
+        <Box title="Apple Pay and Google Pay">
+          <div class="wpa-conn-row">
+            <Pill tone="green">Google Pay: on (nothing to set up)</Pill>
+            {apple ? <Pill tone="green">Apple Pay file uploaded</Pill> : <Pill tone="amber">Apple Pay: file not uploaded yet</Pill>}
+          </div>
+          <p class="description" style="margin-top:0">Customers see the Apple Pay button only in Safari on an iPhone, iPad or Mac with Apple Pay set up, and only once Square has checked this website’s address.
+            Google Pay shows in Chrome for customers who have a card saved with Google. Card payments always work.</p>
+          {apple && <p class="description">Uploaded by {apple.by} on {stamp(apple.at, env.TIMEZONE)} · <a href={APPLE_PAY_PATH} target="_blank" rel="noopener">See the file on the website</a></p>}
+          <h3 class="wpa-h3">How to switch on Apple Pay</h3>
+          <ol class="wpa-steps">
+            <li>Open <strong>developer.squareup.com</strong> → your application → <strong>Apple Pay</strong> ({live ? 'Production' : 'Sandbox'} mode, the same mode as the website now).</li>
+            <li>Click <strong>Add {live ? '' : 'Sandbox '}Domain</strong>, type <code>{host}</code>, and download the verification file.</li>
+            <li>Upload that file below and save.</li>
+            <li>Back in Square, click <strong>Verify</strong>. Square reads the file from <code>{site.replace(/\/$/, '')}{APPLE_PAY_PATH}</code>.</li>
+          </ol>
+          <form method="post" action={`${PAGE}/apple-pay`} enctype="multipart/form-data" autocomplete="off">
+            <table class="wpa-form-table"><tbody>
+              <tr><th><label for="apf">Verification file</label></th><td><input id="apf" type="file" name="file" required />
+                <p class="description">The file named <code>apple-developer-merchantid-domain-association</code>, exactly as Square gave it.</p></td></tr>
+              <tr><th><label for="apc">Your admin password</label></th><td><input id="apc" type="password" name="confirm" required maxlength={200} autocomplete="current-password" />
+                <p class="description">To make sure it’s really you.</p></td></tr>
+            </tbody></table>
+            <p><button class="wpa-btn-primary">{apple ? 'Replace the file' : 'Upload the file'}</button></p>
+          </form>
+          {apple && (
+            <details class="wpa-remove"><summary>Remove the file…</summary>
+              <form method="post" action={`${PAGE}/apple-pay/remove`} autocomplete="off" data-confirm="Remove the Apple Pay file? Square can no longer check the website, and Apple Pay may stop showing.">
+                <p><label for="apr">Your admin password</label><br /><input id="apr" type="password" name="confirm" required maxlength={200} autocomplete="current-password" /></p>
+                <p><button class="link-delete">Remove the file</button></p>
+              </form>
+            </details>
+          )}
+        </Box>
+
         <Box title="Google Calendar">
           <div class="wpa-conn-row">{oauthReady(env) ? <Pill tone="green">Ready</Pill> : <Pill tone="red">Google keys missing</Pill>} <a href="/admin/google-calendar">Manage calendar connections</a></div>
         </Box>
@@ -135,6 +173,49 @@ export function registerConnections(admin: Hono<Ctx>) {
     if (await rateLimited(c.env, `sqcheck:${c.get('admin').id}`, 10, 600)) return render(c, { tone: 'error', text: 'Too many checks in a short time. Wait a few minutes.' }, 429);
     (c as any).set('squareCheck', await squareCheck(c.env));
     return render(c);
+  });
+
+  /**
+   * Apple Pay file changes need the admin password again. Every try is counted before the password is checked
+   * (so many tries sent at once can't get past the limit) and given back when the change goes through.
+   * Returns an error page to send, or null when the password was right.
+   */
+  const ownerPassword = async (c: any, b: Record<string, unknown>) => {
+    const env: Env = c.env, me = c.get('admin'), key = `applepay:${me.id}`;
+    if (await rateLimited(env, key, 5, 900)) return render(c, { tone: 'error', text: 'Too many tries. Wait 15 minutes and try again.' }, 429);
+    const row: { password_hash: string } | null = await env.DB.prepare('SELECT password_hash FROM admin_users WHERE id = ?').bind(me.id).first();
+    if (!row || !(await verifyPassword(String(b.confirm ?? ''), row.password_hash))) {
+      await audit(c, 'denied', 'settings', 'apple_pay_domain', { reason: 'wrong admin password' });
+      return render(c, { tone: 'error', text: 'Your admin password is not correct. Nothing was changed.' }, 403);
+    }
+    return null;
+  };
+  const passwordUsed = (c: any) => releaseLimit(c.env, `applepay:${c.get('admin').id}`, 900);
+
+  admin.post('/connections/apple-pay', async (c) => {
+    const no = ownerOnly(c); if (no) return no;
+    const env = c.env, me = c.get('admin');
+    const b = await c.req.parseBody();
+    const denied = await ownerPassword(c, b); if (denied) return denied;
+    const fail = (text: string, status: number) => render(c, { tone: 'error', text }, status); // a bad file still counts as a try
+    const f = b.file;
+    if (!(f instanceof File) || !f.size) return fail('Choose the file from Square first.', 400);
+    if (f.size > 20000) return fail('This file is too big to be the Apple Pay file. Upload the file named apple-developer-merchantid-domain-association.', 400);
+    const checked = checkApplePayFile(await f.text());
+    if (!checked.ok) return fail(checked.error, 400);
+    await saveApplePayFile(env, checked.file, me.email);
+    await passwordUsed(c);
+    await audit(c, 'update', 'settings', 'apple_pay_domain', { bytes: checked.file.length });
+    return render(c, { tone: 'success', text: 'Saved. Now go back to Square and click Verify.' });
+  });
+
+  admin.post('/connections/apple-pay/remove', async (c) => {
+    const no = ownerOnly(c); if (no) return no;
+    const denied = await ownerPassword(c, await c.req.parseBody()); if (denied) return denied;
+    await clearApplePayFile(c.env);
+    await passwordUsed(c);
+    await audit(c, 'delete', 'settings', 'apple_pay_domain', {});
+    return render(c, { tone: 'info', text: 'The Apple Pay file was removed.' });
   });
 
   admin.post('/connections/test-email', async (c) => {

@@ -18,7 +18,7 @@
 
   // what the page arrived with (from the address, or from a form sent back)
   const h = (k) => form.querySelector('input[data-h="' + k + '"]');
-  if (cfg.kind === 'package') form.querySelectorAll('[data-slots] input[name="slot"]').forEach((i) => { const [d, t] = i.value.split('_'); st.picked.push({ date: d, time: t }); });
+  if (cfg.kind === 'package') form.querySelectorAll('[data-slots] input[name="s"]').forEach((i) => { const [d, t] = i.value.split('_'); st.picked.push({ date: d, time: t }); });
   else if (h('date') && h('date').value && h('time') && h('time').value) st.picked.push({ date: h('date').value, time: h('time').value });
   const sel = wrap.querySelector('.mc-d.is-sel');
   st.date = sel ? sel.dataset.d : (st.picked.length ? st.picked[st.picked.length - 1].date : null);
@@ -137,7 +137,7 @@
     if (h('date')) h('date').value = p0 ? p0.date : '';
     if (h('time')) h('time').value = p0 ? p0.time : '';
     const slots = form.querySelector('[data-slots]');
-    if (slots && cfg.kind === 'package') { slots.textContent = ''; for (const p of st.picked) { const i = el('input'); i.type = 'hidden'; i.name = 'slot'; i.value = p.date + '_' + p.time; slots.appendChild(i); } }
+    if (slots && cfg.kind === 'package') { slots.textContent = ''; for (const p of st.picked) { const i = el('input'); i.type = 'hidden'; i.name = 's'; i.value = p.date + '_' + p.time; slots.appendChild(i); } }
     const ready = st.picked.length >= cfg.need;
     const text = st.picked.map((p) => fmtDate(p.date, { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + fmtTime(p.time)).join(' & ');
     const line = form.querySelector('[data-picked]');
@@ -168,9 +168,9 @@
       e.preventDefault(); const p = { date: st.date, time: a.dataset.t };
       if (multi) { if (!st.picked.some((x) => same(x, p)) && st.picked.length < cfg.need) st.picked.push(p); st.picked.sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)); }
       else st.picked = [p];
-      note('Times update by themselves. Your spot is held for 15 minutes once you continue.');
+      note('Times update by themselves. Your spot is held as soon as you pay.');
       draw();
-      if (st.picked.length >= cfg.need) form.querySelector('[name="name"]').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (st.picked.length >= cfg.need) form.querySelector('button[type="submit"]').scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
   });
 

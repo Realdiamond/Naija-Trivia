@@ -36,6 +36,13 @@ Square webhook subscriptions (event `payment.updated`):
 - Sandbox → `https://potterybytolu-preview.potterybytolu.workers.dev/api/square/webhook`
 - Production → `https://potterybytolu.com/api/square/webhook`
 
+Apple Pay (Google Pay needs nothing; card payments always work):
+1. developer.squareup.com → the app → **Apple Pay** (Sandbox mode for the preview, Production mode for the live site).
+2. **Add Sandbox Domain** / **Add Domain**: `potterybytolu-preview.potterybytolu.workers.dev` (sandbox), `potterybytolu.com`
+   and `www.potterybytolu.com` (production). Download the verification file each time it is offered.
+3. Admin → Settings → Connections → "Apple Pay and Google Pay" → upload the file (needs the owner's admin password).
+4. Back in Square, click **Verify**. The Apple Pay button then shows in Safari on devices with Apple Pay set up.
+
 Google Calendar ("Connect Google Calendar", one-time setup by the developer):
 1. console.cloud.google.com → create a project (best in a Google account the studio owns) → APIs & Services → enable **Google Calendar API**.
 2. OAuth consent screen: External; app name "Pottery by Tolu"; support email; authorised domain `potterybytolu.com`;
@@ -53,11 +60,13 @@ The older service-account method (`GOOGLE_SA_EMAIL`, `GOOGLE_SA_KEY`, `GCAL_ID`)
 Human check (Turnstile) for production: Cloudflare dashboard → Turnstile → Add widget → domains `potterybytolu.com`,
 `www.potterybytolu.com`, `potterybytolu.potterybytolu.workers.dev`, mode Managed. Put the **site key** in
 `wrangler.jsonc` (`TURNSTILE_SITE_KEY` under production vars) and the **secret key** as Worker secret `TURNSTILE_SECRET`
-on `potterybytolu`. Until both are set the booking forms work without the check.
+on `potterybytolu`. **Required before launch**: until both are set the booking forms work without the check, which
+leaves the checkout open to bots holding places (Settings → Connections shows "Off" in amber while it is missing).
 
 ## 2. Test on the preview (once the sandbox keys are in)
 
 - [ ] Book a 6-week class with a Square sandbox test card (4111 1111 1111 1111, any future date, any CVV).
+- [ ] Pay with Google Pay in Chrome (sandbox shows a test card) and, once the domain is verified, Apple Pay in Safari.
 - [ ] Confirmation email arrives with the calendar file and the three free studio codes.
 - [ ] The booking appears in the Google calendar.
 - [ ] Use one free code on a 2-hour Practice session.
@@ -126,8 +135,12 @@ Bookings taken on the new site in the meantime stay in its admin.
 
 - Card numbers never reach the website: Square's own card field sends them straight to Square.
 - Booking forms have a Cloudflare "are you human" check (Turnstile). It is usually invisible.
-- Too many declined cards across the site in one hour pauses card payments for the rest of that hour (stops card-testing bots).
-- Six wrong gift/coupon codes from one address → 15-minute pause for that address.
+- Six declined cards from one address in an hour pauses card payments for that address; forty across the whole site
+  pauses card payments for the rest of that hour (stops card-testing bots). Junk sent by scripts does not count.
+- Six wrong gift/coupon codes from one address → 15-minute pause for that address (also when sent all at once).
+- One email address can hold at most three unfinished checkouts at a time (each hold lasts 15 minutes).
+- A payment, a free confirmation and "abandon" can never run on the same order at the same time, so a gift card
+  balance can't be given back on an order that was paid.
 - Admin: five wrong passwords → 15-minute lockout; reset links work once and sign out old devices.
 - Staff accounts cannot refund, change settings, import, or manage users.
 

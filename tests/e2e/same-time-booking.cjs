@@ -1,7 +1,9 @@
-// Same-moment bookings: 8, 10 and 16 people press "Book" at the very same moment for a time that has exactly 7 places left.
-// Each person is a separate browser (with its own address) on the real booking page (name, email, phone, "I agree", the human check when it is on).
-// All forms are filled first; then every browser presses the button at the same planned millisecond.
-// Expected: exactly 7 people get a place (they go on to the payment page); everyone else stays on the form and sees
+// Same-moment bookings: 8, 10 and 16 people press "Pay" at the very same moment for a time that has exactly 7 places left.
+// Each person is a separate browser (with its own address) on the real checkout page (name, email, phone, "I agree",
+// the human check when it is on, and a card on the local stand-in Square). All forms are filled first; then every
+// browser presses Pay at the same planned millisecond. On preview (real Square sandbox) the browsers send, at that
+// moment, the same request the checkout page sends when Pay is pressed (the places are held; nobody is charged).
+// Expected: exactly 7 people get a place (paid locally, held on preview); everyone else stays on the checkout and sees
 // "Sorry — those spots were just taken..." (no error page, no crash); the database holds exactly 7 more seats, never 8.
 // Runs for all four kinds of booking: a 6-week class, an event, a drop-in style service, and an Open Studio package.
 //
@@ -14,9 +16,11 @@
 const { chromium } = require('playwright');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { cleanupSql, fillDetails, typeCard, HUMAN } = require('./ck-helpers.cjs');
 
 const B = process.env.BASE || 'http://localhost:8787';
 const REMOTE = process.env.D1_REMOTE || '';
+const UI = !REMOTE; // locally the stand-in Square takes the card, so the whole Pay button is pressed
 const ACCOUNT = process.env.CF_ACCOUNT || '651137e43fdf40dc1c0c2d695be1b8de';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sametime-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -164,27 +168,33 @@ async function race(browser, kind, slot, n, run) {
     page.on('pageerror', (e) => p.errs.push(String(e)));
     people.push(p);
   }
-  // everyone opens the booking page and fills in their details (in parallel, like real people)
+  // everyone opens the checkout page and fills in their details (in parallel, like real people)
+  const url = B + slot.url.replace(/(\?|$)/, '/checkout$1');
   await Promise.all(people.map(async (p) => {
-    await p.page.goto(B + slot.url, { timeout: 90000 });
-    await p.page.fill('[name=name]', `SAME-TIME TEST ${p.i + 1}`);
-    await p.page.fill('[name=email]', `${TAG}-${kind}-${n}-${p.i + 1}@example.com`);
-    await p.page.fill('[name=phone]', '+1 204 555 0199');
-    await p.page.check('[name=agree]');
-    if (await p.page.locator('.cf-turnstile').count()) await p.page.waitForFunction(() => document.querySelector('[name="cf-turnstile-response"]')?.value, null, { timeout: 60000 });
+    await p.page.goto(url, { timeout: 90000 });
+    await fillDetails(p.page, { name: `SAME-TIME TEST ${p.i + 1}`, email: `${TAG}-${kind}-${n}-${p.i + 1}@example.com`, phone: '+1 204 555 0199' });
+    if (UI) { await p.page.waitForSelector('input[data-fake-card]', { timeout: 60000 }); await typeCard(p.page); }
+    await p.page.waitForFunction(HUMAN, null, { timeout: 60000 });
   }));
   // the same planned moment for every browser, 1.5 s from now
   const at = Date.now() + 1500;
   const results = await Promise.all(people.map(async (p) => {
-    const resp = p.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/book/'), { timeout: 90000 });
-    await p.page.evaluate((t) => new Promise((res) => setTimeout(() => { document.querySelector('form.co-form button.bk-cta').click(); res(); }, Math.max(0, t - Date.now()))), at);
+    const resp = p.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/checkout', { timeout: 90000 });
+    await p.page.evaluate(([t, ui]) => new Promise((res) => setTimeout(() => {
+      if (ui) document.querySelector('[data-pay]').click();
+      else { // what checkout.js sends when Pay is pressed
+        const f = document.getElementById('ck'), c = JSON.parse(f.dataset.checkout), v = (n) => f.querySelector(`[name="${n}"]`)?.value ?? '';
+        fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: c.kind, ref: c.ref, ...c.picks, seats: 1, agree: true, name: v('name'), email: v('email'), phone: v('phone'), turnstile: v('cf-turnstile-response') }) });
+      }
+      res();
+    }, Math.max(0, t - Date.now()))), [at, UI]);
     const r = await resp;
-    // wait until the browser shows the answer (the payment page, or the form again with its message)
-    await p.page.waitForFunction(() => !document.querySelector('form.co-form button.bk-cta') || document.querySelector('.form-error, .field-error') || /\/order\//.test(location.pathname), null, { timeout: 30000 }).catch(() => {});
-    await p.page.waitForLoadState('domcontentloaded');
-    const msg = (await p.page.locator('.form-error, .field-error').allInnerTexts().catch(() => [])).join(' ');
-    if (r.status() !== 303 && !msg && process.env.DEBUG) fs.writeFileSync(path.join(tmp, `lost-${p.i}.html`), await p.page.content());
-    return { status: r.status(), url: p.page.url(), msg, errs: p.errs };
+    const j = await r.json().catch(() => ({}));
+    // wait until the browser shows the answer (the done page, or the checkout with its message)
+    if (UI) await p.page.waitForFunction(() => /\/order\//.test(location.pathname) || !document.querySelector('[data-pay-error]')?.hidden, null, { timeout: 30000 }).catch(() => {});
+    const msg = UI ? (await p.page.locator('[data-pay-error]').innerText().catch(() => '')) : Object.values(j.errors || {}).join(' ');
+    if (!j.ok && !msg && process.env.DEBUG) fs.writeFileSync(path.join(tmp, `lost-${p.i}.html`), await p.page.content());
+    return { status: r.status(), ok: !!j.ok, url: p.page.url(), msg, errs: p.errs };
   }));
   await Promise.all(people.map((p) => p.ctx.close()));
   return results;
@@ -208,10 +218,10 @@ async function race(browser, kind, slot, n, run) {
         const t0 = Date.now();
         const res = await race(browser, kind, slot, n, run);
         const secs = ((Date.now() - t0) / 1000).toFixed(1);
-        const got = res.filter((r) => r.status === 303 || /\/order\//.test(r.url));
-        const lost = res.filter((r) => !(r.status === 303 || /\/order\//.test(r.url)));
+        const got = res.filter((r) => r.ok);
+        const lost = res.filter((r) => !r.ok);
         const after = taken(kind, slot);
-        const mine = sql(`SELECT COUNT(*) n, COALESCE(SUM(b.seats),0) s FROM bookings b JOIN customers c ON c.id = b.customer_id WHERE c.email LIKE ${q(`${TAG}-${kind}-${n}-%`)} AND b.status = 'held'`)[0];
+        const mine = sql(`SELECT COUNT(*) n, COALESCE(SUM(b.seats),0) s FROM bookings b JOIN customers c ON c.id = b.customer_id WHERE c.email LIKE ${q(`${TAG}-${kind}-${n}-%`)} AND b.status IN ('held', 'confirmed')`)[0];
         console.log(`-- ${n} people for ${SEATS} places (${secs} s): ${got.length} booked, ${lost.length} turned away`);
         ok(slot.cap - before === SEATS, `${kind} ${n}: started with exactly ${SEATS} places free`, `capacity ${slot.cap}, taken before ${before}`);
         ok(got.length === SEATS, `${kind} ${n}: exactly ${SEATS} people got a place`, `got ${got.length}`);
@@ -224,9 +234,7 @@ async function race(browser, kind, slot, n, run) {
         ok(res.every((r) => r.status < 500 && r.errs.length === 0), `${kind} ${n}: no server errors or page errors`, res.filter((r) => r.status >= 500 || r.errs.length).map((r) => r.status + ' ' + r.errs.join(';')).join(' | '));
         // clean this round so the next round starts again with exactly 7 places free
         const like = q(`${TAG}-${kind}-${n}-%`);
-        sql(`DELETE FROM bookings WHERE customer_id IN (SELECT id FROM customers WHERE email LIKE ${like})`);
-        sql(`DELETE FROM orders WHERE customer_id IN (SELECT id FROM customers WHERE email LIKE ${like})`);
-        sql(`DELETE FROM customers WHERE email LIKE ${like}`);
+        for (const x of cleanupSql(`email LIKE ${like}`)) sql(x);
         note(`DELETE bookings/orders/customers with email LIKE ${like} (round ${kind} ${n})`);
         if (REMOTE) {
           // the preview sees one address for all these browsers, so the "too many tries" counter would stop the next round:
@@ -242,10 +250,10 @@ async function race(browser, kind, slot, n, run) {
     // remove everything this test added (rounds already cleaned; this catches a round that stopped half-way)
     const like = q(`${TAG}-%`);
     try {
-      sql(`DELETE FROM bookings WHERE customer_id IN (SELECT id FROM customers WHERE email LIKE ${like})`);
+      const steps = cleanupSql(`email LIKE ${like}`);
+      for (const x of steps.slice(0, 6)) sql(x); // everything down to the bookings
       for (const u of ctx.undo) { sql(u); note(`UNDO ${u}`); }
-      sql(`DELETE FROM orders WHERE customer_id IN (SELECT id FROM customers WHERE email LIKE ${like})`);
-      sql(`DELETE FROM customers WHERE email LIKE ${like}`);
+      for (const x of steps.slice(6)) sql(x);
       note(`DELETE all rows with email LIKE ${like}`);
       const left = sql(`SELECT (SELECT COUNT(*) FROM customers WHERE email LIKE ${like}) c, (SELECT COUNT(*) FROM bookings WHERE public_id LIKE ${like}) b, (SELECT COUNT(*) FROM cohorts WHERE short_info = 'SAME-TIME TEST - delete') k`)[0];
       ok(Number(left.c) + Number(left.b) + Number(left.k) === 0, 'clean-up: nothing from this test is left in the database', JSON.stringify(left));

@@ -6,6 +6,7 @@
 // Run against the local test server (npm run dev):  node tests/e2e/cancel-codes.cjs
 const { chromium, devices } = require('playwright');
 const { createHmac } = require('node:crypto');
+const { checkoutApi, pageOrder } = require('./ck-helpers.cjs');
 const { BASE: B, sql } = require('./db.cjs');
 const KEY = process.env.WEBHOOK_KEY || 'local-test-signing-key';
 const EMAIL = process.env.ADMIN_EMAIL || 'owner@example.com', PASS = process.env.ADMIN_PASSWORD || 'clay-and-glaze-2027';
@@ -20,10 +21,9 @@ const T = String(Date.now() % 1000000);
     await p.goto(B + '/classes/wheel-throwing');
     await p.locator('[data-booking] a.bk-pill').first().click();
     await Promise.all([p.waitForURL(/\/book\/cohort\//), p.locator('[data-booking] a.bk-cta[data-f="cta"]').click()]);
-    await p.fill('[name=name]', 'Cancel Codes'); await p.fill('[name=email]', `cancel-${T}-${n}@example.com`); await p.fill('[name=phone]', '+1 204 555 0102'); await p.check('[name=agree]');
-    await Promise.all([p.waitForURL(/\/order\//), p.click('form.co-form button.bk-cta')]);
-    const pub = p.url().split('/').pop();
-    const due = Number((await p.locator('.co-lines .is-total').last().innerText()).replace(/[^\d.]/g, '')) * 100;
+    const made = await checkoutApi(p, { ...(await pageOrder(p)), seats: 1, name: 'Cancel Codes', email: `cancel-${T}-${n}@example.com`, phone: '+1 204 555 0102' }, B);
+    const pub = made.order, due = made.charge;
+    await p.goto(`${B}/order/${pub}`);
     const body = JSON.stringify({ event_id: `cc-${T}-${n}`, type: 'payment.updated', data: { object: { payment: { id: `ccpay-${T}-${n}`, status: 'COMPLETED', reference_id: pub, amount_money: { amount: Math.round(due), currency: 'CAD' } } } } });
     const sig = createHmac('sha256', KEY).update(B + '/api/square/webhook' + body).digest('base64');
     await fetch(B + '/api/square/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-square-hmacsha256-signature': sig }, body });

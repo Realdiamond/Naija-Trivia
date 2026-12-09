@@ -16,6 +16,7 @@ import { giftConfig, giftWords, printedOffered, type CheckoutWords } from './pri
 import { Calendar, firstMonth, monthData, type CalCfg, type Pick } from './calendar';
 import { serviceSlots } from './avail';
 import { isDate, isTime } from './time';
+import { Lines, PayBox, StepBar, payAttrs, readContact, registerCheckout, type Line } from './checkout';
 
 type C = Context<{ Bindings: Env }>;
 const book = new Hono<{ Bindings: Env }>();
@@ -37,7 +38,7 @@ async function page(c: C, title: string, body: Child, status = 200, extraHead?: 
 }
 
 // ------------------------------------------------------------------ what is being booked (title, price, choices)
-type Ctx = { weeks?: { week: number; date: string }[]; kind: ItemInput['kind']; title: string; sub: string; unit: number; unitLabel: string; deposit: number; maxSeats: number; back: string;
+export type Ctx = { weeks?: { week: number; date: string }[]; kind: ItemInput['kind']; title: string; sub: string; unit: number; unitLabel: string; deposit: number; maxSeats: number; back: string;
   pick?: { label: string; options: { value: string; label: string; sub?: string; disabled?: boolean; href: string; on: boolean }[] };
   pick2?: { label: string; options: { value: string; label: string; sub?: string; disabled?: boolean; href: string; on: boolean }[] };
   hidden: Record<string, string>; ready: boolean; full?: boolean;
@@ -61,8 +62,8 @@ async function calFor(c: C, o: Omit<CalCfg, 'month' | 'picked' | 'date'> & { wha
   picked = picked.filter((p) => p.date.slice(0, 7) !== month.m || free(p));
   if (date && date.slice(0, 7) !== month.m) date = null;
   // one time only that day (most events): choosing the day chooses the time — but never after a refused booking,
-  // so a customer whose time just filled up is not silently given a different one
-  if (o.need === 1 && date && !picked.length && !pre) { const ts = (month.days[date] ?? []).filter((t) => t[2] > 0); if (ts.length === 1) picked = [{ date, time: ts[0][0] }]; }
+  // so a customer whose time just filled up (or was taken while on the checkout) is not silently given a different one
+  if (o.need === 1 && date && !picked.length && !pre && !isTime(q('time'))) { const ts = (month.days[date] ?? []).filter((t) => t[2] > 0); if (ts.length === 1) picked = [{ date, time: ts[0][0] }]; }
   return { ...o, month, picked, date };
 }
 
@@ -143,55 +144,17 @@ function Pills({ p }: { p: NonNullable<Ctx['pick']> }) {
   );
 }
 
-function CheckoutForm({ ctx, action, values, errors, settings, siteKey }: { ctx: Ctx; action: string; values: Record<string, string>; errors: Record<string, string>; settings: { tax: { name: string } }; siteKey?: string }) {
-  const err = (k: string) => errors[k] && <span class="field-error">{errors[k]}</span>;
-  const gift = ctx.kind === 'gift_card';
+/** Under the calendar: what was picked, and Continue to the checkout (the picks travel in the address). */
+function ContinueForm({ ctx, kind, ref }: { ctx: Ctx; kind: string; ref: string }) {
+  const need = ctx.cal?.need ?? 1;
   return (
-    <form class="site-form co-form" method="post" action={action} novalidate>
-      {errors._ && <p class="form-error" role="alert">{errors._}</p>}
-      {errors.delivery && !ctx.printed && <p class="form-error" role="alert">{errors.delivery}</p>}
-      {Object.entries(ctx.hidden).map(([k, v]) => <input type="hidden" name={k} value={v} data-h={k} />)}
-      {ctx.cal && <div data-slots>{(ctx.slots ?? []).map((v) => <input type="hidden" name="slot" value={v} />)}</div>}
-      {gift && ctx.printed && <>
-        <p class="co-step">{ctx.printed.words.heading}</p>
-        <div class="co-how" role="radiogroup" aria-label={ctx.printed.words.heading}>
-          <label class="co-for-opt"><input type="radio" name="delivery" value="email" checked={values.delivery !== 'pickup'} /><span><b>{ctx.printed.words.email_title}</b><small>{ctx.printed.words.email_text}</small></span></label>
-          <label class="co-for-opt"><input type="radio" name="delivery" value="pickup" checked={values.delivery === 'pickup'} /><span><b>{ctx.printed.words.printed_title}</b><small>{ctx.printed.words.printed_text}</small></span></label>
-        </div>
-        {err('delivery')}
-      </>}
-      <div class="co-gift-email">
-      <p class="co-step">{gift ? '1 · Who is it for?' : '2 · Your details'}</p>
-      {gift && <>
-        <div class="co-for" role="radiogroup" aria-label="Who is the gift card for?">
-          <label class="co-for-opt"><input type="radio" name="giftFor" value="someone" checked={values.giftFor !== 'me'} /><span><b>Someone else</b><small>We email it to them</small></span></label>
-          <label class="co-for-opt"><input type="radio" name="giftFor" value="me" checked={values.giftFor === 'me'} /><span><b>Myself</b><small>We email it to you</small></span></label>
-        </div>
-        <div class="co-recipient">
-          <label><span>Recipient’s name *</span><input name="recipientName" value={values.recipientName ?? ''} maxlength={80} autocomplete="off" />{err('recipientName')}</label>
-          <label><span>Recipient’s email *</span><input type="email" name="recipientEmail" value={values.recipientEmail ?? ''} maxlength={200} autocomplete="off" />{err('recipientEmail')}</label>
-          <label><span>Message <span class="opt">(optional)</span></span><textarea name="message" rows={3} maxlength={400}>{values.message ?? ''}</textarea></label>
-          <label><span>Send on <span class="opt">(leave empty to send now)</span></span><input type="date" name="deliverOn" value={values.deliverOn ?? ''} />{err('deliverOn')}</label>
-        </div>
-        <p class="co-note co-self-note">Your gift card code is shown as soon as you pay, and emailed to you. Use it yourself whenever you book.</p>
-      </>}
-      </div>
-      {gift && ctx.printed && <p class="co-note co-pickup-note">{ctx.printed.words.ready_text}</p>}
-      {gift && <p class="co-step">2 · Your details</p>}
-      <label><span>Your name *</span><input name="name" value={values.name ?? ''} maxlength={120} autocomplete="name" required />{err('name')}</label>
-      <label><span>Email *</span><input type="email" name="email" value={values.email ?? ''} maxlength={200} autocomplete="email" required />{err('email')}</label>
-      <label><span>Phone {gift ? <span class="opt">(optional)</span> : '*'}</span><input type="tel" name="phone" value={values.phone ?? ''} maxlength={40} autocomplete="tel" />{err('phone')}</label>
-      {ctx.maxSeats > 1 && (
-        <label><span>{ctx.kind === 'event' ? 'Number of guests' : 'Number of people'}</span>
-          <select name="seats">{Array.from({ length: ctx.maxSeats }, (_, i) => i + 1).map((n) => <option value={String(n)} selected={String(n) === (values.seats ?? '1')}>{n}</option>)}</select>{err('seats')}</label>
-      )}
-      <label><span>Gift card, coupon or free studio code <span class="opt">(optional)</span></span><input name="code" value={values.code ?? ''} maxlength={32} autocomplete="off" />{err('code')}</label>
-      <label class="co-check"><input type="checkbox" name="agree" checked={values.agree === 'on'} /> <span>I agree to the <a href="/refund-policy" target="_blank" rel="noopener">refund policy</a> and <a href="/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>{err('agree')}
-      {siteKey && <><div class="cf-turnstile" data-sitekey={siteKey} data-theme="light"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></>}
-      <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex={-1} autocomplete="off" /></label></div>
-      {ctx.cal && <p class="co-picked" data-picked aria-live="polite">{ctx.ready ? <>You picked: <b>{ctx.sub}</b></> : <>{ctx.cal.need > 1 ? `Pick all ${ctx.cal.need} ${ctx.cal.word}s above to continue.` : 'Pick a date and time above to continue.'}</>}</p>}
-      <button class="bk-cta" type="submit"><span>Continue to payment</span><Arrow /></button>
-      <p class="co-note">Your spot is held for 15 minutes while you pay. Prices before {settings.tax.name}; {settings.tax.name} is added on the next step{gift ? ' (gift cards have no GST)' : ''}.</p>
+    <form class="co-form ck-continue" method="get" action={`/book/${kind}/${encodeURIComponent(ref)}/checkout`}>
+      {kind === 'package'
+        ? <div data-slots>{(ctx.slots ?? []).map((v) => <input type="hidden" name="s" value={v} />)}</div>
+        : <><input type="hidden" name="date" value={ctx.hidden.date ?? ''} data-h="date" /><input type="hidden" name="time" value={ctx.hidden.time ?? ''} data-h="time" /></>}
+      <p class="co-picked" data-picked aria-live="polite">{ctx.ready ? <>You picked: <b>{ctx.sub}</b></> : need > 1 ? `Pick all ${need} ${ctx.cal?.word ?? 'session'}s above to continue.` : 'Pick a date and time above to continue.'}</p>
+      <button class="bk-cta" type="submit"><span>Continue</span><Arrow /></button>
+      <p class="co-note">Next: your details and payment. Your spot is held as soon as you pay.</p>
     </form>
   );
 }
@@ -227,23 +190,20 @@ async function bookPage(c: C, kind: string, ref: string, values: Record<string, 
   if (!ctx) return page(c, 'Not available', <div class="co-msg"><h1>This isn’t available any more</h1><p>It may be full or no longer scheduled.</p><a class="bk-cta" href="/classes"><span>See all classes</span><Arrow /></a></div>, 404);
   const settings = await getSettings(c.env);
   if (kind === 'cohort' && (ctx.full || c.req.query('waitlist') === '1')) return waitlistPage(c, ctx, ref, values, errors, status);
-  // The amount travels in the address too, so the form keeps it when it comes back with a mistake to fix.
-  const action = kind === 'gift-card' ? `/book/gift-card?amount=${encodeURIComponent(ctx.hidden.amount ?? '')}` : `/book/${kind}/${encodeURIComponent(ref)}`;
-  const siteKey = turnstileOn(c.env) ? c.env.TURNSTILE_SITE_KEY : undefined;
+  // nothing to choose first (6-week classes, gift cards): straight to the checkout
+  if (kind === 'gift-card') return c.redirect(`/book/gift-card/checkout?amount=${encodeURIComponent(ctx.hidden.amount ?? '')}`, 303);
+  if (kind === 'cohort') return c.redirect(`/book/cohort/${encodeURIComponent(ref)}/checkout`, 303);
+  const gone = c.req.query('gone') === '1';
   return page(c, `Book — ${ctx.title}`, (
     <>
       <Summary ctx={ctx} settings={settings} />
       <div class="co-main">
+        {gone && <p class="form-error" role="alert">Sorry — {kind === 'package' ? 'a time you picked was' : 'that time was'} just taken, or is no longer available. Please pick another.</p>}
         {ctx.cal ? <>
-          {/* the calendar, then the details form (kept when a time fills up, so nobody types it all again) */}
           <Calendar cal={ctx.cal} />
-          <CheckoutForm siteKey={siteKey} ctx={ctx} action={action} values={values} errors={errors} settings={settings} />
+          <ContinueForm ctx={ctx} kind={kind} ref={ref} />
           <script src="/js/book.js" defer />
-        </> : <>
-          {/* the time filled up while they were filling in the form: the form is gone, so say why above the dates */}
-          {!ctx.ready && errors._ && <p class="form-error" role="alert">{errors._}</p>}
-          {ctx.ready ? <CheckoutForm siteKey={siteKey} ctx={ctx} action={action} values={values} errors={errors} settings={settings} /> : null}
-        </>}
+        </> : <div class="co-msg co-msg-inline"><p><b>No dates are open for booking right now.</b> Please check back soon, or contact the studio.</p></div>}
       </div>
     </>
   ), status);
@@ -273,68 +233,8 @@ function waitlistPage(c: C, ctx: Ctx, ref: string, values: Record<string, string
 for (const k of KINDS) book.get(`/book/${k}/:ref{[A-Za-z0-9-]{1,80}}`, (c) => bookPage(c, k, c.req.param('ref')));
 book.get('/book/gift-card', (c) => bookPage(c, 'gift-card', 'gift'));
 
-// ------------------------------------------------------------------ POST /book/... → create order + hold
-function readContact(b: Record<string, unknown>, requirePhone: boolean) {
-  const s = (k: string, max: number) => (typeof b[k] === 'string' ? (b[k] as string).trim().slice(0, max) : '');
-  const v = { name: s('name', 120), email: s('email', 200).toLowerCase(), phone: s('phone', 40), code: s('code', 32), seats: s('seats', 3) || '1', agree: b.agree === 'on' ? 'on' : '',
-    recipientName: s('recipientName', 80), recipientEmail: s('recipientEmail', 200).toLowerCase(), message: s('message', 400), deliverOn: s('deliverOn', 10),
-    giftFor: b.giftFor === 'me' ? 'me' : 'someone', delivery: b.delivery === 'pickup' ? 'pickup' : 'email' };
-  const e: Record<string, string> = {};
-  if (!v.name) e.name = 'Please enter your name.';
-  if (!EMAIL.test(v.email)) e.email = 'Please enter a valid email.';
-  if (requirePhone && !/^[+\d][\d\s().-]{6,}$/.test(v.phone)) e.phone = 'Please enter a phone number.';
-  else if (v.phone && !/^[+\d][\d\s().-]{6,}$/.test(v.phone)) e.phone = 'Please enter a valid phone number.';
-  return { v, e };
-}
-
-async function handleBook(c: C, kind: string, ref: string) {
-  if (!sameOrigin(c)) return c.text('Forbidden', 403);
-  if (await rateLimited(c.env, `book:${clientIp(c.req.raw)}`, 20, 600)) return c.text('Too many attempts. Please wait a few minutes.', 429);
-  const b = await c.req.parseBody({ all: true });
-  const str = (k: string) => { const x = b[k]; const v = Array.isArray(x) ? x[0] : x; return typeof v === 'string' ? v : ''; };
-  // the times chosen in the calendar come back with the form if something needs fixing
-  const posted: Pick[] = kind === 'package'
-    ? (Array.isArray(b.slot) ? b.slot : [b.slot]).filter((x): x is string => typeof x === 'string').slice(0, 10).map(parsePick).filter((x): x is Pick => !!x)
-    : isDate(str('date')) && isTime(str('time')) ? [{ date: str('date'), time: str('time') }] : [];
-  const pre: Pre | undefined = kind === 'cohort' || kind === 'gift-card' ? undefined : { date: posted[posted.length - 1]?.date ?? null, picked: posted };
-  if (typeof b.website === 'string' && b.website) return c.redirect('/', 303);
-  const gift = kind === 'gift-card';
-  const { v, e } = readContact(b, !gift);
-  if (v.agree !== 'on') e.agree = 'Please agree to the refund policy.';
-  const pickup = gift && v.delivery === 'pickup';
-  const forSelf = gift && v.giftFor === 'me';
-  if (gift && !forSelf && !pickup) { if (!v.recipientName) e.recipientName = 'Who is it for?'; if (!EMAIL.test(v.recipientEmail)) e.recipientEmail = 'Please enter the recipient’s email.'; }
-  if (Object.keys(e).length) return bookPage(c, kind, ref, v, e, 400, pre);
-  const ip = clientIp(c.req.raw);
-  if (!(await turnstileOk(c.env, b['cf-turnstile-response'], ip))) return bookPage(c, kind, ref, v, { _: 'Please complete the “I’m human” check and try again.' }, 400, pre);
-  // guessing codes: a few wrong tries per address, then a pause
-  if (v.code && (await overLimit(c.env, `codefail:${ip}`, 6, 900))) return bookPage(c, kind, ref, v, { code: 'Too many wrong codes. Please wait 15 minutes, or contact the studio.' }, 429, pre);
-  const seats = Number(v.seats);
-  let input: ItemInput;
-  if (kind === 'cohort') input = { kind: 'cohort', cohortId: Number(ref), seats };
-  else if (kind === 'event') input = { kind: 'event', eventSlug: ref, date: str('date'), seats };
-  else if (kind === 'service') input = { kind: 'service', serviceSlug: ref, date: str('date'), time: str('time'), seats };
-  else if (kind === 'package') input = { kind: 'package', packageSlug: ref, slots: posted };
-  // "For myself": the buyer is the recipient — no message, no delivery date, one email with the code.
-  else input = pickup
-    ? { kind: 'gift_card', amountCents: Number(str('amount')) * 100, recipientName: '', recipientEmail: '', message: '', deliverOn: null, delivery: 'pickup' }
-    : forSelf
-    ? { kind: 'gift_card', amountCents: Number(str('amount')) * 100, recipientName: v.name, recipientEmail: v.email, message: '', deliverOn: null }
-    : { kind: 'gift_card', amountCents: Number(str('amount')) * 100, recipientName: v.recipientName, recipientEmail: v.recipientEmail, message: v.message, deliverOn: v.deliverOn || null };
-  try {
-    const contact: Contact = { name: v.name, email: v.email, phone: v.phone };
-    const { publicId } = await createOrder(c.env, input, contact, v.code);
-    return c.redirect(`/order/${publicId}`, 303);
-  } catch (err) {
-    if (err instanceof CheckoutError) {
-      if (err.code === 'code_invalid') await rateLimited(c.env, `codefail:${ip}`, 6, 900);
-      const field = err.code.startsWith('code') ? 'code' : err.code === 'seats' ? 'seats' : err.code === 'deliver_on' ? 'deliverOn' : err.code === 'delivery' ? 'delivery' : '_';
-      // a time filled up: the details stay; the calendar drops times that are now full and shows that day again
-      return bookPage(c, kind, ref, v, { [field]: err.message }, err.status, pre);
-    }
-    throw err;
-  }
-}
+// The details form moved to the checkout page (checkout.tsx). A booking form sent from a page opened before that change
+// goes back to the same booking page, where the customer continues as usual.
 // One month of times as JSON, for the calendar (fetched when the customer moves to another month, the next month
 // in the background, and again quietly when the page has been open a while). Reads only; nothing is held.
 book.get('/book/:kind{service|package|event}/:ref{[A-Za-z0-9-]{1,80}}/month', async (c) => {
@@ -352,8 +252,8 @@ book.get('/book/:kind{service|package|event}/:ref{[A-Za-z0-9-]{1,80}}/month', as
   return md ? c.json(md) : c.json({ error: 'outside' }, 404);
 });
 
-for (const k of KINDS) book.post(`/book/${k}/:ref{[A-Za-z0-9-]{1,80}}`, (c) => handleBook(c, k, c.req.param('ref')));
-book.post('/book/gift-card', (c) => handleBook(c, 'gift-card', 'gift'));
+for (const k of KINDS) book.post(`/book/${k}/:ref{[A-Za-z0-9-]{1,80}}`, (c) => (sameOrigin(c) ? c.redirect(new URL(c.req.url).pathname, 303) : c.text('Forbidden', 403)));
+book.post('/book/gift-card', (c) => (sameOrigin(c) ? c.redirect('/gift-cards', 303) : c.text('Forbidden', 403)));
 
 book.post('/book/cohort/:ref{[0-9]{1,9}}/waitlist', async (c) => {
   if (!sameOrigin(c)) return c.text('Forbidden', 403);
@@ -407,6 +307,7 @@ book.get('/order/:id', async (c) => {
     const codes = o.kind === 'cohort' ? (await c.env.DB.prepare("SELECT g.code, g.reward_time_of_day tod, g.expires_at FROM gift_cards g JOIN bookings b ON b.id = g.reward_source_booking_id WHERE b.order_id = ? AND g.kind = 'reward' AND g.status <> 'void'").bind(o.id).all<{ code: string; tod: string; expires_at: string }>()).results : [];
     return page(c, 'Booking confirmed', (
       <div class="co-done">
+        {o.status !== 'refunded' && !item.legacy && <StepBar first={o.kind === 'package' ? 'Sessions' : o.kind === 'cohort' ? 'Class' : o.kind === 'gift_card' ? 'Amount' : 'Date & time'} at={3} />}
         <p class="co-done-badge">{o.status === 'refunded' ? 'Refunded' : `✓ ${o.kind === 'gift_card' ? 'Gift card bought' : 'You’re booked'}`}</p>
         <h1>{o.status === 'refunded' ? 'This order was refunded' : o.kind === 'gift_card' ? 'Thank you!' : 'See you at the studio'}</h1>
         <p class="co-sum-sub">{o.description}</p>
@@ -450,40 +351,38 @@ book.get('/order/:id', async (c) => {
   if (!live) {
     return page(c, 'Checkout expired', <div class="co-msg"><h1>{o.status === 'expired' || o.status === 'pending' ? 'This checkout has expired' : 'This order is closed'}</h1><p>Seats are held for 15 minutes. Nothing was charged. Please start again.</p><a class="bk-cta" href="/classes"><span>Start again</span><Arrow /></a></div>, 410);
   }
-  const ready = squareReady(c.env);
+  const pay = payAttrs(c.env);
+  const ol: Line[] = [{ label: o.seats > 1 ? `Subtotal (${o.seats})` : 'Price', cents: o.subtotal_cents, kind: 'sub' }];
+  if (o.discount_cents > 0) ol.push({ label: `Code${item.code ? ` ${item.code.code}` : ''}`, cents: -o.discount_cents, kind: 'disc' });
+  if (o.tax_cents > 0) ol.push({ label: `${settings.tax.name} ${settings.tax.percent}%`, cents: o.tax_cents, kind: 'tax' });
+  ol.push({ label: 'Total', cents: o.total_cents, kind: 'total' });
+  if (o.due_now_cents < o.total_cents) ol.push({ label: `Due today (${o.deposit_percent}% deposit)`, cents: o.due_now_cents, kind: 'due' });
+  if (o.gift_applied_cents > 0) ol.push({ label: 'Gift card', cents: -o.gift_applied_cents, kind: 'gift' });
+  if (Math.max(0, charge) !== o.total_cents) ol.push({ label: 'To pay now', cents: Math.max(0, charge), kind: 'pay' });
+  const first = o.kind === 'package' ? 'Sessions' : o.kind === 'cohort' ? 'Class' : o.kind === 'gift_card' ? 'Amount' : 'Date & time';
   return page(c, 'Payment', (
-    <>
-      <aside class="co-sum">
-        <p class="co-sum-label">Your order</p>
-        <h1>{o.kind === 'gift_card' ? 'Gift card' : 'Almost done'}</h1>
-        <p class="co-sum-sub">{o.description}</p>
-        {lines}
+    <div class="ck">
+      <div class="ck-top"><StepBar first={first} at={2} /></div>
+      <aside class="ck-sum" aria-label="Your order">
+        <p class="ck-kicker">Your order</p>
+        <h1 class="ck-title">{o.kind === 'gift_card' ? 'Gift card' : o.description.split(' — ')[0]}</h1>
+        <ul class="ck-when"><li>{o.description.split(' — ').slice(1).join(' — ') || o.description}</li></ul>
+        <Lines lines={ol} />
         <p class="co-timer" data-expires={o.hold_expires_at!}>Held until {new Date(o.hold_expires_at!).toLocaleTimeString('en-CA', { timeZone: c.env.TIMEZONE, hour: 'numeric', minute: '2-digit' })}</p>
       </aside>
-      <div class="co-main">
-        <p class="co-step">3 · Payment</p>
-        {charge <= 0 ? (
-          <form method="post" action={`/order/${o.public_id}/confirm`} class="co-form">
-            <p class="co-note">Nothing to pay — your code covers it.</p>
-            <button class="bk-cta" type="submit"><span>Confirm booking</span><Arrow /></button>
-          </form>
-        ) : ready ? (
-          <form id="pay" class="co-form" data-app={c.env.SQUARE_APP_ID} data-location={c.env.SQUARE_LOCATION_ID} data-amount={(charge / 100).toFixed(2)} data-order={o.public_id}
-            data-name={item.contact?.name ?? ''} data-email={item.contact?.email ?? ''}>
-            <div id="card" class="co-card" />
-            <p class="form-error" id="pay-error" role="alert" hidden />
-            <button class="bk-cta" type="submit" id="pay-btn" disabled><span>Pay {money(charge)}</span><Arrow /></button>
-            <p class="co-note">🔒 Card details go directly to Square, our payment processor. We never see or store your card number.</p>
-          </form>
-        ) : (
-          <div class="co-msg co-msg-inline"><p><b>Online payment isn’t switched on yet.</b> Your spot is held for 15 minutes — please call or email the studio to finish booking.</p></div>
-        )}
-      </div>
-      {ready && charge > 0 && <><script src={sdkUrl(c.env)} defer /><script src="/js/pay.js" defer /></>}
-    </>
+      <form class="ck-main" id="ck" method="post" action={charge <= 0 ? `/order/${o.public_id}/confirm` : undefined} novalidate data-order={o.public_id} data-charge={Math.max(0, charge)} data-total={o.total_cents}
+        data-name={item.contact?.name ?? ''} data-email={item.contact?.email ?? ''} {...pay.attrs}>
+        <section class="ck-card" aria-labelledby="ck-you-h">
+          <h2 id="ck-you-h">Your details</h2>
+          <p class="ck-who"><b>{item.contact?.name ?? ''}</b> <span>{item.contact?.email ?? ''}</span></p>
+        </section>
+        <PayBox charge={Math.max(0, charge)} ready={pay.ready} agree={false} />
+      </form>
+      {charge > 0 && pay.script}
+      <script src="/js/checkout.js" defer />
+    </div>
   ));
 });
-
 /** On a paid open studio package: sessions booked so far + picker for the next one (within the 7/9-day window). */
 async function PackageSessions({ c, o }: { c: C; o: OrderRow }) {
   const st = await packageState(c.env, o.id);
@@ -548,7 +447,14 @@ book.post('/order/:id/confirm', async (c) => {
   const o = await getOrder(c.env, c.req.param('id'));
   if (!o || o.status !== 'pending' || !o.hold_expires_at || o.hold_expires_at < new Date().toISOString()) return c.redirect(`/order/${c.req.param('id')}`, 303);
   if (o.due_now_cents - o.gift_applied_cents > 0) return c.text('Payment required', 400);
+  // same lock as card payments: one confirmation at a time, and "abandon" can't drop the order mid-way
+  const now = new Date().toISOString();
+  const lock = await c.env.DB.prepare(
+    `UPDATE orders SET pay_lock_until = ? WHERE id = ? AND status = 'pending' AND hold_expires_at > ? AND (pay_lock_until IS NULL OR pay_lock_until < ?) RETURNING id`,
+  ).bind(new Date(Date.now() + 90_000).toISOString(), o.id, now, now).first();
+  if (!lock) return c.redirect(`/order/${o.public_id}`, 303);
   const ok = await redeemCode(c.env, o);
+  if (!ok) await c.env.DB.prepare('UPDATE orders SET pay_lock_until = NULL WHERE id = ?').bind(o.id).run();
   if (!ok) return page(c, 'Code no longer valid', <div class="co-msg"><h1>That code was just used</h1><p>Please start again.</p><a class="bk-cta" href="/"><span>Back</span><Arrow /></a></div>, 409);
   await finalizeOrder(c.env, o.id, { provider: 'other', ref: null, amount: 0 });
   return c.redirect(`/order/${o.public_id}`, 303);
@@ -559,6 +465,8 @@ book.post('/api/orders/:id/pay', async (c) => {
   if (!sameOrigin(c)) return c.json({ error: 'Forbidden' }, 403);
   if (!squareReady(c.env)) return c.json({ error: 'Online payment isn’t switched on yet.' }, 503);
   if (await rateLimited(c.env, `pay:${clientIp(c.req.raw)}`, 12, 600)) return c.json({ error: 'Too many attempts. Please wait a few minutes.' }, 429);
+  const ip = clientIp(c.req.raw);
+  if (await overLimit(c.env, `payfail:${ip}`, 6, 3600)) return c.json({ error: 'Too many declined cards. Please try again in an hour, or contact the studio.' }, 429);
   if (await overLimit(c.env, 'payfail:all', 40, 3600)) return c.json({ error: 'Card payments are paused for a short while. Please try again in an hour, or contact the studio.' }, 503);
   let body: { sourceId?: unknown; verificationToken?: unknown };
   try { body = await c.req.json(); } catch { return c.json({ error: 'Bad request' }, 400); }
@@ -593,12 +501,16 @@ book.post('/api/orders/:id/pay', async (c) => {
     await finalizeOrder(c.env, o.id, { provider: 'square', ref: res.paymentId, amount: res.amount });
     return c.json({ ok: true, redirect: `/order/${o.public_id}` });
   }
-  // many declines across the whole site in an hour = someone testing stolen cards → pause card payments
-  if (await rateLimited(c.env, 'payfail:all', 40, 3600)) console.log(JSON.stringify({ event: 'card_payments_paused', reason: 'too many declined cards this hour' }));
-  if (res.code !== 'NETWORK') {
-    await restoreCode(c.env, o);
+  // Only real card declines count (not junk sent by a script). Many from one address blocks that address;
+  // many across the whole site in an hour = someone testing stolen cards → pause card payments.
+  if (res.declined) {
+    await rateLimited(c.env, `payfail:${ip}`, 6, 3600);
+    if (await rateLimited(c.env, 'payfail:all', 40, 3600)) console.log(JSON.stringify({ event: 'card_payments_paused', reason: 'too many declined cards this hour' }));
+  }
+  if (!res.retryable) {
+    await restoreCode(c.env, o, 'declined');
     await c.env.DB.prepare('UPDATE orders SET pay_lock_until = NULL WHERE id = ?').bind(o.id).run();
-  } // on NETWORK the lock stays for 90s; the webhook confirms if Square did charge
+  } // network trouble / Square busy / still pending: the lock stays for 90s and the code stays taken; the webhook confirms if Square did charge
   return c.json({ error: res.message }, 402);
 });
 
@@ -660,5 +572,7 @@ book.post('/api/square/webhook', async (c) => {
   await c.env.DB.prepare('INSERT INTO webhook_events (id, type) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(eventId, String(ev.type ?? '').slice(0, 60)).run();
   return c.text('ok');
 });
+
+registerCheckout(book, { page, context: (c, kind, ref) => context(c, kind, ref) });
 
 export default book;

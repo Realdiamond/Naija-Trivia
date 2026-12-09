@@ -2,12 +2,17 @@
 import type { MiddlewareHandler } from 'hono';
 import type { Env } from '../env';
 import { noteProblem, safePath } from './watch';
+import { squareTestBase } from '../booking/square';
 
 // Square's Web Payments SDK is the only third-party script; it loads its own card iframe.
 // Cloudflare Turnstile (the "are you human" check) is allowed only for its own script and frame.
 const SQUARE_LIVE = 'https://web.squarecdn.com https://*.squarecdn.com https://*.squareup.com';
 const SQUARE_TEST = 'https://sandbox.web.squarecdn.com https://*.squareupsandbox.com';
 const TURNSTILE = 'https://challenges.cloudflare.com';
+// Google Pay (shown by Square's script): Google's own pay.js, its button images and its payment sheet.
+const GPAY = 'https://pay.google.com';
+const GPAY_IMG = 'https://www.gstatic.com';
+const SQUARE_FONTS = 'https://d1g145x70srn7h.cloudfront.net';
 
 // Google Analytics is only allowed by the security policy while a measurement ID is set (Settings → Google).
 // The flag is refreshed every time a page reads the site settings.
@@ -19,19 +24,21 @@ export const allowAnalytics = (on: boolean) => { analytics = on; };
 const cspCache = new Map<string, string>();
 export function csp(env: Env): string {
   const live = env.SQUARE_ENV === 'production';
-  const key = `${live}:${analytics}`;
+  const fake = squareTestBase(env) ?? '';
+  const key = `${live}:${analytics}:${fake}`;
   const hit = cspCache.get(key);
   if (hit) return hit;
   const GS = analytics ? ` ${GA_SCRIPT}` : '', GD = analytics ? ` ${GA_DATA}` : '';
-  const SQ = live ? SQUARE_LIVE : `${SQUARE_LIVE} ${SQUARE_TEST}`;
+  const SQ = live ? SQUARE_LIVE : `${SQUARE_LIVE} ${SQUARE_TEST}`
+  const SQx = fake ? `${SQ} ${fake}` : SQ; // the test stand-in (developer machines only)
   const out = [
     "default-src 'self'",
-    `script-src 'self' ${SQ} ${TURNSTILE}${GS}`,
+    `script-src 'self' ${SQx} ${GPAY} ${TURNSTILE}${GS}`,
     `style-src 'self' 'unsafe-inline' ${SQ}`, // Square injects inline styles for the card field
-    `img-src 'self' data: ${SQ}${GD}`,
-    `font-src 'self' ${SQ}`,
-    `connect-src 'self' ${SQ} https://pci-connect.squareup.com${live ? '' : ' https://pci-connect.squareupsandbox.com'} https://*.sentry.io${GD}`,
-    `frame-src 'self' ${SQ} ${TURNSTILE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com${live ? '' : ' https://centinelapistag.cardinalcommerce.com'}`,
+    `img-src 'self' data: ${SQ} ${GPAY} ${GPAY_IMG}${GD}`,
+    `font-src 'self' ${SQ} ${SQUARE_FONTS}`,
+    `connect-src 'self' ${SQx} https://pci-connect.squareup.com${live ? '' : ' https://pci-connect.squareupsandbox.com'} https://*.sentry.io ${GPAY} https://google.com${GD}`,
+    `frame-src 'self' ${SQ} ${GPAY} ${TURNSTILE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com${live ? '' : ' https://centinelapistag.cardinalcommerce.com'}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -57,8 +64,11 @@ export const securityHeaders: MiddlewareHandler<{ Bindings: Env }> = async (c, n
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('X-Frame-Options', framed ? 'SAMEORIGIN' : 'DENY');
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self)');
-  h.set('Cross-Origin-Opener-Policy', 'same-origin');
+  // payment: Apple Pay runs in the page itself; Google Pay's sheet runs in a frame from pay.google.com
+  h.set('Permissions-Policy', `camera=(), microphone=(), geolocation=(), payment=(self "${GPAY}")`);
+  const path0 = new URL(c.req.url).pathname;
+  // Google Pay opens its sheet in a popup that must be able to answer the page that opened it
+  h.set('Cross-Origin-Opener-Policy', /^\/(book|order)\//.test(path0) ? 'same-origin-allow-popups' : 'same-origin');
   h.set('X-Request-Id', rid);
   const path = new URL(c.req.url).pathname;
   if (!path.startsWith('/media/') && !path.startsWith('/fonts/')) {
@@ -82,6 +92,12 @@ export async function rateLimited(env: Env, key: string, limit: number, windowSe
      ON CONFLICT(key, window) DO UPDATE SET count = count + 1 RETURNING count`,
   ).bind(key, window).first<{ count: number }>();
   return (row?.count ?? 0) > limit;
+}
+
+/** Takes back one count from rateLimited() (e.g. the code turned out to be right, so it was not a wrong guess). */
+export async function releaseLimit(env: Env, key: string, windowSeconds: number) {
+  const window = Math.floor(Date.now() / 1000 / windowSeconds) * Math.max(1, Math.round(windowSeconds / 60));
+  await env.DB.prepare('UPDATE rate_limits SET count = count - 1 WHERE key = ? AND window = ? AND count > 0').bind(key, window).run();
 }
 
 export const clientIp = (req: Request) => req.headers.get('cf-connecting-ip') ?? 'local';

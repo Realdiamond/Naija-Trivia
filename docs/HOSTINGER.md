@@ -4,7 +4,7 @@ The same website as the Cloudflare version, running on the studio's own Hostinge
 as a **Node.js app** with a **MariaDB (MySQL) database**. Branch: `potterybytolu-hostinger`. The Cloudflare version
 (branch `potterybytolu-rebuild`) keeps working; both are built from the same site code in `src/`.
 
-Status (8 December 2026): built and fully tested on a copy of Hostinger's setup (Node 22 + MariaDB 10.11). **Not installed
+Status (9 December 2026): built and fully tested on a copy of Hostinger's setup (Node 22 + MariaDB 10.11). **Not installed
 on Hostinger yet.** The items marked ☐ in "Before installing" must be checked in hPanel first.
 
 ## How it works
@@ -89,7 +89,10 @@ npm run build              # → hostinger/dist/server.mjs and dist/package.json
    ```
 8. hPanel → Security → **Force HTTPS** on.
 9. Square: change the webhook address only if the domain changes (it does not: `https://potterybytolu.com/api/square/webhook`).
-10. Check: home page, a booking up to the payment page, admin sign-in with 2-step, Settings → Connections → Send test
+   Apple Pay: once potterybytolu.com shows this site, the owner follows `docs/APPLE-PAY-SETUP.md` (Production). The
+   file is served by the Node app itself; open `https://potterybytolu.com/.well-known/apple-developer-merchantid-domain-association`
+   after uploading it. It must show the long line of text, not a Hostinger page.
+10. Check: home page, a booking through to the checkout page (Apple Pay / Google Pay / card), admin sign-in with 2-step, Settings → Connections → Send test
     email, the dashboard's health panel. Then the Cloudflare copy can be stopped (or kept as the fallback).
 
 Way back: restore WordPress from the backup (hPanel → Backups), or point the domain at the Cloudflare copy.
@@ -107,9 +110,9 @@ On start the server applies any new database changes and records a new list of i
 
 | What | Command | Result 8 Dec 2026 |
 |---|---|---|
-| Translator, adapter, photo folder, settings file, and **every query in the site** checked by MariaDB (444) | `cd hostinger && PBT_TEST_DB=mysql://user:pass@127.0.0.1/scratch_db npm test` | 31/31 |
+| Translator, adapter, photo folder, settings file, and **every query in the site** checked by MariaDB (453) | `cd hostinger && PBT_TEST_DB=mysql://user:pass@127.0.0.1/scratch_db npm test` | 31/31 |
 | Type check | `cd hostinger && npm run typecheck` | clean |
-| All browser tests of the site, run against the Hostinger server (`npm run build`, start it with `PBT_DEV=1 ENVIRONMENT=development`, then `BASE=http://localhost:8788 SQL_CMD="node hostinger/.test-build/sql-cli.mjs" node tests/e2e/<suite>.cjs`) | see `tests/e2e/` | all pass: home 14, class dates 4, printed gift cards 36, visual editor 29, email log 32, Google Calendar 30, security 70, cancelling (codes, free sessions, calendar, email) 17, same-moment bookings (8, 10 and 16 people for 7 places; class, event, drop-in, Open Studio) 85, days off (studio / employee / service, hours, weekly, holidays, staff rights) 41, booking calendar and packages (month calendar, both 4-hour sessions, Access days, all-or-nothing, odd dates) 31 |
+| All browser tests of the site, run against the Hostinger server (`npm run build`, start it with `PBT_DEV=1 ENVIRONMENT=development`, then `BASE=http://localhost:8788 SQL_CMD="node hostinger/.test-build/sql-cli.mjs" node tests/e2e/<suite>.cjs`) | see `tests/e2e/` | all pass: home 14, class dates 4, printed gift cards 36, visual editor 29, email log 32, Google Calendar 30, security 70, cancelling (codes, free sessions, calendar, email) 17, same-moment bookings (8, 10 and 16 people for 7 places; class, event, drop-in, Open Studio) 85, days off (studio / employee / service, hours, weekly, holidays, staff rights) 42, booking calendar and packages (month calendar, both 4-hour sessions, Access days, all-or-nothing, odd dates) 31, checkout (live total, codes, card / declined / double tap, held spots, Apple Pay file, payment locks and limits) 63 |
 | Attacks on the Node server in production settings (other host names, plain http, fake visitor address, job secret, oversized and chunked bodies, `../` photo paths, error details) | `node tests/e2e/hostinger-server.cjs` | 32/32 |
 
 Security notes for this version: `docs/SECURITY-5-SIGNS.md`, section 6.

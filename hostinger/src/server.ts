@@ -38,7 +38,7 @@ if (!DEV && CRON_SECRET.length < 32) log({ event: 'warning', message: 'CRON_SECR
 /** Only the settings the app knows about are passed to it (never the whole environment). */
 const ENV_KEYS = ['SITE_URL', 'TIMEZONE', 'ENVIRONMENT', 'PUBLIC_URL', 'SQUARE_ENV', 'SQUARE_APP_ID', 'SQUARE_LOCATION_ID', 'SQUARE_ACCESS_TOKEN',
   'SQUARE_WEBHOOK_SIGNATURE_KEY', 'SMTP_USER', 'SMTP_PASSWORD', 'GOOGLE_SA_EMAIL', 'GOOGLE_SA_KEY', 'GCAL_ID', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET',
-  'GOOGLE_TOKEN_KEY', 'TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET', 'AUTO_EMAILS', ...(DEV ? ['GOOGLE_TEST_BASE', 'SMTP_TEST_SERVER'] : [])];
+  'GOOGLE_TOKEN_KEY', 'TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET', 'AUTO_EMAILS', ...(DEV ? ['GOOGLE_TEST_BASE', 'SMTP_TEST_SERVER', 'SQUARE_TEST_BASE'] : [])];
 
 const pool = createPool(dbConfigFromEnv(E));
 const DB = createD1(pool, log);

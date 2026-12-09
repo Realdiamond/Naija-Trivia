@@ -144,7 +144,7 @@ export function Calendar({ cal }: { cal: CalCfg }) {
           </div>
         </>}
       </div>
-      <p class="co-note mc-note" data-cal-note>Times update by themselves. Your spot is held for 15 minutes once you continue.</p>
+      <p class="co-note mc-note" data-cal-note>Times update by themselves. Your spot is held as soon as you pay.</p>
       <script type="application/json" data-month dangerouslySetInnerHTML={{ __html: JSON.stringify(md).replace(/</g, '\\u003c') }} />
     </div>
   );
