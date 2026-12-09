@@ -20,6 +20,19 @@ const ok = (c, m, n = '') => { console.log(`${c ? 'PASS' : 'FAIL'} | ${m}${n ? '
     ok(!banner || banner === '/classes/wheel-throwing', `${name}: top banner “See start dates” goes to the class page`, String(banner));
     const ov = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(ov <= 1 && errs.length === 0, `${name}: no sideways scroll, no errors`, errs.join(' | '));
+    if (name === 'phone') {
+      // the menu fills the screen from the very top, even with the banner above the header, and closing it leaves the page where it was
+      for (const y of [0, 900]) {
+        await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(150);
+        const before = await p.evaluate(() => scrollY);
+        await p.click('.mobile-nav summary'); await p.waitForTimeout(300);
+        const r = await p.evaluate(() => { const n = document.querySelector('.mobile-nav nav').getBoundingClientRect(), h = document.querySelector('.site-header').getBoundingClientRect(); return { top: n.top, bottom: n.bottom, head: h.top, vh: innerHeight }; });
+        ok(r.top === 0 && r.head === 0 && Math.round(r.bottom) === r.vh, `phone: open menu covers the whole screen, logo at the top (scrolled ${y})`, JSON.stringify(r));
+        await p.click('.mobile-nav summary'); await p.waitForTimeout(300);
+        ok(await p.evaluate(() => scrollY) === before, `phone: closing the menu keeps the page in place (scrolled ${y})`);
+      }
+      await p.evaluate(() => scrollTo(0, 0));
+    }
     if (SHOTS) {
       for (let y = 0; y < 5000; y += 500) { await p.mouse.wheel(0, 500); await p.waitForTimeout(80); }
       const sec = p.locator('#services'); await sec.scrollIntoViewIfNeeded(); await p.waitForTimeout(700);
