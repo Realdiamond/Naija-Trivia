@@ -2,10 +2,12 @@
 // Cloudflare's migrations/ folder stays the source of truth: every new D1 migration gets a MariaDB twin here.
 import type { Pool } from 'mysql2/promise';
 import base from '../schema/0001_base.sql';
+import daysOff from '../schema/0002_days_off.sql';
 import { ensureSession } from './d1';
 
 export const MIGRATIONS: { name: string; sql: string }[] = [
   { name: '0001_base', sql: base },
+  { name: '0002_days_off', sql: daysOff },
 ];
 
 /** Splits a migration file into statements. Rule for these files: no ";" or "--" inside a quoted text value. */

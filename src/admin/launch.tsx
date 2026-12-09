@@ -18,14 +18,15 @@ const ownerOnly = (c: any) => (c.get('admin').role === 'owner' ? null : html(c, 
 
 export function registerLaunch(admin: Hono<Ctx>) {
   // ================================================================ admin users
-  type U = { id: number; email: string; name: string; role: string; created_at: string; last: string | null; totp_on_at: string | null; devices: number };
+  type U = { id: number; email: string; name: string; role: string; created_at: string; last: string | null; totp_on_at: string | null; devices: number; staff_id: number | null };
   async function usersPage(c: any, opts: { error?: string; link?: { url: string; email: string; reset: boolean }; flash?: string } = {}, status = 200) {
     const users = (await c.env.DB.prepare(
-      `SELECT u.id, u.email, u.name, u.role, u.created_at, u.totp_on_at,
+      `SELECT u.id, u.email, u.name, u.role, u.created_at, u.totp_on_at, u.staff_id,
          (SELECT MAX(created_at) FROM login_attempts l WHERE l.email = u.email AND l.ok = 1) last,
          (SELECT COUNT(*) FROM admin_sessions s WHERE s.user_id = u.id AND s.expires_at > ?) devices
        FROM admin_users u ORDER BY u.role, u.name`,
     ).bind(new Date().toISOString()).all()).results as U[];
+    const staffList = (await c.env.DB.prepare('SELECT id, name FROM staff WHERE active = 1 ORDER BY name').all()).results as { id: number; name: string }[];
     const me = c.get('admin').id;
     const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10), { month: 'short', day: 'numeric', year: 'numeric' }) : 'Never');
     return html(c, (
@@ -40,7 +41,7 @@ export function registerLaunch(admin: Hono<Ctx>) {
         {users.some((u) => !u.totp_on_at) && <div class="wpa-notice is-warning"><p><strong>Recommended:</strong> everyone should switch on 2-step login (Settings → Your account), so a stolen password alone cannot open the admin. The table shows who has.</p></div>}
         <p class="wpa-intro">People who can sign in to this admin. <strong>Owners</strong> can do everything. <strong>Staff</strong> can manage bookings, classes and website content, but cannot refund payments, change settings, import data or manage users.</p>
         <div class="wpa-table-wrap"><table class="wpa-table">
-          <thead><tr><th class="primary">Name</th><th>Email</th><th>Role</th><th>2-step login</th><th>Last sign-in</th><th>Signed in on</th></tr></thead>
+          <thead><tr><th class="primary">Name</th><th>Email</th><th>Role</th><th>Teaches as</th><th>2-step login</th><th>Last sign-in</th><th>Signed in on</th></tr></thead>
           <tbody>
             {users.map((u) => (
               <tr>
@@ -55,6 +56,12 @@ export function registerLaunch(admin: Hono<Ctx>) {
                 </td>
                 <td data-label="Email">{u.email}</td>
                 <td data-label="Role"><Pill tone={u.role === 'owner' ? 'green' : 'blue'}>{u.role === 'owner' ? 'Owner' : 'Staff'}</Pill></td>
+                <td data-label="Teaches as">
+                  <form method="post" action={`/admin/users/${u.id}/staff`} class="wpa-inline-form" data-staff-link>
+                    <select name="staff_id" aria-label={`Staff profile for ${u.name}`}><option value="">— Not linked —</option>{staffList.map((s) => <option value={s.id} selected={u.staff_id === s.id}>{s.name}</option>)}</select>
+                    <button class="wpa-btn-small">Save</button>
+                  </form>
+                </td>
                 <td data-label="2-step login">{u.totp_on_at ? <Pill tone="green">On</Pill> : <Pill tone="amber">Off</Pill>}</td>
                 <td data-label="Last sign-in">{day(u.last)}</td>
                 <td data-label="Signed in on">{u.devices === 1 ? '1 device' : `${u.devices} devices`}</td>
@@ -120,6 +127,20 @@ export function registerLaunch(admin: Hono<Ctx>) {
     await c.env.DB.prepare('UPDATE admin_users SET role = ? WHERE id = ?').bind(role, u.id).run();
     await audit(c, 'role', 'admin_user', u.email, { role });
     await securityAlert(c.env, 'owners', `${u.email} is now ${role === 'owner' ? 'an owner' : 'staff'}`, `${c.get('admin').name} (${c.get('admin').email}) changed ${u.name} (${u.email}) to ${role === 'owner' ? 'owner (can do everything, including refunds and users)' : 'staff'}.`);
+    return c.redirect('/admin/users?done=1');
+  });
+  // Which staff profile a login belongs to (used for "employees manage their own days off").
+  admin.post('/users/:id{[0-9]+}/staff', async (c) => {
+    const no = ownerOnly(c); if (no) return no;
+    const need = await requirePassword(c, '/admin/users'); if (need) return need;
+    const u = await userById(c.env, Number(c.req.param('id')));
+    if (!u) return c.redirect('/admin/users');
+    const raw = String((await c.req.parseBody()).staff_id ?? '');
+    const staffId = /^[0-9]+$/.test(raw) ? Number(raw) : null;
+    if (staffId != null && !(await c.env.DB.prepare('SELECT 1 FROM staff WHERE id = ? AND active = 1').bind(staffId).first())) return usersPage(c, { error: 'Choose a staff member from the list.' }, 400);
+    if (staffId != null && (await c.env.DB.prepare('SELECT 1 FROM admin_users WHERE staff_id = ? AND id <> ?').bind(staffId, u.id).first())) return usersPage(c, { error: 'Another login is already linked to that staff member.' }, 400);
+    await c.env.DB.prepare('UPDATE admin_users SET staff_id = ? WHERE id = ?').bind(staffId, u.id).run();
+    await audit(c, 'staff_link', 'admin_user', u.email, { staff_id: staffId });
     return c.redirect('/admin/users?done=1');
   });
   admin.post('/users/:id{[0-9]+}/remove', async (c) => {

@@ -7,6 +7,7 @@ import editorJs from '../public/js/editor.js';
 import siteJs from '../public/js/site.js';
 import adminJs from '../public/js/admin.js';
 import payJs from '../public/js/pay.js';
+import bookJs from '../public/js/book.js';
 import logo from '../public/brand/logo.webp';
 import fraunces from '../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2';
 import frauncesItalic from '../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-italic.woff2';
@@ -28,6 +29,7 @@ export const STATIC: Record<string, File> = {
   '/js/editor.js': { body: editorJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/site.js': { body: siteJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/pay.js': { body: payJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
+  '/js/book.js': { body: bookJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/admin.js': { body: adminJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/brand/logo.webp': { body: logo, type: 'image/webp', immutable: false },
   '/fonts/fraunces-latin-full-normal.woff2': { body: fraunces, type: 'font/woff2', immutable: true },

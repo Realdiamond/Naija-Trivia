@@ -26,6 +26,8 @@ type BookingCtx = {
   bookingId: number; orderPublic: string | null; customer: { name: string; email: string }; what: string; isEvent: boolean; serviceId: number | null;
   date: string; start: string; end: string; weeks: number; seats: number; staff: string | null; total: number | null; paid: number | null;
   codes: { code: string; tod: string; expires_at: string }[]; packageName: string | null; cohortId: number | null;
+  /** every session of the order (a 4-hour or Access package books several at once); one entry otherwise */
+  sessions: { date: string; start: string }[];
 };
 async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }): Promise<BookingCtx | null> {
   const b = await env.DB.prepare(
@@ -37,11 +39,16 @@ async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }
       WHERE ${by.bookingId ? 'b.id = ?' : 'b.order_id = ?'} ORDER BY b.id LIMIT 1`,
   ).bind(by.bookingId ?? by.orderId).first<any>();
   if (!b) return null;
+  // a package order books all its sessions together: list them all (one booking looked up alone: just that one)
+  const sessions = by.orderId && b.package_name
+    ? (await env.DB.prepare("SELECT date, start_time start FROM bookings WHERE order_id = ? AND status IN ('confirmed','held','attended') ORDER BY date, start_time").bind(by.orderId).all<{ date: string; start: string }>()).results
+    : [];
   const codes = (await env.DB.prepare("SELECT code, reward_time_of_day tod, expires_at FROM gift_cards WHERE kind = 'reward' AND reward_source_booking_id = ? AND status <> 'void'").bind(b.id).all<{ code: string; tod: string; expires_at: string }>()).results;
   return {
     bookingId: b.id, orderPublic: b.public_id, customer: { name: b.name, email: b.email }, what: b.package_name ? `${b.package_name} — session` : b.what, isEvent: !!b.event_id,
     serviceId: b.service_id, date: b.date, start: b.start_time, end: b.end_time, weeks: b.weeks ?? 1, seats: b.seats, staff: b.staff,
     total: b.total_cents, paid: b.paid_cents, codes, packageName: b.package_name, cohortId: b.cohort_id,
+    sessions: sessions.length ? sessions : [{ date: b.date, start: b.start_time }],
   };
 }
 
@@ -50,11 +57,13 @@ function placeholders(ctx: BookingCtx, st: Studio, env: Env): Record<string, str
   const list = (tod: string) => ctx.codes.filter((x) => x.tod === tod).map((x) => `<strong>${esc(x.code)}</strong>`).join('<br>') || '—';
   const expires = ctx.codes[0] ? formatDate(ctx.codes[0].expires_at.slice(0, 10), { month: 'long', day: 'numeric' }) : '';
   const addr = `${st.address.line1}, ${st.address.city}, ${st.address.region}`;
+  const when = (x: { date: string; start: string }) => `${formatDate(x.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}, ${formatTime(x.start)}`;
+  const dateTime = ctx.sessions.length > 1 ? ctx.sessions.map(when).join(' and ') : `${d}, ${formatTime(ctx.start)}`;
   return {
     customer_full_name: esc(ctx.customer.name), customer_first_name: esc(ctx.customer.name.split(' ')[0]), customer_email: esc(ctx.customer.email),
     service_name: esc(ctx.what), event_name: esc(ctx.what), package_name: esc(ctx.packageName ?? ctx.what), company_name: esc(st.name), company_phone: esc(st.phone), company_email: esc(st.email),
     location_address: esc(addr), event_location: esc(addr), employee_full_name: esc(ctx.staff ?? 'Tolu'),
-    appointment_date: esc(d), appointment_start_time: esc(formatTime(ctx.start)), appointment_end_time: esc(formatTime(ctx.end)), appointment_date_time: esc(`${d}, ${formatTime(ctx.start)}`),
+    appointment_date: esc(d), appointment_start_time: esc(formatTime(ctx.start)), appointment_end_time: esc(formatTime(ctx.end)), appointment_date_time: esc(dateTime),
     event_start_date: esc(d), event_start_time: esc(formatTime(ctx.start)), event_end_time: esc(formatTime(ctx.end)), event_period_date: esc(d), event_period_date_time: esc(`${d}, ${formatTime(ctx.start)}`),
     booked_persons: String(ctx.seats), appointment_price: ctx.total != null ? esc(money(ctx.total)) : '', booking_price: ctx.total != null ? esc(money(ctx.total)) : '',
     giftcodes_morning: list('morning'), giftcodes_evening: list('evening'), giftcodes_expiry: esc(expires),
@@ -62,7 +71,7 @@ function placeholders(ctx: BookingCtx, st: Studio, env: Env): Record<string, str
     class_dates: ctx.weeks > 1 ? classWeeks(ctx.date, ctx.weeks).map((w) => `Week ${w.week}: <strong>${esc(formatDate(w.date, { month: 'short', day: 'numeric' }))}</strong>`).join('<br>') : '',
     location_name: esc(st.name), event_start_date_time: esc(`${d}, ${formatTime(ctx.start)}`),
     appointment_approve_url: ctx.cohortId ? `${site(env)}/book/cohort/${ctx.cohortId}` : `${site(env)}/classes`,
-    package_appointments_details: `<strong>${esc(d)}, ${esc(formatTime(ctx.start))}</strong>`,
+    package_appointments_details: ctx.sessions.map((x, i) => `${ctx.sessions.length > 1 ? `Session ${i + 1}: ` : ''}<strong>${esc(when(x))}</strong>`).join('<br>'),
   };
 }
 /** Subjects are plain text: fill, strip tags, then turn the HTML escapes back into characters. */

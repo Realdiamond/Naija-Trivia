@@ -149,29 +149,6 @@ export const availability: Resource<AvailRow> = {
   defaults: { weekday: 1, start_time: '18:00', end_time: '20:00', staff_id: 1 },
 };
 
-// ------------------------------------------------------------------ closures (days off)
-type ClosureRow = { id: number; date: string; service: string | null; note: string };
-export const closures: Resource<ClosureRow> = {
-  key: 'closures', path: 'closures', title: 'Closed days', singular: 'closed day', table: 'availability_exceptions', canCreate: true, canDelete: true,
-  intro: <p>Holidays and days off. On a closed day nobody can book drop-in, kids, paint-your-own, private classes, open studio or events online. Weekly 6-week classes are not changed — tell those students yourself. Existing bookings stay; move or cancel them under Bookings.</p>,
-  empty: 'No closed days. Add one for each holiday or day off.',
-  list: async (env, { limit, offset }) => ({
-    total: await count(env, 'SELECT COUNT(*) n FROM availability_exceptions WHERE closed = 1'),
-    rows: await all<ClosureRow>(env, 'SELECT a.id, a.date, s.name service, a.note FROM availability_exceptions a LEFT JOIN services s ON s.id = a.service_id WHERE a.closed = 1 ORDER BY a.date DESC LIMIT ? OFFSET ?', limit, offset),
-  }),
-  columns: [
-    { key: 'date', label: 'Date', primary: true, render: (r) => formatDate(r.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) },
-    { key: 'service', label: 'Closed for', render: (r) => r.service ?? 'Everything' },
-    { key: 'note', label: 'Note', render: (r) => r.note },
-  ],
-  fields: [
-    { name: 'date', label: 'Date', type: 'date', required: true },
-    { name: 'service_id', label: 'Closed for', type: 'select', options: serviceOptions(), nullable: true, help: 'Leave empty to close the whole studio that day.' },
-    { name: 'note', label: 'Note', type: 'text', help: 'e.g. “Christmas Day” — only staff see this.' },
-  ],
-  onInsert: () => ({ closed: 1 }),
-};
-
 // ------------------------------------------------------------------ open studio packages
 type PackageRow = { id: number; name: string; price_cents: number; sessions: number; sessions_within_days: number | null; shelf_days_after_last: number | null; expires_after_days: number | null; live: number };
 export const packages: Resource<PackageRow> = {
@@ -505,4 +482,4 @@ export const notifications: Resource<TemplateRow> = {
   ],
 };
 
-export const RESOURCES = [closures, cohorts, services, availability, packages, events, occurrences, customers, payments, giftCards, coupons, marquee, portfolio, staff, notifications];
+export const RESOURCES = [cohorts, services, availability, packages, events, occurrences, customers, payments, giftCards, coupons, marquee, portfolio, staff, notifications];

@@ -73,7 +73,7 @@ npm run build              # → hostinger/dist/server.mjs and dist/package.json
 3. hPanel → Websites → add the **Node.js** app for the domain → *Upload archive*: a zip of `hostinger/dist/`
    (`server.mjs` + `package.json`). Framework: Other. Build command: empty. Entry file: `server.mjs`. Node 22.
 4. Environment variables: the table above.
-5. Start. The log shows `{"event":"migration_applied","name":"0001_base"}` then `{"event":"listening",…}`:
+5. Start. The log shows `{"event":"migration_applied","name":"0001_base"}` (and each later file, e.g. `0002_days_off`) then `{"event":"listening",…}`:
    the tables are created on first start.
 6. Copy the data from Cloudflare (from the developer's computer, which has the Cloudflare login and can reach the
    database through hPanel → Databases → Remote MySQL, switched on for that one address and off again afterwards):
@@ -107,9 +107,9 @@ On start the server applies any new database changes and records a new list of i
 
 | What | Command | Result 8 Dec 2026 |
 |---|---|---|
-| Translator, adapter, photo folder, settings file, and **every query in the site** checked by MariaDB (417) | `cd hostinger && PBT_TEST_DB=mysql://user:pass@127.0.0.1/scratch_db npm test` | 31/31 |
+| Translator, adapter, photo folder, settings file, and **every query in the site** checked by MariaDB (444) | `cd hostinger && PBT_TEST_DB=mysql://user:pass@127.0.0.1/scratch_db npm test` | 31/31 |
 | Type check | `cd hostinger && npm run typecheck` | clean |
-| All browser tests of the site, run against the Hostinger server (`npm run build`, start it with `PBT_DEV=1 ENVIRONMENT=development`, then `BASE=http://localhost:8788 SQL_CMD="node hostinger/.test-build/sql-cli.mjs" node tests/e2e/<suite>.cjs`) | see `tests/e2e/` | all pass: home 14, class dates 4, printed gift cards 36, visual editor 29, email log 32, Google Calendar 30, security 70, cancelling (codes, free sessions, calendar, email) 17, same-moment bookings (8, 10 and 16 people for 7 places; class, event, drop-in, Open Studio) 85 |
+| All browser tests of the site, run against the Hostinger server (`npm run build`, start it with `PBT_DEV=1 ENVIRONMENT=development`, then `BASE=http://localhost:8788 SQL_CMD="node hostinger/.test-build/sql-cli.mjs" node tests/e2e/<suite>.cjs`) | see `tests/e2e/` | all pass: home 14, class dates 4, printed gift cards 36, visual editor 29, email log 32, Google Calendar 30, security 70, cancelling (codes, free sessions, calendar, email) 17, same-moment bookings (8, 10 and 16 people for 7 places; class, event, drop-in, Open Studio) 85, days off (studio / employee / service, hours, weekly, holidays, staff rights) 41, booking calendar and packages (month calendar, both 4-hour sessions, Access days, all-or-nothing, odd dates) 31 |
 | Attacks on the Node server in production settings (other host names, plain http, fake visitor address, job secret, oversized and chunked bodies, `../` photo paths, error details) | `node tests/e2e/hostinger-server.cjs` | 32/32 |
 
 Security notes for this version: `docs/SECURITY-5-SIGNS.md`, section 6.

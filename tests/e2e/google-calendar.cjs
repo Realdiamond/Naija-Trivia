@@ -92,16 +92,18 @@ const busySynced = async () => { for (let i = 0; i < 15; i++) { await tick(); if
   const day = new Date(Date.now() + 4 * 86400000); while (day.getUTCDay() !== svc.w) day.setUTCDate(day.getUTCDate() + 1);
   const date = day.toISOString().slice(0, 10);
   const page = async () => (await (await fetch(`${BASE}/book/service/${svc.slug}?date=${date}`, { headers: { 'User-Agent': 'Mozilla/5.0' } })).text());
-  ok((await page()).includes(`date=${date}&amp;time=${svc.t}`) || (await page()).includes(`date=${date}&time=${svc.t}`), `before: ${svc.t} on ${date} can be booked`);
+  // a time is offered when the booking calendar shows a time button for it on that day
+  const offered = (html) => html.includes(`data-t="${svc.t}"`);
+  ok(offered(await page()), `before: ${svc.t} on ${date} can be booked`);
   const offset = new Intl.DateTimeFormat('en', { timeZone: 'America/Winnipeg', timeZoneName: 'longOffset' }).formatToParts(day).find((x) => x.type === 'timeZoneName').value.replace('GMT', '') || '+00:00';
   await fake({ personal: [{ id: 'own1', status: 'confirmed', start: { dateTime: `${date}T${svc.t}:00${offset}` }, end: { dateTime: `${date}T23:00:00${offset}` } }] });
   sql('UPDATE calendar_connections SET busy_synced_at = NULL'); await busySynced();
   const busyRows = sql('SELECT count(*) n FROM calendar_busy')[0].n;
   const html1 = await page();
-  ok(busyRows === 1 && !html1.includes(`time=${svc.t}`), 'while the instructor is busy in Google, that time is not offered', `busy rows ${busyRows}`);
+  ok(busyRows === 1 && !offered(html1), 'while the instructor is busy in Google, that time is not offered', `busy rows ${busyRows}`);
   ok(!JSON.stringify(sql('SELECT * FROM calendar_busy')).includes('own1'), 'only start and end times are stored, nothing about the event');
   await fake({ personal: [] }); sql('UPDATE calendar_connections SET busy_synced_at = NULL'); await busySynced();
-  ok((await page()).includes(`time=${svc.t}`), 'when they are free again, the time is offered again');
+  ok(offered(await page()), 'when they are free again, the time is offered again');
 
   // --- Google stops accepting the connection → shown in the admin, owner is emailed, reconnect fixes it
   await fake({ broken: true }); sql('UPDATE calendar_connections SET busy_synced_at = NULL'); await tick(); await tick(); await sleep(1500);

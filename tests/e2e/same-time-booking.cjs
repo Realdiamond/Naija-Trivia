@@ -64,17 +64,23 @@ function placeholderCustomer() {
   return id;
 }
 
-// Finds the first open date and time on a service/package booking page (the same pills a customer taps).
+// Finds an open date and time on a service/package booking page: the same month data the booking calendar shows
+// (this month and the next two), skipping the first few open days (least likely to matter).
 async function pickSlot(page, url, skipDays) {
   await page.goto(B + url);
-  const dates = await page.locator('.co-pick').first().locator('a.bk-pill').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  const here = page.url();
-  for (const href of dates.slice(Math.min(skipDays, Math.max(0, dates.length - 3)))) {
-    await page.goto(new URL(href, here).href);
-    const times = await page.locator('.co-pick').nth(1).locator('a.bk-pill').evaluateAll((as) => as.map((a) => a.getAttribute('href'))).catch(() => []);
-    if (times.length) { await page.goto(new URL(times[0], page.url()).href); const u = new URL(page.url()); return { date: u.searchParams.get('date'), time: u.searchParams.get('time') }; }
+  let m = await page.evaluate(() => { const j = document.querySelector('script[data-month]'); return j ? JSON.parse(j.textContent).m : null; });
+  const open = [];
+  for (let i = 0; m && i < 3; i++) {
+    const data = await (await page.request.get(`${B}${url}/month?m=${m}`)).json();
+    for (const d of Object.keys(data.days || {}).sort()) {
+      const t = (data.days[d] || []).find((x) => x[2] > 0);
+      if (t) open.push({ date: d, time: t[0] });
+    }
+    m = data.next;
   }
-  throw new Error('no open time found on ' + url);
+  const slot = open[Math.min(skipDays, Math.max(0, open.length - 3))];
+  if (!slot) throw new Error('no open time found on ' + url);
+  return slot;
 }
 
 // ------------------------------------------------------------------ set up one slot with exactly 7 free seats
@@ -92,10 +98,16 @@ async function setUp(kind, page, ctx) {
     // a weekly event (its time comes from the weekly rule); one of its listed dates that has no row yet gets exactly 7 places
     const evs = sql("SELECT id, slug, recurrence_time t FROM events WHERE live = 1 AND recurrence = 'weekly' AND recurrence_time IS NOT NULL ORDER BY id");
     for (const ev of evs) {
+      // the dates the booking calendar offers (the same month data it loads), this month and the next two
       await page.goto(B + `/book/event/${ev.slug}`);
-      const hrefs = await page.locator('.co-pick a.bk-pill').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-      for (const href of hrefs.reverse()) {                    // furthest date first: least likely to matter
-        const date = new URL(href, page.url()).searchParams.get('date');
+      const dates = [];
+      let m = await page.evaluate(() => { const j = document.querySelector('script[data-month]'); return j ? JSON.parse(j.textContent).m : null; });
+      for (let i = 0; m && i < 3; i++) {
+        const data = await (await page.request.get(`${B}/book/event/${ev.slug}/month?m=${m}`)).json();
+        dates.push(...Object.keys(data.days || {}).filter((d) => (data.days[d] || []).some((t) => t[2] > 0)));
+        m = data.next;
+      }
+      for (const date of dates.sort().reverse()) {             // furthest date first: least likely to matter
         if (!date || sql(`SELECT id FROM event_occurrences WHERE event_id = ${ev.id} AND date = ${q(date)}`).length) continue;
         sql(`INSERT INTO event_occurrences (event_id, date, start_time, capacity) VALUES (${ev.id}, ${q(date)}, ${q(ev.t)}, ${SEATS})`);
         const id = sql(`SELECT id FROM event_occurrences WHERE event_id = ${ev.id} AND date = ${q(date)} AND start_time = ${q(ev.t)}`)[0].id;

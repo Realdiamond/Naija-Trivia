@@ -67,7 +67,8 @@ export function registerExtra(admin: Hono<Ctx>) {
     if (kind === 'cohort') input = { kind: 'cohort', cohortId: Number(ref), seats };
     else if (kind === 'event') input = { kind: 'event', eventSlug: ref, date: values.date ?? '', seats };
     else if (kind === 'service') input = { kind: 'service', serviceSlug: ref, date: values.date ?? '', time: values.time ?? '', seats };
-    else if (kind === 'package') input = { kind: 'package', packageSlug: ref, date: values.date ?? '', time: values.time ?? '' };
+    // by hand: the first session (the customer books the others from their booking page, or the studio adds them)
+    else if (kind === 'package') input = { kind: 'package', packageSlug: ref, slots: [{ date: values.date ?? '', time: values.time ?? '' }], partial: true };
     else return bookingForm(c, values, 'Choose what is being booked.', 400);
     const paidRaw = (values.paid ?? '').replace(/[$,\s]/g, '');
     const paid = paidRaw ? Math.round(Number(paidRaw) * 100) : 0;
@@ -160,7 +161,7 @@ export function registerExtra(admin: Hono<Ctx>) {
     if (!t) return c.notFound();
     const st = JSON.parse((await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'studio'").first<{ value: string }>())!.value);
     const vars = mailTest.placeholders({ bookingId: 0, orderPublic: 'sample', customer: { name: 'Ana Sample', email: 'ana@example.com' }, what: 'Wheel Throwing – Monday (Beginner/Intermediate)', isEvent: false, cohortId: 1,
-      serviceId: 1, date: '2027-01-11', start: '18:00', end: '20:30', weeks: 6, seats: 1, staff: 'Tolu', total: 36750, paid: 36750, packageName: null,
+      serviceId: 1, date: '2027-01-11', start: '18:00', end: '20:30', weeks: 6, seats: 1, staff: 'Tolu', total: 36750, paid: 36750, packageName: null, sessions: [{ date: '2027-01-11', start: '18:00' }],
       codes: [{ code: 'PBT-OS-AB12CD', tod: 'morning', expires_at: '2027-01-27T23:59:59Z' }, { code: 'PBT-OS-EF34GH', tod: 'morning', expires_at: '2027-01-27T23:59:59Z' }, { code: 'PBT-OS-JK56LM', tod: 'evening', expires_at: '2027-01-27T23:59:59Z' }] }, st, c.env);
     // Rendered inside a sandboxed iframe (no scripts) so template HTML can't affect the admin.
     const doc = `<!doctype html><meta charset="utf-8"><body style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#2c2520;padding:16px">${mailTest.fill(t.html, vars)}</body>`;
