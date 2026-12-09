@@ -38,6 +38,10 @@ export const ICONS: Record<string, ReturnType<typeof raw>> = {
   gift: I('<rect x="3" y="8" width="18" height="13" rx="1.5"/><path d="M3 12h18M12 8v13M12 8c-2-4-6-4-6-1.5S9 8 12 8zM12 8c2-4 6-4 6-1.5S15 8 12 8z"/>'),
   spark: I('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
   external: I('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+  fold: I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15.5 10l-2 2 2 2"/>'),
+  arrow: I('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  link: I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  money: I('<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>'),
 };
 
 export type MenuItem = { key: string; label: string; href: string; icon: string; group?: string; sub?: { key: string; label: string; href: string; owner?: boolean }[]; badge?: number };
@@ -160,10 +164,10 @@ export function Shell({ title, user, active, children, flash, actions, badges, b
                     const subs = m.sub?.filter((s) => !s.owner || user.role === 'owner') ?? [];
                     return (
                       <li class={`${isOpen ? 'is-open' : ''}${subs.length ? ' has-sub' : ''}`}>
-                        <a class="wpa-top" href={m.href} aria-current={isOpen && !subs.length ? 'page' : undefined}>
+                        <a class="wpa-top" href={m.href} aria-current={isOpen && !subs.length ? 'page' : undefined} aria-label={badge ? `${m.label}, ${badge} new` : m.label}>
                           <span class="wpa-ico">{ICONS[m.icon]}</span>
                           <span class="wpa-top-label">{m.label}</span>
-                          {badge ? <span class="wpa-badge" aria-label={`${badge} new`}>{badge}</span> : subs.length ? <span class="wpa-chev">{ICONS.chevron}</span> : null}
+                          {badge ? <span class="wpa-badge" aria-hidden="true">{badge}</span> : subs.length ? <span class="wpa-chev">{ICONS.chevron}</span> : null}
                         </a>
                         {subs.length > 0 && (
                           <ul class="wpa-sub">
@@ -176,6 +180,9 @@ export function Shell({ title, user, active, children, flash, actions, badges, b
                 </ul>
               </div>
             ))}
+          </div>
+          <div class="wpa-fold-row">
+            <button type="button" class="wpa-fold" data-nav-fold aria-expanded="true" aria-label="Close the menu">{ICONS.fold}<span>Close menu</span></button>
           </div>
           <div class="wpa-side-foot">
             <a class="wpa-me-card" href="/admin/account" title="Your account: password, 2-step login, devices">
