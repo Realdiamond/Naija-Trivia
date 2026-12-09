@@ -183,9 +183,10 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(await sideX() < 0, 'Escape closes it');
     await m.click('.wpa-tabbar a[href="/admin/bookings"]'); await m.waitForURL(/\/admin\/bookings$/);
     ok(await m.locator('.wpa-tabbar a.is-on[href="/admin/bookings"]').count() === 1, 'the Bookings tab opens bookings and lights up');
-    for (const path of ['/admin', '/admin/bookings', '/admin/customers', '/admin/calendar', '/admin/payments', '/admin/settings', '/admin/cohorts/new', `/admin/search?q=kiln`, '/admin/account']) {
+    for (const path of [`/admin/guests?date=${today}&time=23:30&service=${svc}`, '/admin', '/admin/bookings', '/admin/customers', '/admin/calendar', '/admin/payments', '/admin/settings', '/admin/cohorts/new', `/admin/search?q=kiln`, '/admin/account']) {
       await m.goto(BASE + path);
-      const over = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      // phones widen the page instead of scrolling sideways, so also check the page is still the phone's own width (390)
+      const over = await m.evaluate(() => Math.max(document.documentElement.scrollWidth, window.innerWidth) - 390);
       ok(over <= 0, `no sideways scrolling on a phone: ${path}`, String(over));
     }
     const btn = await m.locator('.wpa-tabbar a').first().boundingBox();
@@ -193,6 +194,24 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     await m.goto(BASE + '/admin');
     ok(!(await m.locator('[data-nav-fold]').isVisible()), 'phones do not get the close-menu button');
     ok(await m.locator('.kh-cards').evaluate((e) => getComputedStyle(e).overflowX) === 'auto', 'session cards swipe sideways on a phone');
+    // nothing in the takings card sits on top of something else, with a goal (ring) and without one (month bars)
+    const clash = () => m.evaluate(() => {
+      const card = document.querySelector('.kh-goal').getBoundingClientRect();
+      const parts = [...document.querySelectorAll('.kh-goal-main > *, .kh-goal-num > *, .kh-goal-foot > div')].map((e) => [e.className.baseVal ?? e.className, e.getBoundingClientRect()]);
+      const bad = [];
+      for (const [n, r] of parts) if (r.left < card.left - 0.5 || r.right > card.right + 0.5) bad.push(n + ' leaves the card');
+      // each month bar (and its label) or the ring, against the amount block, which is checked at its text's real width
+      const chart = [...document.querySelectorAll('.kh-goal .kh-bars > span, .kh-goal .kh-ring')].map((e) => e.getBoundingClientRect());
+      const amt = [...document.querySelectorAll('.kh-goal-num > *')].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); });
+      for (const a of chart) for (const b of amt) if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) { bad.push('chart and amount overlap'); break; }
+      for (const a of chart) if (a.left < card.left - 0.5 || a.right > card.right + 0.5) bad.push('chart leaves the card');
+      return bad.join(', ');
+    });
+    ok(await clash() === '', 'phone takings card with a goal: nothing overlaps', await clash());
+    sql(`UPDATE settings SET value = json_set(value, '$.monthly_goal', 0) WHERE key = 'dashboard'`);
+    await m.reload();
+    ok(await m.locator('.kh-goal .kh-bars').count() === 1 && await clash() === '', 'phone takings card without a goal: the month bars do not overlap the amount', await clash());
+    sql(`UPDATE settings SET value = json_set(value, '$.monthly_goal', 1000000) WHERE key = 'dashboard'`);
     await m.goto(`${BASE}/admin/guests?date=${today}&time=23:30&service=${svc}`);
     const gb = await m.locator('.kg-row .kg-btn').first().boundingBox();
     ok(gb && gb.height >= 44, 'guest list buttons are big enough to tap', String(gb && gb.height));

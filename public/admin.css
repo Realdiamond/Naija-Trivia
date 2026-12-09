@@ -579,7 +579,7 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 .kh-goal-chip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .kh-goal-chip em { font-style: normal; font-size: 12px; color: #B9AAA0; }
 .kh-goal .kh-chip.is-up { background: #DDF3E5; color: #1C6B3F; } .kh-goal .kh-chip.is-down { background: #FBE1E8; color: #9F1D42; }
-.kh-goal-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid #3A2F28; font-size: 13px; color: #B9AAA0; }
+.kh-goal-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid #3A2F28; font-size: 13px; color: #B9AAA0; }
 .kh-goal-foot div:last-child { text-align: right; }
 .kh-goal-foot b { display: block; color: #fff; font: 700 17px var(--display); font-variant-numeric: tabular-nums; }
 /* key numbers */
@@ -600,7 +600,7 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 .kh-chip svg { width: 13px; height: 13px; }
 .kh-chip.is-up { background: var(--ok-bg); color: var(--ok); }
 .kh-chip.is-down { background: var(--bad-bg); color: var(--bad); }
-.kh-bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; align-items: end; height: 70px; margin-top: 10px; }
+.kh-bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; align-items: end; height: 70px; margin-top: 10px; }
 .kh-bars > span { display: grid; grid-template-rows: 1fr auto; gap: 4px; height: 100%; }
 .kh-bars i { align-self: end; display: block; height: var(--h); min-height: 3px; border-radius: 5px 5px 2px 2px; background: rgb(255 255 255 / .16); transform-origin: bottom; animation: kh-grow .6s cubic-bezier(.2, .7, .2, 1) both; }
 .kh-bars .is-now i { background: linear-gradient(#FF9A6B, #FF7A45); box-shadow: 0 0 18px rgb(255 122 69 / .45); }
@@ -828,7 +828,7 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 
 /* ---- dashboard: tablets and phones */
 @media (max-width: 1180px) {
-  .kh-top { grid-template-columns: 1fr; }
+  .kh-top { grid-template-columns: minmax(0, 1fr); }
   .kh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
@@ -839,14 +839,21 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
   .kh-next-seats strong { font-size: 24px; }
   .kh-stack { display: none; }
   .kh-next-acts a { flex: 1; padding: 0 12px; }
+  .kh-next, .kh-goal { min-width: 0; }
   .kh-goal-main { gap: 14px; }
   .kh-ring { width: 104px; height: 104px; }
+  .kh-goal-main { flex-wrap: wrap; }
+  .kh-goal .kh-bars { order: 2; width: 100%; height: 72px; gap: 6px; }
+  .kh-goal-num { flex: 1 1 0; }
+  .kh-goal-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+  .kh-goal-foot div:last-child { text-align: left; }
+  .kh-goal-num .kh-num { font-size: 26px; overflow-wrap: anywhere; }
   .kh-kpis { gap: 10px; }
-  .kh-kpi { padding: 14px; border-radius: 16px; }
+  .kh-kpi { padding: 14px; border-radius: 16px; overflow: hidden; }
   .kh-kpi-ico { width: 32px; height: 32px; right: 10px; top: 10px; border-radius: 10px; }
   .kh-kpi-ico svg { width: 17px; height: 17px; }
   .kh-kpi-label { padding-right: 36px; font-size: 12.5px; }
-  .kh-num { font-size: 24px; }
+  .kh-num { font-size: 22px; overflow-wrap: anywhere; }
   .kh-kpi-foot small, .kh-kpi-sub { display: none; }
   .kh-sec-h h2 { font-size: 24px; }
   .kh-cards { grid-auto-columns: 74%; margin: 0 -16px; padding: 2px 16px 10px; scroll-padding: 0 16px; }
@@ -857,4 +864,11 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
   .kh-grid > .kh-col > .wpa-box + .wpa-box, .kh-grid .wpa-box { margin: 0 0 14px; }
   .kh-attn-list .wpa-notice { font-size: 13.5px; }
   .kg-acts { width: 100%; } .kg-btn { flex: 1; justify-content: center; }
+}
+@media (max-width: 380px) {
+  .kh-num { font-size: 19px; }
+  .kh-goal-num .kh-num { font-size: 22px; }
+  .kh-goal-foot b { font-size: 15px; }
+  .kh-goal-main { gap: 12px; }
+  .kh-ring { width: 92px; height: 92px; }
 }
