@@ -1,6 +1,6 @@
 // Studio admin scripts.
 
-          document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)})}});
+          document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){const t=b.querySelector('[data-copy-label]')||b;if(t.dataset.was==null)t.dataset.was=t.textContent;const say=(w)=>{t.textContent=w;clearTimeout(t._c);t._c=setTimeout(()=>{t.textContent=t.dataset.was},1500)};if(!navigator.clipboard){say('Copy failed');return}navigator.clipboard.writeText(b.dataset.copy).then(()=>say('Copied'),()=>say('Copy failed'))}});
           document.querySelectorAll('form[data-confirm]').forEach(f=>f.addEventListener('submit',e=>{if(!confirm(f.dataset.confirm))e.preventDefault()}));
           document.querySelectorAll('[data-check-all]').forEach(c=>c.addEventListener('change',()=>document.querySelectorAll('input[name=ids]').forEach(x=>x.checked=c.checked)));
 // booking shortcut form
@@ -111,4 +111,26 @@ document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('cli
     };
     requestAnimationFrame(step);
   });
+})();
+
+// PC menu: close it to a slim icon bar and open it again (remembered on this computer).
+// While closed, pointing at an icon shows its name (and its sub-pages) next to the bar.
+(() => {
+  const root = document.documentElement;
+  const btn = document.querySelector('[data-nav-fold]'); if (!btn) return;
+  const sync = () => {
+    const folded = root.dataset.nav === 'folded';
+    btn.setAttribute('aria-expanded', String(!folded));
+    btn.setAttribute('aria-label', folded ? 'Open the menu' : 'Close the menu');
+    btn.querySelector('span').textContent = folded ? 'Open menu' : 'Close menu';
+  };
+  btn.addEventListener('click', () => {
+    if (root.dataset.nav === 'folded') delete root.dataset.nav; else root.dataset.nav = 'folded';
+    try { localStorage.setItem('pbt-admin-nav', root.dataset.nav === 'folded' ? 'folded' : 'open'); } catch (err) { /* storage blocked: this page only */ }
+    sync();
+  });
+  sync();
+  const place = (e) => { const li = e.target.closest && e.target.closest('.wpa-side li'); if (li && root.dataset.nav === 'folded') li.style.setProperty('--fy', li.getBoundingClientRect().top + 'px'); };
+  const side = document.querySelector('.wpa-side');
+  if (side) { side.addEventListener('mouseover', place); side.addEventListener('focusin', place); }
 })();

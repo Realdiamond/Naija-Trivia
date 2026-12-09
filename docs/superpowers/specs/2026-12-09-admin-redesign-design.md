@@ -35,3 +35,58 @@ accent on warm neutrals, sidebar on desktop / bottom tabs on phone, status = ico
 
 ## Left to the builder
 Exact spacing per screen, icon drawing, empty-state wording.
+
+---
+
+## Round 2 (9 Dec 2026): the home page the owner's developer picked
+
+**Ask:** "do real research on Dribbble and every design site", show three directions, then build the chosen one.
+Three directions were mocked up (A "Studio Energy", B, C "Calm Studio") and compared next to the current home
+page. **Chosen:** A as the base, plus C's serif greeting, C's "Today's sessions" cards, and C's sidebar that
+closes to a slim icon bar.
+
+### References looked at (real pages, Dec 2026)
+- Dribbble: [Barber & Beauty Salon Booking Dashboard](https://dribbble.com/shots/26339164-Barber-and-Beauty-Salon-Booking-Dashboard),
+  [Salon Booking Management Dashboard](https://dribbble.com/shots/27656797-Salon-Booking-Management-Dashboard-SaaS-UX-UI-Design),
+  [Fitness Studio Class Booking](https://dribbble.com/shots/27663339-Fitness-Studio-Class-Booking),
+  [FitDesk Gym Management](https://dribbble.com/shots/27902256-FitDesk-Gym-Management-Dashboard),
+  [Quixera Scheduling Dashboard](https://dribbble.com/shots/27391510-Quixera-Scheduling-Dashboard-UI-for-SaaS-Booking-Platform),
+  [Schedulo](https://dribbble.com/shots/27787891-Schedulo-Business-Services-Dashboard-SaaS-Booking-Management).
+- Behance: [Fitness Studio Management Dashboard](https://www.behance.net/gallery/258300459/Fitness-Studio-Management-Dashboard),
+  [CHIStudio](https://www.behance.net/gallery/259060483/CHIStudio-Booking-App-for-a-Wellness-Studio),
+  [BookFlow](https://www.behance.net/gallery/259638137/BookFlow-Studio-Booking-Client-Management),
+  [Saluna](https://www.behance.net/gallery/259406865/Saluna-Salon-Management-Dashboard),
+  [StudioSixty](https://www.behance.net/gallery/244761613/StudioSixty-Boutique-Fitness-Studio).
+- Figma Community: [Stillpoint studio dashboard kit](https://www.figma.com/community/file/1705050225525531984/stillpoint-free-preview-studio-dashboard-ui-kit),
+  [Booking dashboard calendar](https://www.figma.com/community/file/1456918951784541037/booking-dashboard-calendar).
+- SaaSFrame home screens: [Tiun](https://www.saasframe.io/examples/tiun-home-dashboard),
+  [Oyster](https://www.saasframe.io/examples/oyster-home-dashboard), [Navan event overview](https://www.saasframe.io/examples/navan-event-overview).
+- Also browsed: Mobbin, Collect UI, Muzli, Land-book, SaaS Interface, Instagram design accounts.
+
+What they share: one big "what's next" card at the top, a dark money card, small number cards with coloured icon
+chips and up/down chips, today's sessions as a row of cards, and a sidebar that can shrink to icons.
+
+### What was built
+- **Greeting:** date in small capitals, "Good morning, *Tolu.*" in Fraunces (the public site's serif), one line
+  with today's sessions, guests and takings, and two buttons: Copy booking link (the Classes page) and New booking.
+- **Up next (orange card):** the next session today (or the next one this week): name, time, bookings and people,
+  a seats bar for classes and events, the first guests' initials, and two buttons: "Check guests in" (opens the
+  new guest list) and "Open class / event / booking".
+- **Takings (dark card):** this month's takings. With no goal: the last 6 months as bars. With a goal (owner sets
+  it in Settings → Dashboard): a ring with the percentage, what is left, days left and the amount needed per day.
+- **Four number cards:** bookings next 7 days, taken today, new customers this month, class seats filled; each
+  with an up/down chip against the matching earlier period.
+- **Today's sessions:** one card per class, event or time slot. Single bookings at the same time for the same
+  service are grouped into one card. The next one is dark; past ones fade; full ones say Full. Swipe on phones.
+- **Below:** Needs your attention (as tidy rows, now also unpaid held bookings and classes under half full in the
+  next 3 weeks), seats booked next 7 days, upcoming class start dates, latest payments, messages, shortcuts,
+  website health (owner only).
+- **Guest list** (`/admin/guests`): everyone booked for a class day, an event, or a time slot, with "Came" and
+  "Didn't come" buttons (press again to undo). Multi-week classes are read-only there (attendance per week isn't
+  tracked). Only bookings in that list can be changed, only between Booked / Came / Didn't come, and each change
+  goes in the activity log with what it was before. Check-in opens on the day; "Didn't come" only once the
+  session has started (a no-show frees the seat, so marking one early could let someone else book it). Staff can
+  use it (front desk); the goal is owner-only.
+- **Sidebar:** "Close menu" at the bottom shrinks it to an 80px icon bar; pointing at an icon shows its name (and
+  its sub-pages). Remembered on that computer. Phones are unchanged (bottom bar + drawer).
+- Light and dark versions of everything; no sideways scrolling on phones; 44px buttons.

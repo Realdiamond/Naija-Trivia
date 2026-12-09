@@ -20,6 +20,7 @@ import { registerPages } from './pages';
 import { registerVisual } from './visual';
 import { registerCalendar } from './calendar';
 import { registerOps } from './ops';
+import { registerGuests } from './guests';
 import { registerPrinted } from './printed';
 import { problemCount, registerMail } from './mail';
 import { FORM_LABEL, homeBody, searchBody } from './home';
@@ -379,6 +380,9 @@ const SETTINGS: { key: string; title: string; intro?: string; fields: SettingFie
     { path: 'open_studio_min_hours_ahead', name: 'open_studio_min_hours_ahead', label: 'Open studio: book at least (hours ahead)', type: 'number', min: 0, max: 720, required: true },
     { path: 'full_refund_days_before', name: 'full_refund_days_before', label: 'Full refund if cancelled (days before)', type: 'number', min: 0, max: 365, required: true },
   ] },
+  { key: 'dashboard', title: 'Dashboard', intro: 'The monthly goal shown in the dark “takings” card on the dashboard. Leave it empty for no goal: the card then shows the last six months instead.', fields: [
+    { path: 'monthly_goal', name: 'monthly_goal', label: 'Monthly takings goal ($)', type: 'number', min: 0, max: 1000000, help: 'For example 9000. Money that came in this month (after refunds) is measured against it.' },
+  ] },
   { key: 'days_off', title: 'Days off', intro: 'Who can add days off in Classes → Days off. The studio owner can always add and change every day off.', fields: [
     { path: 'staff_can_manage', name: 'staff_can_manage', label: 'Employees manage their own days off', type: 'checkbox', help: 'Staff can add, change and delete their own days off (never the whole studio’s or other people’s). Link each staff login to its staff profile in Settings → Admin users.' },
   ] },
@@ -673,6 +677,7 @@ registerCalendar(admin as any);
 registerVisual(admin as any); // before registerPages: its /pages/:slug route would also match …/visual
 registerPages(admin as any);
 registerOps(admin as any);
+registerGuests(admin as any);
 registerPrinted(admin as any);
 registerMail(admin as any);
 registerConnections(admin as any);
