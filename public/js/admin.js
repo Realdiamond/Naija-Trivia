@@ -1,6 +1,6 @@
 // Studio admin scripts.
 
-          document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){const t=b.querySelector('[data-copy-label]')||b;if(t.dataset.was==null)t.dataset.was=t.textContent;navigator.clipboard.writeText(b.dataset.copy).then(()=>{t.textContent='Copied';clearTimeout(t._c);t._c=setTimeout(()=>{t.textContent=t.dataset.was},1500)})}});
+          document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){const t=b.querySelector('[data-copy-label]')||b;if(t.dataset.was==null)t.dataset.was=t.textContent;const say=(w)=>{t.textContent=w;clearTimeout(t._c);t._c=setTimeout(()=>{t.textContent=t.dataset.was},1500)};if(!navigator.clipboard){say('Copy failed');return}navigator.clipboard.writeText(b.dataset.copy).then(()=>say('Copied'),()=>say('Copy failed'))}});
           document.querySelectorAll('form[data-confirm]').forEach(f=>f.addEventListener('submit',e=>{if(!confirm(f.dataset.confirm))e.preventDefault()}));
           document.querySelectorAll('[data-check-all]').forEach(c=>c.addEventListener('change',()=>document.querySelectorAll('input[name=ids]').forEach(x=>x.checked=c.checked)));
 // booking shortcut form

@@ -685,6 +685,7 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 .kg-btn.is-no:hover { border-color: var(--bad); color: var(--bad); }
 .kg-btn.is-no.is-on { background: var(--bad); border-color: var(--bad); color: #fff; }
 .kg-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.kg-btn:disabled { opacity: .45; cursor: not-allowed; border-color: var(--line-2); color: var(--muted); }
 .kh-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .kh-day { display: grid; grid-template-rows: auto 96px auto auto; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: var(--r-sm); color: var(--text); text-decoration: none; transition: background-color .15s; }
 .kh-day:hover { background: var(--card-2); color: var(--text); }

@@ -84,7 +84,9 @@ chips and up/down chips, today's sessions as a row of cards, and a sidebar that 
 - **Guest list** (`/admin/guests`): everyone booked for a class day, an event, or a time slot, with "Came" and
   "Didn't come" buttons (press again to undo). Multi-week classes are read-only there (attendance per week isn't
   tracked). Only bookings in that list can be changed, only between Booked / Came / Didn't come, and each change
-  goes in the activity log. Staff can use it (front desk); the goal is owner-only.
+  goes in the activity log with what it was before. Check-in opens on the day; "Didn't come" only once the
+  session has started (a no-show frees the seat, so marking one early could let someone else book it). Staff can
+  use it (front desk); the goal is owner-only.
 - **Sidebar:** "Close menu" at the bottom shrinks it to an 80px icon bar; pointing at an icon shows its name (and
   its sub-pages). Remembered on that computer. Phones are unchanged (bottom bar + drawer).
 - Light and dark versions of everything; no sideways scrolling on phones; 44px buttons.

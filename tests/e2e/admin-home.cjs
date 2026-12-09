@@ -20,6 +20,9 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
   const svc = sql("SELECT id FROM services WHERE slug = 'paint-your-own-pottery'")[0].id;
   const bk = sql(`INSERT INTO bookings (public_id, customer_id, service_id, date, start_time, end_time, seats, status) VALUES ('kiln-${T}', ${cust}, ${svc}, '${today}', '23:30', '23:45', 2, 'confirmed') RETURNING id`)[0].id;
   const other = sql(`INSERT INTO bookings (public_id, customer_id, service_id, date, start_time, end_time, seats, status) VALUES ('kiln2-${T}', ${cust}, ${svc}, '${today}', '23:50', '23:59', 1, 'confirmed') RETURNING id`)[0].id;
+  const early = sql(`INSERT INTO bookings (public_id, customer_id, service_id, date, start_time, end_time, seats, status) VALUES ('kiln3-${T}', ${cust}, ${svc}, '${today}', '00:05', '00:30', 1, 'confirmed') RETURNING id`)[0].id;
+  const tomorrow = new Date(Date.parse(today + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+  const future = sql(`INSERT INTO bookings (public_id, customer_id, service_id, date, start_time, end_time, seats, status) VALUES ('kiln4-${T}', ${cust}, ${svc}, '${tomorrow}', '10:00', '11:00', 1, 'confirmed') RETURNING id`)[0].id;
   const goalRow = sql("SELECT value FROM settings WHERE key = 'dashboard'")[0];
   sql("DELETE FROM settings WHERE key = 'dashboard'");
 
@@ -95,15 +98,29 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'attended' && await p.locator('.kg-row .kg-btn.is-on', { hasText: 'Came' }).count() === 1, '“Came” marks them as came');
     await Promise.all([p.waitForURL(/done=1/), p.locator('.kg-row button', { hasText: 'Came' }).click()]);
     ok(sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'confirmed', 'pressing it again undoes it');
-    await Promise.all([p.waitForURL(/done=1/), p.locator('.kg-row button', { hasText: 'Didn' }).click()]);
-    ok(sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'no_show', '“Didn’t come” marks a no-show');
+    const audited = sql(`SELECT detail FROM audit_log WHERE entity = 'booking' AND entity_id = '${bk}' ORDER BY id DESC LIMIT 1`)[0];
+    ok(audited && /"was":"attended"/.test(audited.detail) && /guest list/.test(audited.detail), 'each change is in the activity log with what it was before', audited && audited.detail);
     const post = (qs, form) => p.request.post(`${BASE}/admin/guests?${qs}`, { form, headers: { Origin: BASE }, maxRedirects: 0 });
+    // 11:30 pm has not started yet: “Didn’t come” would free the seat for someone else, so it waits
+    const nowHm = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Winnipeg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+    if (nowHm < '23:29') {
+      ok(await p.locator('.kg-row button', { hasText: 'Didn' }).isDisabled(), '“Didn’t come” waits until the session has started');
+      const early1 = await post(`date=${today}&time=23:30&service=${svc}`, { id: String(bk), status: 'no_show' });
+      ok(/done=0/.test(early1.headers().location || '') && sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'confirmed', 'and the server refuses it too', early1.headers().location);
+    }
+    await p.goto(`${BASE}/admin/guests?date=${today}&time=00:05&service=${svc}`);
+    await Promise.all([p.waitForURL(/done=1/), p.locator('.kg-row button', { hasText: 'Didn' }).click()]);
+    ok(sql(`SELECT status FROM bookings WHERE id = ${early}`)[0].status === 'no_show', '“Didn’t come” marks a no-show once it has started');
+    const fut = await post(`date=${tomorrow}&time=10:00&service=${svc}`, { id: String(future), status: 'attended' });
+    ok(sql(`SELECT status FROM bookings WHERE id = ${future}`)[0].status === 'confirmed', 'tomorrow’s guests cannot be checked in today', fut.headers().location);
+    await p.goto(`${BASE}/admin/guests?date=${tomorrow}&time=10:00&service=${svc}`);
+    ok(await p.locator('.kg-row .kg-btn').count() === 0 && /opens on the day/.test(await p.locator('main').innerText()), 'and the list says check-in opens on the day');
     await post(`date=${today}&time=23:30&service=${svc}`, { id: String(other), status: 'attended' });
     ok(sql(`SELECT status FROM bookings WHERE id = ${other}`)[0].status === 'confirmed', 'a booking from another time cannot be changed through this list');
     await post(`date=${today}&time=23:30&service=${svc}`, { id: String(bk), status: 'cancelled' });
-    ok(sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'no_show', 'the list cannot cancel a booking');
+    ok(sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'confirmed', 'the list cannot cancel a booking');
     const forged = await p.request.post(`${BASE}/admin/guests?date=${today}&time=23:30&service=${svc}`, { form: { id: String(bk), status: 'attended' }, headers: { Origin: 'https://evil.example' }, maxRedirects: 0 });
-    ok(forged.status() === 403 && sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'no_show', 'a form sent from another website is refused', String(forged.status()));
+    ok(forged.status() === 403 && sql(`SELECT status FROM bookings WHERE id = ${bk}`)[0].status === 'confirmed', 'a form sent from another website is refused', String(forged.status()));
     for (const q of [`date=${today}&time=25:99&service=${svc}`, 'class=abc&date=2026-01-01', "event=1%20OR%201=1", 'date=not-a-date&time=10:00', `date=2026-02-30&time=10:00&service=${svc}`, `date=2026-13-45&time=10:00&service=${svc}`, `class=1&date=2026-99-99`, `date=${today}&time=10:00&service=999999999`]) {
       await p.goto(`${BASE}/admin/guests?${q}`);
       ok(new URL(p.url()).pathname === '/admin', `a bad guest-list link goes back to the dashboard: ${q.slice(0, 24)}`);
@@ -203,7 +220,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
   } catch (e) {
     ok(false, 'test ran to the end', String(e && e.message).slice(0, 300));
   } finally {
-    sql(`DELETE FROM bookings WHERE public_id IN ('kiln-${T}', 'kiln2-${T}')`);
+    sql(`DELETE FROM bookings WHERE public_id IN ('kiln-${T}', 'kiln2-${T}', 'kiln3-${T}', 'kiln4-${T}')`);
     sql("DELETE FROM settings WHERE key = 'dashboard'");
     if (goalRow) sql(`INSERT INTO settings (key, value) VALUES ('dashboard', '${goalRow.value.replace(/'/g, "''")}')`);
     sql(`DELETE FROM customers WHERE email = '${CUST}'`);
