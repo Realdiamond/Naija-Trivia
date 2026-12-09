@@ -1173,7 +1173,10 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 a.sl-stat:hover { border-color: var(--line-2); }
 .sl-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
 .sl-filters .sl-q { flex: 1 1 260px; }
-.sl-filters input[type=search], .sl-filters select { width: 100%; min-height: 40px; }
+.sl-filters input[type=search], .sl-filters select { width: 100%; min-height: 40px; border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 0 12px; font: inherit; background: var(--card); color: var(--text); }
+.sl-filters select { padding-right: 30px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+.sl-filters input[type=search]:focus, .sl-filters select:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
+.sl-filters button { min-height: 40px; }
 .sl-clear { font-size: 13px; }
 .sl-box { padding: 0; overflow: hidden; }
 .sl-count { margin: 0; padding: 12px 16px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }

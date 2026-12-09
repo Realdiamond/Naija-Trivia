@@ -21,7 +21,7 @@ const clip = (s: unknown, n: number) => String(s ?? '').replace(/[\u0000-\u001f\
 const orderCode = (s: unknown) => (typeof s === 'string' && /^[A-Za-z0-9_-]{8,32}$/.test(s) ? s : null);
 const emailOf = (s: unknown) => { const e = clip(s, 200).toLowerCase(); return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(e) ? e : null; };
 // anything that looks like a card number or a long secret is blanked before it is stored
-export const scrub = (s: string) => s.replace(/\b(?:\d[ -]?){12,19}\b/g, '[number removed]').replace(/\b(cnon|ccof|sq0[a-z]{3})[:\-_][\w-]+/gi, '[token removed]');
+export const scrub = (s: string) => s.replace(/\b\d(?:[ -]?\d){11,}\b/g, '[number removed]').replace(/\b(cnon|ccof|sq0[a-z]{3})[:\-_][\w-]+/gi, '[token removed]');
 
 /** Writes one line. Never throws: logging must not break the page that is being logged. */
 export async function siteLog(env: Env, e: LogEntry): Promise<void> {

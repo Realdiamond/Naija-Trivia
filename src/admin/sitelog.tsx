@@ -112,11 +112,16 @@ export function registerSiteLog(admin: Hono<Ctx>) {
                         {l.path && <div><dt>Page</dt><dd><code>{l.path}</code></dd></div>}
                         {l.device && <div><dt>Device</dt><dd>{l.device}</dd></div>}
                         {extra.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
-                        <div class="sl-links"><dt>See also</dt><dd>
-                          {l.email && <a href={link({ q: l.email, level: '', area: '', page: 1 })}>Everything for {l.email}</a>}
-                          {l.order_code && <> · <a href={link({ q: l.order_code, level: '', area: '', page: 1 })}>Everything for this order</a> · <a href={`/order/${l.order_code}`} target="_blank" rel="noopener">Customer’s booking page ↗</a></>}
-                          {l.customer_id && <> · <a href={`/admin/customers/${l.customer_id}`}>Customer</a></>}
-                        </dd></div>
+                        {(l.email || l.order_code || l.customer_id) && (
+                          <div class="sl-links"><dt>See also</dt><dd>
+                            {[
+                              l.email && <a href={link({ q: l.email, level: '', area: '', page: 1 })}>Everything for {l.email}</a>,
+                              l.order_code && <a href={link({ q: l.order_code, level: '', area: '', page: 1 })}>Everything for this order</a>,
+                              l.order_code && <a href={`/order/${l.order_code}`} target="_blank" rel="noopener">Customer’s booking page ↗</a>,
+                              l.customer_id && <a href={`/admin/customers/${l.customer_id}`}>Customer</a>,
+                            ].filter(Boolean).map((a, i) => <>{i > 0 && ' · '}{a}</>)}
+                          </dd></div>
+                        )}
                       </dl>
                     </details>
                   </li>

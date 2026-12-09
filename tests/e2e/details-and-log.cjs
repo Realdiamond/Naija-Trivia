@@ -34,6 +34,7 @@ async function payFor(made, tag) {
 (async () => {
   const STAFF = `details-staff-${T}@example.com`;
   const codesMade = [];
+  let addedMailPw = false;
   const salt = crypto.randomBytes(16);
   const hash = `pbkdf2$100000$${salt.toString('base64')}$${crypto.pbkdf2Sync('staff-password-123', salt, 100000, 32, 'sha256').toString('base64')}`;
   sql(`INSERT INTO admin_users (email, name, password_hash, role) VALUES ('${STAFF}', 'Details Staff', '${hash}', 'staff')`);
@@ -41,7 +42,8 @@ async function payFor(made, tag) {
   const b = await chromium.launch();
   const errs = [];
   const watch = (p) => { p.on('pageerror', (e) => errs.push(String(e))); p.on('response', (r) => { if (r.status() >= 500) errs.push(r.status() + ' ' + r.url()); }); return p; };
-  const ip = (n) => ({ 'cf-connecting-ip': `10.79.${n}.${Number(T) % 250}` });
+  // a pretend visitor address: Cloudflare reads the first header, the Hostinger version the second (from its proxy)
+  const ip = (n) => { const a = `10.79.${n}.${Number(T) % 250}`; return { 'cf-connecting-ip': a, 'x-forwarded-for': a }; };
   const login = async (email, pw, opts = { viewport: { width: 1440, height: 900 } }) => {
     const p = watch(await (await b.newContext(opts)).newPage());
     await p.goto(B + '/admin/login'); await p.fill('input[name=email]', email); await p.fill('input[name=password]', pw);
@@ -51,7 +53,8 @@ async function payFor(made, tag) {
   const toClass = async (p) => {
     await p.goto(B + '/classes/wheel-throwing');
     await Promise.all([p.waitForURL(/\/book\/cohort\//), p.locator('[data-booking] a.bk-cta[data-f="cta"]').click()]);
-    await Promise.all([p.waitForURL(/\/checkout(\?|$)/, { timeout: 20000 }), p.click('form.ck-continue button[type=submit]')]);
+    // a class has no time to pick: its page goes straight on to the checkout
+    if (!/\/checkout/.test(p.url())) await p.goto(p.url().replace(/[?#].*$/, '').replace(/\/?$/, '/checkout'));
     await p.waitForSelector('form#ck');
   };
   try {
@@ -68,7 +71,7 @@ async function payFor(made, tag) {
     ok(typed !== '2045550101' && typed.replace(/\D/g, '') === '2045550101', 'the number is spaced out as it is typed', typed);
     await p.locator('#ck-phone').pressSequentially('abc', { delay: 20 });
     ok((await p.inputValue('#ck-phone')).replace(/\D/g, '') === '2045550101' && !/[a-z]/i.test(await p.inputValue('#ck-phone')), 'letters cannot be typed in the phone box');
-    const fn = await p.locator('[name=firstName]').boundingBox(), ln = await p.locator('[name=lastName]').boundingBox();
+    const [fn, ln] = await p.evaluate(() => ['firstName', 'lastName'].map((n) => { const r = document.querySelector(`[name=${n}]`).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width }; }));
     ok(fn && ln && Math.abs(fn.y - ln.y) < 2 && ln.x > fn.x + fn.width - 1 && fn.width > 100, 'first and last name sit side by side on a phone', `${Math.round(fn.x)},${Math.round(fn.y)} / ${Math.round(ln.x)},${Math.round(ln.y)} w ${Math.round(fn.width)}`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on the phone');
     ok(await p.getAttribute('[name=firstName]', 'autocomplete') === 'given-name' && await p.getAttribute('[name=lastName]', 'autocomplete') === 'family-name' && await p.getAttribute('#ck-phone', 'autocomplete') === 'tel', 'the boxes tell the phone what to fill in (autofill)');
@@ -91,10 +94,15 @@ async function payFor(made, tag) {
     await p.fill('#ck-phone', '');
     await p.locator('#ck-phone').pressSequentially('7400 123456', { delay: 10 });
     ok(await p.evaluate(() => document.querySelector('#ck-phone').iti.isValidNumber()) === true && await p.evaluate(() => document.querySelector('#ck-phone').iti.getNumber()) === '+447400123456', 'a UK mobile is accepted and sent as +447400123456');
-    // back to Canada by typing +1 (a pasted number with its code also works)
+    // typing "+" opens the country list (the code is shown in front, so it is never typed); back to Canada from it
     await p.fill('#ck-phone', '');
-    await p.locator('#ck-phone').pressSequentially('+1 204 555 0101', { delay: 10 });
-    ok((await p.locator('.ck-phone .iti__selected-dial-code').innerText()).trim() === '+1' && await p.evaluate(() => document.querySelector('#ck-phone').iti.getNumber()) === '+12045550101', 'typing +1 and the number switches back to Canada', await p.inputValue('#ck-phone'));
+    await p.locator('#ck-phone').pressSequentially('+', { delay: 10 });
+    ok(await p.locator('.iti__search-input').isVisible(), 'typing + opens the country list to pick from');
+    await p.fill('.iti__search-input', 'Canada');
+    await p.locator('.iti__country[data-iso2="ca"]').first().click();
+    await p.locator('#ck-phone').pressSequentially('204 555 0101', { delay: 10 });
+    ok((await p.locator('.ck-phone .iti__selected-dial-code').innerText()).trim() === '+1' && await p.evaluate(() => document.querySelector('#ck-phone').iti.getNumber()) === '+12045550101', 'back to Canada from the list, the number is sent as +12045550101', await p.inputValue('#ck-phone'));
+    ok(!(await p.locator('.iti--fullscreen-popup').count()) || !(await p.locator('.iti__search-input').isVisible()), 'the country list closes after picking');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/checkout-details-phone.png`, fullPage: false });
     // pay
     await payByCard(p);
@@ -166,10 +174,10 @@ async function payFor(made, tag) {
     const rep = (page, body) => page.evaluate(async (bd) => { const r = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bd) }); return r.status; }, body);
     const lp = watch(await (await b.newContext({ viewport: { width: 1280, height: 800 }, extraHTTPHeaders: ip(3) })).newPage());
     await lp.goto(B + '/');
-    const s1 = await rep(lp, { event: 'card_form_failed', message: `Card box test ${T} 4111 1111 1111 1111`, page: '/book/x/checkout?token=secret', order: made.order, email: EMAIL, detail: { step: 'attach', nested: { x: 1 }, n: 3 } });
-    const row = logRows(`message LIKE 'Card box test ${T}%'`)[0] || {};
+    const s1 = await rep(lp, { event: 'card_form_failed', message: `Card box test ${T}: card 4111 1111 1111 1111`, page: '/book/x/checkout?token=secret', order: made.order, email: EMAIL, detail: { step: 'attach', nested: { x: 1 }, n: 3 } });
+    const row = logRows(`message LIKE '%Card box test ${T}%'`)[0] || {};
     ok(s1 < 300 && row.source === 'browser' && row.level === 'error' && row.area === 'payment' && row.order_code === made.order && row.email === EMAIL, 'a report from the customer’s browser is kept with the booking and email', `${s1} ${row.level} ${row.area}`);
-    ok(!/4111/.test(row.message) && row.path === '/book/x/checkout' && !/nested/.test(row.detail || '') && /attach/.test(row.detail || '') && /Chrome|Mac|Linux|Windows|desktop/i.test(row.device || ''), 'card numbers are blanked, the address has no ?query, only plain details kept, the device noted', `${row.message} | ${row.path} | ${row.detail} | ${row.device}`);
+    ok(!/4111|1111/.test(row.message) && row.path === '/book/x/checkout' && !/nested/.test(row.detail || '') && /attach/.test(row.detail || '') && /Chrome|Mac|Linux|Windows|desktop/i.test(row.device || ''), 'card numbers are blanked, the address has no ?query, only plain details kept, the device noted', `${row.message} | ${row.path} | ${row.detail} | ${row.device}`);
     ok(await rep(lp, { event: 'made_up_kind', message: 'x' }) === 400 && logRows("event = 'made_up_kind'").length === 0, 'an unknown kind of report is refused');
     ok(await rep(lp, { event: 'js_error', message: 'x'.repeat(5000) }) >= 400, 'an oversized report is refused');
     const foreign = await fetch(B + '/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' }, body: JSON.stringify({ event: 'js_error', message: 'from elsewhere ' + T }) });
@@ -185,20 +193,30 @@ async function payFor(made, tag) {
     await lp.waitForTimeout(800);
     ok(logRows(`message LIKE 'page cap ${T}%'`).length <= 4, 'a page sends at most 5 reports in all, each once', String(logRows(`message LIKE 'page cap ${T}%'`).length));
 
-    // the server side: emails for the second booking are in the log under its booking number
-    await tick(); await tick();
+    // the server side: emails for the second booking are in the log under its booking number (the email password is
+    // added for this, as the owner does in Connections, and taken out again at the end if it was not there before)
+    if (sql('SELECT COUNT(*) n FROM site_secrets')[0].n === 0) {
+      await own.goto(B + '/admin/connections');
+      await own.fill('#mp', 'right-mailbox-password'); await own.fill('#ap', 'clay-and-glaze-2027');
+      await Promise.all([own.waitForNavigation(), own.click('button:has-text("Check with Hostinger and save")')]);
+      addedMailPw = sql('SELECT COUNT(*) n FROM site_secrets')[0].n > 0;
+      ok(addedMailPw, 'email password added for this check');
+    }
+    for (let i = 0; i < 10 && !logRows(`order_code = '${made.order}' AND area = 'email'`).length; i++) await tick();
     const mailEv = logRows(`order_code = '${made.order}' AND area = 'email'`).map((r) => r.event);
     ok(mailEv.some((e) => /^email_(sent|retry|skipped)$/.test(e)), 'the confirmation email (sent, or waiting to retry) is in the log under the booking number', mailEv.join(','));
     if (mailEv.includes('email_sent')) {
       const st = await (await fetch('http://localhost:8797/__state').catch(() => null))?.json().catch(() => null);
-      const msg = st && st.messages.filter((m) => /Bea/.test(m.data || '') && (m.to || []).join(',').toLowerCase().includes(EMAIL)).pop();
-      ok(!st || !!msg, 'the confirmation email greets Bea (the name on that booking)');
+      // the text part of each email is base64: decode it to read the greeting
+      const text = (m) => (m.data.match(/Content-Transfer-Encoding: base64\r?\n\r?\n([A-Za-z0-9+/=\r\n]+)/g) || []).map((b) => Buffer.from(b.split(/\r?\n\r?\n/)[1].replace(/\s+/g, ''), 'base64').toString('utf8')).join('\n');
+      const toHer = st ? st.messages.filter((m) => (m.to || []).join(',').toLowerCase().includes(EMAIL)).map(text) : [];
+      ok(!!st && toHer.some((t) => /Dear Bea Lovelace|Hi Bea\b/.test(t)), 'the confirmation email for the second booking greets Bea (the name on that booking)', String(toHer.length) + ' emails');
     }
 
     // ---------------------------------------------------------------- the owner's Site log page
     await own.goto(`${B}/admin/site-log?q=${encodeURIComponent(EMAIL)}`);
     const byEmail = await own.locator('.sl-list').innerText();
-    ok(/Card box test/.test(byEmail) && /order_started|Booking started|started/i.test(byEmail), 'searching by email shows that customer’s lines', byEmail.slice(0, 120).replace(/\n/g, ' '));
+    ok(/Card box test/.test(byEmail) && /Pay pressed|places held/i.test(byEmail), 'searching by email shows that customer’s lines', byEmail.slice(0, 120).replace(/\n/g, ' '));
     await own.goto(`${B}/admin/site-log?q=${made.order}`);
     ok(await own.locator('.sl-list > *').count() >= 2 && !/Dee Cline|details-dec/.test(await own.locator('.sl-list').innerText()), 'searching by booking number shows only that booking');
     await own.goto(`${B}/admin/site-log?level=error`);
@@ -237,6 +255,7 @@ async function payFor(made, tag) {
   } catch (e) {
     ok(false, 'the test ran to the end', String(e && e.stack || e).slice(0, 600));
   } finally {
+    if (addedMailPw) sql('DELETE FROM site_secrets');
     await b.close();
     for (const s of cleanupSql(mine)) sql(s);
     sql(`DELETE FROM admin_users WHERE email = '${STAFF}'`);
