@@ -9,6 +9,10 @@ import { squareTestBase } from '../booking/square';
 const SQUARE_LIVE = 'https://web.squarecdn.com https://*.squarecdn.com https://*.squareup.com';
 const SQUARE_TEST = 'https://sandbox.web.squarecdn.com https://*.squareupsandbox.com';
 const TURNSTILE = 'https://challenges.cloudflare.com';
+// Google Pay (shown by Square's script): Google's own pay.js, its button images and its payment sheet.
+const GPAY = 'https://pay.google.com';
+const GPAY_IMG = 'https://www.gstatic.com';
+const SQUARE_FONTS = 'https://d1g145x70srn7h.cloudfront.net';
 
 // Google Analytics is only allowed by the security policy while a measurement ID is set (Settings → Google).
 // The flag is refreshed every time a page reads the site settings.
@@ -29,12 +33,12 @@ export function csp(env: Env): string {
   const SQx = fake ? `${SQ} ${fake}` : SQ; // the test stand-in (developer machines only)
   const out = [
     "default-src 'self'",
-    `script-src 'self' ${SQx} ${TURNSTILE}${GS}`,
+    `script-src 'self' ${SQx} ${GPAY} ${TURNSTILE}${GS}`,
     `style-src 'self' 'unsafe-inline' ${SQ}`, // Square injects inline styles for the card field
-    `img-src 'self' data: ${SQ}${GD}`,
-    `font-src 'self' ${SQ}`,
-    `connect-src 'self' ${SQx} https://pci-connect.squareup.com${live ? '' : ' https://pci-connect.squareupsandbox.com'} https://*.sentry.io${GD}`,
-    `frame-src 'self' ${SQ} ${TURNSTILE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com${live ? '' : ' https://centinelapistag.cardinalcommerce.com'}`,
+    `img-src 'self' data: ${SQ} ${GPAY} ${GPAY_IMG}${GD}`,
+    `font-src 'self' ${SQ} ${SQUARE_FONTS}`,
+    `connect-src 'self' ${SQx} https://pci-connect.squareup.com${live ? '' : ' https://pci-connect.squareupsandbox.com'} https://*.sentry.io ${GPAY} https://google.com${GD}`,
+    `frame-src 'self' ${SQ} ${GPAY} ${TURNSTILE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com${live ? '' : ' https://centinelapistag.cardinalcommerce.com'}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -60,8 +64,11 @@ export const securityHeaders: MiddlewareHandler<{ Bindings: Env }> = async (c, n
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('X-Frame-Options', framed ? 'SAMEORIGIN' : 'DENY');
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self)');
-  h.set('Cross-Origin-Opener-Policy', 'same-origin');
+  // payment: Apple Pay runs in the page itself; Google Pay's sheet runs in a frame from pay.google.com
+  h.set('Permissions-Policy', `camera=(), microphone=(), geolocation=(), payment=(self "${GPAY}")`);
+  const path0 = new URL(c.req.url).pathname;
+  // Google Pay opens its sheet in a popup that must be able to answer the page that opened it
+  h.set('Cross-Origin-Opener-Policy', /^\/(book|order)\//.test(path0) ? 'same-origin-allow-popups' : 'same-origin');
   h.set('X-Request-Id', rid);
   const path = new URL(c.req.url).pathname;
   if (!path.startsWith('/media/') && !path.startsWith('/fonts/')) {

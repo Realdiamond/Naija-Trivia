@@ -1,0 +1,54 @@
+// Shared by the e2e suites: the two-step booking (booking page → checkout page), done the way a customer does it.
+//  - toCheckout(page): press Continue on a booking page and wait for the checkout page
+//  - fillDetails(page, {name, email, phone}): the customer's details and the agree box (on the checkout page)
+//  - checkoutApi(page, body): make the order exactly as the checkout page does when Pay is pressed (POST /api/checkout),
+//    with the "I'm human" token where that check is on. The places are held, nothing is charged. Used where a suite
+//    checks what is held; the paying itself is covered by checkout.cjs.
+//  - payByCard(page, card): type a card (the local stand-in Square, or Square's sandbox frame on preview) and press Pay
+const HUMAN = () => !document.querySelector('.cf-turnstile') || !!document.querySelector('[name="cf-turnstile-response"]')?.value;
+
+async function toCheckout(page) {
+  await Promise.all([page.waitForURL(/\/checkout(\?|$)/, { timeout: 20000 }), page.click('form.ck-continue button[type=submit]')]);
+  await page.waitForSelector('form#ck');
+}
+
+async function fillDetails(page, d) {
+  await page.fill('[name=name]', d.name ?? 'Checkout Test');
+  await page.fill('[name=email]', d.email);
+  if (d.phone !== undefined || await page.locator('[name=phone]').count()) await page.fill('[name=phone]', d.phone ?? '+1 204 555 0177');
+  if (d.agree !== false) await page.check('[name=agree]');
+}
+
+/** What the checkout page on screen is selling (kind, ref, picks), as checkout.js sends it. */
+const pageOrder = (page) => page.evaluate(() => { const c = JSON.parse(document.getElementById('ck').dataset.checkout); return { kind: c.kind, ref: c.ref, ...c.picks }; });
+
+async function checkoutApi(page, body, base) {
+  if (!(await page.$('form#ck[data-checkout]'))) await page.goto(`${base}/book/gift-card/checkout?amount=50`);
+  await page.waitForFunction(HUMAN, null, { timeout: 20000 });
+  return page.evaluate(async (b) => {
+    const t = document.querySelector('[name="cf-turnstile-response"]');
+    const r = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agree: true, ...b, turnstile: t ? t.value : '' }) });
+    const j = await r.json().catch(() => ({}));
+    if (t && window.turnstile) { t.value = ''; try { window.turnstile.reset(); } catch { /* ignore */ } } // a token works once
+    return { status: r.status, ...j };
+  }, body);
+}
+
+async function typeCard(page, card = '4111 1111 1111 1111') {
+  if (await page.locator('input[data-fake-card]').count()) { await page.fill('input[data-fake-card]', card); return; }
+  // Square's sandbox card field (preview): one frame with number, expiry, CVV and postal code
+  const f = page.frameLocator('iframe.sq-card-component');
+  await f.locator('#cardNumber').fill(card);
+  await f.locator('#expirationDate').fill('12/30');
+  await f.locator('#cvv').fill('111');
+  await f.locator('#postalCode').fill('R3T 2N2').catch(() => {});
+}
+
+async function payByCard(page, card) {
+  await page.waitForSelector('input[data-fake-card], iframe.sq-card-component', { timeout: 20000 });
+  await typeCard(page, card);
+  await page.waitForFunction(HUMAN, null, { timeout: 20000 });
+  await page.click('[data-pay]');
+}
+
+module.exports = { toCheckout, fillDetails, pageOrder, checkoutApi, typeCard, payByCard, HUMAN };

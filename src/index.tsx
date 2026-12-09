@@ -1,3 +1,4 @@
+import { APPLE_PAY_PATH, applePayFile } from './booking/applepay';
 import { Hono } from 'hono';
 import type { Env } from './env';
 import { getFromPrices, getMarquee, getMediaMap, getPage, getSettings, getUpcomingCohorts } from './db/content';
@@ -55,6 +56,12 @@ app.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store');
   if (user?.role === 'owner') return c.redirect(`/admin/printed-cards?card=${encodeURIComponent(cleanCode(raw))}`);
   return c.redirect('/classes');
+});
+// Apple Pay: the domain check file Square gives the studio (uploaded on Admin → Settings → Connections)
+app.get(APPLE_PAY_PATH, async (c) => {
+  const f = await applePayFile(c.env);
+  if (!f) return c.text('Not found', 404);
+  return new Response(f.file, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
 });
 app.get('/robots.txt', (c) =>
   c.text(hidden(c) ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /admin\nDisallow: /book/\nDisallow: /order/\nDisallow: /api/\n\nSitemap: ${siteUrl(c).replace(/\/$/, '')}/sitemap.xml\n`));

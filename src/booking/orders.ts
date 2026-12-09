@@ -223,12 +223,26 @@ async function withinBookAhead(env: Env, date: string): Promise<boolean> {
 
 export type CreatedOrder = { publicId: string; price: Price };
 
-export async function createOrder(env: Env, input: ItemInput, contact: Contact, codeRaw: string): Promise<CreatedOrder> {
+/** What is being bought, the code, and the price, all checked exactly as for a real order. */
+async function priced(env: Env, input: ItemInput, codeRaw: string) {
   const cfg = await settings(env);
   const r = await resolve(env, input, cfg);
   const code = await lookupCode(env, codeRaw, r.codeCtx);
   const discount: Discount = code.type === 'coupon' ? { type: 'coupon', percent: code.percent, amountCents: code.amountCents } : code.type === 'reward' ? { type: 'reward' } : { type: 'none' };
   const price = priceOrder({ unitCents: r.unitCents, seats: r.seats, taxPercent: cfg.taxPercent, taxable: r.taxable, depositPercent: r.depositPercent, discount, giftBalanceCents: code.type === 'gift' ? code.balance : 0 });
+  return { cfg, r, code, price };
+}
+
+export type Quote = { description: string; unitCents: number; seats: number; taxPercent: number; depositPercent: number; price: Price; code: AppliedCode };
+
+/** The price the checkout shows while the customer types. Nothing is held and nothing is used up. */
+export async function quoteOrder(env: Env, input: ItemInput, codeRaw: string): Promise<Quote> {
+  const { cfg, r, code, price } = await priced(env, input, codeRaw);
+  return { description: r.description, unitCents: r.unitCents, seats: r.seats, taxPercent: cfg.taxPercent, depositPercent: r.depositPercent, price, code };
+}
+
+export async function createOrder(env: Env, input: ItemInput, contact: Contact, codeRaw: string): Promise<CreatedOrder> {
+  const { r, code, price } = await priced(env, input, codeRaw);
 
   await env.DB.prepare('INSERT INTO customers (name, email, phone) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(contact.name, contact.email, contact.phone || null).run();
   const cust = await env.DB.prepare('SELECT id FROM customers WHERE email = ?').bind(contact.email).first<{ id: number }>();

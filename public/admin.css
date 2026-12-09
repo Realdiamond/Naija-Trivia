@@ -345,3 +345,4 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
 .wpa-cancel-cell:has(input[name=cancel]:not(:checked)) .wpa-free-sessions { display: none; }
 /* days off: holiday on/off switch */
 .wpa-btn-small.is-on { background: #00a32a; border-color: #00a32a; color: #fff; }
+.wpa-steps { margin: 0 0 14px; padding-left: 22px; list-style: decimal; display: grid; gap: 4px; }
