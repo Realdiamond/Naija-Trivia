@@ -21,9 +21,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bkcal-'));
 const sql = (q) => {
   if (REMOTE) {
     fs.writeFileSync(path.join(tmp, 'q.json'), JSON.stringify({ sql: q }));
-    const out = JSON.parse(execFileSync('curl', ['-s', '-H', 'Authorization: Bearer placeholder', '-H', 'Content-Type: application/json', '--data', '@' + path.join(tmp, 'q.json'),
+    let out;
+    for (let i = 0; ; i++) { // the Cloudflare API asks callers to slow down (code 971): wait and try again
+      out = JSON.parse(execFileSync('curl', ['-s', '-H', 'Authorization: Bearer placeholder', '-H', 'Content-Type: application/json', '--data', '@' + path.join(tmp, 'q.json'),
       `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/d1/database/${REMOTE}/query`]).toString());
-    execFileSync('sleep', ['1.2']);
+      execFileSync('sleep', ['1.2']);
+      if (out.success || i >= 6 || !(out.errors || []).some((e) => e.code === 971)) break;
+      execFileSync('sleep', [String(10 * (i + 1))]);
+    }
     if (!out.success) throw new Error('SQL failed: ' + JSON.stringify(out.errors) + ' | ' + q);
     return out.result[0].results;
   }
