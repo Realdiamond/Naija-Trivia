@@ -23,6 +23,7 @@ import { registerOps } from './ops';
 import { registerGuests } from './guests';
 import { registerPrinted } from './printed';
 import { problemCount, registerMail } from './mail';
+import { getAlerts } from './alerts';
 import { FORM_LABEL, homeBody, searchBody } from './home';
 import { registerConnections } from './connections';
 import { registerDaysOff } from './daysoff';
@@ -152,6 +153,8 @@ admin.post('/logout', async (c) => { await endSession(c); return c.redirect('/ad
 admin.use('*', async (c, next) => {
   const user = await currentAdmin(c);
   if (!user) return c.redirect('/admin/login');
+  // page loads get the bell's list; form posts and downloads don't need it
+  if (c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html')) user.alerts = await getAlerts(c.env, user).catch(() => []);
   c.set('admin', user);
   await next();
 });

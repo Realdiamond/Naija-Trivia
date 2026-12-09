@@ -128,6 +128,30 @@ const Head = ({ title }: { title: string }) => (
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 
+function Bell({ alerts }: { alerts: NonNullable<AdminUser['alerts']> }) {
+  const n = alerts.length;
+  return (
+    <details class="wpa-alerts wpa-pop">
+      <summary class={`wpa-bell${n ? ' has-n' : ''}`} aria-label={n ? `${n} thing${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} attention` : 'Nothing needs attention'} title={n ? 'Needs attention' : 'All clear'}>
+        {ICONS.notifications}{n > 0 && <span class="wpa-bell-n" aria-hidden="true">{n > 9 ? '9+' : n}</span>}
+      </summary>
+      <div class="wpa-pop-menu wpa-alerts-menu">
+        <p class="wpa-alerts-h">{n ? 'Needs attention' : 'All clear'}</p>
+        {n ? (
+          <ul class="wpa-alerts-list">
+            {alerts.map((a) => (
+              <li class={`is-${a.tone}`}>
+                <span class="wpa-alerts-dot" aria-hidden="true" />
+                <div><strong>{a.title}</strong><small>{a.text}</small>{a.href && <a href={a.href}>{a.link ?? 'Open'} →</a>}</div>
+              </li>
+            ))}
+          </ul>
+        ) : <p class="wpa-alerts-empty">{ICONS.check}Nothing needs you right now.</p>}
+      </div>
+    </details>
+  );
+}
+
 export function Shell({ title, user, active, children, flash, actions, badges, bare }: {
   title: string; user: AdminUser; active: string; children: Child; flash?: string; actions?: Child; badges?: Record<string, number>;
   /** the page draws its own heading (the dashboard) */ bare?: boolean;
@@ -202,6 +226,7 @@ export function Shell({ title, user, active, children, flash, actions, badges, b
           </form>
           <span class="wpa-bar-spacer" />
           <a class="wpa-bar-icon wpa-find-btn" href="/admin/search" aria-label="Search">{ICONS.search}</a>
+          {user.alerts && <Bell alerts={user.alerts} />}
           <details class="wpa-new wpa-pop">
             <summary class="wpa-new-btn">{ICONS.plus}<span>New</span></summary>
             <div class="wpa-pop-menu wpa-new-menu" role="menu">

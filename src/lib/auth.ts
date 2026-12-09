@@ -55,7 +55,8 @@ export function passwordProblem(pw: string): string | null {
   return null;
 }
 
-export type AdminUser = { id: number; email: string; name: string; role: string; sid?: string; totp?: boolean; confirmedUntil?: string | null };
+export type AdminUser = { id: number; email: string; name: string; role: string; sid?: string; totp?: boolean; confirmedUntil?: string | null;
+  /** the top-bar bell's list (filled in for page loads only) */ alerts?: { tone: 'red' | 'amber' | 'blue'; title: string; text: string; href?: string; link?: string }[] };
 
 /** How long a typed password counts for the risky actions that ask for it again (see requirePassword). */
 export const CONFIRM_MINUTES = 15;

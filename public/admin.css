@@ -858,7 +858,7 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
   .kh-sec-h h2 { font-size: 24px; }
   .kh-cards { grid-auto-columns: 74%; margin: 0 -16px; padding: 2px 16px 10px; scroll-padding: 0 16px; }
   .kh-sc > a { min-height: 166px; }
-  .kh-grid { display: flex; flex-direction: column; }
+  .kh-grid { display: flex; flex-direction: column; align-items: stretch; }
   .kh-grid > .kh-col { display: contents; }
   .kh-attn { order: 1; } .kh-week { order: 2; } .kh-pays { order: 3; } .kh-msgs { order: 4; } .kh-classes { order: 5; } .kh-short { order: 6; } .kh-health { order: 7; }
   .kh-grid > .kh-col > .wpa-box + .wpa-box, .kh-grid .wpa-box { margin: 0 0 14px; }
@@ -1135,4 +1135,29 @@ button.wpa-photo:hover img, button.wpa-photo:focus-visible img { border-color: v
   .wpa-pg-actions { justify-content: flex-start; }
   .wpa-pg-actions .wpa-btn-small { min-height: 38px; }
   .wpa-emptybox { padding: 32px 16px; }
+}
+
+/* ---------------------------------------------------------------- top-bar bell: things that need attention */
+.wpa-bell { position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: var(--muted); }
+.wpa-bell:hover, .wpa-alerts[open] .wpa-bell { background: var(--card-2); color: var(--text); }
+.wpa-bell svg { width: 21px; height: 21px; }
+.wpa-bell.has-n svg { color: var(--text); }
+.wpa-bell-n { position: absolute; top: 3px; right: 2px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; display: grid; place-items: center; background: #D63638; color: #fff; font: 700 11.5px/1 var(--ui); box-shadow: 0 0 0 2px var(--canvas); }
+.wpa-alerts-menu { width: 360px; padding: 8px; }
+.wpa-alerts-h { margin: 4px 8px 8px; font: 650 14px/1.2 var(--display); }
+.wpa-alerts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: min(70vh, 460px); overflow-y: auto; }
+.wpa-alerts-list li { display: flex; gap: 10px; padding: 10px; border-radius: var(--r-sm); background: var(--card-2); }
+.wpa-alerts-list li > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wpa-alerts-list strong { font-size: 14px; line-height: 1.3; }
+.wpa-alerts-list small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.wpa-alerts-menu .wpa-alerts-list a { display: inline; width: auto; min-height: 0; padding: 0; margin-top: 2px; color: var(--accent-ink); font-weight: 650; font-size: 13.5px; background: none; }
+.wpa-alerts-menu .wpa-alerts-list a:hover { text-decoration: underline; background: none; }
+.wpa-alerts-dot { flex: none; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: var(--info); }
+.is-red .wpa-alerts-dot { background: #D63638; }
+.is-amber .wpa-alerts-dot { background: var(--warn); }
+.wpa-alerts-empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 8px 12px; color: var(--muted); }
+.wpa-alerts-empty svg { color: var(--ok) !important; }
+@media (max-width: 860px) {
+  .wpa-alerts-menu { width: auto; }
+  .wpa-bell { width: 40px; height: 40px; }
 }
