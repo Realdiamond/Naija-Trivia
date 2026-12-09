@@ -23,6 +23,7 @@ import { registerOps } from './ops';
 import { registerGuests } from './guests';
 import { registerPrinted } from './printed';
 import { problemCount, registerMail } from './mail';
+import { getAlerts } from './alerts';
 import { FORM_LABEL, homeBody, searchBody } from './home';
 import { registerConnections } from './connections';
 import { registerDaysOff } from './daysoff';
@@ -152,9 +153,16 @@ admin.post('/logout', async (c) => { await endSession(c); return c.redirect('/ad
 admin.use('*', async (c, next) => {
   const user = await currentAdmin(c);
   if (!user) return c.redirect('/admin/login');
+  // page loads get the bell's list; form posts and downloads don't need it
+  if (c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html')) user.alerts = await getAlerts(c.env, user).catch(() => []);
   c.set('admin', user);
   await next();
 });
+
+// money: only the owner sees payments (each one, the list and refunds). Staff still see bookings, classes and customers.
+const ownerMoney = async (c: any, next: () => Promise<void>) => (c.get('admin').role === 'owner' ? next() : c.text('Only the studio owner can see payments.', 403));
+admin.use('/payments', ownerMoney);
+admin.use('/payments/*', ownerMoney);
 
 const unread = async (env: Env) => (await env.DB.prepare('SELECT COUNT(*) n FROM messages WHERE read_at IS NULL').first<{ n: number }>())?.n ?? 0;
 async function page(c: any, title: string, active: string, body: any, opts: { flash?: string; actions?: any; bare?: boolean } = {}, status = 200) {
@@ -404,8 +412,10 @@ const SETTINGS: { key: string; title: string; intro?: string; fields: SettingFie
 const getPath = (o: any, p: string): unknown => p.split('.').reduce((a: any, k) => (a == null ? a : a[k]), o);
 const setPath = (o: any, p: string, v: unknown) => { const ks = p.split('.'); let t = o; ks.slice(0, -1).forEach((k) => (t = t[k] ??= {})); t[ks[ks.length - 1]] = v; };
 
+// the takings goal is a money figure, so only the owner sees that tab
+const settingsFor = (c: any) => (c.get('admin').role === 'owner' ? SETTINGS : SETTINGS.filter((s) => s.key !== 'dashboard'));
 admin.get('/settings', async (c) => {
-  const tab = SETTINGS.find((s) => s.key === c.req.query('tab')) ?? SETTINGS[0];
+  const tab = settingsFor(c).find((s) => s.key === c.req.query('tab')) ?? SETTINGS[0];
   return settingsPage(c, tab, null, {});
 });
 async function settingsPage(c: any, tab: (typeof SETTINGS)[number], values: Record<string, unknown> | null, errors: Record<string, string>, status = 200) {
@@ -414,7 +424,7 @@ async function settingsPage(c: any, tab: (typeof SETTINGS)[number], values: Reco
   const vals = values ?? Object.fromEntries(tab.fields.map((f) => { const v = getPath(current, f.path); return [f.name, f.list && Array.isArray(v) ? v.join(', ') : v]; }));
   return page(c, 'Settings', 'settings', (
     <>
-      <nav class="wpa-tabs">{SETTINGS.map((s) => <a href={`/admin/settings?tab=${s.key}`} class={s.key === tab.key ? 'is-active' : ''}>{s.title}</a>)}</nav>
+      <nav class="wpa-tabs">{settingsFor(c).map((s) => <a href={`/admin/settings?tab=${s.key}`} class={s.key === tab.key ? 'is-active' : ''}>{s.title}</a>)}</nav>
       {Object.keys(errors).length > 0 && <div class="wpa-notice is-error"><p>Please fix the highlighted fields.</p></div>}
       {tab.intro && <p class="wpa-intro">{tab.intro}</p>}
       <form method="post" action={`/admin/settings?tab=${tab.key}`} novalidate>

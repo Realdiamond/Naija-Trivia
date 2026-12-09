@@ -62,7 +62,7 @@ export async function lookupCode(env: Env, raw: string, ctx: { kind: string; pac
     // A printed card that was never activated (only when Settings → Gift cards → activation is on): the customer gets the
     // usual message, and the studio is told (at most once an hour per card) so they can activate it if it was really sold.
     if (gc.na) {
-      await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`gc-activate:${gc.id}:${now.slice(0, 13)}`,
+      await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`gc-activate:${code}:${now.slice(0, 13)}`,
         JSON.stringify({ template: 'admin.alert', subject: 'A printed gift card needs activating', text: `Someone just tried to use printed gift card ${code} ($${gc.ic / 100}) but it has not been activated yet. Open Finance → Printed gift cards, search for the code and tap Activate if it was sold.` })).run();
       throw new CheckoutError('code_invalid', BAD_CODE);
     }
@@ -321,8 +321,8 @@ export async function finalizeOrder(env: Env, orderId: number, payment: { provid
     ).bind(newCode('PBT-GIFT-'), o.subtotal_cents, o.subtotal_cents, o.customer_id, item.recipientName || null, item.recipientEmail || null, item.message || null, item.deliverOn || null, orderId, orderId));
   }
   if (o.kind === 'cohort') stmts.push(...(await rewardCodeStatements(env, o, G)));
-  stmts.push(env.DB.prepare(`INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'email', ?, ? WHERE ${G}`).bind(`order-confirmed:${orderId}`, JSON.stringify({ template: `${o.kind}.confirmed`, orderId }), orderId));
-  stmts.push(env.DB.prepare(`INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'gcal_upsert', ?, ? WHERE ${G}`).bind(`gcal:${orderId}`, JSON.stringify({ orderId }), orderId));
+  stmts.push(env.DB.prepare(`INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'email', ?, ? WHERE ${G}`).bind(`order-confirmed:${o.public_id}`, JSON.stringify({ template: `${o.kind}.confirmed`, orderId }), orderId));
+  stmts.push(env.DB.prepare(`INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'gcal_upsert', ?, ? WHERE ${G}`).bind(`gcal:${o.public_id}`, JSON.stringify({ orderId }), orderId));
   stmts.push(env.DB.prepare(
     "UPDATE orders SET status = ?, paid_cents = ?, paid_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'), pay_lock_until = NULL WHERE id = ? AND status = 'pending' RETURNING id",
   ).bind(status, paid, orderId));
@@ -466,6 +466,7 @@ export async function bookPackageSession(env: Env, o: OrderRow, date: string, ti
   if (!slot) throw new CheckoutError('date', `That time isn’t available. Choose a time at least ${cfg.minHoursAhead} hours ahead.`);
   const now = new Date().toISOString();
   // One statement: still sessions left + seat free + within the window. Concurrent clicks can't overbook.
+  const bookingCode = randomId();
   const row = await env.DB.prepare(
     `INSERT INTO bookings (public_id, customer_id, order_id, service_id, customer_package_id, date, start_time, end_time, seats, status)
      SELECT ?, cp.customer_id, ?, s.id, cp.id, ?, ?, ?, 1, 'confirmed' FROM customer_packages cp, services s
@@ -474,9 +475,9 @@ export async function bookPackageSession(env: Env, o: OrderRow, date: string, ti
         AND s.capacity >= 1 + COALESCE((SELECT SUM(b.seats) FROM bookings b WHERE b.service_id = s.id AND b.date = ? AND b.start_time = ? AND b.cohort_id IS NULL
               AND (b.status IN ('confirmed','attended') OR (b.status = 'held' AND b.hold_expires_at > ?))), 0)
      RETURNING id`,
-  ).bind(randomId(), o.id, date, time, slot.end, st.id, st.serviceId, date, date, time, now).first();
+  ).bind(bookingCode, o.id, date, time, slot.end, st.id, st.serviceId, date, date, time, now).first();
   if (!row) throw new CheckoutError('full', 'That session was just taken, or your package is fully booked.', 409);
   if (st.used + 1 >= st.sessionsTotal) await env.DB.prepare("UPDATE customer_packages SET status = 'used' WHERE id = ?").bind(st.id).run();
   await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?), ('gcal_upsert', ?, ?)")
-    .bind(`pkg-session:${row.id}`, JSON.stringify({ template: 'booking.confirmed', bookingId: row.id }), `gcal-b:${row.id}`, JSON.stringify({ bookingId: row.id })).run();
+    .bind(`pkg-session:${bookingCode}`, JSON.stringify({ template: 'booking.confirmed', bookingId: row.id }), `gcal-b:${bookingCode}`, JSON.stringify({ bookingId: row.id })).run();
 }

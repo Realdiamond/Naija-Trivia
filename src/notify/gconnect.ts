@@ -127,7 +127,7 @@ async function markBroken(env: Env, conn: Connection, why: string) {
   await env.DB.batch([
     env.DB.prepare("UPDATE calendar_connections SET status = 'broken', last_error = ? WHERE id = ?").bind(why.slice(0, 200), conn.id),
     env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(
-      `cal-broken:${conn.id}:${new Date().toISOString().slice(0, 10)}`,
+      `cal-broken:${conn.id}:${conn.google_email}:${new Date().toISOString().slice(0, 10)}`,
       JSON.stringify({ template: 'admin.alert', subject: 'Google Calendar needs reconnecting', text: `The Google Calendar connection for ${conn.google_email} stopped working (${why}). Bookings are safe on the website, but they are not reaching that calendar. Open Settings → Google Calendar and press Reconnect.` }),
     ),
   ]);

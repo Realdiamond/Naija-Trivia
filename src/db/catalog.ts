@@ -122,8 +122,8 @@ export async function portfolio(env: Env) {
 }
 
 export async function saveMessage(env: Env, form: 'contact' | 'feedback' | 'glaze_lab', v: { name?: string; email?: string; phone?: string; body: string }) {
-  const row = await env.DB.prepare('INSERT INTO messages (form, name, email, phone, body) VALUES (?, ?, ?, ?, ?) RETURNING id')
-    .bind(form, v.name ?? null, v.email ?? null, v.phone ?? null, v.body).first<{ id: number }>();
+  const row = await env.DB.prepare('INSERT INTO messages (form, name, email, phone, body) VALUES (?, ?, ?, ?, ?) RETURNING id, created_at')
+    .bind(form, v.name ?? null, v.email ?? null, v.phone ?? null, v.body).first<{ id: number; created_at: string }>();
   // the studio gets an email for every message (sent by the outbox, so a mail problem never loses the message)
-  if (row) await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`message:${row.id}`, JSON.stringify({ template: 'message.received', messageId: row.id })).run();
+  if (row) await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`message:${row.id}:${row.created_at}:${crypto.randomUUID().slice(0, 8)}`, JSON.stringify({ template: 'message.received', messageId: row.id })).run();
 }

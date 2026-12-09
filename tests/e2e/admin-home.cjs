@@ -50,6 +50,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(await p.locator('.kh-h1 em').count() === 1 && /Fraunces/.test(await p.locator('.kh-h1').evaluate((e) => getComputedStyle(e).fontFamily)), 'the greeting is in the serif font, name in italics');
     ok(await p.locator('.kh-kpi').count() === 4 && await p.locator('.kh-kpi .kh-kpi-ico').count() === 4, 'four key numbers, each with its icon');
     ok(await p.locator('.kh-next').count() === 1 && await p.locator('.kh-next .kh-btn-white').count() === 1, 'the big “up next” card with a check-in button');
+    ok(await p.locator('.kh-pays').count() === 1 && await p.locator('.kh-kpi[href="/admin/payments"]').count() === 1 && await p.locator('.wpa-top[href="/admin/payments"]').count() === 1, 'the owner sees the latest payments, the money box and Finance → Payments');
     ok(await p.locator('.kh-goal .kh-bars > span').count() === 6 && await p.locator('.kh-goal a[href="/admin/settings?tab=dashboard"]').innerText().then((t) => /Set a goal/.test(t)), 'no goal yet: takings show the last 6 months and offer “Set a goal”');
     ok(await p.locator('.kh-day').count() === 7 && (await p.locator('.kh-day.is-today .kh-day-w').innerText()) === 'Today', 'the next 7 days, starting today');
     const card = p.locator('.kh-cards .kh-sc', { hasText: '11:30 pm' });
@@ -171,6 +172,28 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     await p.keyboard.press('Escape');
     ok(await p.locator('.wpa-new[open]').count() === 0, 'Escape closes it');
 
+    // the bell: a red number when something needs doing, and the list of what
+    const bellN = async () => Number((await p.locator('.wpa-bell-n').innerText().catch(() => '0')).replace('+', ''));
+    await p.goto(BASE + '/admin/coupons');
+    const n0 = await bellN();
+    await p.click('.wpa-bell');
+    const items0 = await p.locator('.wpa-alerts-list li').count();
+    ok(await p.locator('.wpa-alerts-menu').isVisible() && n0 === items0, 'the bell shows on other pages too, and its number matches the list', `${n0} vs ${items0}`);
+    ok(await p.locator('.wpa-alerts-list li strong', { hasText: '2-step login' }).count() === 1, 'it lists 2-step login being off');
+    await p.keyboard.press('Escape');
+    ok(await p.locator('.wpa-alerts[open]').count() === 0, 'Escape closes the bell list');
+    sql(`INSERT INTO messages (form, name, email, body) VALUES ('contact', 'Bell <b>Tester</b>', 'bell-${T}@example.com', 'hello')`);
+    await p.reload();
+    ok(await bellN() === n0 + 1, 'a new message adds one to the bell', `${await bellN()}`);
+    await p.click('.wpa-bell');
+    const msgItem = p.locator('.wpa-alerts-list li', { hasText: 'new message' });
+    ok(await msgItem.count() === 1 && await msgItem.locator('a[href="/admin/messages"]').count() === 1, 'and the list links to the messages');
+    sql(`DELETE FROM messages WHERE email = 'bell-${T}@example.com'`);
+    await p.reload();
+    ok(await bellN() === n0, 'reading or removing it takes the number back down');
+    const bellJson = await p.request.get(BASE + '/admin/export/bookings', { maxRedirects: 0 }).catch(() => null);
+    ok(!bellJson || !(await bellJson.text()).includes('wpa-bell'), 'downloads do not get the bell');
+
     // ---- owner on a phone
     const m = await login('owner@example.com', 'clay-and-glaze-2027', { ...devices['iPhone 13'] });
     await m.goto(BASE + '/admin');
@@ -193,6 +216,14 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(btn.height >= 44, 'bottom bar buttons are big enough to tap', String(btn.height));
     await m.goto(BASE + '/admin');
     ok(!(await m.locator('[data-nav-fold]').isVisible()), 'phones do not get the close-menu button');
+    const bb = await m.locator('.wpa-bell').boundingBox();
+    ok(bb && bb.height >= 40 && bb.x + bb.width <= 390, 'phone: the bell is in the top bar and big enough to tap', JSON.stringify(bb));
+    await m.click('.wpa-bell');
+    const mb = await m.locator('.wpa-alerts-menu').boundingBox();
+    ok(mb && mb.x >= 0 && mb.x + mb.width <= 390, 'phone: the bell list fits on the screen', JSON.stringify(mb));
+    await m.keyboard.press('Escape');
+    const widths = await m.evaluate(() => [...document.querySelectorAll('.kh-grid .wpa-box')].map((e) => Math.round(e.getBoundingClientRect().width)));
+    ok(widths.length > 3 && widths.every((w) => w === widths[0]), 'phone: every box on the home page is the same full width', widths.join(','));
     // the top bar stays at the very top while scrolling, and nothing shows through it
     const bar = await m.evaluate(async () => { const el = document.querySelector('.wpa-bar'); scrollTo(0, 1500); await new Promise((r) => setTimeout(r, 80)); scrollTo(0, 700); await new Promise((r) => setTimeout(r, 80)); const cs = getComputedStyle(el); return { top: el.getBoundingClientRect().top, pos: cs.position, bg: cs.backgroundColor }; });
     ok(bar.top === 0 && bar.pos === 'sticky' && !/rgba\(.*, 0?\.\d+\)$/.test(bar.bg), 'phone: the top bar stays at the top while scrolling and is solid', JSON.stringify(bar));
@@ -228,8 +259,28 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     ok(await s.locator('.kh-goal-h a').count() === 0, 'staff do not get the goal setting link');
     const sg = await s.request.post(`${BASE}/admin/settings?tab=dashboard`, { form: { monthly_goal: '1' }, headers: { Origin: BASE }, maxRedirects: 0 });
     ok(sg.status() === 403 && JSON.parse(sql("SELECT value FROM settings WHERE key = 'dashboard'")[0].value).monthly_goal === 1000000, 'staff cannot change the goal', String(sg.status()));
+    // money is for the owner only: no takings card, no money number, no payments box, no Payments page or link
+    ok(await s.locator('.kh-goal').count() === 0 && await s.locator('.kh-pays').count() === 0, 'staff do not see the takings card or the latest payments');
+    ok(!/taken so far|Taken today|takings/i.test(await s.locator('.kh').innerText()), 'staff see no takings words on the home page');
+    ok(await s.locator('.kh-kpi[href="/admin/messages"]').count() === 1 && await s.locator('.kh-kpis .kh-kpi').count() === 4, 'staff get an unread messages box in place of the money box');
+    ok(!/\$\s?\d/.test((await s.locator('.kh-top, .kh-kpis').allInnerTexts()).join(' ')), 'no dollar figure in the top of the staff home page');
+    ok(await s.locator('a[href="/admin/payments"]').count() === 0, 'staff have no link to Payments anywhere on the page');
+    ok(await s.locator('.wpa-top[href="/admin/gift-cards"]').count() === 1, 'the Finance menu opens Gift cards for staff');
+    const payId = sql('SELECT id FROM payments ORDER BY id DESC LIMIT 1')[0]?.id;
+    const shut = [];
+    for (const u of ['/admin/payments', '/admin/payments?page=2', `/admin/payments/${payId}`, `/admin/payments/${payId}/refund`]) { const r = await s.request.get(BASE + u, { maxRedirects: 0 }); if (r.status() !== 403) shut.push(`${u} ${r.status()}`); }
+    const rp = await s.request.post(`${BASE}/admin/payments/${payId}/refund`, { form: { amount: '1', reason: 'x' }, headers: { Origin: BASE }, maxRedirects: 0 });
+    if (rp.status() !== 403) shut.push('refund post ' + rp.status());
+    ok(payId > 0 && shut.length === 0, 'staff are refused the Payments list, each payment and refunds', shut.join(', '));
+    const st = await s.goto(`${BASE}/admin/settings?tab=dashboard`);
+    ok(st.status() === 200 && await s.locator('[name="monthly_goal"]').count() === 0 && await s.locator('.wpa-tabs a[href*="tab=dashboard"]').count() === 0, 'staff do not see the takings goal in settings');
+    const bkPaid = sql('SELECT id FROM bookings WHERE order_id IS NOT NULL ORDER BY id DESC LIMIT 1')[0]?.id;
+    await s.goto(`${BASE}/admin/bookings/${bkPaid}`);
+    ok(await s.locator('a[href="/admin/payments"]').count() === 0 && /Total CA\$/.test(await s.locator('body').innerText()), 'a booking still shows staff what is owed, without the Payments link');
+    await s.goto(BASE + '/admin');
     await s.goto(`${BASE}/admin/guests?date=${today}&time=23:30&service=${svc}`);
     ok(await s.locator('.kg-row').count() === 1, 'staff can open the guest list to check people in');
+    ok(await s.locator('.wpa-bell').count() === 1, 'staff get the bell too');
     const leaks = ['Printed gift cards', '/admin/connections', '/admin/google-calendar', '/admin/activity'].filter((x) => shtml.includes(x));
     ok(leaks.length === 0, 'staff see no owner-only links', leaks.join(', '));
     const cal = await s.goto(BASE + '/admin/calendar');
@@ -247,6 +298,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', y
     sql("DELETE FROM settings WHERE key = 'dashboard'");
     if (goalRow) sql(`INSERT INTO settings (key, value) VALUES ('dashboard', '${goalRow.value.replace(/'/g, "''")}')`);
     sql(`DELETE FROM customers WHERE email = '${CUST}'`);
+    sql(`DELETE FROM messages WHERE email = 'bell-${T}@example.com'`);
     sql(`DELETE FROM admin_sessions WHERE user_id IN (SELECT id FROM admin_users WHERE email = '${STAFF}')`);
     sql(`DELETE FROM login_attempts WHERE email = '${STAFF}'`);
     sql(`DELETE FROM admin_users WHERE email = '${STAFF}'`);

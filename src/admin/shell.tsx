@@ -67,7 +67,7 @@ export const MENU: MenuItem[] = [
   ] },
   { key: 'staff', label: 'Staff', href: '/admin/staff', icon: 'staff', group: 'Studio' },
   { key: 'finance', label: 'Finance', href: '/admin/payments', icon: 'finance', group: 'Money', sub: [
-    { key: 'payments', label: 'Payments', href: '/admin/payments' },
+    { key: 'payments', label: 'Payments', href: '/admin/payments', owner: true },
     { key: 'gift-cards', label: 'Gift cards', href: '/admin/gift-cards' },
     { key: 'printed-cards', label: 'Printed gift cards', href: '/admin/printed-cards', owner: true },
     { key: 'coupons', label: 'Coupons', href: '/admin/coupons' },
@@ -128,6 +128,30 @@ const Head = ({ title }: { title: string }) => (
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 
+function Bell({ alerts }: { alerts: NonNullable<AdminUser['alerts']> }) {
+  const n = alerts.length;
+  return (
+    <details class="wpa-alerts wpa-pop">
+      <summary class={`wpa-bell${n ? ' has-n' : ''}`} aria-label={n ? `${n} thing${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} attention` : 'Nothing needs attention'} title={n ? 'Needs attention' : 'All clear'}>
+        {ICONS.notifications}{n > 0 && <span class="wpa-bell-n" aria-hidden="true">{n > 9 ? '9+' : n}</span>}
+      </summary>
+      <div class="wpa-pop-menu wpa-alerts-menu">
+        <p class="wpa-alerts-h">{n ? 'Needs attention' : 'All clear'}</p>
+        {n ? (
+          <ul class="wpa-alerts-list">
+            {alerts.map((a) => (
+              <li class={`is-${a.tone}`}>
+                <span class="wpa-alerts-dot" aria-hidden="true" />
+                <div><strong>{a.title}</strong><small>{a.text}</small>{a.href && <a href={a.href}>{a.link ?? 'Open'} →</a>}</div>
+              </li>
+            ))}
+          </ul>
+        ) : <p class="wpa-alerts-empty">{ICONS.check}Nothing needs you right now.</p>}
+      </div>
+    </details>
+  );
+}
+
 export function Shell({ title, user, active, children, flash, actions, badges, bare }: {
   title: string; user: AdminUser; active: string; children: Child; flash?: string; actions?: Child; badges?: Record<string, number>;
   /** the page draws its own heading (the dashboard) */ bare?: boolean;
@@ -162,9 +186,11 @@ export function Shell({ title, user, active, children, flash, actions, badges, b
                     const isOpen = open === m.key;
                     const badge = badges?.[m.key];
                     const subs = m.sub?.filter((s) => !s.owner || user.role === 'owner') ?? [];
+                    // a section whose own page is owner-only opens its first page this person can see
+                    const href = subs.length && !subs.some((s) => s.href === m.href) && m.sub?.some((s) => s.href === m.href) ? subs[0]!.href : m.href;
                     return (
                       <li class={`${isOpen ? 'is-open' : ''}${subs.length ? ' has-sub' : ''}`}>
-                        <a class="wpa-top" href={m.href} aria-current={isOpen && !subs.length ? 'page' : undefined} aria-label={badge ? `${m.label}, ${badge} new` : m.label}>
+                        <a class="wpa-top" href={href} aria-current={isOpen && !subs.length ? 'page' : undefined} aria-label={badge ? `${m.label}, ${badge} new` : m.label}>
                           <span class="wpa-ico">{ICONS[m.icon]}</span>
                           <span class="wpa-top-label">{m.label}</span>
                           {badge ? <span class="wpa-badge" aria-hidden="true">{badge}</span> : subs.length ? <span class="wpa-chev">{ICONS.chevron}</span> : null}
@@ -202,6 +228,7 @@ export function Shell({ title, user, active, children, flash, actions, badges, b
           </form>
           <span class="wpa-bar-spacer" />
           <a class="wpa-bar-icon wpa-find-btn" href="/admin/search" aria-label="Search">{ICONS.search}</a>
+          {user.alerts && <Bell alerts={user.alerts} />}
           <details class="wpa-new wpa-pop">
             <summary class="wpa-new-btn">{ICONS.plus}<span>New</span></summary>
             <div class="wpa-pop-menu wpa-new-menu" role="menu">

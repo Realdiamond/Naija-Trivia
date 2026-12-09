@@ -54,7 +54,7 @@ const T = String(Date.now() % 1000000);
   const done = await p.locator('.co-done').innerText();
   ok(/ready to collect/i.test(done) && !/PBT-GIFT-/.test(done), 'confirmation says ready to collect — no code shown');
   ok(sql(`SELECT COUNT(*) n FROM gift_cards WHERE order_id = ${ord.id}`)[0].n === 0, 'no e-gift code was made for the printed order');
-  ok(sql(`SELECT COUNT(*) n FROM outbox WHERE dedupe_key = 'order-confirmed:${ord.id}'`)[0].n === 1, '“ready to collect” email queued');
+  ok(sql(`SELECT COUNT(*) n FROM outbox WHERE dedupe_key = 'order-confirmed:${oid}'`)[0].n === 1, '“ready to collect” email queued');
   await shot(p, 'pgc-3-paid', true);
   // a printed card for an amount that isn't offered is refused even if the form is changed by hand
   const tp = await b.newPage();
@@ -103,7 +103,7 @@ const T = String(Date.now() % 1000000);
   };
   let u = await useCode(c2.code);
   ok(!u.applied && /isn’t valid/.test(u.msg), 'a printed card that was not activated is refused at checkout', u.msg);
-  ok(sql(`SELECT COUNT(*) n FROM outbox WHERE dedupe_key LIKE 'gc-activate:${c2.id}:%'`)[0].n === 1, 'the studio is emailed that the card needs activating');
+  ok(sql(`SELECT COUNT(*) n FROM outbox WHERE dedupe_key LIKE 'gc-activate:${c2.code}:%'`)[0].n === 1, 'the studio is emailed that the card needs activating');
   // QR code: the owner lands on the card
   await a.goto(`${B}/?pbt_card=${c2.code}`);
   ok(a.url().includes(`/admin/printed-cards?card=${c2.code}`), 'scanning the QR code (signed in) opens the card in the admin');

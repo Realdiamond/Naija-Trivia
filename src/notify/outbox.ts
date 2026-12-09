@@ -143,7 +143,7 @@ async function build(env: Env, payload: any): Promise<Built> {
     return {
       mails: [{ from, to: g.buyer_email, replyTo: st.email, subject: 'Your gift card receipt', html: wrap(
         `<p>Hi ${esc(g.buyer.split(' ')[0])},</p><p>Thank you! Your ${esc(money(g.initial_cents))} gift card for <strong>${esc(g.recipient_name)}</strong> ${g.deliver_on ? `will be emailed to them on ${esc(formatDate(g.deliver_on, { month: 'long', day: 'numeric' }))}` : 'is on its way to them now'}.</p>${card}`, st, env) }],
-      then: [{ dedupe: `gift-deliver:${payload.orderId}`, payload: { template: 'gift_card.deliver', orderId: payload.orderId }, at }],
+      then: [{ dedupe: `gift-deliver:${payload.orderId}:${g.code}`, payload: { template: 'gift_card.deliver', orderId: payload.orderId }, at }],
     };
   }
   // "Send me a test" in Settings → Notifications: the text being edited, filled with sample details, to the admin who asked
@@ -352,10 +352,11 @@ export async function enqueueFollowUps(env: Env) {
   if (hm < '10:00' || hm > '10:30') return;
   const yesterday = addDays(todayIn(env.TIMEZONE), -1);
   const { results } = await env.DB.prepare(
-    `SELECT b.id FROM bookings b LEFT JOIN cohorts c ON c.id = b.cohort_id
-      WHERE b.status IN ('confirmed','attended') AND date(b.date, '+' || (7 * (COALESCE(c.weeks, 1) - 1)) || ' days') = ?`).bind(yesterday).all<{ id: number }>();
+    `SELECT b.id, b.public_id FROM bookings b LEFT JOIN cohorts c ON c.id = b.cohort_id
+      WHERE b.status IN ('confirmed','attended') AND date(b.date, '+' || (7 * (COALESCE(c.weeks, 1) - 1)) || ' days') = ?`).bind(yesterday).all<{ id: number; public_id: string }>();
   for (const r of results) {
-    await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`follow-up:${r.id}`, JSON.stringify({ template: 'booking.follow_up', bookingId: r.id })).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'email', ?, ? WHERE NOT EXISTS (SELECT 1 FROM outbox WHERE dedupe_key = ?)")
+      .bind(`follow-up:${r.public_id}`, JSON.stringify({ template: 'booking.follow_up', bookingId: r.id }), `follow-up:${r.id}`).run();
   }
 }
 
@@ -374,12 +375,13 @@ export async function enqueueReminders(env: Env) {
   if (hm < from || hm > plus30(from)) return;
   const tomorrow = addDays(todayIn(env.TIMEZONE), 1);
   const { results } = await env.DB.prepare(
-    `SELECT b.id FROM bookings b LEFT JOIN cohorts c ON c.id = b.cohort_id
+    `SELECT b.id, b.public_id FROM bookings b LEFT JOIN cohorts c ON c.id = b.cohort_id
       WHERE b.status = 'confirmed' AND (b.date = ? OR (c.id IS NOT NULL AND c.weeks > 1 AND julianday(?) > julianday(c.start_date)
             AND (julianday(?) - julianday(c.start_date)) % 7 = 0 AND (julianday(?) - julianday(c.start_date)) / 7 < c.weeks))`,
-  ).bind(tomorrow, tomorrow, tomorrow, tomorrow).all<{ id: number }>();
+  ).bind(tomorrow, tomorrow, tomorrow, tomorrow).all<{ id: number; public_id: string }>();
   for (const r of results) {
-    await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`reminder:${r.id}:${tomorrow}`, JSON.stringify({ template: 'booking.reminder', bookingId: r.id, date: tomorrow })).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) SELECT 'email', ?, ? WHERE NOT EXISTS (SELECT 1 FROM outbox WHERE dedupe_key = ?)")
+      .bind(`reminder:${r.public_id}:${tomorrow}`, JSON.stringify({ template: 'booking.reminder', bookingId: r.id, date: tomorrow }), `reminder:${r.id}:${tomorrow}`).run();
   }
 }
 
