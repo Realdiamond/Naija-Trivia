@@ -235,7 +235,7 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
       await w.waitForSelector('button[data-fake-gpay]');
       ok(await w.locator('[data-apple]').isVisible() && await w.locator('[data-or]').isVisible(), 'Apple Pay and Google Pay buttons show above “or pay by card”');
       await w.click('button[data-fake-gpay]');
-      ok(await w.evaluate(() => (window.__walletTok || 0) === 0) && await w.locator('[data-err="name"]').isVisible(), 'Google Pay with no details: the details are asked for first, the sheet does not open');
+      ok(await w.evaluate(() => (window.__walletTok || 0) === 0) && await w.locator('[data-err="firstName"]').isVisible(), 'Google Pay with no details: the details are asked for first, the sheet does not open');
       await w.click('[data-step="1"]');
       await w.waitForFunction(() => window.__wallet && Math.round(Number(window.__wallet.amount) * 100) === Number(document.getElementById('ck').dataset.total) * 2, null, { timeout: 5000 }).then(() => ok(true, 'the wallet sheet amount follows the total (2 people)'), () => ok(false, 'the wallet sheet amount follows the total (2 people)'));
       await fillDetails(w, { email: `${TAG}-gpay@example.com` });
