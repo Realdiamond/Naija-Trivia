@@ -443,43 +443,4 @@ export const staff: Resource<StaffRow> = {
   defaults: { active: 1 },
 };
 
-type TemplateRow = { id: number; name: string; trigger: string; audience: string; subject: string; enabled: number };
-const TRIGGER_LABEL: Record<string, string> = {
-  'booking.confirmed': 'Booking confirmed', 'booking.cancelled': 'Booking cancelled', 'booking.rescheduled': 'Booking rescheduled',
-  'booking.updated': 'Booking updated', 'booking.reminder': 'Reminder (day before)', 'booking.follow_up': 'Follow-up after class',
-  'booking.waitlist_joined': 'Joined waiting list', 'booking.waitlist_spot_open': 'Spot opened (waiting list)',
-  'event.confirmed': 'Event booked', 'event.cancelled': 'Event cancelled', 'event.rescheduled': 'Event rescheduled', 'event.updated': 'Event updated',
-  'event.reminder': 'Event reminder (day before)', 'event.follow_up': 'Event follow-up', 'event.waitlist_joined': 'Event waiting list',
-  'package.purchased': 'Open studio package bought', 'package.cancelled': 'Package cancelled',
-  'gift_card.pickup_ready': 'Printed gift card — ready to collect',
-};
-export const notifications: Resource<TemplateRow> = {
-  key: 'notifications', path: 'notifications', title: 'Notifications', singular: 'email', table: 'email_templates',
-  intro: <p>Emails sent automatically. Placeholders like <code>%customer_full_name%</code> are filled in when each email is sent.</p>,
-  filters: async (env) => [
-    { label: 'To customers', key: '', count: await count(env, "SELECT COUNT(*) n FROM email_templates WHERE audience = 'customer'") },
-    { label: 'To staff', key: 'staff', count: await count(env, "SELECT COUNT(*) n FROM email_templates WHERE audience = 'staff'") },
-  ],
-  list: async (env, { filter, limit, offset }) => {
-    const aud = filter === 'staff' ? 'staff' : 'customer';
-    return {
-      total: await count(env, 'SELECT COUNT(*) n FROM email_templates WHERE audience = ?', aud),
-      rows: await all<TemplateRow>(env, 'SELECT id, name, trigger, audience, subject, enabled FROM email_templates WHERE audience = ? ORDER BY trigger, id LIMIT ? OFFSET ?', aud, limit, offset),
-    };
-  },
-  columns: [
-    { key: 'name', label: 'Email', primary: true, render: (r) => `${TRIGGER_LABEL[r.trigger] ?? r.trigger}${r.name.includes('6-week') ? ' — 6-week classes' : ''}` },
-    { key: 'subject', label: 'Subject', render: (r) => r.subject },
-    { key: 'enabled', label: 'Status', render: (r) => <Pill tone={r.enabled ? 'green' : 'grey'}>{r.enabled ? 'On' : 'Off'}</Pill> },
-    { key: 'pv', label: '', render: (r) => <a class="wpa-btn-small" href={`/admin/notifications/${r.id}/preview`}>Preview</a> },
-  ],
-  fields: [
-    { name: 'subject', label: 'Subject', type: 'text', required: true },
-    { name: 'html', label: 'Message', type: 'textarea', rows: 14, required: true },
-    { name: 'send_time', label: 'Send at', type: 'time', help: 'Reminders only, e.g. 17:00 the day before.' },
-    { name: 'send_after_minutes', label: 'Send after (minutes)', type: 'number', min: 0, help: 'Follow-ups only.' },
-    { name: 'enabled', label: 'Enabled', type: 'checkbox', help: 'Send this email' },
-  ],
-};
-
-export const RESOURCES = [cohorts, services, availability, packages, events, occurrences, customers, payments, giftCards, coupons, marquee, portfolio, staff, notifications];
+export const RESOURCES = [cohorts, services, availability, packages, events, occurrences, customers, payments, giftCards, coupons, marquee, portfolio, staff];

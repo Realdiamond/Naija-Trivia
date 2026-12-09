@@ -7,6 +7,7 @@ import editorJs from '../public/js/editor.js';
 import siteJs from '../public/js/site.js';
 import adminJs from '../public/js/admin.js';
 import adminThemeJs from '../public/js/admin-theme.js';
+import notifyJs from '../public/js/notify.js';
 import bookJs from '../public/js/book.js';
 import checkoutJs from '../public/js/checkout.js';
 import logo from '../public/brand/logo.webp';
@@ -33,6 +34,7 @@ export const STATIC: Record<string, File> = {
   '/js/book.js': { body: bookJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/checkout.js': { body: checkoutJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/admin.js': { body: adminJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
+  '/js/notify.js': { body: notifyJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/admin-theme.js': { body: adminThemeJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/brand/logo.webp': { body: logo, type: 'image/webp', immutable: false },
   '/fonts/fraunces-latin-full-normal.woff2': { body: fraunces, type: 'font/woff2', immutable: true },

@@ -27,6 +27,7 @@ import { FORM_LABEL, homeBody, searchBody } from './home';
 import { registerConnections } from './connections';
 import { registerDaysOff } from './daysoff';
 import { afterPassword, lockoutAlert, registerSecurity, registerSignIn } from './security';
+import { registerNotifications } from './notifications';
 import { securityAlert } from '../lib/watch';
 import { afterCancel, cancelFreeSessions, codeState } from '../booking/cancel';
 
@@ -683,6 +684,7 @@ registerMail(admin as any);
 registerConnections(admin as any);
 registerDaysOff(admin as any);
 registerSecurity(admin as any);
+registerNotifications(admin as any); // Settings → Notifications (before the generic sections)
 for (const r of RESOURCES) register(admin as any, r as any);
 
 export default admin;

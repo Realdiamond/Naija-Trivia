@@ -7,3 +7,4 @@ declare module '*/js/editor.js' { const text: string; export default text; }
 declare module '*/js/book.js' { const text: string; export default text; }
 declare module '*/js/checkout.js' { const text: string; export default text; }
 declare module '*/js/admin-theme.js' { const text: string; export default text; }
+declare module '*/js/notify.js' { const text: string; export default text; }
