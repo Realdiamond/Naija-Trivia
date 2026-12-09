@@ -342,6 +342,13 @@ tr:hover .row-actions, .row-actions:focus-within { visibility: visible; }
 .wpa-field-error { color: var(--bad); margin: 6px 0 0; font-weight: 600; font-size: 13px; }
 .req { color: var(--bad); }
 .wpa-money, .wpa-percent { position: relative; display: inline-block; width: 170px; }
+/* the phone box (flag, +1 to start, spaced as typed) */
+.wpa-phone { display: block; max-width: 480px; }
+.wpa-phone .iti { display: block; width: 100%; --iti-border-color: var(--input); --iti-dropdown-bg: var(--card); --iti-hover-color: var(--hover, rgb(0 0 0 / .05)); --iti-dialcode-color: var(--muted); --iti-arrow-color: var(--muted); }
+.wpa-phone .iti__selected-country { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.wpa-phone .iti__dropdown-content { border-radius: var(--r-sm); border: 1px solid var(--input); box-shadow: 0 12px 32px rgb(0 0 0 / .14); color: var(--text); }
+.wpa-form-table .wpa-phone input.iti__search-input { max-width: none; min-height: 40px; border: 0; border-bottom: 1px solid var(--line, var(--input)); border-radius: 0; box-shadow: none; }
+.wpa-phone .iti__country { padding: 8px 10px; }
 .wpa-money input { padding-left: 42px !important; }
 .wpa-money::before { content: 'CA$'; position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 13.5px; pointer-events: none; }
 .wpa-percent input { padding-right: 28px !important; }

@@ -4,11 +4,12 @@ import type { Child } from 'hono/jsx';
 import type { Env } from '../env';
 import type { AdminUser } from '../lib/auth';
 import { AddNew, ListTable, Shell, type Column } from './shell';
+import { normPhone } from '../lib/format';
 
 export type Option = { value: string | number; label: string };
 export type Field = {
   name: string; label: string;
-  type: 'text' | 'textarea' | 'number' | 'money' | 'percent' | 'date' | 'time' | 'select' | 'checkbox' | 'email' | 'url';
+  type: 'text' | 'textarea' | 'number' | 'money' | 'percent' | 'date' | 'time' | 'select' | 'checkbox' | 'email' | 'url' | 'tel';
   options?: Option[] | ((env: Env) => Promise<Option[]>);
   required?: boolean; help?: string; min?: number; max?: number; nullable?: boolean; rows?: number;
 };
@@ -52,7 +53,7 @@ function readForm(fields: Field[], body: Record<string, unknown>) {
     if (f.type === 'checkbox') { v[f.name] = body[f.name] === 'on' ? 1 : 0; continue; }
     if (!raw) {
       if (f.required) errors[f.name] = 'Required.';
-      v[f.name] = f.type === 'text' || f.type === 'textarea' || f.type === 'email' || f.type === 'url' ? (f.nullable ? null : '') : null;
+      v[f.name] = f.type === 'text' || f.type === 'textarea' || f.type === 'email' || f.type === 'url' || f.type === 'tel' ? (f.nullable ? null : '') : null;
       continue;
     }
     if (f.type === 'money') {
@@ -72,6 +73,10 @@ function readForm(fields: Field[], body: Record<string, unknown>) {
       if (!/^\d{2}:\d{2}$/.test(raw)) errors[f.name] = 'Pick a time.'; else v[f.name] = raw;
     } else if (f.type === 'email') {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) errors[f.name] = 'Enter a valid email.'; else v[f.name] = raw.toLowerCase();
+    } else if (f.type === 'tel') {
+      // one standard form, "+12045550101", like the website's forms
+      const p = normPhone(raw);
+      if (!p) errors[f.name] = 'Please check the phone number. For a number outside Canada and the US, start with + and the country code.'; else v[f.name] = p;
     } else if (f.type === 'select') {
       v[f.name] = /^-?\d+$/.test(raw) ? Number(raw) : raw;
     } else {
@@ -93,6 +98,8 @@ function FieldInput({ f, value, options, error }: { f: Field; value: unknown; op
       {options.map((o) => <option value={String(o.value)} selected={String(o.value) === String(value ?? '')}>{o.label}</option>)}
     </select>
   );
+  // the phone box: a flag and +1 to start, any country, spaced as typed (public/js/phone-field.js)
+  else if (f.type === 'tel') input = <span class="wpa-phone" data-phone-holder><input id={id} name={f.name} type="tel" value={String(display)} maxlength={40} autocomplete="off" inputmode="tel" data-phone-box /><script src="/js/phone-field.js" defer></script></span>;
   else {
     const type = f.type === 'money' || f.type === 'percent' ? 'text' : f.type;
     input = (

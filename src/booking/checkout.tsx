@@ -35,7 +35,7 @@ const BAD_REQUEST = 'Something went wrong. Please refresh the page and try again
 export const PHONE_BAD = 'Please check the phone number. For a number outside Canada and the US, start with + and the country code.';
 export function readContact(b: Record<string, unknown>, requirePhone: boolean) {
   const s = (k: string, max: number) => (typeof b[k] === 'string' ? (b[k] as string).trim().slice(0, max) : '');
-  // the checkout has first and last name boxes; older forms (the waiting list) one "name" box
+  // the checkout and the waiting list have first and last name boxes; a single "name" (older pages, the API) still works
   const twoBoxes = typeof b.firstName === 'string' || typeof b.lastName === 'string';
   const one = splitName(s('name', 120));
   const first = twoBoxes ? s('firstName', 60) : one.first, last = twoBoxes ? s('lastName', 60) : one.last;
@@ -161,7 +161,7 @@ export function PayBox({ charge, ready, siteKey, agree = true, free }: { charge:
       <div data-mode="free" hidden={charge > 0}>{free ?? <p class="ck-free">Nothing to pay — your code covers it.</p>}</div>
       {agree && <><label class="ck-agree"><input type="checkbox" name="agree" /> <span>I agree to the <a href="/refund-policy" target="_blank" rel="noopener">refund policy</a> and <a href="/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>
         <span class="field-error" data-err="agree" hidden /></>}
-      {siteKey && <><div class="cf-turnstile" data-sitekey={siteKey} data-theme="light" data-size="flexible"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></>}
+      {siteKey && <><div class="cf-turnstile" data-sitekey={siteKey} data-theme="light" data-size="flexible" data-appearance="interaction-only"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></>}
       <button class="bk-cta ck-pay" type="submit" data-pay disabled={charge > 0 && !ready}>
         <span data-pay-label>{charge > 0 ? `Pay ${money(charge)}` : 'Confirm booking'}</span><Arrow />
       </button>

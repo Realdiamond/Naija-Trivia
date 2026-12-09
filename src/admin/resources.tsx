@@ -1,6 +1,6 @@
 // Admin sections built on the generic list/add/edit screens.
 import type { Env } from '../env';
-import { addDays, formatDate, formatTime, money, normPhone, prettyPhone, todayIn } from '../lib/format';
+import { addDays, formatDate, formatTime, money, prettyPhone, todayIn } from '../lib/format';
 import { Pill } from './shell';
 import { slugify, type Field, type Option, type Resource } from './crud';
 
@@ -275,10 +275,9 @@ export const customers: Resource<CustomerRow> = {
   fields: [
     { name: 'name', label: 'Name', type: 'text', required: true },
     { name: 'email', label: 'Email', type: 'email', required: true },
-    { name: 'phone', label: 'Phone', type: 'text', nullable: true },
+    { name: 'phone', label: 'Phone', type: 'tel', nullable: true },
     { name: 'notes', label: 'Private notes', type: 'textarea', rows: 4, help: 'Only you can see these.' },
   ],
-  validate: (v): Record<string, string> => (v.phone && normPhone(String(v.phone)) === null ? { phone: 'Please check the phone number. For a number outside Canada and the US, start with + and the country code.' } : {}),
   side: async (c, id) => {
     const env: Env = c.env;
     const cu = await env.DB.prepare('SELECT name, email, phone FROM customers WHERE id = ?').bind(id).first<{ name: string; email: string; phone: string | null }>();
@@ -306,7 +305,7 @@ export const customers: Resource<CustomerRow> = {
             </ul>
           </div></div>
         )}
-        {c.get('admin').role === 'owner' && <div class="wpa-box"><h2 class="wpa-box-h">Site log</h2><div class="wpa-box-in"><p>See everything that happened for this customer: bookings, payments, emails and any problems.</p><p><a class="wpa-btn-small" href={`/admin/site-log?q=${encodeURIComponent(cu.email)}`}>Open the site log for {cu.email}</a></p></div></div>}
+        {c.get('admin').role === 'owner' && <div class="wpa-box"><h2 class="wpa-box-h">Site log</h2><div class="wpa-box-in"><p>See everything that happened for this customer: bookings, payments, emails and any problems.</p><p><a class="wpa-btn-small" href={`/admin/site-log?q=${encodeURIComponent(cu.email)}`}>Open the site log</a></p></div></div>}
       </>
     );
   },

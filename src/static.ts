@@ -11,6 +11,7 @@ import notifyJs from '../public/js/notify.js';
 import bookJs from '../public/js/book.js';
 import checkoutJs from '../public/js/checkout.js';
 import phoneJs from '../public/js/phone.js';
+import phoneFieldJs from '../public/js/phone-field.js';
 import phoneUtilsJs from '../public/js/phone-utils.js';
 import phoneCss from '../public/phone.css';
 import flags from '../public/brand/flags.webp';
@@ -44,6 +45,8 @@ export const STATIC: Record<string, File> = {
   '/brand/logo.webp': { body: logo, type: 'image/webp', immutable: false },
   // the phone number box on the checkout (intl-tel-input, served from this site, never from another server)
   '/js/phone.js': { body: phoneJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
+  // the same phone box on the site's other forms (Contact, Glaze Lab, waiting list, admin)
+  '/js/phone-field.js': { body: phoneFieldJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/js/phone-utils.js': { body: phoneUtilsJs as unknown as string, type: 'text/javascript; charset=utf-8', immutable: false },
   '/phone.css': { body: phoneCss, type: 'text/css; charset=utf-8', immutable: false },
   '/brand/flags.webp': { body: flags, type: 'image/webp', immutable: false },

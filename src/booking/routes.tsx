@@ -190,7 +190,8 @@ async function bookPage(c: C, kind: string, ref: string, values: Record<string, 
   const ctx = await context(c, kind, ref, pre);
   if (!ctx) return page(c, 'Not available', <div class="co-msg"><h1>This isn’t available any more</h1><p>It may be full or no longer scheduled.</p><a class="bk-cta" href="/classes"><span>See all classes</span><Arrow /></a></div>, 404);
   const settings = await getSettings(c.env);
-  if (kind === 'cohort' && (ctx.full || c.req.query('waitlist') === '1')) return waitlistPage(c, ctx, ref, values, errors, status);
+  // the waiting list form (also when it comes back with a mistake to fix, from POST …/waitlist)
+  if (kind === 'cohort' && (ctx.full || c.req.query('waitlist') === '1' || c.req.path.endsWith('/waitlist'))) return waitlistPage(c, ctx, ref, values, errors, status);
   // nothing to choose first (6-week classes, gift cards): straight to the checkout
   if (kind === 'gift-card') return c.redirect(`/book/gift-card/checkout?amount=${encodeURIComponent(ctx.hidden.amount ?? '')}`, 303);
   if (kind === 'cohort') return c.redirect(`/book/cohort/${encodeURIComponent(ref)}/checkout`, 303);
@@ -220,11 +221,20 @@ function waitlistPage(c: C, ctx: Ctx, ref: string, values: Record<string, string
           <p class="co-step">Join the waiting list</p>
           <p class="co-note">If a spot opens we’ll email you straight away. Nothing is charged now.</p>
           {errors._ && <p class="form-error">{errors._}</p>}
-          <label><span>Your name *</span><input name="name" value={values.name ?? ''} maxlength={120} autocomplete="name" />{err('name')}</label>
+          <div class="co-names">
+            <label><span>First name *</span><input name="firstName" value={values.first ?? ''} maxlength={60} autocomplete="given-name" />{err('firstName')}</label>
+            <label><span>Last name *</span><input name="lastName" value={values.last ?? ''} maxlength={60} autocomplete="family-name" />{err('lastName')}</label>
+          </div>
           <label><span>Email *</span><input type="email" name="email" value={values.email ?? ''} maxlength={200} autocomplete="email" />{err('email')}</label>
-          <label><span>Phone *</span><input type="tel" name="phone" value={values.phone ?? ''} maxlength={40} autocomplete="tel" />{err('phone')}</label>
+          {/* the phone box (flag, +1 to start, spaced as typed); not wrapped in its label, or a tap on the label would open the country list */}
+          <div class="site-field phone-box" data-phone-holder>
+            <label for="wl-phone"><span>Phone *</span></label>
+            <input id="wl-phone" type="tel" name="phone" value={values.phone ?? ''} maxlength={40} autocomplete="tel" inputmode="tel" data-phone-box />
+            {err('phone')}
+          </div>
           <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex={-1} autocomplete="off" /></label></div>
           <button class="bk-cta" type="submit"><span>Join the waiting list</span><Arrow /></button>
+          <script src="/js/phone-field.js" defer></script>
         </form>
       </div>
     </>

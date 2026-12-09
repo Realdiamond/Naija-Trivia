@@ -9,4 +9,5 @@ declare module '*/js/checkout.js' { const text: string; export default text; }
 declare module '*/js/admin-theme.js' { const text: string; export default text; }
 declare module '*/js/notify.js' { const text: string; export default text; }
 declare module '*/js/phone.js' { const text: string; export default text; }
+declare module '*/js/phone-field.js' { const text: string; export default text; }
 declare module '*/js/phone-utils.js' { const text: string; export default text; }

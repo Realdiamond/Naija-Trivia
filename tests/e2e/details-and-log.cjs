@@ -74,6 +74,11 @@ async function payFor(made, tag) {
     const [fn, ln] = await p.evaluate(() => ['firstName', 'lastName'].map((n) => { const r = document.querySelector(`[name=${n}]`).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width }; }));
     ok(fn && ln && Math.abs(fn.y - ln.y) < 2 && ln.x > fn.x + fn.width - 1 && fn.width > 100, 'first and last name sit side by side on a phone', `${Math.round(fn.x)},${Math.round(fn.y)} / ${Math.round(ln.x)},${Math.round(ln.y)} w ${Math.round(fn.width)}`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on the phone');
+    const cohortId = (p.url().match(/\/book\/cohort\/(\d+)/) || [])[1];
+    const gapAbovePay = await p.evaluate(() => document.querySelector('[data-pay]').getBoundingClientRect().top - document.querySelector('.ck-agree').getBoundingClientRect().bottom);
+    ok(gapAbovePay < 40, 'no empty space between “I agree” and Pay (the “I’m human” check takes no room unless it needs a tap)', Math.round(gapAbovePay) + 'px');
+    const cardGap = await p.evaluate(() => { const box = document.querySelector('[data-card]'), m = box && box.querySelector('.sq-card-message'); return m && !m.textContent ? m.getBoundingClientRect().height : 0; });
+    ok(cardGap === 0, 'no empty line under the card box until Square has something to say', String(cardGap));
     ok(await p.getAttribute('[name=firstName]', 'autocomplete') === 'given-name' && await p.getAttribute('[name=lastName]', 'autocomplete') === 'family-name' && await p.getAttribute('#ck-phone', 'autocomplete') === 'tel', 'the boxes tell the phone what to fill in (autofill)');
     // a number that is too short: pointed out, nothing held
     await p.fill('#ck-phone', '204 555');
@@ -245,6 +250,19 @@ async function payFor(made, tag) {
     ok(await sf.locator('a[href^="/admin/site-log"]').count() === 0, 'staff see no site log link on a customer');
     const anon = await fetch(`${B}/admin/site-log`, { redirect: 'manual' });
     ok(anon.status === 302 && /login/.test(anon.headers.get('location') || ''), 'visitors are sent to log in');
+
+    // ---------------------------------------------------------------- the waiting list: two name boxes too
+    const wl = watch(await (await b.newContext({ ...devices['iPhone 13'], extraHTTPHeaders: ip(5) })).newPage());
+    await wl.goto(`${B}/book/cohort/${cohortId}?waitlist=1`);
+    const [wf, wlb] = await wl.evaluate(() => ['firstName', 'lastName'].map((n) => { const r = document.querySelector(`form.co-form [name=${n}]`).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; }));
+    ok(Math.abs(wf.y - wlb.y) < 2 && wlb.x > wf.x + wf.w - 1 && await wl.locator('form.co-form [name=name]').count() === 0, 'the waiting list asks for first and last name side by side on a phone');
+    await wl.fill('form.co-form [name=firstName]', 'Wai'); await wl.fill('form.co-form [name=email]', `details-wait-${T}@example.com`); await wl.fill('form.co-form [name=phone]', '204 555 0105');
+    await Promise.all([wl.waitForLoadState(), wl.click('form.co-form button[type=submit]')]);
+    ok(/last name/i.test(await wl.locator('form.co-form').innerText()) && await wl.inputValue('form.co-form [name=firstName]') === 'Wai', 'a missing last name is pointed out, and what was typed stays');
+    await wl.fill('form.co-form [name=lastName]', 'Ting');
+    await Promise.all([wl.waitForLoadState(), wl.click('form.co-form button[type=submit]')]);
+    const wrow = sql(`SELECT c.name, c.phone, b.status FROM customers c JOIN bookings b ON b.customer_id = c.id WHERE c.email = 'details-wait-${T}@example.com'`)[0] || {};
+    ok(/waiting list/i.test(await wl.locator('h1').innerText()) && wrow.name === 'Wai Ting' && wrow.phone === '+12045550105' && wrow.status === 'waitlist', 'joining the waiting list saves “Wai Ting” and +12045550105', JSON.stringify(wrow));
 
     // ---------------------------------------------------------------- 90 days
     sql(`INSERT INTO site_log (at, level, source, area, event, message) VALUES ('2020-01-01T00:00:00Z', 'info', 'server', 'site', 'old_line', 'old ${T}'), ('${new Date(Date.now() - 89 * 864e5).toISOString().slice(0, 19)}Z', 'info', 'server', 'site', 'recent_line', 'recent ${T}')`);
