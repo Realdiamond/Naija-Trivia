@@ -4,7 +4,8 @@
 //  3. a double tap on Pay: one order, one payment
 //  4. a declined card: the spot stays held; trying again with the same details reuses that order;
 //     changing the details after a decline makes a new order and frees the old one straight away
-//  5. a gift card that covers everything: "Confirm booking", no card needed, nothing charged
+//  5. a gift card that covers everything: "Confirm booking", no card needed, nothing charged;
+//     a small gift card plus a card: the card pays the rest, and the done page shows the card amount
 //  6. the time is taken while the customer types: "Pick another time", nothing charged, nothing held
 //  7. Apple Pay and Google Pay (local stand-in): buttons show, the details are checked before the sheet opens,
 //     the amount follows the total, and a wallet payment books the place; no Apple Pay button where it isn't set up
@@ -77,7 +78,7 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
   const waitDone = (p) => p.waitForFunction(() => /Done/.test(document.querySelector('.ck-steps .is-now')?.textContent || '') || (!document.querySelector('[data-pay-error]')?.hidden && !document.getElementById('ck')?.getAttribute('aria-busy')?.includes('true')), null, { timeout: 30000 });
   const customer = sql(`INSERT INTO customers (name, email) VALUES ('Checkout Filler', '${TAG}-filler@example.com') RETURNING id`)[0].id;
   const fillers = [];
-  const giftCode = `CKT-${T}`, giftCode2 = `CKU-${T}`;
+  const giftCode = `CKT-${T}`, giftCode2 = `CKU-${T}`, giftCode3 = `CKV-${T}`;
   let appleSet = false;
 
   try {
@@ -188,6 +189,28 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
     const bal = sql(`SELECT balance_cents FROM gift_cards WHERE code = '${giftCode}'`)[0].balance_cents;
     ok(og.length === 1 && og[0].status === 'paid' && gp.every((r) => r.provider === 'gift_card') && bal === 50000 - og[0].total_cents, 'confirmed with the gift card only; its balance goes down by the total', `${JSON.stringify(og)} ${JSON.stringify(gp)} balance ${bal}`);
     if (FAKE && og[0]) ok((await fakePaysFor(og[0].public_id)).length === 0, 'no card payment was asked for');
+
+    // ---- 5b. a gift card that pays part, the card pays the rest
+    sql(`INSERT INTO gift_cards (code, kind, initial_cents, balance_cents, status) VALUES ('${giftCode3}', 'manual', 1000, 1000, 'active')`);
+    const h = await newPage();
+    await h.goto(ckUrl(slot(1)));
+    await h.fill('#ck-code', giftCode3); await h.click('[data-apply]');
+    await h.waitForFunction(() => document.querySelector('[data-code-box]')?.classList.contains('is-applied'), null, { timeout: 10000 });
+    ok(/Pay/.test(await h.locator('[data-pay-label]').innerText()) && /CA\$10 used, CA\$0 left/.test(await h.locator('[data-code-msg]').innerText()), 'a small gift card: all of it is used and the card pays the rest', await h.locator('[data-code-msg]').innerText());
+    await fillDetails(h, { email: `${TAG}-split@example.com` });
+    await payByCard(h);
+    await waitResult(h);
+    const os = orders('split');
+    const ps = os[0] ? pays(os[0].id) : [];
+    const sq = ps.find((r) => r.provider === 'square'), gcp = ps.find((r) => r.provider === 'gift_card');
+    ok(os[0]?.status === 'paid' && os[0].gift_applied_cents === 1000 && sq?.amount_cents === os[0].total_cents - 1000 && gcp?.amount_cents === 1000, 'split payment: the card is charged the total minus the gift card, the gift card pays CA$10', `${JSON.stringify(os)} ${JSON.stringify(ps)}`);
+    ok(sql(`SELECT balance_cents FROM gift_cards WHERE code = '${giftCode3}'`)[0].balance_cents === 0, 'the gift card is now empty');
+    if (FAKE && os[0]) { const fs = await fakePaysFor(os[0].public_id); ok(fs.length === 1 && fs[0].amount === os[0].total_cents - 1000, 'Square was asked for the total minus the gift card', JSON.stringify(fs)); }
+    if (os[0]) {
+      const cardLine = (await h.locator('[data-paid-card]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+      const shown = Math.round(Number(cardLine.replace(/^.*CA\$/, '').replace(/,/g, '')) * 100);
+      ok(/Paid by card/.test(cardLine) && shown === os[0].total_cents - 1000, 'the done page shows what went on the card, not the gift card added back in', cardLine);
+    }
 
     // ---- 6. the time is taken while typing
     const s5 = slot(5);
@@ -432,7 +455,7 @@ const fakePaysFor = async (pub) => ((await fake('/__state'))?.payments ?? []).fi
     if (FAKE) await fake('/__set', { declineAll: false, delayMs: 0 }).catch(() => {});
     if (appleSet) try { sql("DELETE FROM settings WHERE key = 'apple_pay_domain'"); } catch {}
     const emails = `SELECT id FROM customers WHERE email LIKE '${TAG}-%@example.com'`;
-    for (const q of [...cleanupSql(`email LIKE '${TAG}-%@example.com'`), `DELETE FROM gift_card_ledger WHERE gift_card_id IN (SELECT id FROM gift_cards WHERE code IN ('${giftCode}', '${giftCode2}'))`, `DELETE FROM gift_cards WHERE code IN ('${giftCode}', '${giftCode2}')`]) {
+    for (const q of [...cleanupSql(`email LIKE '${TAG}-%@example.com'`), `DELETE FROM gift_card_ledger WHERE gift_card_id IN (SELECT id FROM gift_cards WHERE code IN ('${giftCode}', '${giftCode2}', '${giftCode3}'))`, `DELETE FROM gift_cards WHERE code IN ('${giftCode}', '${giftCode2}', '${giftCode3}')`]) {
       try { sql(q); } catch (e) { console.log('cleanup', String(e).slice(0, 200)); }
     }
     const leftOver = sql(`SELECT COUNT(*) n FROM customers WHERE email LIKE '${TAG}-%@example.com'`)[0].n;

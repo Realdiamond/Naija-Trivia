@@ -219,5 +219,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
   .ve-panel { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
   .ve-toast { left: 50%; }
   .ve-pagepick select { max-width: 52vw; }
+  /* typing with the keyboard open: the panel becomes a sheet resting on the keyboard */
+  body.ve-kb .ve-main { padding-bottom: var(--ve-panel-h, 0px); }
+  body.ve-kb .ve-panel { position: fixed; left: 0; right: 0; bottom: var(--ve-kb, 0px); z-index: 30; max-height: calc(var(--ve-vh, 50vh) * .62); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line-2); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -12px 30px rgb(44 37 32 / .18); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

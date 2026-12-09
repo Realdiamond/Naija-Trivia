@@ -1,7 +1,7 @@
 // Browser test of the visual page editor: click → edit → live preview → draft → publish → put back.
 // Usage: node tests/e2e/visual-editor.cjs   (BASE=http://localhost:8787, ADMIN_EMAIL / ADMIN_PASSWORD, SHOTS=dir for screenshots)
 // It publishes a change to the Paint page and then publishes the original words back.
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8787';
 const EMAIL = process.env.ADMIN_EMAIL || 'owner@example.com', PASS = process.env.ADMIN_PASSWORD || 'clay-and-glaze-2027';
 const SHOTS = process.env.SHOTS;
@@ -153,6 +153,34 @@ const text = async (url) => (await (await fetch(url, { headers: { 'User-Agent': 
   ok(kept.includes('Pottery</em> One') && !kept.includes('Two'), 'the first editor’s draft is not overwritten');
   await p2.close();
   await p.evaluate(() => fetch('/admin/pages/classes/paint/discard', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
+
+  // --- editing on a phone: with the keyboard open, the box being typed in sits just above it
+  const pc = await b.newContext({ ...devices['iPhone 13'], storageState: await ctx.storageState() });
+  await pc.addInitScript(() => {
+    // stand-in for the phone keyboard: the visible part of the screen gets shorter, as it does when a keyboard opens
+    const t = new EventTarget(); let kb = 0;
+    Object.defineProperties(t, { height: { get: () => innerHeight - kb }, width: { get: () => innerWidth }, offsetTop: { value: 0 }, offsetLeft: { value: 0 }, scale: { value: 1 } });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: t });
+    window.__kb = (px) => { kb = px; t.dispatchEvent(new Event('resize')); };
+  });
+  const q = await pc.newPage();
+  q.on('pageerror', (e) => errs.push(e.message));
+  await q.goto(`${BASE}/admin/pages/home/visual`); await q.waitForSelector('#ve-loading', { state: 'hidden' });
+  await q.frameLocator('.ve-frame.is-on').locator('h1').first().click();
+  ok(await q.evaluate(() => document.activeElement?.classList.contains('ve-input')), 'phone: tapping the title opens its box');
+  const where = () => q.evaluate(() => { const f = document.activeElement.getBoundingClientRect(), pn = document.querySelector('#ve-panel').getBoundingClientRect(); return { field: [Math.round(f.top), Math.round(f.bottom)], panel: [Math.round(pn.top), Math.round(pn.bottom)], visible: visualViewport.height, sheet: document.body.classList.contains('ve-kb'), scrollY }; });
+  await q.evaluate(() => window.__kb(340)); await q.waitForTimeout(150);
+  let w = await where();
+  ok(w.sheet && w.field[0] >= w.panel[0] && w.field[1] <= w.visible && Math.abs(w.panel[1] - w.visible) <= 1 && w.panel[0] > 60, 'phone: keyboard open → the box being typed in sits just above the keyboard, the page still shows above it', JSON.stringify(w));
+  await q.keyboard.press('End'); await q.keyboard.type(' Xy');
+  w = await where();
+  ok(/Xy/.test(await q.frameLocator('.ve-frame.is-on').locator('h1').first().innerText()) && w.field[1] <= w.visible, 'phone: typing still changes the page and the box stays in view', JSON.stringify(w));
+  await q.evaluate(() => window.__kb(0)); await q.waitForTimeout(150);
+  ok(!(await where()).sheet, 'phone: keyboard closed → the panel goes back under the page');
+  await q.waitForFunction(() => !/Saving/.test(document.querySelector('#ve-status').textContent), null, { timeout: 15000 }).catch(() => {});
+  await q.evaluate(() => fetch('/admin/pages/home/discard', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
+  await shot(q, '9-phone-keyboard');
+  await pc.close();
 
   ok(!errs.length, 'no script errors', errs.join(' / '));
   await b.close();
