@@ -3,8 +3,10 @@
 import type { Env } from '../env';
 
 export const squareReady = (env: Env) => !!(env.SQUARE_ACCESS_TOKEN && env.SQUARE_APP_ID && env.SQUARE_LOCATION_ID);
-const base = (env: Env) => (env.SQUARE_ENV === 'production' ? 'https://connect.squareup.com' : 'https://connect.squareupsandbox.com');
-export const sdkUrl = (env: Env) => (env.SQUARE_ENV === 'production' ? 'https://web.squarecdn.com/v1/square.js' : 'https://sandbox.web.squarecdn.com/v1/square.js');
+/** Developer machines only: a stand-in Square for tests (tests/e2e/fake-square.cjs). Never used on preview or production. */
+export const squareTestBase = (env: Env) => (env.ENVIRONMENT === 'development' && env.SQUARE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}$/.test(env.SQUARE_TEST_BASE ?? '') ? env.SQUARE_TEST_BASE! : null);
+const base = (env: Env) => squareTestBase(env) ?? (env.SQUARE_ENV === 'production' ? 'https://connect.squareup.com' : 'https://connect.squareupsandbox.com');
+export const sdkUrl = (env: Env) => { const t = squareTestBase(env); return t ? `${t}/sdk.js` : env.SQUARE_ENV === 'production' ? 'https://web.squarecdn.com/v1/square.js' : 'https://sandbox.web.squarecdn.com/v1/square.js'; };
 
 type SquareError = { category: string; code: string; detail?: string };
 export type PayResult =

@@ -2,6 +2,7 @@
 import type { MiddlewareHandler } from 'hono';
 import type { Env } from '../env';
 import { noteProblem, safePath } from './watch';
+import { squareTestBase } from '../booking/square';
 
 // Square's Web Payments SDK is the only third-party script; it loads its own card iframe.
 // Cloudflare Turnstile (the "are you human" check) is allowed only for its own script and frame.
@@ -19,18 +20,20 @@ export const allowAnalytics = (on: boolean) => { analytics = on; };
 const cspCache = new Map<string, string>();
 export function csp(env: Env): string {
   const live = env.SQUARE_ENV === 'production';
-  const key = `${live}:${analytics}`;
+  const fake = squareTestBase(env) ?? '';
+  const key = `${live}:${analytics}:${fake}`;
   const hit = cspCache.get(key);
   if (hit) return hit;
   const GS = analytics ? ` ${GA_SCRIPT}` : '', GD = analytics ? ` ${GA_DATA}` : '';
-  const SQ = live ? SQUARE_LIVE : `${SQUARE_LIVE} ${SQUARE_TEST}`;
+  const SQ = live ? SQUARE_LIVE : `${SQUARE_LIVE} ${SQUARE_TEST}`
+  const SQx = fake ? `${SQ} ${fake}` : SQ; // the test stand-in (developer machines only)
   const out = [
     "default-src 'self'",
-    `script-src 'self' ${SQ} ${TURNSTILE}${GS}`,
+    `script-src 'self' ${SQx} ${TURNSTILE}${GS}`,
     `style-src 'self' 'unsafe-inline' ${SQ}`, // Square injects inline styles for the card field
     `img-src 'self' data: ${SQ}${GD}`,
     `font-src 'self' ${SQ}`,
-    `connect-src 'self' ${SQ} https://pci-connect.squareup.com${live ? '' : ' https://pci-connect.squareupsandbox.com'} https://*.sentry.io${GD}`,
+    `connect-src 'self' ${SQx} https://pci-connect.squareup.com${live ? '' : ' https://pci-connect.squareupsandbox.com'} https://*.sentry.io${GD}`,
     `frame-src 'self' ${SQ} ${TURNSTILE} https://geoissuer.cardinalcommerce.com https://centinelapi.cardinalcommerce.com${live ? '' : ' https://centinelapistag.cardinalcommerce.com'}`,
     "object-src 'none'",
     "base-uri 'self'",
