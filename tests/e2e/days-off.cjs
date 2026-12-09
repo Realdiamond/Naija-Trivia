@@ -60,7 +60,7 @@ const monthOf = (d) => d.slice(0, 7);
 
   const b = await chromium.launch();
   const errs = [];
-  const ctx = (ip) => b.newContext({ viewport: { width: 1200, height: 900 }, extraHTTPHeaders: { 'cf-connecting-ip': ip, 'x-forwarded-for': ip } });
+  const ctx = (ip) => b.newContext({ viewport: { width: 1200, height: 900 }, extraHTTPHeaders: REMOTE ? {} : { 'cf-connecting-ip': ip, 'x-forwarded-for': ip } }); // Cloudflare refuses a visitor-sent cf-connecting-ip (error 1000)
   const watch = (p) => { p.on('dialog', (d) => d.accept()); p.on('pageerror', (e) => errs.push(String(e))); p.on('response', (r) => { if (r.status() >= 500) errs.push(r.status() + ' ' + r.url()); }); return p; };
   const cust = watch(await (await ctx('10.91.0.' + (Number(T) % 200 + 1))).newPage());
 

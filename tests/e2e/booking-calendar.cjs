@@ -49,7 +49,7 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
   const fillers = []; // held bookings this test adds to fill times up
   const newPage = async (opts = {}) => {
     const ip = nextIp();
-    const p = await (await b.newContext({ ...devices['iPhone 13'], extraHTTPHeaders: { 'cf-connecting-ip': ip, 'x-forwarded-for': ip } })).newPage();
+    const p = await (await b.newContext({ ...devices['iPhone 13'], extraHTTPHeaders: REMOTE ? {} : { 'cf-connecting-ip': ip, 'x-forwarded-for': ip } })).newPage(); // Cloudflare refuses a visitor-sent cf-connecting-ip (error 1000)
     p.on('pageerror', (e) => errs.push(String(e))); p.on('response', (r) => { if (r.status() >= 500) errs.push(r.status() + ' ' + r.url()); });
     if (opts.clock) await p.clock.install();
     return p;
@@ -193,6 +193,8 @@ const nextIp = () => `10.93.${Number(T) % 200}.${++ipN}`;
       const f = await newPage();
       await f.goto(`${B}/book/package/${slug}`);
       await details(f, n);
+      // where the “I’m human” check is on (preview), let it finish first so the server's own refusal is what gets tested
+      await f.waitForFunction(() => !document.querySelector('.cf-turnstile') || !!document.querySelector('[name="cf-turnstile-response"]')?.value, null, { timeout: 20000 });
       await Promise.all([f.waitForNavigation(), f.evaluate((vals) => {
         const form = document.querySelector('form.co-form'), box = form.querySelector('[data-slots]');
         box.textContent = '';
