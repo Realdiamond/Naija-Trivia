@@ -8,6 +8,8 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const d = (ymd?: string | null) => (ymd ? formatDate(ymd, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 const t = (hhmm?: string | null) => (hhmm ? formatTime(hhmm) : '—');
 const like = (q: string) => `%${q.replace(/[%_]/g, '')}%`;
+/** first day of this month, YYYY-MM-DD (customers.created_at is ISO, so a plain string compare works) */
+const firstOfMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; };
 
 async function all<T>(env: Env, sql: string, ...binds: unknown[]) {
   return (await env.DB.prepare(sql).bind(...binds).all<T>()).results;
@@ -152,8 +154,8 @@ export const availability: Resource<AvailRow> = {
 // ------------------------------------------------------------------ open studio packages
 type PackageRow = { id: number; name: string; price_cents: number; sessions: number; sessions_within_days: number | null; shelf_days_after_last: number | null; expires_after_days: number | null; live: number };
 export const packages: Resource<PackageRow> = {
-  key: 'packages', path: 'packages', title: 'Open studio packages', singular: 'package', table: 'packages', empty: 'No open studio packages yet.',
-  intro: <p>Prices and rules for open studio. The 4-hour packages use the “second session within” window for both morning and evening.</p>,
+  key: 'packages', path: 'packages', title: 'Open studio packages', singular: 'package', table: 'packages', empty: 'No open studio packages yet.', canCreate: true, canDelete: true,
+  intro: <p>Prices and rules for open studio. The 4-hour packages use the “second session within” window for both morning and evening. Add a package to offer a new option — for example an evening Access package. A package books into one open studio session, so add that session (Classes &amp; services → Open studio session) and its weekly times first if it does not exist yet.</p>,
   list: async (env, { limit, offset }) => ({
     total: await count(env, 'SELECT COUNT(*) n FROM packages'),
     rows: await all<PackageRow>(env, 'SELECT id, name, price_cents, sessions, sessions_within_days, shelf_days_after_last, expires_after_days, live FROM packages ORDER BY sort LIMIT ? OFFSET ?', limit, offset),
@@ -168,6 +170,11 @@ export const packages: Resource<PackageRow> = {
   ],
   fields: [
     { name: 'name', label: 'Name', type: 'text', required: true },
+    { name: 'line', label: 'Line', type: 'select', required: true, options: [{ value: 'practice', label: 'Practice' }, { value: 'create', label: 'Create' }, { value: 'access', label: 'Access' }] },
+    { name: 'time_of_day', label: 'Time of day', type: 'select', required: true, options: [{ value: 'morning', label: 'Morning' }, { value: 'evening', label: 'Evening' }] },
+    { name: 'hours', label: 'Hours (total)', type: 'number', required: true, min: 1, max: 100, help: 'Access is 4 hours per day, so 2 days = 8 hours. Practice / Create is 2 or 4 hours.' },
+    { name: 'sessions', label: 'Sessions (days for Access)', type: 'number', required: true, min: 1, max: 30, help: 'How many sessions the package buys. For Access this is days.' },
+    { name: 'session_service_id', label: 'Books into', type: 'select', required: true, options: serviceOptions(['open_studio_session']), help: 'Which open studio session these hours book into.' },
     { name: 'price_cents', label: 'Price (CA$, before GST)', type: 'money', required: true },
     { name: 'sessions_within_days', label: 'Second session within (days)', type: 'number', min: 1, max: 365, help: 'For 4-hour packages: all sessions must be used within this many days of the first.' },
     { name: 'expires_after_days', label: 'Expires after purchase (days)', type: 'number', min: 1, max: 365 },
@@ -175,6 +182,8 @@ export const packages: Resource<PackageRow> = {
     { name: 'description', label: 'Description', type: 'textarea', rows: 3 },
     liveField(),
   ],
+  defaults: { line: 'practice', time_of_day: 'morning', hours: 2, sessions: 1, live: 1 },
+  onInsert: (v) => ({ slug: `${slugify(String(v.name))}-${Date.now().toString(36).slice(-4)}`, sort: 99 }),
 };
 
 // ------------------------------------------------------------------ events & event dates
@@ -256,9 +265,34 @@ type CustomerRow = { id: number; name: string; email: string; phone: string | nu
 export const customers: Resource<CustomerRow> = {
   key: 'customers', path: 'customers', title: 'Customers', singular: 'customer', table: 'customers', empty: 'No customers yet. They appear here when someone books.', canCreate: true, canDelete: true,
   searchPlaceholder: 'Search name, email or phone',
-  list: async (env, { q, limit, offset }) => {
-    const w = 'WHERE name LIKE ? OR email LIKE ? OR phone LIKE ?';
-    const b = [like(q), like(q), like(q)];
+  filters: async (env) => {
+    const month = firstOfMonth();
+    const [all, booked, fresh] = await Promise.all([
+      count(env, 'SELECT COUNT(*) n FROM customers'),
+      count(env, 'SELECT COUNT(*) n FROM customers WHERE (SELECT COUNT(*) FROM bookings WHERE customer_id = customers.id) > 0'),
+      count(env, 'SELECT COUNT(*) n FROM customers WHERE created_at >= ?', month),
+    ]);
+    return [
+      { label: 'All', key: '', count: all },
+      { label: 'With bookings', key: 'booked', count: booked },
+      { label: 'No bookings yet', key: 'no-bookings', count: all - booked },
+      { label: 'New this month', key: 'new', count: fresh },
+    ];
+  },
+  exportHref: (q, filter) => {
+    const p = new URLSearchParams();
+    if (q) p.set('q', q);
+    if (filter) p.set('filter', filter);
+    const s = p.toString();
+    return `/admin/customers/export${s ? `?${s}` : ''}`;
+  },
+  list: async (env, { q, filter, limit, offset }) => {
+    const month = firstOfMonth();
+    const extra = filter === 'booked' ? 'AND (SELECT COUNT(*) FROM bookings WHERE customer_id = customers.id) > 0'
+      : filter === 'no-bookings' ? 'AND (SELECT COUNT(*) FROM bookings WHERE customer_id = customers.id) = 0'
+      : filter === 'new' ? 'AND created_at >= ?' : '';
+    const w = `WHERE (name LIKE ? OR email LIKE ? OR phone LIKE ?) ${extra}`;
+    const b = [like(q), like(q), like(q), ...(filter === 'new' ? [month] : [])];
     return {
       total: await count(env, `SELECT COUNT(*) n FROM customers ${w}`, ...b),
       rows: await all<CustomerRow>(env, `SELECT id, name, email, phone, created_at, (SELECT COUNT(*) FROM bookings WHERE customer_id = customers.id) bookings,
@@ -459,14 +493,15 @@ export const portfolio: Resource<PortfolioRow> = {
 };
 
 // ------------------------------------------------------------------ staff & notifications
-type StaffRow = { id: number; name: string; email: string | null; active: number; services: number };
+type StaffRow = { id: number; name: string; email: string | null; active: number; services: number; photo_key: string | null };
 export const staff: Resource<StaffRow> = {
   key: 'staff', path: 'staff', title: 'Staff', singular: 'staff member', table: 'staff', empty: 'No staff yet.', canCreate: true,
   list: async (env, { limit, offset }) => ({
     total: await count(env, 'SELECT COUNT(*) n FROM staff'),
-    rows: await all<StaffRow>(env, 'SELECT id, name, email, active, (SELECT COUNT(*) FROM service_staff WHERE staff_id = staff.id) services FROM staff ORDER BY id LIMIT ? OFFSET ?', limit, offset),
+    rows: await all<StaffRow>(env, 'SELECT id, name, email, active, (SELECT COUNT(*) FROM service_staff WHERE staff_id = staff.id) services, (SELECT COALESCE(m.thumb_key, m.r2_key) FROM media m WHERE m.id = staff.photo_id) photo_key FROM staff ORDER BY id LIMIT ? OFFSET ?', limit, offset),
   }),
   columns: [
+    { key: 'photo', label: 'Photo', render: (r) => r.photo_key ? <img src={`/media/${r.photo_key}`} alt="" width="56" height="56" class="wpa-thumb" loading="lazy" /> : '—' },
     { key: 'name', label: 'Name', primary: true, render: (r) => r.name },
     { key: 'email', label: 'Email', render: (r) => r.email ?? '—' },
     { key: 'services', label: 'Teaches', render: (r) => `${r.services} service${r.services === 1 ? '' : 's'}` },
@@ -476,6 +511,7 @@ export const staff: Resource<StaffRow> = {
     { name: 'name', label: 'Name', type: 'text', required: true },
     { name: 'email', label: 'Email', type: 'email' },
     { name: 'bio', label: 'Bio', type: 'textarea', rows: 5, help: 'Shown on class pages under “Your instructor”.' },
+    { name: 'photo_id', label: 'Photo', type: 'photo', help: 'Shown on class pages under “Your instructor”. Choose a photo from the Media library.' },
     { name: 'active', label: 'Active', type: 'checkbox', help: 'Can be assigned to classes' },
   ],
   defaults: { active: 1 },

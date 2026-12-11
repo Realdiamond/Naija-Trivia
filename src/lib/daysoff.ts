@@ -110,6 +110,47 @@ export function closedFor(rules: DayOff[], date: string, from: string, to: strin
   return who.staffIds.every((s) => hits.some((r) => r.scope === 'staff' && r.staff_id === s));
 }
 
+export type ShiftedWeek = { week: number; date: string; movedFrom: string | null; offName: string | null };
+export type ShiftedWeeks = { weeks: ShiftedWeek[]; offs: { date: string; name: string; week: number }[] };
+
+/** The rule that closes a date for this class (studio or this service first, then an employee rule). */
+function coveringRule(rules: DayOff[], date: string, from: string, to: string, who: Who): DayOff | null {
+  if (!closedFor(rules, date, from, to, who)) return null;
+  return rules.find((r) => blocksTime(r, date, from, to) && (r.scope === 'studio' || (r.scope === 'service' && who.serviceId != null && r.service_id === who.serviceId)))
+    ?? rules.find((r) => blocksTime(r, date, from, to) && r.scope === 'staff')
+    ?? rules.find((r) => blocksTime(r, date, from, to)) ?? null;
+}
+
+/**
+ * Class dates with days off applied — the studio's rule, agreed with the client: a week that lands on a day
+ * off moves to the same weekday the following week, and every later week shifts with it, so the course ends
+ * later. E.g. a Monday course starting 2027-01-11 with Louis Riel Day (Mon 2027-02-15) switched on has its
+ * Week 6 on 2027-02-22 instead, and the range reads Jan 11 – Feb 22. Weeks are counted from the planned
+ * dates (start + 7 days each), so a moved week keeps its number. A day off that repeats every week on the
+ * class weekday would push the class for ever, so after a year of shifts a week stays where it is.
+ */
+export function shiftClassWeeks(startYmd: string, weeks: number, rules: DayOff[], from: string, to: string, who: Who): ShiftedWeeks {
+  const out: ShiftedWeek[] = [];
+  const offs: ShiftedWeeks['offs'] = [];
+  let d = startYmd;
+  for (let w = 1; w <= Math.max(1, weeks); w++) {
+    let movedFrom: string | null = null;
+    let offName: string | null = null;
+    let shifts = 0;
+    for (;;) {
+      const hit = coveringRule(rules, d, from, to, who);
+      if (!hit || shifts >= 52) break;
+      offs.push({ date: d, name: hit.name, week: w });
+      if (!movedFrom) { movedFrom = d; offName = hit.name; }
+      d = addDays(d, 7);
+      shifts++;
+    }
+    out.push({ week: w, date: d, movedFrom, offName });
+    d = addDays(d, 7);
+  }
+  return { weeks: out, offs };
+}
+
 /** Every date in [from, to] (inclusive) that this day off covers. */
 export function datesCovered(r: DayOff, from: string, to: string): string[] {
   const out: string[] = [];

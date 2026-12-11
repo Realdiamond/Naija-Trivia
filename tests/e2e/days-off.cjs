@@ -6,7 +6,8 @@
 //  4. one employee off closes the classes only they teach; another service's day off does not touch this one
 //  5. every week, with "stop repeating after"
 //  6. ready-made holidays: the list, switching one on and off, and "use my own date"
-//  7. a 6-week class week on a closed day gives a warning (classes are never moved automatically)
+//  7. a 6-week class week on a closed day moves automatically to the same weekday the following week
+//     (the admin warning says so, and the week is listed)
 //  8. employees manage only their own days off, and only while the owner allows it
 // Run:  Cloudflare local:  node tests/e2e/days-off.cjs
 //       Hostinger local:   BASE=http://localhost:8788 SQL_CMD="node hostinger/.test-build/sql-cli.mjs" node tests/e2e/days-off.cjs
@@ -212,7 +213,8 @@ const monthOf = (d) => d.slice(0, 7);
     const co = sql(`SELECT co.id, co.start_date, co.service_id FROM cohorts co WHERE co.status = 'open' AND co.start_date > '${today}' ORDER BY co.start_date LIMIT 1`)[0];
     if (ADMIN && co) {
       const cw = await addViaForm({ scope: 'service', service_id: co.service_id, name: `${TAG} class week`, start_date: addDays(co.start_date, 7) });
-      ok(await a.locator('.wpa-notice.is-warning:has-text("6-week classes meet on these days")').count() === 1 && /week 2/.test(await a.locator('.wpa-notice.is-warning').innerText()), 'a class week on the day off gives a warning (week 2)');
+      const warn = await a.locator('.wpa-notice.is-warning').innerText();
+      ok(await a.locator('.wpa-notice.is-warning:has-text("6-week classes meet on these days")').count() === 1 && /week 2/.test(warn) && /move automatically/.test(warn), 'a class week on the day off moves automatically (week 2, warning says so)', warn.replace(/\n/g, ' ').slice(0, 200));
       await remove(cw);
     } else skip('class week warning', ADMIN ? 'no open 6-week class' : 'needs the admin');
 

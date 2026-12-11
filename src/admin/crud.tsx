@@ -9,7 +9,7 @@ import { normPhone } from '../lib/format';
 export type Option = { value: string | number; label: string };
 export type Field = {
   name: string; label: string;
-  type: 'text' | 'textarea' | 'number' | 'money' | 'percent' | 'date' | 'time' | 'select' | 'checkbox' | 'email' | 'url' | 'tel';
+  type: 'text' | 'textarea' | 'number' | 'money' | 'percent' | 'date' | 'time' | 'select' | 'checkbox' | 'email' | 'url' | 'tel' | 'photo';
   options?: Option[] | ((env: Env) => Promise<Option[]>);
   required?: boolean; help?: string; min?: number; max?: number; nullable?: boolean; rows?: number;
 };
@@ -26,6 +26,8 @@ export type Resource<T extends { id: number }> = {
   gallery?: { img: (row: T) => string; title: (row: T) => Child; meta: (row: T) => Child };
   /** extra button at the top of the list (e.g. where to add new items from) */
   topAction?: { href: string; label: string };
+  /** export button at the top of the list; given the current search and filter it returns its link */
+  exportHref?: (q: string, filter: string) => string;
   /** extra columns written on insert (e.g. slug) */
   onInsert?: (v: Record<string, unknown>) => Record<string, unknown>;
   validate?: (v: Record<string, unknown>) => Record<string, string>;
@@ -73,6 +75,10 @@ function readForm(fields: Field[], body: Record<string, unknown>) {
       if (!/^\d{2}:\d{2}$/.test(raw)) errors[f.name] = 'Pick a time.'; else v[f.name] = raw;
     } else if (f.type === 'email') {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) errors[f.name] = 'Enter a valid email.'; else v[f.name] = raw.toLowerCase();
+    } else if (f.type === 'photo') {
+      // a photo from the Media library (the picker only offers photos that exist); empty = no photo
+      if (!/^-?\d+$/.test(raw)) errors[f.name] = 'Choose a photo from the Media library.';
+      else v[f.name] = Number(raw);
     } else if (f.type === 'tel') {
       // one standard form, "+12045550101", like the website's forms
       const p = normPhone(raw);
@@ -86,11 +92,20 @@ function readForm(fields: Field[], body: Record<string, unknown>) {
   return { v, errors };
 }
 
-function FieldInput({ f, value, options, error }: { f: Field; value: unknown; options: Option[]; error?: string }) {
+function FieldInput({ f, value, options, error, photos }: { f: Field; value: unknown; options: Option[]; error?: string; photos?: Map<string, string> }) {
   const id = `f_${f.name}`;
   const display = f.type === 'money' && value != null && value !== '' ? (Number(value) / 100).toFixed(2).replace(/\.00$/, '') : value ?? '';
   let input: Child;
-  if (f.type === 'textarea') input = <textarea id={id} name={f.name} rows={f.rows ?? 5}>{String(display)}</textarea>;
+  if (f.type === 'photo') {
+    const key = value != null && value !== '' ? photos?.get(String(value)) : undefined;
+    input = (
+      <span class="wpa-photo-field" data-photo-field>
+        <input type="hidden" name={f.name} value={value == null ? '' : String(value)} />
+        <img src={key ? `/media/${key}` : ''} alt="" hidden={!key} width="96" height="96" />
+        <button type="button" class="wpa-btn-secondary" data-pick-photo>Change photo</button>
+      </span>
+    );
+  } else if (f.type === 'textarea') input = <textarea id={id} name={f.name} rows={f.rows ?? 5}>{String(display)}</textarea>;
   else if (f.type === 'checkbox') input = <label class="wpa-check"><input type="checkbox" id={id} name={f.name} checked={!!value} /> {f.help ?? 'Yes'}</label>;
   else if (f.type === 'select') input = (
     <select id={id} name={f.name}>
@@ -116,9 +131,9 @@ function FieldInput({ f, value, options, error }: { f: Field; value: unknown; op
   );
 }
 
-export async function FormTable({ env, fields, values, errors }: { env: Env; fields: Field[]; values: Record<string, unknown>; errors: Record<string, string> }) {
+export async function FormTable({ env, fields, values, errors, photos }: { env: Env; fields: Field[]; values: Record<string, unknown>; errors: Record<string, string>; photos?: Map<string, string> }) {
   const options = await Promise.all(fields.map((f) => opts(env, f)));
-  return <table class="wpa-form-table"><tbody>{fields.map((f, i) => <FieldInput f={f} value={values[f.name]} options={options[i]} error={errors[f.name]} />)}</tbody></table>;
+  return <table class="wpa-form-table"><tbody>{fields.map((f, i) => <FieldInput f={f} value={values[f.name]} options={options[i]} error={errors[f.name]} photos={photos} />)}</tbody></table>;
 }
 
 function Gallery<T extends { id: number }>({ r, rows, base, total, page }: { r: Resource<T>; rows: T[]; base: string; total: number; page: number }) {
@@ -159,7 +174,7 @@ export function register<T extends { id: number }>(app: Hono<Ctx>, r: Resource<T
     const filters = r.filters ? (await r.filters(c.env, filter)).map((f) => ({ label: f.label, count: f.count, href: `/admin${base}${f.key ? `?filter=${f.key}` : ''}`, current: f.key === filter })) : undefined;
     return html(c, (
       <Shell title={r.title} user={c.get('admin')} active={r.key} flash={FLASH[c.req.query('done') ?? '']}
-        actions={r.canCreate && r.fields ? <AddNew href={`/admin${base}/new`} label={`Add ${r.singular}`} /> : r.topAction ? <AddNew href={r.topAction.href} label={r.topAction.label} /> : undefined}>
+        actions={<>{r.exportHref && <a class="wpa-btn-secondary" href={r.exportHref(q, filter)}>Export</a>}{r.canCreate && r.fields ? <AddNew href={`/admin${base}/new`} label={`Add ${r.singular}`} /> : r.topAction ? <AddNew href={r.topAction.href} label={r.topAction.label} /> : null}</>}>
         {r.intro && <div class="wpa-intro">{r.intro}</div>}
         {r.gallery && rows.length > 0 ? <Gallery r={r} rows={rows} base={base} total={total} page={page} /> : <ListTable rows={rows} columns={r.columns} total={total} page={page} perPage={PER_PAGE} baseHref={`/admin${base}${filter ? `?filter=${filter}` : ''}`}
           filters={filters} search={r.searchPlaceholder ? { name: 's', value: q, placeholder: r.searchPlaceholder } : undefined}
@@ -174,6 +189,11 @@ export function register<T extends { id: number }>(app: Hono<Ctx>, r: Resource<T
 
   const form = async (c: any, id: number | null, values: Record<string, unknown>, errors: Record<string, string> = {}, status = 200) => {
     const extra = id && r.side ? await r.side(c, id) : null;
+    // the media-library picker (same window the page editor uses): photos for any 'photo' field
+    const photos = fields.some((f) => f.type === 'photo')
+      ? new Map<string, string>((await (c.env as Env).DB.prepare('SELECT id, COALESCE(thumb_key, r2_key) k FROM media ORDER BY id DESC LIMIT 500').all<{ id: number; k: string }>()).results.map((p) => [String(p.id), p.k] as [string, string]))
+      : undefined;
+    const photoList = photos ? [...photos.entries()].map(([mid, k]) => ({ id: Number(mid), k })) : [];
     return html(c, (
       <Shell title={id ? `Edit ${r.singular}` : `Add ${r.singular}`} user={c.get('admin')} active={r.key}
         actions={id && r.canCreate ? <AddNew href={`/admin${base}/new`} label={`Add ${r.singular}`} /> : undefined}>
@@ -181,9 +201,19 @@ export function register<T extends { id: number }>(app: Hono<Ctx>, r: Resource<T
         {Object.keys(errors).length > 0 && <div class="wpa-notice is-error" role="alert"><p>{errors._ ?? 'Please fix the highlighted fields.'}</p></div>}
         <div class="wpa-edit">
           <form method="post" action={id ? `/admin${base}/${id}` : `/admin${base}/new`} class="wpa-edit-main" novalidate>
-            <div class="wpa-box"><div class="wpa-box-in">{await FormTable({ env: c.env, fields, values, errors })}</div></div>
+            <div class="wpa-box"><div class="wpa-box-in">{await FormTable({ env: c.env, fields, values, errors, photos })}</div></div>
             <p><button class="wpa-btn-primary">{id ? 'Update' : `Add ${r.singular}`}</button></p>
           </form>
+          {photos && (
+            <dialog id="photo-dialog" class="wpa-dialog">
+              <div class="wpa-dialog-head"><strong>Choose a photo</strong><button type="button" class="wpa-btn-secondary" data-close-dialog>Close</button></div>
+              <div class="wpa-photos is-big">
+                <button type="button" class="wpa-photo" data-photo-id=""><span class="wpa-photo-none">No photo</span></button>
+                {photoList.map((ph) => <button type="button" class="wpa-photo" data-photo-id={String(ph.id)}><img src={`/media/${ph.k}`} alt="" loading="lazy" /></button>)}
+              </div>
+              <p class="description">To use a new photo, upload it first under Website → Media library.</p>
+            </dialog>
+          )}
           {id && (r.canDelete || extra) && (
             <aside class="wpa-edit-side">
               {extra}

@@ -10,7 +10,9 @@ import { clientIp, rateLimited } from '../lib/security';
 import { securityAlert } from '../lib/watch';
 import { requirePassword } from './security';
 import { Box, ICONS, Pill, Shell } from './shell';
-import { BookingEmails, MAIL_FLASH, emailsFor } from './mail';
+import { BookingEmails, MAIL_FLASH, emailsFor, sendSoon } from './mail';
+import { renderRescheduledDraft } from '../notify/outbox';
+import { isEmail } from '../notify/mime';
 
 type Ctx = { Bindings: Env; Variables: { admin: AdminUser } };
 const html = (c: any, node: any, status = 200) => c.html('<!doctype html>' + node, status);
@@ -74,7 +76,7 @@ export function registerOps(admin: Hono<Ctx>) {
           </Box>
         </form>
         {movable && (
-          <form method="post" action={`/admin/bookings/${b.id}`} class="wpa-edit-main" data-confirm="Move this booking?">
+          <form method="post" action={`/admin/bookings/${b.id}`} class="wpa-edit-main" data-confirm="Move this booking?" id="move">
             <input type="hidden" name="do" value="move" />
             <Box title="Move to another date">
               <table class="wpa-form-table"><tbody>
@@ -90,7 +92,7 @@ export function registerOps(admin: Hono<Ctx>) {
                     <tr><th><label for="mt">New time</label></th><td><input type="time" id="mt" name="time" /><p class="description">Must be one of this service’s weekly times with space left.</p></td></tr>
                   </>
                 )}
-                <tr><th>Customer</th><td><label class="wpa-check"><input type="checkbox" name="notify" checked /> Email the customer the new date</label></td></tr>
+                <tr><th>Customer</th><td><label class="wpa-check"><input type="checkbox" name="notify" checked /> Email the customer about the new date</label><p class="description">You’ll see the email first — the class, the old date and the new date are already filled in — and you can change the words before you send it. Nothing is sent until you press Send.</p></td></tr>
               </tbody></table>
               <p><button class="wpa-btn-secondary">Move booking</button></p>
             </Box>
@@ -120,6 +122,7 @@ export function registerOps(admin: Hono<Ctx>) {
     }
     if (str('do') !== 'move' || b.status !== 'confirmed') return c.redirect(`/admin/bookings/${id}`);
     const today = todayIn(env.TIMEZONE);
+    const fromDate = b.date, fromTime = b.start_time; // the draft email needs the old date, before the move
     let moved: { date: string; time: string } | null = null;
     if (b.cohort_id) {
       const co = await env.DB.prepare(
@@ -157,10 +160,81 @@ export function registerOps(admin: Hono<Ctx>) {
     if (!moved) return c.redirect(`/admin/bookings/${id}`);
     const stamp = Date.now();
     const stmts = [env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('gcal_upsert', ?, ?)").bind(`gcal-move:${id}:${stamp}`, JSON.stringify({ bookingId: id }))];
-    if (f.notify === 'on') stmts.push(env.DB.prepare("INSERT OR IGNORE INTO outbox (kind, dedupe_key, payload) VALUES ('email', ?, ?)").bind(`moved:${id}:${stamp}`, JSON.stringify({ template: 'booking.rescheduled', bookingId: id })));
     await env.DB.batch(stmts);
     await audit(c, 'move', 'booking', id, { from: `${b.date} ${b.start_time}`, to: `${moved.date} ${moved.time}` });
+    // "Email the customer" now opens the draft first: the email is filled in with the class and both dates,
+    // the admin can change the words, and nothing is sent until they press Send on that page.
+    if (f.notify === 'on') return c.redirect(`/admin/bookings/${id}/email?from=${fromDate}&fromTime=${fromTime}`);
     return c.redirect(`/admin/bookings/${id}?done=1`);
+  });
+
+  // ================================================================ email draft after a move
+  // The booking has already moved; this page shows the email before anything is sent. The class, the
+  // customer, the old date and the new date are already filled in — the admin only changes the words.
+  const draftParams = (c: any) => {
+    const from = String(c.req.query('from') ?? ''), fromTime = String(c.req.query('fromTime') ?? '');
+    return DATE_RE.test(from) && TIME_RE.test(fromTime) ? { date: from, time: fromTime } : null;
+  };
+  admin.get('/bookings/:id{[0-9]+}/email', async (c) => {
+    const env = c.env;
+    const id = Number(c.req.param('id'));
+    const prev = draftParams(c);
+    const b = await load(env, id);
+    if (!b || !prev || b.status !== 'confirmed') return c.redirect(`/admin/bookings/${id}`);
+    const draft = await renderRescheduledDraft(env, id, prev);
+    if (!draft) return c.redirect(`/admin/bookings/${id}`);
+    return html(c, (
+      <Shell title={`Email ${draft.customer}`} user={c.get('admin')} active="bookings">
+        <p class="wpa-back"><a href={`/admin/bookings/${id}`}>← Back to the booking</a></p>
+        <div class="wpa-notice is-info"><p><strong>Nothing has been sent yet.</strong> The booking has moved from {fd(prev.date)}, {formatTime(prev.time)} to {fd(draft.toDate.date)}, {formatTime(draft.toDate.time)}. Check the email below, change any words you like, then press Send email — or go back without sending.</p></div>
+        <form method="post" action={`/admin/bookings/${id}/email?from=${prev.date}&fromTime=${prev.time}`} class="wpa-edit-main">
+          <Box title={`Email about the move — ${draft.what}`}>
+            <table class="wpa-form-table"><tbody>
+              <tr><th><label for="em-to">To</label></th><td><input id="em-to" name="to" type="email" value={draft.to} maxlength={200} /></td></tr>
+              <tr><th><label for="em-subject">Subject</label></th><td><input id="em-subject" name="subject" value={draft.subject} maxlength={200} /></td></tr>
+              <tr><th><label for="em-body">Message</label></th><td><textarea id="em-body" name="body" rows={12} maxlength={5000}>{draft.body}</textarea>
+                <p class="description">The class, the old date and the new date are already in the message. The customer also gets a calendar file for the new date, as usual.</p></td></tr>
+            </tbody></table>
+            <p><button class="wpa-btn-primary">Send email</button> <a class="wpa-btn-secondary" href={`/admin/bookings/${id}`}>Don’t send</a></p>
+          </Box>
+        </form>
+      </Shell>
+    ));
+  });
+  admin.post('/bookings/:id{[0-9]+}/email', async (c) => {
+    const env = c.env;
+    const id = Number(c.req.param('id'));
+    const prev = draftParams(c);
+    const b = await load(env, id);
+    if (!b || !prev || b.status !== 'confirmed') return c.redirect(`/admin/bookings/${id}`);
+    const f = await c.req.parseBody();
+    const str = (k: string) => (typeof f[k] === 'string' ? (f[k] as string).trim() : '');
+    const to = str('to'), subject = str('subject').slice(0, 200), body = str('body').slice(0, 5000);
+    if (!isEmail(to) || !subject || !body) {
+      const draft = await renderRescheduledDraft(env, id, prev);
+      return html(c, (
+        <Shell title={`Email ${b.customer}`} user={c.get('admin')} active="bookings">
+          <p class="wpa-back"><a href={`/admin/bookings/${id}`}>← Back to the booking</a></p>
+          <div class="wpa-notice is-error"><p>Check the email address, subject and message — nothing was sent.</p></div>
+          <form method="post" action={`/admin/bookings/${id}/email?from=${prev.date}&fromTime=${prev.time}`} class="wpa-edit-main">
+            <Box title={`Email about the move — ${b.what}`}>
+              <table class="wpa-form-table"><tbody>
+                <tr><th><label for="em-to">To</label></th><td><input id="em-to" name="to" type="email" value={to || draft?.to || b.email} maxlength={200} /></td></tr>
+                <tr><th><label for="em-subject">Subject</label></th><td><input id="em-subject" name="subject" value={subject || draft?.subject || ''} maxlength={200} /></td></tr>
+                <tr><th><label for="em-body">Message</label></th><td><textarea id="em-body" name="body" rows={12} maxlength={5000}>{body || draft?.body || ''}</textarea></td></tr>
+              </tbody></table>
+              <p><button class="wpa-btn-primary">Send email</button> <a class="wpa-btn-secondary" href={`/admin/bookings/${id}`}>Don’t send</a></p>
+            </Box>
+          </form>
+        </Shell>
+      ), 400);
+    }
+    if (await rateLimited(env, `move-email:${c.get('admin').id}`, 40, 600)) return c.redirect(`/admin/bookings/${id}?mail=busy`);
+    const row = await env.DB.prepare("INSERT INTO outbox (kind, dedupe_key, payload, requested_by) VALUES ('email', ?, ?, ?) RETURNING id")
+      .bind(`moved-draft:${id}:${Date.now()}`, JSON.stringify({ template: b.event_id ? 'event.rescheduled' : 'booking.rescheduled', bookingId: id, to, customSubject: subject, customBody: body }), c.get('admin').email).first<{ id: number }>();
+    await audit(c, 'move_email', 'booking', id, { to, outbox: row?.id ?? null });
+    if (row) sendSoon(c, env, { ids: [row.id] });
+    return c.redirect(`/admin/bookings/${id}?mail=sending`);
   });
 
   // ================================================================ spreadsheets (CSV) — owner only
@@ -177,7 +251,7 @@ export function registerOps(admin: Hono<Ctx>) {
             FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id LEFT JOIN event_occurrences eo ON eo.id = b.event_occurrence_id
             LEFT JOIN events e ON e.id = eo.event_id LEFT JOIN orders o ON o.id = b.order_id WHERE b.status <> 'held' ORDER BY b.date DESC, b.start_time LIMIT 20000` },
     customers: { title: 'Customers', cols: ['id', 'name', 'email', 'phone', 'bookings', 'customer_since', 'notes'],
-      sql: `SELECT cu.id, cu.name, cu.email, cu.phone, (SELECT COUNT(*) FROM bookings b WHERE b.customer_id = cu.id AND b.status IN ('confirmed','attended')) bookings, cu.created_at customer_since, cu.notes FROM customers cu ORDER BY cu.name LIMIT 20000` },
+      sql: `SELECT cu.id, cu.name, cu.email, cu.phone, (SELECT COUNT(*) FROM bookings b WHERE b.customer_id = cu.id AND b.status IN ('confirmed','attended')) bookings, cu.created_at customer_since, (SELECT MAX(date) FROM bookings WHERE customer_id = cu.id) last_booking, cu.notes FROM customers cu ORDER BY cu.name LIMIT 20000` },
     payments: { title: 'Payments', cols: ['id', 'date', 'customer', 'email', 'for', 'method', 'amount', 'refunded', 'status', 'square_id'], money: ['amount', 'refunded'],
       sql: `SELECT p.id, p.created_at date, cu.name customer, cu.email, o.description 'for', p.provider method, p.amount_cents amount, p.refunded_cents refunded, p.status, p.provider_ref square_id
             FROM payments p JOIN orders o ON o.id = p.order_id JOIN customers cu ON cu.id = o.customer_id ORDER BY p.id DESC LIMIT 20000` },
@@ -207,6 +281,44 @@ export function registerOps(admin: Hono<Ctx>) {
       </Shell>
     ));
   });
+  // Customers export chooser: which customers (the list's search + filter) and which columns.
+  const CUSTOMER_EXPORT_COLS = [
+    { key: 'name', label: 'Name' }, { key: 'email', label: 'Email' }, { key: 'phone', label: 'Phone' },
+    { key: 'bookings', label: 'Bookings' }, { key: 'customer_since', label: 'Customer since' },
+    { key: 'last_booking', label: 'Last booking' }, { key: 'notes', label: 'Private notes' },
+  ];
+  const customerExportFilter = (filter: string) => filter === 'booked' ? 'AND (SELECT COUNT(*) FROM bookings WHERE customer_id = cu.id) > 0'
+    : filter === 'no-bookings' ? 'AND (SELECT COUNT(*) FROM bookings WHERE customer_id = cu.id) = 0'
+    : filter === 'new' ? 'AND cu.created_at >= ?' : '';
+  const filterLabel = (filter: string) => filter === 'booked' ? 'with bookings' : filter === 'no-bookings' ? 'with no bookings yet' : filter === 'new' ? 'new this month' : 'all';
+  admin.get('/customers/export', async (c) => {
+    if (c.get('admin').role !== 'owner') return html(c, <Shell title="Owner only" user={c.get('admin')} active="customers"><div class="wpa-notice is-error"><p>Only the studio owner can download spreadsheets.</p></div></Shell>, 403);
+    const q = (c.req.query('q') ?? '').trim().slice(0, 100);
+    const filter = c.req.query('filter') ?? '';
+    const back = `/admin/customers/export${c.req.url.includes('?') ? `?${c.req.url.split('?')[1]}` : ''}`;
+    const need = await requirePassword(c, back); if (need) return need;
+    const month = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; })();
+    const lk = `%${q.replace(/[%_]/g, '')}%`;
+    const n = await c.env.DB.prepare(`SELECT COUNT(*) n FROM customers cu WHERE (cu.name LIKE ? OR cu.email LIKE ? OR cu.phone LIKE ?) ${customerExportFilter(filter)}`)
+      .bind(lk, lk, lk, ...(filter === 'new' ? [month] : [])).first<{ n: number }>();
+    const matching = n?.n ?? 0;
+    return html(c, (
+      <Shell title="Export customers" user={c.get('admin')} active="customers">
+        <p class="wpa-back"><a href="/admin/customers">← Back to customers</a></p>
+        <p class="wpa-intro">{matching} customer{matching === 1 ? '' : 's'} match{matching === 1 ? 'es' : ''}{q ? <> the search “{q}”</> : null}{filter ? <>, {filterLabel(filter)}</> : null}. Choose which details to include — the file downloads as a spreadsheet (CSV).</p>
+        <form method="get" action="/admin/export/customers" class="wpa-box"><div class="wpa-box-in">
+          <input type="hidden" name="q" value={q} />
+          <input type="hidden" name="filter" value={filter} />
+          <h2 class="wpa-box-h">Columns to include</h2>
+          {CUSTOMER_EXPORT_COLS.map((col) => (
+            <label class="wpa-check"><input type="checkbox" name="cols" value={col.key} checked /> {col.label}</label>
+          ))}
+          <p><button class="wpa-btn-primary">Download {matching} customer{matching === 1 ? '' : 's'} as CSV</button></p>
+          <p class="wpa-muted">Only the studio owner can download this. It is the same file as the one on the Download spreadsheets page, limited to the customers above and the columns you ticked.</p>
+        </div></form>
+      </Shell>
+    ));
+  });
   admin.get('/export/:kind{bookings|customers|payments|gift-cards}', async (c) => {
     if (c.get('admin').role !== 'owner') return c.text('Only the studio owner can download spreadsheets.', 403);
     const me = c.get('admin');
@@ -214,8 +326,26 @@ export function registerOps(admin: Hono<Ctx>) {
     // a normal day needs a handful; many downloads in an hour look like someone copying the customer list
     if (await rateLimited(c.env, `export:${me.id}`, 20, 3600)) return c.text('Too many downloads in the last hour. Please wait a while.', 429);
     const e = EXPORTS[c.req.param('kind')];
-    const { results } = await c.env.DB.prepare(e.sql).all<Record<string, unknown>>();
-    const lines = [e.cols.join(','), ...results.map((r) => e.cols.map((k) => cell(e.money?.includes(k) && r[k] != null ? (Number(r[k]) / 100).toFixed(2) : r[k])).join(','))];
+    // customers: the list page can ask for only the searched/filtered customers, and only some columns
+    let cols = e.cols;
+    let sql = e.sql;
+    let binds: unknown[] = [];
+    if (c.req.param('kind') === 'customers') {
+      const q = (c.req.query('q') ?? '').trim().slice(0, 100);
+      const filter = c.req.query('filter') ?? '';
+      const wanted = c.req.queries('cols') ?? [];
+      const allowed = ['id', 'name', 'email', 'phone', 'bookings', 'customer_since', 'last_booking', 'notes'];
+      if (wanted.length) cols = allowed.filter((k) => wanted.includes(k));
+      if (!cols.length) cols = e.cols;
+      if (q || filter) {
+        const month = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; })();
+        const lk = `%${q.replace(/[%_]/g, '')}%`;
+        sql = `SELECT cu.id, cu.name, cu.email, cu.phone, (SELECT COUNT(*) FROM bookings b WHERE b.customer_id = cu.id AND b.status IN ('confirmed','attended')) bookings, cu.created_at customer_since, (SELECT MAX(date) FROM bookings WHERE customer_id = cu.id) last_booking, cu.notes FROM customers cu WHERE (cu.name LIKE ? OR cu.email LIKE ? OR cu.phone LIKE ?) ${customerExportFilter(filter)} ORDER BY cu.name LIMIT 20000`;
+        binds = [lk, lk, lk, ...(filter === 'new' ? [month] : [])];
+      }
+    }
+    const { results } = await c.env.DB.prepare(sql).bind(...binds).all<Record<string, unknown>>();
+    const lines = [cols.join(','), ...results.map((r) => cols.map((k) => cell(e.money?.includes(k) && r[k] != null ? (Number(r[k]) / 100).toFixed(2) : r[k])).join(','))];
     await audit(c, 'export', c.req.param('kind'), '', { rows: results.length });
     await securityAlert(c.env, 'owners', `${e.title} spreadsheet downloaded`,
       `${me.name} (${me.email}) downloaded the ${e.title.toLowerCase()} spreadsheet (${results.length} rows) from internet address ${clientIp(c.req.raw)}. These files contain customers’ personal details. If this was not expected, check Settings → Activity log.`);

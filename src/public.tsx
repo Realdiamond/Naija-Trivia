@@ -10,7 +10,8 @@ import { Layout } from './views/layout';
 import { pagePrices } from './db/prices';
 import { DetailPage } from './views/detail';
 import { GiftCardsPage2, ListPage2, OpenStudioPage2 } from './views/booking-pages';
-import { formatDate, formatTime, joinName, normPhone, splitName, todayIn } from './lib/format';
+import { formatDate, formatTime, joinName, normPhone, splitName, todayIn, addMinutes } from './lib/format';
+import { loadDaysOff, shiftClassWeeks } from './lib/daysoff';
 import { clientIp, rateLimited, sameOrigin } from './lib/security';
 import { currentAdmin } from './lib/auth';
 import { CARD_CSS, CardFace, giftConfig, giftWords } from './booking/printed';
@@ -118,7 +119,15 @@ site.get('/:section{classes|events}/:slug{[a-z0-9-]+}', async (c) => {
     let prices: number[] = [];
     if (spec.type === 'cohorts') {
       const by = Array.isArray(spec.serviceSlugs) ? { slugs: spec.serviceSlugs as string[] } : spec; // chosen in the admin, or the older rule
-      const [cohorts, services] = await Promise.all([cohortsFor(c.env, by), servicesBy(c.env, by)]);
+      const [cohorts, services, offs] = await Promise.all([cohortsFor(c.env, by), servicesBy(c.env, by), loadDaysOff(c.env)]);
+      // Class dates with days off applied, so the calendar, the booking page and the confirmation agree:
+      // a week on a day off moves to the same weekday the following week and the later weeks shift with it.
+      for (const co of cohorts) {
+        const s = shiftClassWeeks(co.start_date, co.weeks, offs, co.start_time, addMinutes(co.start_time, co.duration_minutes),
+          { serviceId: co.service_id ?? null, staffIds: co.staff_id != null ? [co.staff_id] : [] });
+        co.shiftedWeeks = s.weeks;
+        co.weekOffs = s.offs;
+      }
       booking = { type: 'cohorts', cohorts };
       serviceIds = services.map((s) => s.id);
       prices = services.map((s) => s.price_cents);
@@ -153,8 +162,11 @@ site.get('/open-studio', (c) => render(c, 'open-studio', async (page, settings) 
   const id = (slug: string) => services.find((s) => s.slug === slug)?.id ?? -1;
   const windows = await windowsFor(c.env, services.map((s) => s.id));
   const of = (slug: string) => windows.filter((w) => w.service_id === id(slug));
+  // any other live access session (for example an evening one added in admin) books as access too
+  const extraAccess = (await c.env.DB.prepare(`SELECT id FROM services WHERE live = 1 AND kind = 'open_studio_session' AND slug LIKE 'open-studio-access-%' AND slug <> 'open-studio-access-morning'`).all<{ id: number }>()).results;
+  const extraWindows = extraAccess.length ? await windowsFor(c.env, extraAccess.map((r) => r.id)) : [];
   return <OpenStudioPage2 c={first(page)} packages={packages} settings={settings} minHours={rules?.open_studio_min_hours_ahead ?? 48}
-    windows={{ morning: of('open-studio-morning'), evening: of('open-studio-evening'), access: of('open-studio-access-morning') }}
+    windows={{ morning: of('open-studio-morning'), evening: of('open-studio-evening'), access: [...of('open-studio-access-morning'), ...extraWindows] }}
     pass={services.find((s) => s.slug === 'open-studio-pass') ?? null} />;
 }));
 

@@ -7,7 +7,7 @@ const studio = { name: 'Pottery by Tolu', phone: '+1 204', email: 'tolu@example.
 const env = { SITE_URL: 'https://example.com' } as any;
 const ctx = (sessions: { date: string; start: string }[]) => ({
   bookingId: 1, orderPublic: 'abc', customer: { name: 'Ana <b>Sample</b>', first: 'Ana', email: 'ana@example.com' }, what: 'Open Studio — 4 hours — session', isEvent: false,
-  serviceId: 1, date: sessions[0].date, start: sessions[0].start, end: '13:00', weeks: 1, seats: 1, staff: null, total: 4000, paid: 4000,
+  serviceId: 1, staffId: null, date: sessions[0].date, start: sessions[0].start, end: '13:00', weeks: 1, seats: 1, staff: null, total: 4000, paid: 4000,
   codes: [], packageName: 'Open Studio — 4 hours', cohortId: null, sessions,
 });
 
@@ -22,5 +22,14 @@ describe('package emails', () => {
     const v = _test.placeholders(ctx([{ date: '2027-01-11', start: '11:00' }]), studio, env);
     expect(v.package_appointments_details).toBe('<strong>Monday, January 11, 2027, 11 am</strong>');
     expect(v.customer_full_name).toBe('Ana &lt;b&gt;Sample&lt;/b&gt;');
+  });
+  it('class dates use the shifted weeks when given (a week on a day off moves a week later)', () => {
+    const v = _test.placeholders(
+      { ...ctx([{ date: '2027-01-11', start: '18:00' }]), what: 'Wheel Throwing – Monday (Beginner)', isEvent: false, date: '2027-01-11', start: '18:00', end: '20:30', weeks: 6, cohortId: 7, packageName: null },
+      studio, env,
+      ['2027-01-11', '2027-01-18', '2027-01-25', '2027-02-01', '2027-02-08', '2027-02-22'].map((date, i) => ({ week: i + 1, date })),
+    );
+    expect(v.class_dates).toContain('Week 6: <strong>Feb 22</strong>');
+    expect(v.class_dates).not.toContain('Feb 15');
   });
 });

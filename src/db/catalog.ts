@@ -34,7 +34,7 @@ export async function cohortsFor(env: Env, opts: { kinds?: string[]; levelLike?:
   if (opts.kinds?.length) { where.push(`s.kind IN (${placeholders(opts.kinds.length)})`); binds.push(...opts.kinds); }
   if (opts.levelLike) { where.push('s.level LIKE ?'); binds.push(`%${opts.levelLike}%`); }
   const { results } = await env.DB.prepare(
-    `SELECT c.id, s.name AS service_name, s.level, s.page_slug, s.price_cents, s.duration_minutes,
+    `SELECT c.id, c.service_id, c.staff_id, s.name AS service_name, s.level, s.page_slug, s.price_cents, s.duration_minutes,
             c.start_date, c.start_time, c.weeks, c.capacity, c.status, st.name AS staff_name,
             COALESCE((SELECT SUM(b.seats) FROM bookings b WHERE b.cohort_id = c.id AND b.status IN ('held','confirmed','attended')), 0) AS booked
        FROM cohorts c JOIN services s ON s.id = c.service_id LEFT JOIN staff st ON st.id = c.staff_id

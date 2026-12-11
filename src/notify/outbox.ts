@@ -2,6 +2,7 @@
 // Each row is "leased" before work starts so overlapping runs never send twice; failures retry with backoff.
 import type { Env } from '../env';
 import { addDays, classWeeks, formatDate, formatTime, money, todayIn } from '../lib/format';
+import { loadDaysOff, shiftClassWeeks } from '../lib/daysoff';
 import { zonedToUtc } from '../booking/time';
 import { buildIcs, buildMime, isEmail, type Mail } from './mime';
 import { Disconnected, connections, deleteEvent as gDelete, oauthReady, upsertEvent as gUpsert, type Connection } from './gconnect';
@@ -24,7 +25,7 @@ const site = (env: Env) => env.PUBLIC_URL || env.SITE_URL;
 
 // ------------------------------------------------------------------ booking context
 type BookingCtx = {
-  bookingId: number; orderPublic: string | null; customer: { name: string; first: string; email: string }; what: string; isEvent: boolean; serviceId: number | null;
+  bookingId: number; orderPublic: string | null; customer: { name: string; first: string; email: string }; what: string; isEvent: boolean; serviceId: number | null; staffId: number | null;
   date: string; start: string; end: string; weeks: number; seats: number; staff: string | null; total: number | null; paid: number | null;
   codes: { code: string; tod: string; expires_at: string }[]; packageName: string | null; cohortId: number | null;
   /** every session of the order (a 4-hour or Access package books several at once); one entry otherwise */
@@ -32,7 +33,7 @@ type BookingCtx = {
 };
 async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }): Promise<BookingCtx | null> {
   const b = await env.DB.prepare(
-    `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.service_id, b.order_id, b.cohort_id, c.weeks, COALESCE(o.contact_name, cu.name) name, o.contact_first first_name, cu.email, st.name staff,
+    `SELECT b.id, b.date, b.start_time, b.end_time, b.seats, b.service_id, b.staff_id, b.order_id, b.cohort_id, c.weeks, COALESCE(o.contact_name, cu.name) name, o.contact_first first_name, cu.email, st.name staff,
             COALESCE(s.name, e.name) what, e.id event_id, o.public_id, o.total_cents, o.paid_cents, p.name package_name
        FROM bookings b JOIN customers cu ON cu.id = b.customer_id LEFT JOIN services s ON s.id = b.service_id LEFT JOIN cohorts c ON c.id = b.cohort_id
        LEFT JOIN event_occurrences eo ON eo.id = b.event_occurrence_id LEFT JOIN events e ON e.id = eo.event_id LEFT JOIN staff st ON st.id = b.staff_id
@@ -47,13 +48,20 @@ async function bookingCtx(env: Env, by: { orderId?: number; bookingId?: number }
   const codes = (await env.DB.prepare("SELECT code, reward_time_of_day tod, expires_at FROM gift_cards WHERE kind = 'reward' AND reward_source_booking_id = ? AND status <> 'void'").bind(b.id).all<{ code: string; tod: string; expires_at: string }>()).results;
   return {
     bookingId: b.id, orderPublic: b.public_id, customer: { name: b.name, first: b.first_name || b.name.split(' ')[0], email: b.email }, what: b.package_name ? `${b.package_name} — session` : b.what, isEvent: !!b.event_id,
-    serviceId: b.service_id, date: b.date, start: b.start_time, end: b.end_time, weeks: b.weeks ?? 1, seats: b.seats, staff: b.staff,
+    serviceId: b.service_id, staffId: b.staff_id ?? null, date: b.date, start: b.start_time, end: b.end_time, weeks: b.weeks ?? 1, seats: b.seats, staff: b.staff,
     total: b.total_cents, paid: b.paid_cents, codes, packageName: b.package_name, cohortId: b.cohort_id,
     sessions: sessions.length ? sessions : [{ date: b.date, start: b.start_time }],
   };
 }
 
-function placeholders(ctx: BookingCtx, st: Studio, env: Env): Record<string, string> {
+/** Class dates with days off applied (a week on a day off moves a week later); plain dates when not given. */
+async function shiftedWeeks(env: Env, ctx: BookingCtx): Promise<{ week: number; date: string }[] | undefined> {
+  if (ctx.weeks <= 1 || !ctx.cohortId) return undefined;
+  return shiftClassWeeks(ctx.date, ctx.weeks, await loadDaysOff(env), ctx.start, ctx.end,
+    { serviceId: ctx.serviceId, staffIds: ctx.staffId != null ? [ctx.staffId] : [] }).weeks;
+}
+
+function placeholders(ctx: BookingCtx, st: Studio, env: Env, shifted?: { week: number; date: string }[]): Record<string, string> {
   const d = formatDate(ctx.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const list = (tod: string) => ctx.codes.filter((x) => x.tod === tod).map((x) => `<strong>${esc(x.code)}</strong>`).join('<br>') || '—';
   const expires = ctx.codes[0] ? formatDate(ctx.codes[0].expires_at.slice(0, 10), { month: 'long', day: 'numeric' }) : '';
@@ -69,7 +77,7 @@ function placeholders(ctx: BookingCtx, st: Studio, env: Env): Record<string, str
     booked_persons: String(ctx.seats), appointment_price: ctx.total != null ? esc(money(ctx.total)) : '', booking_price: ctx.total != null ? esc(money(ctx.total)) : '',
     giftcodes_morning: list('morning'), giftcodes_evening: list('evening'), giftcodes_expiry: esc(expires),
     booking_link: ctx.orderPublic ? `${site(env)}/order/${ctx.orderPublic}` : site(env),
-    class_dates: ctx.weeks > 1 ? classWeeks(ctx.date, ctx.weeks).map((w) => `Week ${w.week}: <strong>${esc(formatDate(w.date, { month: 'short', day: 'numeric' }))}</strong>`).join('<br>') : '',
+    class_dates: ctx.weeks > 1 ? (shifted ?? classWeeks(ctx.date, ctx.weeks)).map((w) => `Week ${w.week}: <strong>${esc(formatDate(w.date, { month: 'short', day: 'numeric' }))}</strong>`).join('<br>') : '',
     location_name: esc(st.name), event_start_date_time: esc(`${d}, ${formatTime(ctx.start)}`),
     appointment_approve_url: ctx.cohortId ? `${site(env)}/book/cohort/${ctx.cohortId}` : `${site(env)}/classes`,
     package_appointments_details: ctx.sessions.map((x, i) => `${ctx.sessions.length > 1 ? `Session ${i + 1}: ` : ''}<strong>${esc(when(x))}</strong>`).join('<br>'),
@@ -183,7 +191,7 @@ async function build(env: Env, payload: any): Promise<Built> {
   const todayNow = todayIn(env.TIMEZONE);
   if (T === 'booking.reminder' && ctx.date < todayNow) return { mails: [] };
   if (T === 'booking.follow_up' && addDays(ctx.date, 7 * (ctx.weeks - 1) + 4) < todayNow) return { mails: [] };
-  const vars = placeholders(ctx, st, env);
+  const vars = placeholders(ctx, st, env, await shiftedWeeks(env, ctx));
   const trigger = ({ 'cohort.confirmed': 'booking.confirmed', 'service.confirmed': 'booking.confirmed', 'event.confirmed': 'event.confirmed', 'package.confirmed': 'package.purchased' } as Record<string, string>)[T] ?? T;
   const mails: Mail[] = [];
   const cust = await template(env, ctx.isEvent && trigger.startsWith('booking.') ? trigger.replace('booking.', 'event.') : trigger, 'customer', ctx.serviceId);
@@ -191,6 +199,12 @@ async function build(env: Env, payload: any): Promise<Built> {
     ? { filename: 'pottery-booking.ics', content: buildIcs({ uid: `booking-${ctx.bookingId}@potterybytolu`, title: `${ctx.what} — ${st.short_name}`, date: ctx.date, start: ctx.start, end: ctx.end, tz: env.TIMEZONE, location: `${st.address.line1}, ${st.address.city}, ${st.address.region}`, description: `Booking details: ${vars.booking_link}`, weeks: ctx.weeks }) }
     : undefined;
   let html = cust ? fill(cust.html, vars) : `<p>Dear ${vars.customer_full_name},</p><p>${esc(trigger.includes('cancel') ? 'Your booking has been cancelled' : 'Your booking is confirmed')}: <strong>${vars.service_name}</strong>, ${vars.appointment_date_time}.</p>`;
+  // An admin-edited draft (booking page → Move → review the email first): the admin's own words, plain text,
+  // replace the template for the customer only. The studio copy below still uses its own template.
+  const customBody = typeof payload.customBody === 'string' && payload.customBody.trim() ? payload.customBody.trim().slice(0, 5000) : null;
+  const customSubject = typeof payload.customSubject === 'string' && payload.customSubject.trim() ? payload.customSubject.trim().slice(0, 200) : null;
+  const customTo = typeof payload.to === 'string' && isEmail(payload.to.trim()) ? payload.to.trim() : null;
+  if (customBody) html = esc(customBody).replace(/\r\n?/g, '\n').replace(/\n/g, '<br>');
   if (vars.class_dates && trigger === 'booking.confirmed' && !/class_dates/.test(cust?.html ?? '')) {
     html += `<p><strong>${ctx.weeks}-Week Program</strong> (${esc(formatTime(ctx.start))} each week)<br>${vars.class_dates}</p>`;
   }
@@ -199,7 +213,8 @@ async function build(env: Env, payload: any): Promise<Built> {
   }
   if (ctx.orderPublic && !trigger.includes('waitlist') && !trigger.includes('follow_up')) html += `<p><a href="${vars.booking_link}">View your booking</a></p>`;
   // only confirmations and cancellations have a built-in fallback text; other emails need their template switched on
-  if (cust || /\.(confirmed|cancelled|purchased)$/.test(trigger)) mails.push({ from, to: ctx.customer.email, replyTo: st.email, subject: subjectOf(cust?.subject ?? `%service_name% — ${trigger.includes('cancel') ? 'cancelled' : 'confirmed'}`, vars), html: wrap(html, st, env), ics });
+  // (an admin-edited draft also counts: the admin's words are the text)
+  if (cust || customBody || /\.(confirmed|cancelled|purchased)$/.test(trigger)) mails.push({ from, to: customTo ?? ctx.customer.email, replyTo: st.email, subject: customSubject ?? subjectOf(cust?.subject ?? `%service_name% — ${trigger.includes('cancel') ? 'cancelled' : 'confirmed'}`, vars), html: wrap(html, st, env), ics });
   const staff = payload.customerOnly ? null : await template(env, trigger, 'staff', ctx.serviceId); // "Resend confirmation" goes to the customer only
   if (staff && st.email) mails.push({ from, to: st.email, subject: subjectOf(staff.subject, vars), html: wrap(fill(staff.html, vars), st, env) });
   return { mails };
@@ -407,7 +422,7 @@ export function sampleVars(trigger: string, st: Studio, env: Env): Record<string
   }
   const day = inDays(14);
   const codes = [{ code: 'PBT-OS-AB12CD', tod: 'morning', expires_at: `${addDays(day, 51)}T23:59:59Z` }, { code: 'PBT-OS-EF34GH', tod: 'morning', expires_at: `${addDays(day, 51)}T23:59:59Z` }, { code: 'PBT-OS-JK56LM', tod: 'evening', expires_at: `${addDays(day, 51)}T23:59:59Z` }];
-  const base = { bookingId: 0, orderPublic: 'sample', customer: { name: 'Ana Sample', first: 'Ana', email: 'ana@example.com' }, serviceId: null, cohortId: 1, seats: 1, staff: 'Tolu', codes: [] as typeof codes };
+  const base = { bookingId: 0, orderPublic: 'sample', customer: { name: 'Ana Sample', first: 'Ana', email: 'ana@example.com' }, serviceId: null, staffId: null, cohortId: 1, seats: 1, staff: 'Tolu', codes: [] as typeof codes };
   const ctx: BookingCtx = kind === 'event'
     ? { ...base, what: 'Christmas Ornament Workshop', isEvent: true, date: day, start: '13:00', end: '16:00', weeks: 1, total: 8500, paid: 8500, packageName: null, sessions: [{ date: day, start: '13:00' }] }
     : kind === 'package'
@@ -420,6 +435,36 @@ export async function previewFrame(env: Env) {
   const { studio } = await studioSettings(env);
   const [top, bottom] = wrap('\u0000', studio, env).split('\u0000');
   return { studio, top, bottom };
+}
+
+/** Plain text from a filled template: line breaks stay, tags and escapes go. */
+const htmlToText = (h: string) => h
+  .replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/\n{3,}/g, '\n\n').trim();
+
+/**
+ * The draft for a booking that was just moved: the class, the customer, the old date and the new date are
+ * already filled in, so the admin only has to change the words. Nothing is sent here — the draft is shown
+ * first and sent only when the admin presses Send.
+ */
+export async function renderRescheduledDraft(env: Env, bookingId: number, prev: { date: string; time: string }) {
+  const ctx = await bookingCtx(env, { bookingId });
+  if (!ctx) return null;
+  const { studio: st } = await studioSettings(env);
+  const vars = placeholders(ctx, st, env, await shiftedWeeks(env, ctx));
+  const trigger = ctx.isEvent ? 'event.rescheduled' : 'booking.rescheduled';
+  const tpl = await template(env, trigger, 'customer', ctx.serviceId);
+  const when = (d: string, t: string) => `${formatDate(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}, ${formatTime(t)}`;
+  const subject = tpl ? subjectOf(tpl.subject, vars) : `${ctx.what} — moved to a new date`;
+  const body = [
+    `Hi ${ctx.customer.first},`,
+    '',
+    `Your ${ctx.what} booking on ${when(prev.date, prev.time)} has moved to ${when(ctx.date, ctx.start)}.`,
+    '',
+    tpl ? htmlToText(fill(tpl.html, vars)) : `The appointment is now set for ${when(ctx.date, ctx.start)}.`,
+  ].join('\n');
+  return { to: ctx.customer.email, customer: ctx.customer.name, what: ctx.what, subject, body, from: prev, toDate: { date: ctx.date, time: ctx.start } };
 }
 
 export const _test = { fill, placeholders };
