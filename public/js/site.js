@@ -49,10 +49,30 @@ document.querySelectorAll('.mobile-nav').forEach((d) => {
 (()=>{const card=document.querySelector('[data-booking]');if(!card)return;
 const bar=document.querySelector('[data-bar]');
 const set=(root,f,v)=>root&&root.querySelectorAll('[data-f="'+f+'"]').forEach(el=>{if(f==='lines'){el.innerHTML='';v.forEach(t=>{const li=document.createElement('li');li.textContent=t;el.appendChild(li)})}else if(f==='weeks'){el.hidden=!v.length;const h=el.querySelector('.bk-weeks-h'),ol=el.querySelector('ol');if(h)h.textContent=v.length+'-Week Program';ol.innerHTML='';v.forEach(t=>{const[a,b]=t.split('|');const li=document.createElement('li'),d=document.createElement('b');d.textContent=b;li.append(a+': ',d);ol.appendChild(li)})}else if(f==='status'){el.hidden=!v;if(v){el.textContent=v.text;el.className='bk-status is-'+v.tone}}else if(f==='cta'){el.href=v}else el.textContent=v});
-card.querySelectorAll('.bk-pill').forEach(p=>p.addEventListener('click',e=>{e.preventDefault();card.querySelectorAll('.bk-pill').forEach(x=>{x.classList.remove('is-on');x.setAttribute('aria-checked','false')});p.classList.add('is-on');p.setAttribute('aria-checked','true');
-const o=JSON.parse(p.dataset.opt);set(card,'title',o.title);set(card,'lines',o.lines);set(card,'weeks',o.weeks||[]);set(card,'status',o.status);set(card,'price',o.price);set(card,'unit',o.unit);set(card,'cta',o.href);set(card,'ctatext',o.cta);
-if(bar){set(bar,'price',o.price);set(bar,'unit',o.unit);bar.querySelector('[data-f="cta"]').href=o.href}}));
-if(bar&&'IntersectionObserver'in window){bar.hidden=false;new IntersectionObserver(([en])=>bar.classList.toggle('is-shown',!en.isIntersecting&&en.boundingClientRect.top<0),{threshold:0}).observe(card)}
+card.querySelectorAll('.bk-pill').forEach((p, idx) => p.addEventListener('click', e => { e.preventDefault(); card.querySelectorAll('.bk-pill').forEach(x => { x.classList.remove('is-on'); x.setAttribute('aria-checked', 'false') }); p.classList.add('is-on'); p.setAttribute('aria-checked', 'true');
+const o = JSON.parse(p.dataset.opt); set(card, 'title', o.title); set(card, 'lines', o.lines); set(card, 'weeks', o.weeks || []); set(card, 'status', o.status); set(card, 'price', o.price); set(card, 'unit', o.unit); set(card, 'cta', o.href); set(card, 'ctatext', o.cta);
+card.querySelectorAll('[data-cohort-cal]').forEach((el, i) => { el.hidden = i !== idx; });
+if (bar) { set(bar, 'price', o.price); set(bar, 'unit', o.unit); bar.querySelector('[data-f="cta"]').href = o.href } }));
+// class-page calendar: one month at a time (the arrows switch months); tapping a class day shows that session.
+card.querySelectorAll('[data-cohort-cal]').forEach(cal => {
+  const months = [...cal.querySelectorAll('.mc[data-month]')];
+  let mi = 0;
+  const show = (n) => { mi = Math.max(0, Math.min(months.length - 1, n)); months.forEach((m, i) => { m.hidden = i !== mi; }); };
+  if (months.length > 1) show(0); // without JavaScript every month shows at once
+  cal.addEventListener('click', e => {
+    const prev = e.target.closest('[data-cal-prev]'), next = e.target.closest('[data-cal-next]');
+    if (prev) { show(mi - 1); return; }
+    if (next) { show(mi + 1); return; }
+    const day = e.target.closest('button.mc-d.is-yes');
+    if (!day) return;
+    cal.querySelectorAll('button.mc-d.is-yes').forEach(x => x.classList.remove('is-picked'));
+    day.classList.add('is-picked');
+    const sel = cal.querySelector('[data-sel]');
+    if (sel) sel.textContent = `Week ${day.dataset.week} · ${day.dataset.day} · ${day.dataset.time}${day.dataset.staff ? ' · ' + day.dataset.staff : ''}${day.dataset.moved ? ' · ' + day.dataset.moved : ''}`;
+    cal.querySelectorAll('.bk-cal-sessions li').forEach(li => li.classList.toggle('is-sel', li.dataset.week === day.dataset.week));
+  });
+});
+if (bar && 'IntersectionObserver' in window) { bar.hidden = false; new IntersectionObserver(([en]) => bar.classList.toggle('is-shown', !en.isIntersecting && en.boundingClientRect.top < 0), { threshold: 0 }).observe(card) }
 const on=card.querySelector('.bk-pill.is-on');if(on){const o=JSON.parse(on.dataset.opt);if(bar){bar.querySelector('[data-f="cta"]').href=o.href;set(bar,'price',o.price);set(bar,'unit',o.unit)}}})();
 
 // open studio picker

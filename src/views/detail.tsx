@@ -4,6 +4,7 @@ import type { Child } from 'hono/jsx';
 import type { CohortCard, Media, SiteSettings } from '../db/content';
 import type { EventRow, ServiceRow, StaffRow, Window } from '../db/catalog';
 import { addMinutes, formatDate, formatTime, money, classWeeks } from '../lib/format';
+import type { ShiftedWeek } from '../lib/daysoff';
 import { Accent, Arrow, Img } from './home';
 import type { DetailBooking, DetailData } from './pages';
 
@@ -14,7 +15,11 @@ const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 type Option = {
   key: string; pill: { top?: string; big: string; bottom?: string }; disabled?: boolean; badge?: string;
   title: string; lines: string[]; status?: { text: string; tone: 'ok' | 'low' | 'full' };
-  price: number; unit?: string; href: string; cta: string; note?: string; weeks?: string[];
+  price: number; unit?: string; href: string; cta: string; note?: string;
+  /** multi-week classes: class dates with days off applied, and the days off themselves (for the calendar) */
+  weeks?: ShiftedWeek[]; offs?: { date: string; name: string; week: number }[];
+  /** one session, for the calendar's "this session" line: "6:00 pm – 8:30 pm", instructor name or null */
+  time?: string; staffName?: string | null;
 };
 
 function durationText(min: number) {
@@ -46,8 +51,13 @@ function options(b: DetailBooking, tax: string): Option[] {
           c.weeks > 1 ? `${c.weeks} weeks, every ${formatDate(c.start_date, { weekday: 'long' })}` : formatDate(c.start_date, { weekday: 'long', month: 'long', day: 'numeric' }),
           ...(c.staff_name ? [`With ${c.staff_name}`] : []),
         ],
-        // each class date, so customers know exactly which days they are signing up for
-        weeks: c.weeks > 1 ? classWeeks(c.start_date, c.weeks).map((w) => `Week ${w.week}|${formatDate(w.date, { month: 'short', day: 'numeric' })}`) : undefined,
+        // each class date, so customers know exactly which days they are signing up for.
+        // The dates already have days off applied (a week on a day off moves a week later), so the
+        // calendar, the booking page and the confirmation all show the same dates.
+        weeks: c.weeks > 1 ? (c.shiftedWeeks ?? classWeeks(c.start_date, c.weeks).map((w) => ({ ...w, movedFrom: null, offName: null }))) : undefined,
+        offs: c.weekOffs ?? [],
+        time: `${formatTime(c.start_time)} – ${formatTime(addMinutes(c.start_time, c.duration_minutes))}`,
+        staffName: c.staff_name,
         status: seats(left, full), price: c.price_cents, unit: `+${tax}`,
         href: `/book/cohort/${c.id}${full ? '?waitlist=1' : ''}`, cta: full ? 'Join the waiting list' : c.weeks > 1 ? `Book ${c.weeks} weeks` : 'Book this class',
       };
@@ -94,6 +104,110 @@ function options(b: DetailBooking, tax: string): Option[] {
   return [];
 }
 
+const CAL_WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const shortDate = (d: string) => formatDate(d, { weekday: 'short', month: 'short', day: 'numeric' });
+const longDate = (d: string) => formatDate(d, { weekday: 'long', month: 'long', day: 'numeric' });
+
+/**
+ * The class dates as a month calendar, in the site's own booking-calendar style (the one Drop-In books
+ * through): one month at a time with ‹ › arrows, weekdays Monday first, 44px day squares, class days sand
+ * with a terracotta dot and their week number, closed days pale grey. A day off shows as "Off" with its
+ * reason in the list below, and the week it moved is outlined in terracotta. Tapping a class day shows
+ * that session underneath. Without JavaScript every month the course touches is shown at once.
+ */
+function CohortCalendar({ o }: { o: Option }) {
+  const weeks = o.weeks ?? [];
+  const offs = o.offs ?? [];
+  const first = weeks[0];
+  const last = weeks[weeks.length - 1];
+  const months = new Map<string, { weeks: ShiftedWeek[]; offs: typeof offs }>();
+  for (const w of weeks) {
+    const m = w.date.slice(0, 7);
+    if (!months.has(m)) months.set(m, { weeks: [], offs: [] });
+    months.get(m)!.weeks.push(w);
+  }
+  for (const f of offs) {
+    const m = f.date.slice(0, 7);
+    if (!months.has(m)) months.set(m, { weeks: [], offs: [] });
+    months.get(m)!.offs.push(f);
+  }
+  const monthList = [...months.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+  const moved = weeks.some((w) => w.movedFrom);
+  const rows: ({ kind: 'week'; w: ShiftedWeek } | { kind: 'off'; date: string; name: string; week: number })[] = [
+    ...weeks.map((w) => ({ kind: 'week' as const, w })),
+    ...offs.map((f) => ({ kind: 'off' as const, date: f.date, name: f.name, week: f.week })),
+  ].sort((a, b) => ((a.kind === 'week' ? a.w.date : a.date) < (b.kind === 'week' ? b.w.date : b.date) ? -1 : 1));
+  const selLine = (w: ShiftedWeek) =>
+    `Week ${w.week} · ${longDate(w.date)} · ${o.time ?? ''}${o.staffName ? ` · With ${o.staffName}` : ''}${w.movedFrom ? ` · Moved from ${shortDate(w.movedFrom)}` : ''}`;
+  return (
+    <>
+      <p class="bk-weeks-h">{weeks.length}-Week Program · {formatDate(first.date, { month: 'short', day: 'numeric' })} – {formatDate(last.date, { month: 'short', day: 'numeric' })}</p>
+      {monthList.map(([m, { weeks: mw, offs: mo }], mi) => {
+        const [y, mon] = m.split('-').map(Number);
+        const firstWd = (new Date(Date.UTC(y, mon - 1, 1)).getUTCDay() + 6) % 7; // Monday first
+        const nDays = new Date(Date.UTC(y, mon, 0)).getUTCDate();
+        const cells = [];
+        for (let i = 0; i < firstWd; i++) cells.push(<span class="mc-d is-out" aria-hidden="true" />);
+        for (let n = 1; n <= nDays; n++) {
+          const d = `${m}-${pad2(n)}`;
+          const w = mw.find((x) => x.date === d);
+          const f = mo.find((x) => x.date === d);
+          if (w) {
+            cells.push(
+              <button type="button" class={`mc-d is-yes${w.movedFrom ? ' is-moved' : ''}${w === first ? ' is-picked' : ''}`}
+                data-d={d} data-week={w.week} data-day={longDate(d)} data-time={o.time ?? ''} data-staff={o.staffName ? `With ${o.staffName}` : ''}
+                data-moved={w.movedFrom ? `Moved from ${shortDate(w.movedFrom)}` : ''}
+                aria-label={`Week ${w.week}, ${longDate(d)}${w.movedFrom ? `, moved from ${longDate(w.movedFrom)}` : ''}`}>
+                {n}<span class="mc-tag">W{w.week}</span>
+              </button>,
+            );
+          } else if (f) {
+            cells.push(
+              <span class="mc-d is-no is-off" data-d={d} aria-label={`${longDate(d)} — ${f.name}, day off, no class`}>
+                <b>{n}</b><small>Off</small>
+              </span>,
+            );
+          } else {
+            cells.push(<span class="mc-d is-no" data-d={d} aria-label={`${longDate(d)}, no class`}>{n}</span>);
+          }
+        }
+        return (
+          <div class="mc" data-month={m} data-month-idx={mi}>
+            <div class="mc-head">
+              <b class="mc-month">{formatDate(`${m}-01`, { month: 'long', year: 'numeric' })}</b>
+              <span class="mc-arrows">
+                <button type="button" class={`mc-arrow${mi === 0 ? ' is-off' : ''}`} data-cal-prev aria-label="Previous month" disabled={mi === 0}>‹</button>
+                <button type="button" class={`mc-arrow${mi === monthList.length - 1 ? ' is-off' : ''}`} data-cal-next aria-label="Next month" disabled={mi === monthList.length - 1}>›</button>
+              </span>
+            </div>
+            <div class="mc-grid">
+              {CAL_WD.map((w) => <span class="mc-wd" aria-hidden="true">{w}</span>)}
+              {cells}
+            </div>
+            <p class="mc-legend">
+              <span><i class="mc-key is-yes" />Class day</span>
+              {offs.length > 0 && <span><i class="mc-key is-off" />Day off — closed</span>}
+              {moved && <span><i class="mc-key is-moved" />Moved session</span>}
+              <span><i class="mc-key is-sel" />Your pick</span>
+            </p>
+          </div>
+        );
+      })}
+      <p class="bk-cal-sel" data-sel>{selLine(first)}</p>
+      <ol class="bk-cal-sessions" aria-label="Class dates">
+        {rows.map((r) => r.kind === 'week'
+          ? <li data-week={r.w.week} class={r.w.movedFrom ? 'is-moved' : ''}><span>Week {r.w.week}</span><b>{shortDate(r.w.date)}</b>{r.w.movedFrom && <em>Moved from {shortDate(r.w.movedFrom)}</em>}</li>
+          : <li class="is-off"><span>Day off</span><b>{shortDate(r.date)}</b><em>{r.name}</em></li>)}
+      </ol>
+      {offs.map((f) => {
+        const w = weeks.find((x) => x.movedFrom === f.date);
+        return <p class="bk-cal-note">No class on {longDate(f.date)} — {f.name}.{w ? ` Week ${w.week} moves to ${longDate(w.date)}.` : ''}</p>;
+      })}
+    </>
+  );
+}
+
 function BookingCard({ d, booking, settings, slug, fromPrice }: { d: DetailData; booking: DetailBooking; settings: SiteSettings; slug: string; fromPrice: number | null }) {
   const opts = options(booking, settings.tax.name);
   const first = opts.find((o) => !o.disabled) ?? opts[0];
@@ -121,7 +235,7 @@ function BookingCard({ d, booking, settings, slug, fromPrice }: { d: DetailData;
           <div class={`bk-pills${booking.type === 'cohorts' ? ' is-dates' : ''}`} role="radiogroup" aria-label={label}>
             {opts.map((o) => (
               <a class={`bk-pill${o === first ? ' is-on' : ''}${o.disabled ? ' is-full' : ''}`} href={o.href} role="radio" aria-checked={o === first ? 'true' : 'false'}
-                data-opt={JSON.stringify({ title: o.title, lines: o.lines, weeks: o.weeks ?? [], status: o.status, price: money(o.price), unit: o.unit, href: o.href, cta: o.cta })}>
+                data-opt={JSON.stringify({ title: o.title, lines: o.lines, status: o.status, price: money(o.price), unit: o.unit, href: o.href, cta: o.cta })}>
                 {o.pill.top && <span class="bk-pill-top">{o.pill.top}</span>}
                 <span class="bk-pill-big">{o.pill.big}</span>
                 {o.pill.bottom && <span class="bk-pill-bottom">{o.pill.bottom}</span>}
@@ -133,12 +247,17 @@ function BookingCard({ d, booking, settings, slug, fromPrice }: { d: DetailData;
           <div class="bk-sum" aria-live="polite">
             <p class="bk-sum-title" data-f="title">{first.title}</p>
             <ul data-f="lines">{first.lines.map((l) => <li>{l}</li>)}</ul>
-            <div class="bk-weeks" data-f="weeks" hidden={!first.weeks?.length}>
-              <p class="bk-weeks-h">{first.weeks?.length ?? 0}-Week Program</p>
-              <ol aria-label="Class dates">{(first.weeks ?? []).map((w) => { const [a, b] = w.split('|'); return <li>{a}: <b>{b}</b></li>; })}</ol>
-            </div>
             <p class={`bk-status is-${first.status?.tone ?? 'ok'}`} data-f="status" hidden={!first.status}>{first.status?.text ?? ''}</p>
           </div>
+          {booking.type === 'cohorts' && (
+            <div class="bk-cals">
+              {opts.map((o, i) => (
+                <div class="bk-cal" data-cohort-cal={i} hidden={o !== first}>
+                  {o.weeks?.length ? <CohortCalendar o={o} /> : null}
+                </div>
+              ))}
+            </div>
+          )}
           <a class="bk-cta" href={first.href} data-f="cta"><span data-f="ctatext">{first.cta}</span><span class="bk-cta-price"><span data-f="price">{money(first.price)}</span> <small data-f="unit">{first.unit}</small></span></a>
         </>
       )}

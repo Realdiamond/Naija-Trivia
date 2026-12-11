@@ -4,7 +4,7 @@
 //   (Settings → Days off). A staff login is linked to its staff profile in Settings → Admin users.
 // - The reason is for the admin only; customers just see the day or time as not available.
 // - Each saved day off lists the bookings already on those days, and warns about 6-week class weeks,
-//   which are never moved automatically.
+//   which move automatically to the same weekday the following week (later weeks move with them).
 import type { Hono } from 'hono';
 import type { Env } from '../env';
 import type { AdminUser } from '../lib/auth';
@@ -79,7 +79,8 @@ async function affected(env: Env, r: DayOff): Promise<{ hits: Hit[]; weeks: Clas
   ).bind(lo, hi, ...scopeArgs).all<Hit>()).results;
   const hits = rows.filter((b) => dates.has(b.date) && overlaps(b.start_time, b.end_time));
 
-  // 6-week classes: each weekly class date that lands on a covered day (the class itself is not moved)
+  // 6-week classes: each weekly class date that lands on a covered day (that week moves to the same
+  // weekday the following week, and later weeks move with it)
   const cohortSql = r.scope === 'studio' ? '' : r.scope === 'service' ? ' AND co.service_id = ?' : ' AND co.staff_id = ?';
   const cohorts = (await env.DB.prepare(
     `SELECT co.start_date, co.start_time, co.weeks, s.name, s.duration_minutes FROM cohorts co JOIN services s ON s.id = co.service_id
@@ -103,7 +104,7 @@ const Affected = ({ a }: { a: Awaited<ReturnType<typeof affected>> }) => (
   <Box title="Bookings on these days (next 12 months)">
     {a.weeks.length > 0 && (
       <div class="wpa-notice is-warning">
-        <p><strong>6-week classes meet on these days.</strong> Class weeks are not moved automatically — tell those students yourself, or move the class.</p>
+        <p><strong>6-week classes meet on these days.</strong> Those weeks move automatically to the same weekday the following week, and later weeks move with them, so the course ends later. The weeks below are the ones that move.</p>
         <ul>{a.weeks.map((w) => <li>{w.cohort}: week {w.week} on {long(w.date)} at {formatTime(w.time)}</li>)}</ul>
       </div>
     )}
@@ -111,9 +112,9 @@ const Affected = ({ a }: { a: Awaited<ReturnType<typeof affected>> }) => (
       ? <p class="description" data-affected="0">No bookings on these days. New bookings are blocked straight away.</p>
       : (
         <>
-          <p class="description" data-affected={a.hits.length}>These bookings were made before the day off and are <strong>not</strong> cancelled. Open each one to move or cancel it.</p>
+          <p class="description" data-affected={a.hits.length}>These bookings were made before the day off and are <strong>not</strong> cancelled. Open each one to move it — when you move it, you’ll see the email to the customer first, with the class and both dates already filled in, and you can change the words before you send it.</p>
           <div class="wpa-table-wrap"><table class="wpa-table">
-            <thead><tr><th class="primary">Date</th><th>Time</th><th>Customer</th><th>What</th><th>Status</th></tr></thead>
+            <thead><tr><th class="primary">Date</th><th>Time</th><th>Customer</th><th>What</th><th>Status</th><th></th></tr></thead>
             <tbody>{a.hits.map((b) => (
               <tr>
                 <td class="primary" data-label="Date"><a href={`/admin/bookings/${b.id}`}>{long(b.date)}</a></td>
@@ -121,6 +122,7 @@ const Affected = ({ a }: { a: Awaited<ReturnType<typeof affected>> }) => (
                 <td data-label="Customer">{b.customer}{b.seats > 1 ? ` (${b.seats})` : ''}</td>
                 <td data-label="What">{b.what}</td>
                 <td data-label="Status">{b.status}</td>
+                <td data-label="Move"><a class="wpa-btn-small" href={`/admin/bookings/${b.id}#move`}>Move</a></td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -290,7 +292,7 @@ async function listPage(c: any) {
   return html(c, (
     <Shell title="Days off" user={c.get('admin')} active="days-off" flash={FLASH[c.req.query('done') ?? '']}
       actions={canAdd ? <a class="wpa-btn-secondary" href={`${PAGE}/new`}>Add day off</a> : undefined}>
-      <p class="wpa-intro">Days and hours when customers cannot book: the whole studio, one employee or one service. Customers just see those days as not available — the reason is only shown here. Bookings already made are not cancelled; each day off lists them so you can move them. 6-week class weeks are not moved automatically.</p>
+      <p class="wpa-intro">Days and hours when customers cannot book: the whole studio, one employee or one service. Customers just see those days as not available — the reason is only shown here. Bookings already made are not cancelled; each day off lists them so you can move them. Class weeks move automatically: a week that falls on a day off moves to the same weekday the following week, and later weeks move with them.</p>
       {!w.owner && !w.staffId && <div class="wpa-notice is-info"><p>Your login is not linked to a staff profile yet, so you cannot add days off. Ask the studio owner to link it in Settings → Admin users.</p></div>}
       {!w.owner && w.staffId && !w.canManage && <div class="wpa-notice is-info"><p>The studio owner manages days off. Ask them to add yours.</p></div>}
       <ul class="wpa-subsubsub" style="margin-bottom:12px">

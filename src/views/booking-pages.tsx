@@ -64,18 +64,27 @@ export function OpenStudioPage2({ c, packages, windows, pass, minHours, settings
   c: any; packages: PackageRow[]; windows: { morning: Window[]; evening: Window[]; access: Window[] }; pass: ServiceRow | null; minHours: number; settings: SiteSettings;
 }) {
   const sizeOf = (p: PackageRow) => (p.line === 'access' ? `${p.sessions} days` : `${p.hours} hours`);
+  // the access times come from that package's own session, so an evening access package says evenings, not mornings
+  const accessTimeText = (p: PackageRow) => {
+    const t = times(windows.access.filter((w) => w.service_id === p.session_service_id));
+    return t.length ? t.map((x) => x.t).join(' or ') : null;
+  };
+  const accessHasMorning = windows.access.some((w) => w.start_time < '12:00');
+  const accessHasEvening = windows.access.some((w) => w.start_time >= '12:00');
+  const accessHeading = accessHasMorning && accessHasEvening ? 'Access' : accessHasEvening ? 'Access evenings' : 'Access mornings';
+  const accessHint = accessHasMorning && accessHasEvening ? 'Mornings or evenings, 4 hours' : accessHasEvening ? 'Full evenings, 4 hours' : 'Full mornings, 10–2';
   const rulesOf = (p: PackageRow) => [
-    p.line === 'access' ? `${p.sessions} × 4-hour mornings, 10 am – 2 pm` : p.sessions === 1 ? 'One 2-hour session' : `${p.sessions} × 2-hour sessions`,
+    p.line === 'access' ? (accessTimeText(p) ? `${p.sessions} × 4-hour ${p.time_of_day} sessions, ${accessTimeText(p)}` : `${p.sessions} × 4-hour ${p.time_of_day} sessions`) : p.sessions === 1 ? 'One 2-hour session' : `${p.sessions} × 2-hour sessions`,
     ...(p.sessions_within_days ? [`Second session within ${p.sessions_within_days} days of the first`] : []),
     ...(p.shelf_days_after_last ? [`Shelf space for ${p.shelf_days_after_last} days after your ${p.sessions > 1 ? 'last ' : ''}session`] : []),
     ...(p.line === 'practice' ? ['Pieces are not kept'] : p.line === 'create' ? ['Keep what you make'] : ['Bring your own clay or buy it here']),
     ...(p.expires_after_days && !p.sessions_within_days ? [`Use within ${p.expires_after_days} days`] : []),
   ];
   const picks: Pick[] = packages.map((p) => ({ slug: p.slug, line: p.line, tod: p.time_of_day, size: sizeOf(p), price: money(p.price_cents), rules: rulesOf(p), title: `${p.line[0].toUpperCase()}${p.line.slice(1)} · ${sizeOf(p)} · ${p.time_of_day}` }));
-  const LINES = [
-    { key: 'practice', label: 'Practice', hint: 'Wheel time, pieces not kept' },
+  const LINES: { key: string; label: string; hint?: string }[] = [
+    { key: 'practice', label: 'Practice' },
     { key: 'create', label: 'Create', hint: 'Make & keep, shelf included' },
-    { key: 'access', label: 'Access', hint: 'Full mornings, 10–2' },
+    { key: 'access', label: 'Access', hint: accessHint },
   ].filter((l) => picks.some((p) => p.line === l.key));
   const first = picks.find((p) => p.line === 'practice' && p.tod === 'evening') ?? picks[0];
   const lineText = c.lines ?? {};
@@ -97,7 +106,7 @@ export function OpenStudioPage2({ c, packages, windows, pass, minHours, settings
               <div class="os2-times-grid">
                 {(['morning', 'evening', 'access'] as const).map((k) => windows[k].length > 0 && (
                   <div class="os2-time">
-                    <p class="os2-time-h">{k === 'access' ? 'Access mornings' : k === 'morning' ? 'Morning sessions' : 'Evening sessions'}</p>
+                    <p class="os2-time-h">{k === 'access' ? accessHeading : k === 'morning' ? 'Morning sessions' : 'Evening sessions'}</p>
                     {times(windows[k]).map((x) => <p><b>{x.days}</b><span>{x.t}</span></p>)}
                   </div>
                 ))}
@@ -142,7 +151,7 @@ export function OpenStudioPage2({ c, packages, windows, pass, minHours, settings
             <div class="bk" id="book" data-os data-picks={JSON.stringify(picks)}>
               <p class="bk-label">Type</p>
               <div class="bk-pills os2-lines" data-group="line">
-                {LINES.map((l) => <a class={`bk-pill os2-line${l.key === first.line ? ' is-on' : ''}`} href={`/book/package/${picks.find((p) => p.line === l.key)!.slug}`} data-v={l.key}><span class="bk-pill-big">{l.label}</span><span class="os2-hint">{l.hint}</span></a>)}
+                {LINES.map((l) => <a class={`bk-pill os2-line${l.key === first.line ? ' is-on' : ''}`} href={`/book/package/${picks.find((p) => p.line === l.key)!.slug}`} data-v={l.key}><span class="bk-pill-big">{l.label}</span>{l.hint && <span class="os2-hint">{l.hint}</span>}</a>)}
               </div>
               <p class="bk-label os2-gap">Length</p>
               <div class="bk-pills" data-group="size" />

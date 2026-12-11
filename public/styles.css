@@ -1025,6 +1025,32 @@ h3, .sc-title, .lp-title, .bk-sum-title, .pack h3, .price, .pcard h2, .dp-about 
 .bk-weeks li { display: block; color: var(--umber); }
 .bk-weeks li b { font-weight: 600; color: var(--espresso); }
 .co-weeks { padding: 12px 14px; }
+/* class-page calendar: the booking calendar's month grid, showing a multi-week class's dates.
+   One month at a time (the arrows switch months); without JavaScript every month shows at once. */
+.bk-cals { margin: 2px 0 16px; }
+.bk-cal[hidden] { display: none; }
+.bk-cal .mc { max-width: none; padding: 14px 12px 12px; }
+.bk-cal .mc + .mc { margin-top: 10px; }
+button.mc-arrow { font: inherit; background: var(--cream); cursor: pointer; padding: 0; }
+button.mc-arrow:disabled { cursor: default; }
+button.mc-d { font-family: inherit; cursor: pointer; }
+button.mc-d:focus-visible, button.mc-arrow:focus-visible { outline: 2px solid var(--clay-ink); outline-offset: 2px; }
+.mc-d.is-moved { box-shadow: inset 0 0 0 2px var(--clay); }
+.mc-d.is-off { border-style: dashed; border-color: var(--clay); color: var(--clay-ink); }
+.mc-d b { font-weight: 600; line-height: 1.1; }
+.mc-d small { font-size: .58rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; line-height: 1; }
+.mc-key.is-moved { background: #fff; box-shadow: inset 0 0 0 2px var(--clay); }
+.mc-key.is-off { background: #EEE8E3; border: 1.5px dashed var(--clay); }
+.bk-cal-sel { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--sand); font-size: .92rem; font-weight: 600; }
+.bk-cal-sessions { display: grid; gap: 4px; margin: 10px 0 0; padding: 12px 0 0; border-top: 1px dashed var(--line); list-style: none; font-size: .95rem; }
+.bk-cal-sessions li { display: flex; align-items: baseline; gap: 8px; color: var(--umber); }
+.bk-cal-sessions li b { font-weight: 600; color: var(--espresso); white-space: nowrap; }
+.bk-cal-sessions li em { font-style: normal; font-size: .82rem; color: var(--clay-ink); }
+.bk-cal-sessions li.is-off b { color: var(--umber); text-decoration: line-through; }
+.bk-cal-sessions li.is-off em { color: var(--umber); }
+.bk-cal-sessions li.is-sel b { color: var(--clay-ink); }
+.bk-cal-note { margin: 10px 0 0; font-size: .88rem; color: var(--umber); }
+.bk-cal-note::before { content: 'Day off: '; font-weight: 700; color: var(--clay-ink); }
 /* gift card checkout: e-gift card or printed card collected at the studio */
 .co-gift-email { display: contents; }
 .co-how { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

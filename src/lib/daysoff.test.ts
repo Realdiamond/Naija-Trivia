@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOLIDAYS, closedFor, coversDate, datesCovered, describe as say, easter, nextDate, type DayOff } from './daysoff';
+import { HOLIDAYS, closedFor, coversDate, datesCovered, describe as say, easter, nextDate, shiftClassWeeks, type DayOff } from './daysoff';
 
 const off = (o: Partial<DayOff>): DayOff => ({ id: 1, scope: 'studio', staff_id: null, service_id: null, name: '', repeats: 'none', start_date: '2027-01-10', end_date: '2027-01-10',
   until_date: null, start_time: null, end_time: null, holiday: null, enabled: 1, ...o });
@@ -94,5 +94,39 @@ describe('who and which hours are closed', () => {
     expect(closedFor(rules, '2027-01-13', '18:00', '20:00', { serviceId: 6, staffIds: [] })).toBe(true);
     expect(closedFor(rules, '2027-01-13', '15:00', '17:00', { serviceId: 6, staffIds: [] })).toBe(false);
     expect(closedFor(rules, '2027-01-13', '16:00', '18:00', { serviceId: 6, staffIds: [] })).toBe(true);
+  });
+});
+
+describe('class weeks move off days off', () => {
+  const who = { serviceId: 1, staffIds: [5] };
+  const louis = off({ id: 2, name: 'Louis Riel Day', repeats: 'holiday', holiday: 'louis_riel', start_date: '2026-01-01', end_date: '2026-01-01' });
+  it('no day off: the plain 7-day dates', () => {
+    expect(shiftClassWeeks('2027-01-11', 6, [], '18:00', '20:30', who)).toEqual({
+      weeks: ['2027-01-11', '2027-01-18', '2027-01-25', '2027-02-01', '2027-02-08', '2027-02-15']
+        .map((date, i) => ({ week: i + 1, date, movedFrom: null, offName: null })),
+      offs: [],
+    });
+  });
+  it('a day off on the last week moves it a week later (the approved mockup example)', () => {
+    const { weeks, offs } = shiftClassWeeks('2027-01-11', 6, [louis], '18:00', '20:30', who);
+    expect(weeks.map((w) => w.date)).toEqual(['2027-01-11', '2027-01-18', '2027-01-25', '2027-02-01', '2027-02-08', '2027-02-22']);
+    expect(weeks[5]).toEqual({ week: 6, date: '2027-02-22', movedFrom: '2027-02-15', offName: 'Louis Riel Day' });
+    expect(offs).toEqual([{ date: '2027-02-15', name: 'Louis Riel Day', week: 6 }]);
+  });
+  it('a day off mid-course moves that week and shifts the later weeks too', () => {
+    const xmas = off({ id: 17, name: 'Christmas Day', repeats: 'holiday', holiday: 'christmas_day', start_date: '2026-01-01', end_date: '2026-01-01' });
+    const { weeks, offs } = shiftClassWeeks('2026-12-07', 6, [xmas], '18:00', '20:30', who);
+    // Christmas 2026 is a Friday, so a Friday course starting Dec 11 would hit it; a Monday course does not.
+    expect(weeks.map((w) => w.date)).toEqual(['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04', '2027-01-11']);
+    expect(offs).toEqual([]);
+    const fri = shiftClassWeeks('2026-12-11', 6, [xmas], '18:00', '20:30', who);
+    expect(fri.weeks.map((w) => w.date)).toEqual(['2026-12-11', '2026-12-18', '2027-01-01', '2027-01-08', '2027-01-15', '2027-01-22']);
+    expect(fri.weeks[2]).toEqual({ week: 3, date: '2027-01-01', movedFrom: '2026-12-25', offName: 'Christmas Day' });
+    expect(fri.offs).toEqual([{ date: '2026-12-25', name: 'Christmas Day', week: 3 }]);
+  });
+  it('a switched-off day off changes nothing, and another service’s day off does not touch this class', () => {
+    const other = off({ id: 9, scope: 'service', service_id: 99, name: 'Other service closed', start_date: '2027-02-15', end_date: '2027-02-15' });
+    expect(shiftClassWeeks('2027-01-11', 6, [{ ...louis, enabled: 0 }, other], '18:00', '20:30', who).weeks.map((w) => w.date))
+      .toEqual(['2027-01-11', '2027-01-18', '2027-01-25', '2027-02-01', '2027-02-08', '2027-02-15']);
   });
 });

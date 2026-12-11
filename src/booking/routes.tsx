@@ -6,7 +6,7 @@ import type { Env } from '../env';
 import { getSettings } from '../db/content';
 import { Layout } from '../views/layout';
 import { Arrow } from '../views/home';
-import { addDays, classWeeks, formatDate, formatTime, money, todayIn } from '../lib/format';
+import { addDays, addMinutes, formatDate, formatTime, money, todayIn } from '../lib/format';
 import { clientIp, overLimit, rateLimited, sameOrigin as sameOriginReq, turnstileOk, turnstileOn } from '../lib/security';
 import { siteLog } from '../lib/sitelog';
 import {
@@ -16,6 +16,7 @@ import { createPayment, refundPayment, sdkUrl, squareReady, verifyWebhook } from
 import { giftConfig, giftWords, printedOffered, type CheckoutWords } from './printed';
 import { Calendar, firstMonth, monthData, type CalCfg, type Pick } from './calendar';
 import { serviceSlots } from './avail';
+import { loadDaysOff, shiftClassWeeks } from '../lib/daysoff';
 import { isDate, isTime } from './time';
 import { Lines, PayBox, StepBar, payAttrs, readContact, registerCheckout, type Line } from './checkout';
 
@@ -83,14 +84,18 @@ async function context(c: C, kind: string, ref: string, pre?: Pre): Promise<Ctx 
   const today = todayIn(env.TIMEZONE);
   if (kind === 'cohort') {
     const co = await env.DB.prepare(
-      `SELECT c.id, c.start_date, c.start_time, c.weeks, c.capacity, c.status, s.name, s.level, s.price_cents, s.deposit_percent, s.page_slug,
+      `SELECT c.id, c.service_id, c.staff_id, c.start_date, c.start_time, c.weeks, c.capacity, c.status, s.name, s.level, s.price_cents, s.deposit_percent, s.page_slug, s.duration_minutes,
               COALESCE((SELECT SUM(seats) FROM bookings b WHERE b.cohort_id = c.id AND (b.status IN ('confirmed','attended') OR (b.status='held' AND b.hold_expires_at > ?))),0) taken
          FROM cohorts c JOIN services s ON s.id = c.service_id WHERE c.id = ? AND s.live = 1`,
-    ).bind(new Date().toISOString(), Number(ref)).first<{ id: number; start_date: string; start_time: string; weeks: number; capacity: number; status: string; name: string; level: string; price_cents: number; deposit_percent: number; page_slug: string; taken: number }>();
+    ).bind(new Date().toISOString(), Number(ref)).first<{ id: number; service_id: number; staff_id: number | null; start_date: string; start_time: string; weeks: number; capacity: number; status: string; name: string; level: string; price_cents: number; deposit_percent: number; page_slug: string; duration_minutes: number; taken: number }>();
     if (!co || co.start_date < today) return null;
     const left = co.capacity - co.taken;
+    // Same dates as the class page calendar: a week on a day off moves a week later, later weeks shift too.
+    const offs = await loadDaysOff(env);
+    const shifted = shiftClassWeeks(co.start_date, co.weeks, offs, co.start_time, addMinutes(co.start_time, co.duration_minutes),
+      { serviceId: co.service_id, staffIds: co.staff_id != null ? [co.staff_id] : [] }).weeks;
     return { kind: 'cohort', title: co.name, sub: `${co.weeks > 1 ? `${co.weeks} weeks from ` : ''}${fd(co.start_date)} · ${formatTime(co.start_time)}`, unit: co.price_cents, unitLabel: 'per person',
-      weeks: co.weeks > 1 ? classWeeks(co.start_date, co.weeks) : undefined,
+      weeks: co.weeks > 1 ? shifted : undefined,
       deposit: co.deposit_percent, maxSeats: Math.max(1, Math.min(7, left)), back: `/${co.page_slug}`, hidden: { cohortId: String(co.id) }, ready: left > 0 && co.status === 'open', full: left <= 0 || co.status !== 'open' };
   }
   if (kind === 'event') {
@@ -313,8 +318,12 @@ book.get('/order/:id', async (c) => {
     const gc = o.kind === 'gift_card' && o.status !== 'refunded' ? await c.env.DB.prepare("SELECT code, balance_cents, recipient_name, recipient_email, deliver_on FROM gift_cards WHERE order_id = ? AND kind = 'purchased'").bind(o.id).first<{ code: string; balance_cents: number; recipient_name: string | null; recipient_email: string | null; deliver_on: string | null }>() : null;
     const gcSelf = !!gc && (gc.recipient_email ?? '').toLowerCase() === String(item.contact?.email ?? '').toLowerCase();
     const pickupWords = o.kind === 'gift_card' && item.delivery === 'pickup' && o.status !== 'refunded' ? (await giftWords(c.env)).checkout : null;
-    const cw = o.kind === 'cohort' ? await c.env.DB.prepare('SELECT c.start_date, c.weeks FROM bookings b JOIN cohorts c ON c.id = b.cohort_id WHERE b.order_id = ? LIMIT 1').bind(o.id).first<{ start_date: string; weeks: number }>() : null;
-    const classDates = cw && cw.weeks > 1 ? classWeeks(cw.start_date, cw.weeks) : null;
+    const cw = o.kind === 'cohort' ? await c.env.DB.prepare('SELECT c.start_date, c.weeks, c.service_id, c.staff_id, c.start_time, s.duration_minutes FROM bookings b JOIN cohorts c ON c.id = b.cohort_id JOIN services s ON s.id = c.service_id WHERE b.order_id = ? LIMIT 1').bind(o.id).first<{ start_date: string; weeks: number; service_id: number; staff_id: number | null; start_time: string; duration_minutes: number }>() : null;
+    // Same dates as the class page and the checkout: a week on a day off moves a week later.
+    const classDates = cw && cw.weeks > 1
+      ? shiftClassWeeks(cw.start_date, cw.weeks, await loadDaysOff(c.env), cw.start_time, addMinutes(cw.start_time, cw.duration_minutes),
+        { serviceId: cw.service_id, staffIds: cw.staff_id != null ? [cw.staff_id] : [] }).weeks
+      : null;
     const codes = o.kind === 'cohort' ? (await c.env.DB.prepare("SELECT g.code, g.reward_time_of_day tod, g.expires_at FROM gift_cards g JOIN bookings b ON b.id = g.reward_source_booking_id WHERE b.order_id = ? AND g.kind = 'reward' AND g.status <> 'void'").bind(o.id).all<{ code: string; tod: string; expires_at: string }>()).results : [];
     return page(c, 'Booking confirmed', (
       <div class="co-done">

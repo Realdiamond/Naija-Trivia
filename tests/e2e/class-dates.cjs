@@ -1,4 +1,6 @@
 // End-to-end: book a 6-week class in a real browser and check the week-by-week dates on every step.
+// The class page shows the dates on a month calendar (with the week list underneath it); the checkout
+// and the confirmation still list them week by week, and all three must agree.
 // Run against the local test server (npm run dev, with .dev.vars holding test Square keys):  node tests/e2e/class-dates.cjs
 const { chromium, devices } = require('playwright');
 const { createHmac } = require('node:crypto');
@@ -15,7 +17,12 @@ const T = String(Date.now() % 1000000);
   const errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('response', (r) => { if (r.status() >= 500) errs.push(r.status() + ' ' + r.url()); });
   await p.goto(B + '/classes/wheel-throwing');
   await p.locator('[data-booking] a.bk-pill').nth(2).click(); // Wednesday
-  const card = await p.locator('[data-booking] .bk-weeks li').allInnerTexts();
+  // the class page now shows the dates on a month calendar (the booking calendar's style), with the
+  // full list of weeks underneath it; the dates must still agree with the checkout and the confirmation
+  const cal = p.locator('[data-booking] [data-cohort-cal]:not([hidden])');
+  const card = await cal.locator('.bk-cal-sessions li:not(.is-off) b').allInnerTexts();
+  ok((await cal.locator('button.mc-d.is-yes').count()) === 6, 'the calendar marks the 6 class days', String(await cal.locator('button.mc-d.is-yes').count()));
+  ok((await cal.locator('.mc-month').first().innerText()).includes('2027'), 'the calendar shows the course months');
   await Promise.all([p.waitForURL(/\/book\/cohort\//), p.locator('[data-booking] a.bk-cta[data-f="cta"]').click()]);
   const md = (t) => (t.match(/([A-Z][a-z]{2} \d{1,2})\s*$/) || [])[1];
   const sum = (await p.locator('.ck-weeks li').evaluateAll((li) => li.map((x) => x.textContent))).map(md);

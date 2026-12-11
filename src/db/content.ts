@@ -82,6 +82,10 @@ export type CohortCard = {
   id: number; service_name: string; level: string; page_slug: string | null; price_cents: number;
   duration_minutes: number; start_date: string; start_time: string; weeks: number; capacity: number;
   status: string; booked: number; staff_name: string | null;
+  /** added by the class page: the service and instructor, so days off can be checked for this class */
+  service_id?: number; staff_id?: number | null;
+  /** added by the class page: class dates with days off applied (a week on a day off moves a week later) */
+  shiftedWeeks?: import('../lib/daysoff').ShiftedWeek[]; weekOffs?: { date: string; name: string; week: number }[];
 };
 
 /** Cohorts starting today or later, with seats already taken. */
